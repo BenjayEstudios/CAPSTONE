@@ -38,28 +38,6 @@ particiones (mes actual + 3), pero los deploys no tienen fecha fija: falta la
 corrida mensual garantizada. Opciones: cron en el droplet o job programado en
 GitHub Actions (KAN-163).
 
-## 12. Unidad de `cantidad` y de `precio_unitario`
-
-**Aplica en:** KAN-145, KAN-147 · **Afecta:** precios por kg/L, mínimos y stock en las tres apps
-
-`planificarOrden` trata `cantidad` como **cajas** (la compara con
-`cajas_disponibles`) y cobra `precio_unitario × cantidad`, es decir,
-`precio_unitario` sería el precio **por caja**. Pero el mínimo de compra se
-compara en unidades (`cantidad × unidades_por_caja`), el seed carga
-`precio_unitario` como precio del formato ("Bidón 5 L a $12.490", igual que
-`precio_referencia`) y el mockup del proveedor pide "precio por unidad" y
-"unidades por caja". Con la regla actual, una caja de 4 bidones se cobra como
-un bidón. Mobile sigue la matemática del backend (total = precio × cantidad)
-y muestra "c/u" sin decir "caja" hasta que se decida. Hay que fijar qué es
-cada campo y alinear seed, casos de uso y pantallas.
-
-El catálogo público (KAN-145) sigue la lectura del seed: el
-`precioNormalizado` de cada oferta es `precio_unitario / contenido` (el
-bidón de 5 L a $12.490 sale a $2.498 por litro). Si se decide que
-`precio_unitario` es por caja, hay que dividir además por
-`unidades_por_caja` en `precioNormalizado`
-(`packages/application/src/use-cases/catalogo.use-cases.ts`).
-
 ## 13. Umbrales de las alertas del proveedor
 
 **Aplica en:** el endpoint de alertas de KAN-137
@@ -100,6 +78,13 @@ carbono; se pueden combinar). Propuesta (2026-11-19):
 **Descartado:** 3D, AR, Arduino/IoT, TinyML, digital twins y blockchain no
 tienen relación con una plataforma B2B de cotización. ML predictivo (b, h) no
 se puede validar en serio: los datos de órdenes y eventos son sintéticos.
+
+**Avance (2026-12-07):** la reunión de modelo de negocio aprobó una
+predicción de precios por kiosco con **métodos simples y explicables**: medias
+móviles, índice estacional e intervalos entre compras. Se presenta como
+prototipo, sin ML, porque los datos siguen siendo sintéticos. Detalle en
+[PREDICCION-PRECIOS-KIOSCO.md](../negocio/PREDICCION-PRECIOS-KIOSCO.md); el
+prototipo es KAN-216.
 
 **Falta decidir:**
 

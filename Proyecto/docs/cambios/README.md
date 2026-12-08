@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Modelo de negocio, carta Gantt y alcance para la presentación final](2026-12-08-modelo-de-negocio-y-planificacion-fase-3.md) | KAN-202, KAN-203 | KAN-204, KAN-206, KAN-207, KAN-219 |
 | 2026-11-21 | [HTTPS con Let's Encrypt (código)](2026-11-21-https-con-lets-encrypt.md) | KAN-88 | KAN-159 |
 | 2026-11-21 | [Integración del rediseño "Laguna" en el admin-site](2026-11-21-integracion-rediseno-laguna-admin-site.md) | KAN-86 | — |
 | 2026-11-21 | [Ecommerce con el tema Laguna del admin-site](2026-11-21-ecommerce-tema-laguna.md) | KAN-88 | — |

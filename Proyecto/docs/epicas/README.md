@@ -21,6 +21,23 @@ cambia el resumen, esta tabla. La entrada de qué se hizo va en
 
 Leyenda: ✅ listo · 🔄 en curso o parcial · ⏳ pendiente.
 
+## Carta Gantt (KAN-207)
+
+Planificación del proyecto completo: Fase 1 y Fase 2 con lo realizado
+(fechado con git y [../cambios/](../cambios/README.md)), y Fase 3 con lo
+planificado en Jira hasta la presentación del 12-12-2026, con hitos.
+Actualizada al 2026-12-08.
+
+| Archivo | Para qué |
+|---|---|
+| [GANTT-COTIZAPP.xlsx](GANTT-COTIZAPP.xlsx) | **Fuente editable.** Hoja `Tareas` con fechas, estado y fuente de cada fila, más dos Gantt que se dibujan solas desde ella: una por semana (todo el proyecto) y otra por día (Fase 3). |
+| [GANTT-COTIZAPP.png](GANTT-COTIZAPP.png) | Imagen para el informe y la presentación. |
+| [GANTT-COTIZAPP.pdf](GANTT-COTIZAPP.pdf) | La misma Gantt en PDF. |
+
+La imagen y el PDF se generaron desde la página "Carta Gantt Cotizapp" y
+**no se actualizan solos**: si cambian las fechas en el Excel, hay que volver
+a exportarlos.
+
 ## Numeración
 
 El export del backlog ([../jira/](../jira/README.md)) usa IDs propios

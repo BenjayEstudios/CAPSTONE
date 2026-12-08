@@ -10,6 +10,7 @@ Toda la documentación del proyecto, por tema. Cada carpeta tiene su propio
 | [decisiones/](decisiones/README.md) | Decisiones que cruzan varias épicas, abiertas y cerradas, con su motivo. |
 | [diseno/](diseno/IDENTIDAD-VISUAL.md) | Identidad visual: paleta, de dónde sale y dónde está implementada. |
 | [cambios/](cambios/README.md) | Bitácora cronológica: qué cambió, por qué y qué toca. |
+| [negocio/](negocio/README.md) | Modelo de negocio, cómo gana dinero, predicción por kiosco, Blue Express y material de la presentación (KAN-202). |
 | [desarrollo/](desarrollo/README.md) | Cuentas de prueba, operación de la base y lo que hace falta para trabajar en el proyecto. |
 | [qa/](qa/README.md) | Material de las pruebas de usabilidad con usuarios piloto: guion, formulario de retroalimentación y plantilla del informe de hallazgos. |
 | [jira/](jira/README.md) | Export del backlog de Jira (fuente de las épicas). |
