@@ -26,17 +26,22 @@ Leyenda: ✅ listo · 🔄 en curso o parcial · ⏳ pendiente.
 Planificación del proyecto completo: Fase 1 y Fase 2 con lo realizado
 (fechado con git y [../cambios/](../cambios/README.md)), y Fase 3 con lo
 planificado en Jira hasta la presentación del 12-12-2026, con hitos.
-Actualizada al 2026-12-08.
+Actualizada al 2026-12-09 (incluye lo de la noche del 08-12, PR #27).
 
 | Archivo | Para qué |
 |---|---|
 | [GANTT-COTIZAPP.xlsx](GANTT-COTIZAPP.xlsx) | **Fuente editable.** Hoja `Tareas` con fechas, estado y fuente de cada fila, más dos Gantt que se dibujan solas desde ella: una por semana (todo el proyecto) y otra por día (Fase 3). |
 | [GANTT-COTIZAPP.png](GANTT-COTIZAPP.png) | Imagen para el informe y la presentación. |
 | [GANTT-COTIZAPP.pdf](GANTT-COTIZAPP.pdf) | La misma Gantt en PDF. |
+| [generar_gantt.py](generar_gantt.py) | Dibuja la imagen y el PDF desde la hoja `Tareas` del Excel (instrucciones en su encabezado). |
 
-La imagen y el PDF se generaron desde la página "Carta Gantt Cotizapp" y
-**no se actualizan solos**: si cambian las fechas en el Excel, hay que volver
-a exportarlos.
+La imagen y el PDF **no se actualizan solos**: si cambian las fechas o los
+estados en el Excel, hay que correr `generar_gantt.py` y volver a exportarlos
+con Chrome. Los conteos de tickets y commits del encabezado están arriba del
+script y se cambian a mano.
+
+Estado **Entregado** = listo pero sin cerrar: falta la revisión del equipo
+(documentos) o el merge del PR (código).
 
 ## Numeración
 

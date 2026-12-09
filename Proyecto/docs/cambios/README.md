@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-09 | [Presentación, guion y carta Gantt al día con lo implementado](2026-12-09-presentacion-y-gantt-al-dia.md) | KAN-203 | KAN-207, KAN-210 |
 | 2026-12-09 | [Últimos detalles del recorrido: pasarela de órdenes viejas y admin-site](2026-12-09-ultimos-detalles-del-recorrido.md) | KAN-88, KAN-86 | — |
 | 2026-12-09 | [Correcciones del recorrido: admin-site y app mobile](2026-12-09-correcciones-del-recorrido-app.md) | KAN-86, KAN-87 | — |
 | 2026-12-09 | [Correcciones del recorrido del sistema: web, backend y seed](2026-12-09-correcciones-del-recorrido-web.md) | KAN-85, KAN-88 | KAN-212, KAN-215, KAN-218, KAN-120, KAN-113 |
