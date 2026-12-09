@@ -1,28 +1,42 @@
 import type { FastifyReply, FastifyRequest, RouteOptions } from "fastify";
 import { idParamSchema } from "@cotizapp/domain";
-import { confirmarRetornoPago, emitirDocumentosOrden, iniciarPago, notificarOrdenPagada } from "@cotizapp/application";
+import { ErrorAplicacion, confirmarRetornoPago, emitirDocumentosOrden, formularioPago, iniciarPago, notificarOrdenPagada } from "@cotizapp/application";
 import { DrizzleDocumentoTributarioRepository, DrizzleOrdenRepository, DrizzleProveedorRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
 import { logger } from "../../lib/logger.js";
+import { responderErrorFormularioPago, responderFormularioPago, responderVueltaApp } from "../../lib/paginas-pago.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 
 // Pago de la orden con Webpay Plus (KAN-95; la pasarela es KAN-148).
 // 1. POST /ordenes/:id/pago -> { urlPago, token }: el ecommerce envia token_ws a urlPago.
 // 2. Webpay devuelve al comprador a /pagos/webpay/retorno (GET o POST de formulario).
 // 3. El retorno confirma, marca la orden y redirige al ecommerce con el resultado.
+//
+// Desde la app mobile (body con urlRetorno "cotizapp://app/..."):
+// - la return_url de la pasarela lleva ?origen=app (sin columnas nuevas);
+// - la app abre GET /pagos/webpay/ir?token_ws=... en el navegador, que arma el
+//   formulario POST a Webpay (PayPal es GET: la app abre urlPago);
+// - el retorno con origen=app responde una pagina con el resultado y el boton
+//   "Volver a Cotizapp" (cotizapp://app/comprador/pedidos/<id>/pago, armado
+//   aca, nunca el urlRetorno del cliente).
 
 export const RUTA_RETORNO_WEBPAY = "/pagos/webpay/retorno";
 export const RUTA_RETORNO_PAYPAL = "/pagos/paypal/retorno";
+export const RUTA_IR_WEBPAY = "/pagos/webpay/ir";
+/** Parametro fijo de la return_url que marca un pago iniciado desde la app. */
+export const MARCA_ORIGEN_APP = "origen=app";
 
 export const iniciarPagoRoute: RouteOptions = {
   method: "POST",
   url: "/ordenes/:id/pago",
   preHandler: [requireAuth, requirePermiso("ver_ordenes_propias")],
   handler: async (request, reply) => {
+    const urlRetorno = request.server.publicBaseUrl + (request.server.pasarelaPago.nombre === "paypal" ? RUTA_RETORNO_PAYPAL : RUTA_RETORNO_WEBPAY);
     const r = await iniciarPago({
       ordenRepository: new DrizzleOrdenRepository(request.server.db),
       usuarioRepository: new DrizzleUsuarioRepository(request.server.db),
       pasarela: request.server.pasarelaPago,
-      urlRetorno: request.server.publicBaseUrl + (request.server.pasarelaPago.nombre === "paypal" ? RUTA_RETORNO_PAYPAL : RUTA_RETORNO_WEBPAY)
+      urlRetorno,
+      urlRetornoApp: `${urlRetorno}?${MARCA_ORIGEN_APP}`
     })(Number(request.auth?.sub), idParamSchema.parse(request.params).id, request.body);
     return reply.status(201).send(r);
   }
@@ -50,6 +64,10 @@ async function retorno(request: FastifyRequest, reply: FastifyReply, datosPasare
       })(ordenId),
     log: (mensaje, error) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
   })(datos);
+  // Pago iniciado desde la app: pagina con el resultado y vuelta a la app.
+  if ((request.query as { origen?: unknown } | undefined)?.origen === "app") {
+    return responderVueltaApp(reply, r.ordenId, r.resultado);
+  }
   const base = request.server.ecommerceUrl.replace(/\/$/, "");
   const destino = r.ordenId
     ? `${base}/checkout/resultado?orden=${r.ordenId}&pago=${r.resultado}`
@@ -81,4 +99,26 @@ export const retornoPayPalRoute: RouteOptions = {
   handler: (request, reply) => retorno(request, reply, datosRetornoPayPal(request.query))
 };
 
-export const pagoRoutes: RouteOptions[] = [iniciarPagoRoute, retornoWebpayGetRoute, retornoWebpayPostRoute, retornoPayPalRoute];
+/**
+ * Publica (la abre el navegador desde la app): formulario auto-enviado que
+ * hace el POST de token_ws a Webpay, como NavegadorPasarela en el ecommerce.
+ * Solo para el token vigente de una orden pendiente; si no, pagina de error.
+ */
+export const irAWebpayRoute: RouteOptions = {
+  method: "GET",
+  url: RUTA_IR_WEBPAY,
+  handler: async (request, reply) => {
+    try {
+      const { accion, token } = await formularioPago({
+        ordenRepository: new DrizzleOrdenRepository(request.server.db),
+        pasarela: request.server.pasarelaPago
+      })(request.query);
+      return responderFormularioPago(reply, accion, token);
+    } catch (err) {
+      if (err instanceof ErrorAplicacion) return responderErrorFormularioPago(reply, err.statusCode, err.message);
+      throw err;
+    }
+  }
+};
+
+export const pagoRoutes: RouteOptions[] = [iniciarPagoRoute, retornoWebpayGetRoute, retornoWebpayPostRoute, retornoPayPalRoute, irAWebpayRoute];

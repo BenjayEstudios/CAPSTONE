@@ -55,12 +55,23 @@ export class ErrorWebpay extends Error {
   }
 }
 
+/** Formulario de pago de Webpay Plus: la `url` que devuelve POST /transactions. */
+export const RUTA_FORMULARIO_WEBPAY = "/webpayserver/initTransaction";
+
 export class WebpayPlus implements PasarelaPago {
   readonly nombre = "webpay";
   private readonly fetch: typeof fetch;
+  /** Arranca en la URL conocida del ambiente y se reemplaza por la que devuelve Transbank. */
+  private formulario: string;
 
   constructor(private readonly opciones: OpcionesWebpay) {
     this.fetch = opciones.fetch ?? globalThis.fetch;
+    this.formulario = `${opciones.baseUrl.replace(/\/$/, "")}${RUTA_FORMULARIO_WEBPAY}`;
+  }
+
+  /** Es la misma para todas las transacciones del ambiente: no depende del token. */
+  urlFormulario(): string {
+    return this.formulario;
   }
 
   private async llamar<T>(metodo: "POST" | "PUT", ruta: string, cuerpo?: unknown): Promise<T> {
@@ -87,6 +98,7 @@ export class WebpayPlus implements PasarelaPago {
       amount: s.monto,
       return_url: s.urlRetorno
     });
+    if (/^https:\/\//.test(r.url)) this.formulario = r.url;
     return { token: r.token, url: r.url };
   }
 

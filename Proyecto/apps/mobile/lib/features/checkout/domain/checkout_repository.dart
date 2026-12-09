@@ -13,6 +13,6 @@ abstract interface class CheckoutRepository {
   // como ValidationFailure con su code y detalle.
   Future<OrdenCreada> confirmar(PedidoCheckout pedido);
 
-  // POST /ordenes/:id/pago (pendiente, KAN-148)
+  // POST /ordenes/:id/pago (KAN-148): con metodo y token para Webpay.
   Future<InicioPago> iniciarPago(int ordenId, MedioPago medio);
 }

@@ -20,6 +20,11 @@ export class PasarelaSimulada implements PasarelaPago {
     return { token, url: s.urlRetorno };
   }
 
+  // La "pagina de pago" es el retorno de la solicitud (con ?origen=app si vino de la app).
+  urlFormulario(token: string): string | null {
+    return this.solicitudes.get(token)?.urlRetorno ?? null;
+  }
+
   async confirmar(token: string): Promise<TransaccionPago> {
     const s = this.solicitudes.get(token);
     this.solicitudes.delete(token);

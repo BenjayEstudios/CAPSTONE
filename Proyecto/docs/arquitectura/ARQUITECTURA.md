@@ -148,6 +148,18 @@ de ida y la URL de retorno, que se traduce a la misma forma):
    emite la boleta o factura y las guías (`emitirDocumentosOrden`) y redirige
    a `ECOMMERCE_URL/checkout/resultado`.
 
+Desde la app mobile (2026-12-08) el flujo es el mismo, con dos diferencias:
+
+- La app manda `urlRetorno: "cotizapp://app/..."`. El backend solo lo usa
+  para marcar la `return_url` con `?origen=app`; nunca redirige a lo que
+  manda el cliente.
+- Como la app solo abre URLs con GET, para Webpay abre
+  `GET /pagos/webpay/ir?token_ws=`, una página del backend que hace el POST
+  del formulario (`PasarelaPago.urlFormulario`). El retorno con
+  `origen=app` responde una página con el resultado y el botón "Volver a
+  Cotizapp" (`cotizapp://app/comprador/pedidos/<id>/pago`) en vez del
+  redirect al ecommerce.
+
 Ambiente por `WEBPAY_ENTORNO` (`integracion` usa las credenciales públicas
 de prueba) o `PAYPAL_ENTORNO` (`sandbox`). El reparto (split) entre distribuidores es simulado en la base
 propia — no hay split nativo de la pasarela — y se refleja en `liquidacion`.

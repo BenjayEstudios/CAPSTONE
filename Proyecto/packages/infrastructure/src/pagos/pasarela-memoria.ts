@@ -19,6 +19,10 @@ export class PasarelaEnMemoria implements PasarelaPago {
     return { token, url: "https://pasarela.test/pagar" };
   }
 
+  urlFormulario(): string {
+    return "https://pasarela.test/pagar";
+  }
+
   async confirmar(token: string): Promise<TransaccionPago> {
     this.confirmados.push(token);
     const r = this.respuestas.get(token);

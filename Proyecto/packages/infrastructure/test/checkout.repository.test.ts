@@ -253,6 +253,16 @@ it("WebpayPlus: crea la transaccion y confirma con las cabeceras de Transbank", 
   expect(llamadas[1]!.url).toMatch(/\/transactions\/01ab$/);
 });
 
+it("WebpayPlus.urlFormulario: el formulario del ambiente, y despues el que devolvio Transbank", async () => {
+  const w = new WebpayPlus({
+    codigoComercio: "x", apiKey: "y", baseUrl: "https://webpay3gint.transbank.cl/",
+    fetch: (async () => new Response(JSON.stringify({ token: "01ab", url: "https://otro.transbank.cl/webpayserver/initTransaction" }), { status: 200 })) as unknown as typeof fetch
+  });
+  expect(w.urlFormulario()).toBe("https://webpay3gint.transbank.cl/webpayserver/initTransaction");
+  await w.iniciar({ ordenCompra: "CM-1", sesionId: "orden-1", monto: 1000, urlRetorno: "http://api/pagos/webpay/retorno" });
+  expect(w.urlFormulario()).toBe("https://otro.transbank.cl/webpayserver/initTransaction");
+});
+
 it("WebpayPlus: rechazo (response_code distinto de 0) no lanza; un error HTTP si", async () => {
   const una = (cuerpo: unknown, status = 200) => (async () => new Response(JSON.stringify(cuerpo), { status })) as unknown as typeof fetch;
   const base = { codigoComercio: "x", apiKey: "y", baseUrl: "https://w" };

@@ -33,7 +33,7 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `GET /carro/opciones-entrega` | ✅ | Checkout (KAN-131, KAN-95) |
 | `GET /comunas` | ✅ | Checkout (KAN-131, KAN-95) |
 | `POST /carro/confirmar` | ✅ | Checkout (KAN-131) |
-| `POST /ordenes/:id/pago` | ✅ Webpay | Checkout y pago (KAN-131, KAN-95, KAN-148) |
+| `POST /ordenes/:id/pago` | ✅ Webpay y PayPal, con vuelta a la app | Checkout y pago (KAN-131, KAN-95, KAN-148) |
 | `GET /ordenes` · `GET /ordenes/:id` | ✅ + campos ⏳ | Mis pedidos (KAN-132), órdenes vigentes (KAN-136) |
 | `PATCH /ordenes/envios/:id/estado` | ✅ | Órdenes vigentes (KAN-136) |
 | `POST /ordenes/envios/:id/calificacion` | ✅ | Mis pedidos (KAN-132, KAN-99) |
@@ -309,12 +309,15 @@ Token cliente dueño de la orden. Crea la transacción en la pasarela activa
 (`PASARELA=paypal|webpay`) por el total de la orden y guarda el token en
 `orden.referencia_pasarela`.
 
-Request: `{ "medioPago": "tarjeta" }` (default `tarjeta`; `transferencia` y
-`linea_credito` responden `409 MEDIO_PAGO_NO_DISPONIBLE`, ver decisión abierta
-16). Un `urlRetorno` en el body se ignora.
+Request: `{ "medioPago": "tarjeta", "urlRetorno": "cotizapp://app/comprador/pedidos/12/pago" }`
+(`medioPago` default `tarjeta`; `transferencia` y `linea_credito` responden
+`409 MEDIO_PAGO_NO_DISPONIBLE`, ver decisión abierta 16). `urlRetorno` es
+opcional y **solo marca el pago como iniciado desde la app** si empieza
+exactamente con `cotizapp://app/` (ver "Vuelta a la app" abajo). El backend
+nunca redirige a ese valor; cualquier otro `urlRetorno` se ignora sin error.
 
 Response `201`:
-`{ "ordenId": 12, "codigo": "CM-90012", "total": 80150, "pasarela": "webpay", "urlPago": "https://webpay3gint.transbank.cl/webpayserver/initTransaction", "token": "01ab…" }`
+`{ "ordenId": 12, "codigo": "CM-90012", "total": 80150, "pasarela": "webpay", "urlPago": "https://webpay3gint.transbank.cl/webpayserver/initTransaction", "token": "01ab…", "metodo": "POST" }`
 
 La respuesta trae `metodo`: `"POST"` (Webpay, el default si falta) o `"GET"`
 (PayPal). Con **`"GET"`** el cliente solo abre `urlPago` (URL de aprobación de
@@ -332,8 +335,42 @@ documentos tributarios y redirige (303) a
 Cada reintento crea otra transacción (la orden de compra lleva un sufijo).
 Errores: `409 ORDEN_YA_PAGADA`, `404 ORDEN_NO_ENCONTRADA`.
 
-**Pendiente para la app:** el retorno va al ecommerce, no a la app. Hay que
-registrar `cotizapp://` y que el retorno sepa a qué app volver (KAN-148).
+### ✅ Pago desde la app y vuelta a la app (2026-12-08)
+
+La app no puede hacer el formulario POST de Webpay con `launchUrl` (solo abre
+con GET), y el retorno del navegador tiene que volver a la app y no al
+ecommerce:
+
+1. La app llama `POST /ordenes/:id/pago` con
+   `urlRetorno: "cotizapp://app/comprador/pedidos/<id>/pago"`. El backend
+   agrega `?origen=app` a la `return_url` de la pasarela (Webpay y PayPal);
+   no hay columnas nuevas.
+2. Según `metodo`:
+   - **`"POST"` (Webpay):** la app abre en el navegador
+     `<API_URL>/pagos/webpay/ir?token_ws=<token>` (público). El backend
+     responde un HTML mínimo con un formulario auto-enviado que hace el POST
+     de `token_ws` a la URL de Webpay (la misma `urlPago`; con
+     `PASARELA=simulada`, el retorno). El token tiene que calzar con
+     `^[A-Za-z0-9_-]{1,64}$` y ser el vigente de una orden `pendiente_pago`.
+     Si no, una página de error con `400 TOKEN_INVALIDO`,
+     `404 PAGO_NO_ENCONTRADO` o `409 PAGO_SIN_FORMULARIO` (PayPal).
+   - **`"GET"` (PayPal):** la app abre `urlPago`, como antes.
+3. El retorno (`/pagos/webpay/retorno` o `/pagos/paypal/retorno`) confirma igual
+   que siempre. Con `origen=app`, en vez del `303` al ecommerce responde
+   `200` con una página HTML simple:
+   - el resultado (`Pago aprobado`, `El pago no se completó`, `Pago anulado`
+     o `No pudimos confirmar el pago`);
+   - un botón **"Volver a Cotizapp"** a
+     `cotizapp://app/comprador/pedidos/<ordenId>/pago`;
+   - un script que intenta abrir ese enlace solo.
+
+   El enlace lo arma el backend con el id de la orden (sin orden:
+   `cotizapp://app/comprador/pedidos`), nunca con lo que mandó el cliente.
+4. Sin `origen=app` (el ecommerce) el retorno sigue igual: `303` a
+   `ECOMMERCE_URL/checkout/resultado`.
+
+Con los fakes (`USE_FAKES=true`), `urlPago` es `fake://pasarela/<id>` y la app
+abre su pasarela simulada; no se usa nada de lo anterior.
 
 ## ✅ `GET /ordenes` · `GET /ordenes/:id` — KAN-132, KAN-136
 

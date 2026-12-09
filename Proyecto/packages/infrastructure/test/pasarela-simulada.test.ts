@@ -14,6 +14,13 @@ describe("PasarelaSimulada", () => {
     expect((await p.confirmar(token)).aprobado).toBe(false);
   });
 
+  it("urlFormulario (GET /pagos/webpay/ir): el retorno de esa solicitud, con su ?origen=app; null si no la inicio", async () => {
+    const p = new PasarelaSimulada();
+    const { token } = await p.iniciar({ ...solicitud, urlRetorno: `${solicitud.urlRetorno}?origen=app` });
+    expect(p.urlFormulario(token)).toBe("http://localhost:8000/pagos/webpay/retorno?origen=app");
+    expect(p.urlFormulario("sim-otro")).toBeNull();
+  });
+
   it("un token que no inicio (o de antes de reiniciar) se rechaza", async () => {
     expect(await new PasarelaSimulada().confirmar("tok-inventado")).toMatchObject({ aprobado: false, codigoRespuesta: -1 });
   });

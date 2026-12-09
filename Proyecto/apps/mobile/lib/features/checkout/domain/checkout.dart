@@ -123,12 +123,28 @@ class OrdenCreada {
 }
 
 // Respuesta de POST /ordenes/:id/pago: adónde mandar al usuario a pagar.
+// metodo "POST" (Webpay) = hay que enviar token_ws por formulario a urlPago;
+// "GET" (PayPal) = basta abrir urlPago. Sin metodo, el backend asume POST.
 class InicioPago {
-  const InicioPago({required this.ordenId, required this.urlPago});
+  const InicioPago({required this.ordenId, required this.urlPago, this.metodo, this.token});
 
   final int ordenId;
   final String urlPago;
+  final String? metodo;
+  final String? token;
 
   // El fake no tiene pasarela externa: la simula una pantalla de la app.
   bool get esSimulado => urlPago.startsWith('fake://');
+
+  // Webpay exige un formulario POST con token_ws, y launchUrl solo abre con
+  // GET: el backend arma ese formulario en GET /pagos/webpay/ir.
+  bool get usaFormulario => metodo?.toUpperCase() != 'GET' && (token?.isNotEmpty ?? false);
+
+  // Lo que se abre en el navegador: el formulario del backend (Webpay) o
+  // urlPago tal cual (PayPal). apiUrl es la base de la API (AppConfig.apiUrl).
+  Uri urlNavegador(String apiUrl) {
+    if (!usaFormulario) return Uri.parse(urlPago);
+    final base = apiUrl.replaceAll(RegExp(r'/+$'), '');
+    return Uri.parse('$base/pagos/webpay/ir').replace(queryParameters: {'token_ws': token!});
+  }
 }

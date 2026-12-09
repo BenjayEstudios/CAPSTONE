@@ -47,8 +47,10 @@ cuando el backend tenga el endpoint, sin tocar pantallas.
   [README de mobile](../../apps/mobile/README.md#release-kan-138).
 - **Pasarela real** (KAN-148): `POST /ordenes/:id/pago` ya existe (Webpay
   Plus y PayPal) y devuelve `urlPago`, `token` y `metodo`. La app registra
-  `cotizapp://app/` y manda `urlRetorno`; el pago desde la app y su vuelta se
-  ajustaron el 2026-12-08 (ver la entrada de ese día).
+  `cotizapp://app/` y manda `urlRetorno`; el pago desde la app (Webpay por
+  `/pagos/webpay/ir`) y su vuelta se ajustaron el 2026-12-08
+  ([entrada](../cambios/2026-12-08-pago-webpay-desde-mobile.md)). Falta
+  probarlo en un teléfono contra QA.
 
 ## Endpoints que espera del backend
 

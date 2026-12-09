@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Pago con Webpay desde la app mobile y vuelta a la app](2026-12-08-pago-webpay-desde-mobile.md) | KAN-88, KAN-87 | KAN-148, KAN-131 |
 | 2026-12-08 | [Estadísticas del proveedor: `porComuna`, días de Chile y 403 al comprador](2026-12-08-estadisticas-por-comuna-y-dia-de-chile.md) | KAN-88 | KAN-218 |
 | 2026-12-08 | [Correcciones de la API para mobile: orden de `/ordenes`, nombre del proveedor y `/auth/me`](2026-12-08-correcciones-api-para-mobile.md) | KAN-88 | — |
 | 2026-12-08 | [Aprobar un proveedor cierra su caso de moderación](2026-12-08-aprobar-proveedor-cierra-caso.md) | KAN-88 | KAN-217 |
