@@ -39,6 +39,7 @@ Hoy existen `GET /health-check` y `GET/POST /categorias`, más los
 | KAN-200 | Calificaciones recibidas del proveedor (`GET /calificaciones/recibidas`) | Sebastián | ✅ [entrada](../cambios/2026-11-21-calificaciones-recibidas-devolucion-paypal-y-datos-de-prueba.md) |
 | KAN-217 | Aprobar un proveedor cierra su caso de moderación `alta_proveedor` | Samuel | ✅ [entrada](../cambios/2026-12-08-aprobar-proveedor-cierra-caso.md) |
 | KAN-218 | Port pendiente de estadísticas: `porComuna`, días de Chile y 403 al comprador en `/estadisticas/proveedor` | Samuel | ✅ [entrada](../cambios/2026-12-08-estadisticas-por-comuna-y-dia-de-chile.md) |
+| KAN-215 | Courier preparado vía Envíame (Blue Express): cotización, envío y seguimiento | Samuel | ✅ Puerto `ServicioCourier` con adaptador simulado (la demo) y Envíame escrito sin probar contra la red ([entrada](../cambios/2026-12-08-courier-via-enviame.md), [decisión](../negocio/LOGISTICA-BLUE-EXPRESS.md)). Falta: credenciales de Envíame y probar en stage |
 | KAN-169 | Decidir Fastify vs Express | Sebastián | ✅ Se queda en Fastify ([decisiones cerradas](../decisiones/DECISIONES-CERRADAS.md)) |
 
 ## Infraestructura — Samuel Alarcón

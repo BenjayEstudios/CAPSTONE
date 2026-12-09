@@ -170,6 +170,24 @@ pasarela falla, el reembolso queda y la devolución se marca `error` para
 hacerla a mano. El resultado se guarda en `auditoria_log`
 (`devolucion_pasarela`) y el admin-site lo muestra en el historial (KAN-148).
 
+## Courier (KAN-215)
+
+Mismo patrón que la pasarela: puerto `ServicioCourier` en
+`packages/domain/src/services` (`cotizar`, `crearEnvio`, `seguimiento`),
+adaptadores en `packages/infrastructure/src/courier` y selector
+`COURIER_DRIVER` en `apps/backend/src/lib/courier.ts`:
+
+- `simulado` (default) — `CourierSimulado`, determinista, el de la demo.
+- `enviame` — `Enviame`, el agregador que incluye Blue Express (`BLX`).
+  Escrito sobre la API documentada, sin probar contra la red; se activa con
+  `ENVIAME_API_KEY`.
+
+El despacho sigue siendo del proveedor (su flota, su tarifa). El courier
+agrega una cotización referencial (`GET /despachos/cotizar`), crea el envío
+al pasar a `despachado` y da seguimiento (`GET /ordenes/envios/:id/seguimiento`).
+Los envíos del courier se guardan en `auditoria_log` (sin tabla propia por
+ahora). Decisión y alcance: [LOGISTICA-BLUE-EXPRESS.md](../negocio/LOGISTICA-BLUE-EXPRESS.md).
+
 ## Infraestructura
 
 Un solo droplet de Digital Ocean, todo en contenedores

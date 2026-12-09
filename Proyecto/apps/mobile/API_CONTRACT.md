@@ -35,7 +35,9 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `POST /carro/confirmar` | ✅ | Checkout (KAN-131) |
 | `POST /ordenes/:id/pago` | ✅ Webpay y PayPal, con vuelta a la app | Checkout y pago (KAN-131, KAN-95, KAN-148) |
 | `GET /ordenes` · `GET /ordenes/:id` | ✅ + campos ⏳ | Mis pedidos (KAN-132), órdenes vigentes (KAN-136) |
-| `PATCH /ordenes/envios/:id/estado` | ✅ | Órdenes vigentes (KAN-136) |
+| `PATCH /ordenes/envios/:id/estado` | ✅ | Órdenes vigentes (KAN-136); con `envioCourier` al despachar (KAN-215) |
+| `GET /ordenes/envios/:id/seguimiento` | ✅ (app aún no lo usa) | Seguimiento del courier (KAN-215) |
+| `GET /despachos/cotizar` | ✅ (app aún no lo usa) | Cotización referencial del courier (KAN-215) |
 | `POST /ordenes/envios/:id/calificacion` | ✅ | Mis pedidos (KAN-132, KAN-99) |
 | `GET /estadisticas/proveedor/ventas` | ✅ | Estadísticas de venta (KAN-133, KAN-101) |
 | `GET /estadisticas/proveedor` | ✅ | Visitas y conversión (KAN-134) |
@@ -421,6 +423,41 @@ despachado | listo_retiro → entregado`; cancelar desde los dos primeros.
 Errores: `404 ENVIO_NO_ENCONTRADO` (también si es de otro proveedor),
 `409 ORDEN_NO_PAGADA`, `409 ORDEN_REEMBOLSADA`, `409 TRANSICION_INVALIDA`
 (`detalle.permitidas`).
+
+Aditivo (KAN-215, desde el 2026-12-08): al pasar un envío de despacho a
+`despachado`, el backend lo crea en el courier y la respuesta suma
+`"envioCourier": { "integracion": "simulado", "courier": "SIMULADO", "codigoSeguimiento": "SIM-…", "etiquetaUrl": null }`
+(`null` si el courier falló: el estado cambia igual). Las demás transiciones
+responden como antes, sin el campo.
+
+## ✅ `GET /ordenes/envios/:id/seguimiento` — KAN-215
+
+Token del comprador dueño, del proveedor del envío o admin. Estado del envío
+en el courier (hoy el simulado; Envíame cuando haya contrato):
+
+```json
+{ "envioId": 21, "ordenId": 11, "courier": "SIMULADO", "codigoSeguimiento": "SIM-…", "etiquetaUrl": null,
+  "creadoEn": "2026-12-08T15:00:00.000Z", "estado": "en_transito", "detalle": "En transito (simulado)", "actualizadoEn": "…" }
+```
+
+`estado`: `creado | retirado | en_transito | en_reparto | entregado | incidencia | desconocido`.
+Errores: `404 ENVIO_NO_ENCONTRADO`, `404 SIN_ENVIO_COURIER` (no se despachó
+por courier). Si el courier no responde, `estado: "desconocido"`.
+
+## ✅ `GET /despachos/cotizar` — KAN-215
+
+Cualquier sesión. `?comunaDestino=<id de /comunas>&proveedorId=&bultos=1&pesoKg=`
+(sin `pesoKg`, 10 kg por bulto). **Referencial:** no cambia el costo de
+despacho del checkout, que sigue siendo el del proveedor.
+
+```json
+{ "referencial": true, "integracion": "simulado", "courier": "SIMULADO", "servicio": "normal", "tarifa": 3990, "plazoHoras": 48,
+  "proveedorId": 2, "origen": { "comunaId": 21, "comuna": "Quilicura" }, "destino": { "comunaId": 20, "comuna": "Ñuñoa" },
+  "bultos": 1, "pesoKg": 10 }
+```
+
+Errores: `400 VALIDACION`, `404 PROVEEDOR_SIN_ORIGEN`, `404 COMUNA_NO_ENCONTRADA`,
+`502 COURIER_NO_DISPONIBLE`.
 
 ## ✅ `POST /ordenes/envios/:id/calificacion` — KAN-132, KAN-99
 

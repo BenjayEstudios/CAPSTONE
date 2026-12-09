@@ -9,3 +9,4 @@ export * from "./pagos/webpay-plus.js";
 export * from "./pagos/paypal.js";
 export * from "./pagos/pasarela-memoria.js";
 export * from "./pagos/pasarela-simulada.js";
+export * from "./courier/index.js";

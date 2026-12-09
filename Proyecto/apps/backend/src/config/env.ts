@@ -51,6 +51,18 @@ const envSchema = z.object({
   PAYPAL_CLIENT_SECRET: z.string().min(1).optional(),
   // PayPal no acepta CLP: se cobra en USD con esta tasa (pesos por dolar).
   PAYPAL_CLP_POR_USD: z.coerce.number().positive().default(950),
+  // Courier (KAN-215): "simulado" (default, la demo) o "enviame" (agregador
+  // que incluye Blue Express). Sin ENVIAME_API_KEY, "enviame" queda apagado y
+  // se usa el simulado (lib/courier.ts).
+  COURIER_DRIVER: z.enum(["simulado", "enviame"]).default("simulado"),
+  ENVIAME_API_KEY: z.string().min(1).optional(),
+  // id_seller de la empresa en Envíame: obligatorio para crear envios.
+  ENVIAME_EMPRESA_ID: z.string().min(1).optional(),
+  ENVIAME_ENTORNO: z.enum(["stage", "produccion"]).default("stage"),
+  // Carrier de Envíame (Blue Express = BLX).
+  ENVIAME_CARRIER: z.string().min(1).default("BLX"),
+  // Crear el envio en el courier al pasar un envio a "despachado".
+  COURIER_CREAR_AL_DESPACHAR: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
   NODE_ENV: z.string().optional(),
   WEBPAY_CODIGO_COMERCIO: z.string().min(1).optional(),
   WEBPAY_API_KEY: z.string().min(1).optional()

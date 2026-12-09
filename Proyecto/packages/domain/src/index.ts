@@ -4,3 +4,4 @@ export * from "./repositories/index.js";
 export * from "./services/almacen-archivos.js";
 export * from "./services/servicio-correo.js";
 export * from "./services/pasarela-pago.js";
+export * from "./services/servicio-courier.js";

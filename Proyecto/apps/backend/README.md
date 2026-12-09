@@ -308,6 +308,21 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 
 La pasarela es el puerto `PasarelaPago`; `src/lib/pasarela.ts` arma `WebpayPlus` según `WEBPAY_ENTORNO`, o `PasarelaSimulada` con `PASARELA=simulada` (KAN-164). En tests se usa `PasarelaEnMemoria`. El ambiente de integración de Transbank bloquea (Imperva, 403) un POST cuyo `Origin` es `http://[::1]:…`: para probar en local usar `http://localhost:4200`.
 
+## Courier preparado vía Envíame (KAN-215)
+
+Puerto `ServicioCourier` (`packages/domain/src/services/servicio-courier.ts`): `cotizar`, `crearEnvio` y `seguimiento`. `src/lib/courier.ts` elige el adaptador con `COURIER_DRIVER`:
+
+- `simulado` (default): `CourierSimulado`, determinista y sin red. Tarifa por tramo (misma comuna $2.990/24 h, misma región $3.990/48 h, otra región $6.990/72 h, región extrema $9.990/120 h) + $1.000 por bulto adicional + $150 por kg sobre 20. El código `SIM-<minuto>-<huella>` lleva su hora de creación y el seguimiento avanza solo (creado, retirado, en tránsito, en reparto, entregado a las 48 h).
+- `enviame`: `Enviame` (stage o producción, carrier `BLX` = Blue Express). Las llamadas están escritas según docs.enviame.io pero **sin probar contra la red**; sin `ENVIAME_API_KEY` queda apagado y se usa el simulado.
+
+Rutas:
+
+- `GET /despachos/cotizar?comunaDestino=&proveedorId=&bultos=&pesoKg=` (cualquier sesión): cotización referencial desde la bodega del proveedor (su dirección o su primer punto de retiro activo). Sin `pesoKg`, 10 kg por bulto. No cambia el costo de despacho del checkout. Errores: `400`, `404 PROVEEDOR_SIN_ORIGEN`, `404 COMUNA_NO_ENCONTRADA`, `502 COURIER_NO_DISPONIBLE`.
+- `PATCH /ordenes/envios/:id/estado` a `despachado` (modalidad despacho): además crea el envío en el courier y responde `envioCourier: { integracion, courier, codigoSeguimiento, etiquetaUrl }` (o `null` si el courier falló; el estado cambia igual). `COURIER_CREAR_AL_DESPACHAR=false` lo apaga.
+- `GET /ordenes/envios/:id/seguimiento` (comprador dueño, proveedor del envío o admin): código y estado en el courier. `404 SIN_ENVIO_COURIER` si no se despachó por courier.
+
+Sin migración: el envío del courier se guarda en `auditoria_log` (`entidad = orden_envio`, `operacion = crear_envio_courier`), con `DrizzleDespachoRepository`.
+
 ## Panel del proveedor (KAN-101)
 
 - `GET /estadisticas/proveedor?desde&hasta` (`estadisticasProveedor`): vistas y clicks de las ofertas del proveedor por día y por oferta, y `porComuna` (`{ comunaId, comuna, vistas, clicks, cubre }`). Días de Chile (`resolverRangoChile`; los conteos llegan por hora UTC). Relee la organización con `ProveedorRepository.buscarPorId`: si no es proveedor (un comprador), `403 FORBIDDEN`.

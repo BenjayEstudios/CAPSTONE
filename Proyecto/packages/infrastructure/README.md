@@ -16,6 +16,9 @@ src/
 │   └── migrar/            # paso de migraciones del deploy (sin drizzle-kit)
 ├── repositories/           # implementaciones concretas (Drizzle) de las
 │                            interfaces de @cotizapp/domain/repositories
+├── pagos/                  # adaptadores de PasarelaPago (Webpay Plus, PayPal, simulada, en memoria)
+├── courier/                # adaptadores de ServicioCourier (KAN-215): simulado y Envíame
+│                            (esqueleto sin probar contra la red)
 test/                         # tests de integración (vitest) contra el seed local
 docs/                         # CONSULTAS_ANALITICA.md (planes con EXPLAIN) + volumen.sql
 drizzle.config.ts            # config de drizzle-kit (schema, migraciones, dialecto mysql)
