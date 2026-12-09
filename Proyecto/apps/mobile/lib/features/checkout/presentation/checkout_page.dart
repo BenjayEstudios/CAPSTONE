@@ -278,12 +278,21 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             titulo: 'Pago',
             child: RadioGroup<MedioPago>(
               groupValue: _medio,
-              onChanged: (v) => setState(() => _medio = v!),
+              onChanged: (v) {
+                if (v != null && v.disponible) setState(() => _medio = v);
+              },
               child: Column(
                 children: [
+                  // Igual que la web: solo la tarjeta se puede elegir; el resto, "próximamente".
                   for (final m in MedioPago.values)
                     if (m != MedioPago.lineaCredito || _empresa)
-                      RadioListTile<MedioPago>(contentPadding: EdgeInsets.zero, value: m, title: Text(m.etiqueta)),
+                      RadioListTile<MedioPago>(
+                        contentPadding: EdgeInsets.zero,
+                        value: m,
+                        enabled: m.disponible,
+                        title: Text(m.etiqueta),
+                        subtitle: m.nota == null ? null : Text(m.nota!),
+                      ),
                 ],
               ),
             ),

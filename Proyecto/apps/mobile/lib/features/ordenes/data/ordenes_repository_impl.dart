@@ -56,6 +56,7 @@ Orden ordenDesdeJson(Map<String, dynamic> j) {
     pagadoEn: j['pagadoEn'] == null ? null : DateTime.parse(j['pagadoEn'] as String),
     requiereFactura: j['requiereFactura'] as bool? ?? false,
     medioPago: MedioPago.desdeCodigo(j['medioPago'] as String?),
+    pasarela: j['pasarela'] as String?,
     comuna: j['comuna'] as String?,
     clienteNombre: cliente?['nombre'] as String?,
     clienteOrganizacion: cliente?['organizacion'] as String?,

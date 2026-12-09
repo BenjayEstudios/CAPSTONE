@@ -452,6 +452,10 @@ nadie; mientras no estén, la app los trata como desconocidos):
   o `null` (despacho). Solo en el detalle, desde KAN-96.
 - ✅ `envios[].calificacion` (solo para el cliente, desde KAN-99): `{ "puntaje": 4, "comentario": "...", "creadaEn": "..." }`
   o `null`. Sin el campo, la app ofrece calificar y espera un `409 YA_CALIFICADO`.
+- ⏳ `pasarela` (en `GET /ordenes` y `GET /ordenes/:id`): `"webpay" | "paypal" | "simulada"` o
+  `null`, la pasarela que cobró la orden (la misma que devuelve `POST /ordenes/:id/pago`). La
+  app la usa para nombrar el medio de pago igual que la web: "Tarjeta (Webpay)", "Tarjeta
+  (PayPal)" o "Tarjeta (pago de prueba)". Sin el campo, la app asume Webpay (2026-12-09).
 
 ## ✅ `PATCH /ordenes/envios/:id/estado` — KAN-136
 
