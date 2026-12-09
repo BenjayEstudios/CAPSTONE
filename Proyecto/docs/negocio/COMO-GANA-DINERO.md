@@ -32,8 +32,8 @@ proveedores se familiaricen con el sistema y se vuelva parte de su operación.
 ## Una orden promedio, paso a paso
 
 Datos de la base local: ticket de $157.924 y despacho de $8.531 (datos
-sintéticos de QA). La tarifa de Webpay se toma de la fuente secundaria, 2,29 %
-crédito ⚠, y falta confirmarla.
+sintéticos de QA). La tarifa de Webpay es 2,29 % con crédito, la de comercios
+nuevos desde septiembre de 2026 (ver [referencias](#referencias)).
 
 | Paso | Monto |
 |---|---|
@@ -87,13 +87,17 @@ confirmarla antes de citarla en la presentación.
 | Amazon, Grocery (EE.UU.) | 8 % hasta US$15, 15 % sobre eso | [Amazon Seller Central](https://sellercentral.amazon.com/gp/help/external/200735910) |
 | Uber Eats Chile | 25–29 % según el plan | [merchants.ubereats.com/cl](https://merchants.ubereats.com/cl/es/pricing/) |
 | Rappi, PedidosYa y Uber en Chile | ≈ 14–18 % + IVA ⚠ (2020) | [Diario Financiero](https://www.df.cl/reportajes/el-costo-del-delivery-aleja-al-pequeno-almacen) |
-| Webpay Plus | 2,29 % crédito y 1,49 % débito, + IVA ⚠. Otra fuente da 2,35 % y 1,75 %. | [digitalizame.cl](https://digitalizame.cl/comisiones-pasarelas-de-pago-chile/), oct-2026; confirmar en publico.transbank.cl/tarifas |
+| Webpay Plus | 2,29 % crédito y 1,49 % débito, + IVA, para comercios nuevos desde el 1-sep-2026; mínimo de UF 0,003515 (crédito) y UF 0,002260 (débito) por transacción ⚠. La tarifa anterior era 2,35 % y 1,75 %. | Dos fuentes secundarias que coinciden: [digitalizame.cl](https://digitalizame.cl/comisiones-pasarelas-de-pago-chile/) (revisada el 04-11-2026) y [vendercontarjeta.cl](https://vendercontarjeta.cl/transbank/) (revisada el 06-11-2026). El tarifario oficial (publico.transbank.cl/tarifas) rechaza consultas automáticas: verificarlo a mano. |
 | Flow (alternativa) | 2,89 % + IVA, abono al 3.er día hábil | [flow.cl/tarifas](https://web.flow.cl/tarifas/) |
-| IVA en servicios | Desde 2023, toda prestación de servicios, comisiones incluidas, está afecta a 19 % de IVA | [SII, preguntas frecuentes](https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_1229.htm) |
+| IVA en servicios | Desde el 1-ene-2023, el hecho gravado "servicio" es toda prestación por la que se recibe "un interés, prima, comisión o cualquiera otra forma de remuneración": la comisión de Cotizapp lleva IVA de 19 %. La única exención que tocó la reforma (art. 12 letra E N° 8) es para sociedades de profesionales y no aplica. | [SII, Circular 50/2022](https://www.sii.cl/normativa_legislacion/circulares/2022/circu50.pdf) (Ley 21.420) y [preguntas frecuentes](https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_1229.htm) |
 | Obligaciones de los marketplaces | Deben exigir a sus vendedores el inicio de actividades y verificar su cumplimiento tributario (Ley 21.713) | [SII, Circular 38/2025](https://www.sii.cl/normativa_legislacion/circulares/2025/circu38.pdf) |
 
-El tratamiento del IVA sale de la lectura de la FAQ del SII; **hay que
-confirmarlo con un contador.**
+**IVA (revisado el 2026-12-09):**
+
+- **Confirmado en la Circular 50 del SII:** la comisión lleva IVA.
+- **Supuesto, falta que lo confirme un contador:** que el IVA que cobra
+  Webpay sea crédito fiscal recuperable. No se encontró una fuente oficial
+  que lo diga.
 
 ## Riesgos y cómo se cubren
 

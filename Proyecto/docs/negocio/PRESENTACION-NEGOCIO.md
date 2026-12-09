@@ -113,8 +113,8 @@ mueve el resultado son los sueldos: sin ellos, la inversión baja a $4,3 M.
 | 2 | Si el proveedor ya tiene sus clientes, ¿por qué pagaría? | Paga solo por lo que vende, y lo que gana son clientes nuevos que hoy no lo encuentran. Los primeros 6 meses no paga nada. |
 | 3 | ¿Por qué no le cobran al comprador? | Es el lado difícil de atraer y es muy sensible al precio. Si le cobramos, no llega, y sin compradores el proveedor no tiene por qué estar. |
 | 4 | ¿Cómo compiten con Mercado Libre? | Mercado Libre Negocios es generalista. Nosotros nos especializamos en alimentos: carro multiproveedor con un solo pago, precio por caja comparado por unidad, y una comisión de 8 % sin cargo fijo por unidad. |
-| 5 | ¿Cuánto les cuesta Webpay y quién lo paga? | Lo absorbe Cotizapp: cerca de 2,29 % + IVA del total con crédito ⚠ (tarifa por confirmar), o sea, alrededor del 30 % de la comisión. Por eso nuestro margen neto es de 5,6 % del subtotal. |
-| 6 | ¿El 8 % incluye IVA? ¿Cómo se factura? | No: es 8 % + IVA. La comisión es un servicio afecto y Cotizapp le emite factura al proveedor por ella, no por el total de la venta. ⚠ Confirmar con un contador. |
+| 5 | ¿Cuánto les cuesta Webpay y quién lo paga? | Lo absorbe Cotizapp: 2,29 % + IVA del total con crédito y 1,49 % con débito (tarifa para comercios nuevos desde septiembre de 2026), o sea, alrededor del 30 % de la comisión. Por eso nuestro margen neto es de 5,6 % del subtotal. |
+| 6 | ¿El 8 % incluye IVA? ¿Cómo se factura? | No: es 8 % + IVA. La comisión es un servicio afecto y Cotizapp le emite factura al proveedor por ella, no por el total de la venta. Desde 2023 toda comisión está gravada con IVA (SII, Circular 50 de 2022). |
 | 7 | ¿La predicción es inteligencia artificial? | Es analítica predictiva con métodos simples y explicables: medias móviles, estacionalidad e intervalos entre compras, sobre el historial de precios y órdenes. No usamos ML porque nuestros datos son de prueba, y lo decimos. Con 3 meses de datos reales la validaríamos midiendo el error (MAPE). |
 | 8 | ¿Por qué no integraron Blue Express de verdad? | Su API es privada, requiere contrato y no tiene ambiente de pruebas. Además no lleva refrigerados ni pallets. Dejamos la integración preparada sobre Envíame, un agregador que sí tiene API abierta e incluye a Blue Express, lista para conectar con credenciales. |
 | 9 | ¿Por qué precio por caja? | El mayorista vende por caja. Mostramos además el precio por unidad para comparar formatos distintos. Corregimos el error que nos marcaron: antes una caja se cobraba como una unidad. |
@@ -127,6 +127,9 @@ mueve el resultado son los sueldos: sin ellos, la inversión baja a $4,3 M.
 - **Quién presenta:** sin definir (ver [acta](ACTA-REUNION-2026-12-07.md)).
   La nota es individual, así que conviene que quien presente domine las
   respuestas 1, 4, 5 y 7.
-- **Antes del sábado hay que confirmar:**
-  - la tarifa de Webpay en publico.transbank.cl/tarifas;
-  - el tratamiento del IVA con un contador o con la FAQ del SII.
+- **Revisado el 2026-12-09:**
+  - **IVA de la comisión:** confirmado en la Circular 50 del SII.
+  - **Tarifa de Webpay:** dos fuentes secundarias recientes coinciden. Si
+    alguien puede, que la mire a mano en publico.transbank.cl/tarifas, que
+    no acepta consultas automáticas. Con la tarifa anterior (2,35 % y
+    1,75 %), la inversión se recupera en el mes 27 en vez del 26.

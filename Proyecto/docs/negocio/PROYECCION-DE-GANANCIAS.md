@@ -61,7 +61,7 @@ Se recalcula solo al cambiar un valor. El detalle mes a mes también está en
 | Proveedores con plan premium | 10 % | 20 % | 30 % | Supuesto, sin referencia pública de conversión. |
 | Precio del plan premium | $29.990 | $29.990 | $29.990 | **Decidido el 07-12** (+ IVA al mes). Gratis los primeros 6 meses, como se entendió en la reunión. |
 | Pagos con crédito / débito | 60 / 40 % | 50 / 50 % | 40 / 60 % | Supuesto. |
-| Tarifa Webpay crédito / débito | 2,29 / 1,49 % | igual | igual | digitalizame.cl, oct-2026 ⚠ (confirmar en Transbank). La absorbe Cotizapp. |
+| Tarifa Webpay crédito / débito | 2,29 / 1,49 % | igual | igual | Tarifa para comercios nuevos desde el 1-sep-2026, según dos fuentes secundarias que coinciden (ver [referencias](COMO-GANA-DINERO.md#referencias)). La absorbe Cotizapp. |
 | Servidor | US$6 al mes; US$24 desde el mes 13 | igual | US$48 desde el mes 13 | Droplet actual de DigitalOcean; se sube de plan con el volumen. Dólar a $1.035 (SII, 1-dic-2026). |
 | Dominio .cl | $9.990 al año | igual | igual | NIC Chile. |
 | Marketing | $300.000 al mes | $300.000 | $500.000 | **Pregunta abierta.** |
@@ -82,6 +82,7 @@ línea recta.
 | Ticket de $200.000 | mes 13 | mes 23 | $18,6 M |
 | 1,5 órdenes por comprador al mes | mes 17 | mes 30 | $21,8 M |
 | 3 órdenes por comprador al mes | mes 12 | mes 21 | $18,2 M |
+| Tarifa Webpay anterior (2,35 / 1,75 %) | mes 15 | mes 27 | $20,5 M |
 
 **Lo que más pesa son los sueldos.** Sin ellos, la inversión baja a la
 quinta parte. Es la primera pregunta que hay que cerrar.
@@ -102,9 +103,13 @@ Cada mes:
 - **Resultado del mes** = ingresos − Webpay − costos fijos.
 - **Acumulado** = suma de los resultados hasta ese mes.
 
-**IVA:** el de la comisión y el del plan es débito fiscal y no se cuenta como
-ingreso. El de Webpay se trata como crédito fiscal recuperable ⚠ (confirmar
-con un contador).
+**IVA:**
+
+- **El de la comisión y el del plan:** es débito fiscal y no se cuenta como
+  ingreso. Que la comisión lleva IVA está confirmado en la Circular 50 del
+  SII.
+- **El de Webpay:** se trata como crédito fiscal recuperable ⚠. Falta que lo
+  confirme un contador.
 
 El cálculo es el mismo en tres lugares:
 
@@ -134,8 +139,11 @@ presentación.
    frecuencia de compra.
 4. **Plan premium.** ¿Gratis los primeros 6 meses (lo que se entendió el
    07-12) o se cobra desde el mes 1?
-5. **Datos con fuente secundaria.** La tarifa de Webpay y el tratamiento del
-   IVA, antes de citarlos.
+5. **Datos sin fuente oficial.**
+   - La tarifa de Webpay: el tarifario de Transbank solo se puede ver a
+     mano.
+   - Que el IVA de Webpay sea crédito fiscal: hay que preguntarle a un
+     contador.
 
 **Fuera de la proyección base (decidido el 07-12):** margen sobre el
 despacho ($0), publicidad, membresía del comprador, crédito al comprador y
