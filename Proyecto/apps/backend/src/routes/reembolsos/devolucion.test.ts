@@ -61,7 +61,7 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
   }
 }));
 
-const bearer = { authorization: `Bearer ${jwt.sign({ sub: "1", organizacionId: 1, rol: "administrador" }, SECRET)}` };
+const bearer = { authorization: `Bearer ${jwt.sign({ sub: "1", organizacionId: 1, rol: "admin_general" }, SECRET)}` };
 const reembolsar = (monto: number) => app.inject({ method: "POST", url: "/ordenes/10/reembolsos", headers: bearer, payload: { monto, motivo: "producto danado" } });
 
 beforeAll(async () => {

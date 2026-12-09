@@ -39,6 +39,10 @@ void main() {
     await tester.tap(find.text('CM-10010'));
     await tester.pumpAndSettle();
 
+    // El detalle creció (precio por caja de KAN-212 y seguimiento del courier
+    // de KAN-215): el botón puede quedar bajo el borde de la pantalla de test.
+    await tester.ensureVisible(find.text('Calificar a FrigoSur'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Calificar a FrigoSur'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('4 estrellas'));
