@@ -3,7 +3,8 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { CheckoutService } from "../../core/checkout/checkout.service";
 import { Comuna } from "../../core/models/checkout.models";
-import { CambiosPerfil, PerfilProveedor, PanelProveedorService } from "../../core/proveedor/panel-proveedor.service";
+import { AlertasProveedor, CambiosPerfil, PanelProveedorService, PerfilProveedor } from "../../core/proveedor/panel-proveedor.service";
+import { verificacionCuenta } from "./verificacion";
 import { formatearRut } from "./clientes.component";
 
 type Modalidad = "ambos" | "despacho" | "retiro";
@@ -135,6 +136,12 @@ export class PerfilProveedorComponent {
     const p = this.perfil();
     return p ? MES.format(new Date(p.creadaEn)) : "";
   });
+  /** Documentos exigidos (GET /alertas/proveedor), para la insignia de verificacion. */
+  readonly documentos = signal<AlertasProveedor["documentos"] | null>(null);
+  readonly verificacion = computed(() => {
+    const p = this.perfil();
+    return p ? verificacionCuenta(p.estado, this.documentos()) : null;
+  });
   readonly cuenta = computed(() => {
     const p = this.perfil();
     if (!p?.banco && !p?.cuentaBancaria) return "Sin cuenta registrada";
@@ -143,6 +150,10 @@ export class PerfilProveedorComponent {
 
   constructor() {
     void this.cargar();
+    this.panel.alertas().then(
+      (a) => this.documentos.set(a.documentos),
+      () => this.documentos.set(null)
+    );
   }
 
   async cargar(): Promise<void> {

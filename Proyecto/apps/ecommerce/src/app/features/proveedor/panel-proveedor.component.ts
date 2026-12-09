@@ -1,6 +1,8 @@
-import { Component, inject } from "@angular/core";
+import { Component, inject, signal } from "@angular/core";
 import { RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
+import { PanelProveedorService } from "../../core/proveedor/panel-proveedor.service";
 import { SessionState } from "../../core/state/session.state";
+import { Verificacion, verificacionCuenta } from "./verificacion";
 
 /** Pestañas del panel. Cada historia del proveedor (KAN-102 a 111) agrega la suya. */
 export const PESTANAS_PROVEEDOR: Array<{ ruta: string; etiqueta: string; exacta?: boolean }> = [
@@ -22,7 +24,7 @@ export const PESTANAS_PROVEEDOR: Array<{ ruta: string; etiqueta: string; exacta?
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     <div class="contenedor marco">
-      <p class="franja">Panel de proveedor · <strong>{{ session.usuario()?.organizacion?.nombre }}</strong> · Cuenta verificada</p>
+      <p class="franja">Panel de proveedor · <strong>{{ session.usuario()?.organizacion?.nombre }}</strong>@if (verificacion(); as v) { · <span [class.aviso]="v.tono === 'aviso'">{{ v.texto }}</span> }</p>
       <div class="titulo">
         <div>
           <h1>Cotizapp <span>para distribuidores</span></h1>
@@ -45,6 +47,7 @@ export const PESTANAS_PROVEEDOR: Array<{ ruta: string; etiqueta: string; exacta?
     .marco { padding-block: 18px 64px; }
     .franja { font-size: 12px; letter-spacing: .04em; color: var(--color-text-soft); margin: 0 0 14px; }
     .franja strong { color: var(--color-text); }
+    .franja .aviso { color: var(--color-accent-2-800); font-weight: 600; }
     .titulo { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
     .acciones { display: flex; gap: 10px; flex-wrap: wrap; }
     .titulo h1 { font-size: clamp(26px, 3.4vw, 36px); margin: 0; }
@@ -57,5 +60,15 @@ export const PESTANAS_PROVEEDOR: Array<{ ruta: string; etiqueta: string; exacta?
 })
 export class PanelProveedorComponent {
   readonly session = inject(SessionState);
+  private readonly panel = inject(PanelProveedorService);
+  /** Estado real de la cuenta segun sus documentos (GET /alertas/proveedor). Quien entra al panel tiene la cuenta activa. */
+  readonly verificacion = signal<Verificacion | null>(null);
+
+  constructor() {
+    this.panel.alertas().then(
+      (a) => this.verificacion.set(verificacionCuenta("activa", a.documentos)),
+      () => this.verificacion.set(null)
+    );
+  }
   readonly pestanas = PESTANAS_PROVEEDOR;
 }

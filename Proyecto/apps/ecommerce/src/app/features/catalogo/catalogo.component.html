@@ -37,7 +37,7 @@
       <legend>Mínimo de compra</legend>
       <label class="opcion"><input type="radio" name="minimo" [checked]="!filtros().maxMinimoCompra" (change)="filtrar({ minimo: null })" /> Cualquiera</label>
       <label class="opcion"><input type="radio" name="minimo" [checked]="filtros().maxMinimoCompra === 1" (change)="filtrar({ minimo: 1 })" /> Sin mínimo</label>
-      <label class="opcion"><input type="radio" name="minimo" [checked]="filtros().maxMinimoCompra === 6" (change)="filtrar({ minimo: 6 })" /> Hasta 6 unidades</label>
+      <label class="opcion"><input type="radio" name="minimo" [checked]="filtros().maxMinimoCompra === 6" (change)="filtrar({ minimo: 6 })" /> Hasta 6 cajas</label>
     </fieldset>
 
     @if (hayFiltros()) {
