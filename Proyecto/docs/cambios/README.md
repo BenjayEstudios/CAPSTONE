@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Matriz de objetivos y evidencias, y guía de la demo del 12-12](2026-12-08-matriz-de-evidencias-y-guia-de-la-demo.md) | — | KAN-208, KAN-225 |
 | 2026-12-08 | [Índices compuestos de `evento_analitico` y `orden` (migración 0004)](2026-12-08-indices-evento-analitico.md) | KAN-88 | — (índices de KAN-143) |
 | 2026-12-08 | [Metabase como herramienta de BI (local)](2026-12-08-metabase.md) | KAN-88 | KAN-221 |
 | 2026-12-08 | [Conversión real y KPIs de la plataforma en el dashboard del administrador](2026-12-08-conversion-real-en-kpis.md) | KAN-88 | KAN-220 |
