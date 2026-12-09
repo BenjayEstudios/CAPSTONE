@@ -23,7 +23,7 @@ QA (droplet, ver [OPERAR-LA-BASE.md](OPERAR-LA-BASE.md#base-de-qa-droplet-de-dig
 
 El rol administrador se llama `admin_general` en todos los seeds (KAN-223):
 este (`db:seed`, el principal), el de arranque del MySQL de Docker
-(`DataBase/init/02-seed.sql`, solo con volumen vacío y con otras cuentas) y el
+(`DataBase/init/02-seed.sql`, solo con volumen vacío; generado desde este mismo seed, con las mismas cuentas) y el
 que crea solo un administrador para una base sin demo (`db:seed:admin`).
 
 En mobile con `USE_FAKES=true`, el login muestra dos tarjetas de acceso

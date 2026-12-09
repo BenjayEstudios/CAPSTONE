@@ -21,7 +21,7 @@ src/
 │                            (esqueleto sin probar contra la red)
 test/                         # tests de integración (vitest) contra el seed local
 scripts/fotos-off/            # fotos de productos desde Open Food Facts (pnpm fotos:off, KAN-222)
-scripts/generar-schema-init.sh  # regenera DataBase/init/01-schema.sql desde las migraciones
+scripts/generar-schema-init.sh  # regenera DataBase/init/01-schema.sql (migraciones) y 02-seed.sql (db:seed)
 docs/                         # CONSULTAS_ANALITICA.md (planes con EXPLAIN) + volumen.sql
 drizzle.config.ts            # config de drizzle-kit (schema, migraciones, dialecto mysql)
 migrations/                   # migraciones SQL generadas por drizzle-kit
@@ -38,7 +38,7 @@ pnpm db:generate   # genera una migración a partir de cambios en db/schema
 pnpm db:migrate    # aplica migraciones pendientes contra DATABASE_URL
 pnpm db:seed       # VACÍA todas las tablas y carga datos de prueba
 pnpm db:particiones  # crea las particiones mensuales de evento_analitico que falten
-bash scripts/generar-schema-init.sh --probar  # regenera DataBase/init/01-schema.sql (tras cada migracion nueva)
+bash scripts/generar-schema-init.sh --probar  # regenera DataBase/init/01-schema.sql y 02-seed.sql (tras una migracion o cambio del seed)
 pnpm fotos:off     # fotos de productos desde Open Food Facts (por defecto --prueba)
 ```
 
@@ -48,7 +48,9 @@ Docker, le aplica las migraciones con `db:migrate`, vuelca el esquema
 `DataBase/init/01-schema.sql` y borra la base temporal; nunca toca la base
 `cotizapp`. Con `--probar` carga el resultado en otra base temporal y corre el
 migrador del deploy y `db:migrate` encima, que no deben aplicar nada.
-`02-seed.sql` no se genera ahí (ver el TODO del script).
+Además corre `db:seed` en la base temporal y vuelca sus datos en
+`DataBase/init/02-seed.sql`, así que un volumen nuevo arranca con las cuentas
+de prueba. Se vuelve a correr al cambiar una migración o el seed.
 
 `fotos:off` (KAN-222) no toca la base directamente: habla con la API
 (login de admin) y con Open Food Facts. Uso, revisión de fotos y licencia en

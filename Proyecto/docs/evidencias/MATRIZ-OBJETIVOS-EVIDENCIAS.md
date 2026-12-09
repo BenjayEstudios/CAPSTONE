@@ -23,8 +23,8 @@ Estado: ✅ completo · 🔄 parcial · ⏳ pendiente.
 | 2 | Ecommerce web para clientes y proveedores | ✅ |
 | 3 | Página de administración | ✅ |
 | 4 | Carro multiproveedor, pago único y reparto simulado | ✅ (pasarelas en sandbox, como define el alcance) |
-| 5 | App móvil para clientes y distribuidores | 🔄 Completa con datos de prueba; la vuelta del pago a la app está pendiente |
-| 6 | Despliegue con contenedores, CI/CD, seguridad y respaldos | 🔄 Despliegue, CI/CD y HTTPS listos; faltan respaldos, hardening y monitoreo |
+| 5 | App móvil para clientes y distribuidores | ✅ Ambos perfiles; pago con Webpay desde la app y vuelta a la app desde el 2026-12-08 (KAN-148) |
+| 6 | Despliegue con contenedores, CI/CD, seguridad y respaldos | 🔄 Despliegue, CI/CD, HTTPS y cabeceras de seguridad listos; respaldos, hardening y monitoreo con scripts listos, falta activarlos en el droplet |
 | 7 | Validación funcional y de usabilidad con usuarios piloto | 🔄 Pruebas funcionales automatizadas listas; usabilidad ⏳ |
 
 ## Tests y CI (evidencia transversal)
@@ -118,7 +118,7 @@ Estado por ticket, con la carpeta y el commit de cada uno:
 
 Fuera de alcance, declarado: cobro real y facturación ante el SII.
 
-## 5. App móvil para clientes y distribuidores 🔄
+## 5. App móvil para clientes y distribuidores ✅
 
 | Construido | Evidencia verificable |
 |---|---|
@@ -126,9 +126,11 @@ Fuera de alcance, declarado: cobro real y facturación ante el SII.
 | Probada contra la API de QA | [prueba contra la API de QA](../cambios/2026-11-21-mobile-prueba-con-la-api-productiva.md), [integración en `main`](../cambios/2026-12-08-mobile-laguna-y-api-real-integrados.md) |
 | APK de demo | `flutter build apk --release --dart-define=USE_FAKES=true` ([build de release](../cambios/2026-11-18-mobile-build-de-release.md)) |
 
-**Por qué parcial:** el APK de la demo usa datos de prueba en memoria
-(`USE_FAKES=true`). Contra la API real, la vuelta del pago a la app sigue
-pendiente (KAN-148 en [EPICA-KAN-88](../epicas/EPICA-KAN-88-plataforma.md)).
+Desde el 2026-12-08: [pago con Webpay desde la app y vuelta a la
+app](../cambios/2026-12-08-pago-webpay-desde-mobile.md) (KAN-148),
+[seguimiento del courier y APK de release contra QA](../cambios/2026-12-08-seguimiento-de-envios-en-apps.md).
+La demo puede usar el APK con datos en memoria (`USE_FAKES=true`) como
+respaldo sin red.
 
 ## 6. Despliegue, CI/CD, seguridad y respaldos 🔄
 
@@ -139,9 +141,14 @@ pendiente (KAN-148 en [EPICA-KAN-88](../epicas/EPICA-KAN-88-plataforma.md)).
 | Seguridad de la aplicación | JWT, bcrypt, 2FA TOTP, permisos desde la base, Zod, CORS por lista, auditoría: `apps/backend/src/plugins/auth.ts`, [decisiones](../decisiones/DECISIONES-CERRADAS.md) |
 | Plan B de hosting | [Oracle Cloud Always Free](../cambios/2026-11-19-qa-en-oracle-cloud-always-free.md) |
 
-**Por qué parcial:** faltan respaldos automáticos (KAN-160), hardening del
-droplet (KAN-162) y monitoreo (KAN-163). Ver
-[infra/README.md](../../infra/README.md#pendiente).
+Desde el 2026-12-08: [cabeceras de seguridad con helmet](../cambios/2026-12-08-cabeceras-de-seguridad-en-la-api.md)
+(KAN-224), [respaldos con restauración y simulacro](../cambios/2026-12-08-respaldos-de-mysql-y-archivos.md)
+(KAN-160), [hardening](../cambios/2026-12-08-hardening-del-droplet.md) (KAN-162)
+y [monitoreo y logs](../cambios/2026-12-08-monitoreo-y-logs.md) (KAN-163).
+
+**Por qué parcial:** respaldos, hardening y monitoreo tienen sus scripts
+listos, pero falta activarlos en el droplet (cron, `endurecer.sh`,
+crontab de `vigilar.sh`). Ver la [épica KAN-88](../epicas/EPICA-KAN-88-plataforma.md).
 
 ## 7. Validación funcional y de usabilidad 🔄
 
