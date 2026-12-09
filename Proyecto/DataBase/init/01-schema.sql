@@ -1,386 +1,528 @@
--- Esquema de desarrollo. Generado desde los schemas de Drizzle con:
---   cd packages/infrastructure && pnpm exec drizzle-kit export --sql
--- Regenerar a mano cada vez que cambie packages/infrastructure/src/db/schema.
--- MySQL lo ejecuta solo en el primer arranque (volumen de datos vacio).
+-- Esquema de desarrollo del MySQL de Docker: el resultado EXACTO de aplicar
+-- packages/infrastructure/migrations (0000 en adelante), con particiones,
+-- FULLTEXT, CHECK, indices, FKs y __drizzle_migrations con sus filas, asi que
+-- un `db:migrate` posterior no aplica nada.
+--
+-- NO EDITAR A MANO. Se genera con:
+--   cd packages/infrastructure && bash scripts/generar-schema-init.sh
+-- y se regenera cada vez que se agrega una migracion.
+--
+-- MySQL lo ejecuta solo en el primer arranque (volumen de datos vacio), sobre
+-- la base MYSQL_DATABASE. Las particiones de evento_analitico llegan hasta las
+-- que crea 0001; despues del arranque, `pnpm db:particiones` agrega los meses
+-- que falten.
 
 
-CREATE TABLE `categoria` (
-	`id` smallint AUTO_INCREMENT NOT NULL,
-	`padre_id` smallint,
-	`nombre` varchar(80) NOT NULL,
-	`slug` varchar(80) NOT NULL,
-	`orden` smallint,
-	`estado` enum('activa','oculta') NOT NULL DEFAULT 'activa',
-	CONSTRAINT `categoria_id` PRIMARY KEY(`id`),
-	CONSTRAINT `categoria_slug_unique` UNIQUE(`slug`)
-);
-
-CREATE TABLE `comuna` (
-	`id` smallint AUTO_INCREMENT NOT NULL,
-	`codigo` varchar(8) NOT NULL,
-	`nombre` varchar(80) NOT NULL,
-	`region_codigo` varchar(8) NOT NULL,
-	`region_nombre` varchar(80) NOT NULL,
-	`region_orden` smallint,
-	CONSTRAINT `comuna_id` PRIMARY KEY(`id`),
-	CONSTRAINT `comuna_codigo_unique` UNIQUE(`codigo`)
-);
-
-CREATE TABLE `direccion` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`comuna_id` smallint NOT NULL,
-	`calle` varchar(160) NOT NULL,
-	`numero` varchar(20),
-	`complemento` varchar(80),
-	`referencia` varchar(240),
-	`latitud` decimal(9,6),
-	`longitud` decimal(9,6),
-	CONSTRAINT `direccion_id` PRIMARY KEY(`id`)
-);
-
-CREATE TABLE `organizacion` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`tipo` enum('cliente','proveedor','interna') NOT NULL,
-	`razon_social` varchar(180) NOT NULL,
-	`rut` varchar(12) NOT NULL,
-	`nombre_fantasia` varchar(180),
-	`giro` varchar(180),
-	`email_contacto` varchar(160),
-	`telefono` varchar(24),
-	`direccion_id` bigint,
-	`estado` enum('activa','en_revision','suspendida') NOT NULL DEFAULT 'en_revision',
-	`comision_pct` decimal(5,2),
-	`plazo_estandar_horas` smallint,
-	`plazo_fuera_region_horas` smallint,
-	`hora_corte` time,
-	`despacho_gratis_desde` int unsigned,
-	`ofrece_despacho` tinyint,
-	`ofrece_retiro` tinyint,
-	`entregas_a_tiempo_pct` decimal(5,2),
-	`banco` varchar(60),
-	`cuenta_bancaria` varchar(40),
-	`creada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	CONSTRAINT `organizacion_id` PRIMARY KEY(`id`),
-	CONSTRAINT `organizacion_rut_unique` UNIQUE(`rut`)
-);
-
-CREATE TABLE `rol` (
-	`id` smallint AUTO_INCREMENT NOT NULL,
-	`codigo` varchar(40) NOT NULL,
-	`nombre` varchar(80) NOT NULL,
-	`descripcion` varchar(240),
-	`es_sistema` tinyint NOT NULL DEFAULT 0,
-	`permisos` json NOT NULL,
-	`permisos_actualizado_por` bigint,
-	`permisos_actualizado_en` datetime,
-	CONSTRAINT `rol_id` PRIMARY KEY(`id`),
-	CONSTRAINT `rol_codigo_unique` UNIQUE(`codigo`)
-);
-
-CREATE TABLE `usuario` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`organizacion_id` bigint NOT NULL,
-	`rol_id` smallint NOT NULL,
-	`nombre` varchar(120) NOT NULL,
-	`email` varchar(160) NOT NULL,
-	`rut` varchar(12),
-	`telefono` varchar(24),
-	`hash_clave` char(60) NOT NULL,
-	`mfa_estado` enum('activo','pendiente','opcional','inactivo') NOT NULL DEFAULT 'inactivo',
-	`mfa_secreto` varchar(255),
-	`ultimo_acceso` datetime,
-	`estado` enum('activo','invitado','suspendido') NOT NULL DEFAULT 'invitado',
-	CONSTRAINT `usuario_id` PRIMARY KEY(`id`),
-	CONSTRAINT `usuario_email_unique` UNIQUE(`email`)
-);
-
-CREATE TABLE `producto` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`categoria_id` smallint NOT NULL,
-	`sku` varchar(24) NOT NULL,
-	`ean` varchar(14),
-	`nombre` varchar(180) NOT NULL,
-	`marca` varchar(80),
-	`formato` varchar(80),
-	`contenido` decimal(10,3),
-	`unidad` enum('kg','L','unidad') NOT NULL,
-	`descripcion` text,
-	`precio_referencia` int unsigned,
-	`tope_sobre_referencia_pct` smallint,
-	`imagenes` json,
-	`estado` enum('borrador','publicado','archivado') NOT NULL DEFAULT 'borrador',
-	`creado_por` bigint,
-	`creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	CONSTRAINT `producto_id` PRIMARY KEY(`id`),
-	CONSTRAINT `producto_sku_unique` UNIQUE(`sku`),
-	CONSTRAINT `producto_ean_unique` UNIQUE(`ean`)
-);
-
-CREATE TABLE `oferta` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`producto_id` bigint NOT NULL,
-	`proveedor_id` bigint NOT NULL,
-	`precio_unitario` int unsigned NOT NULL,
-	`unidades_por_caja` smallint unsigned,
-	`cajas_disponibles` int unsigned,
-	`cajas_iniciales` int unsigned,
-	`minimo_compra` smallint unsigned,
-	`plazo_horas` smallint,
-	`modalidad_entrega` enum('despacho','retiro','ambos') NOT NULL,
-	`notas_cliente` varchar(240),
-	`estado` enum('borrador','publicada','pausada') NOT NULL DEFAULT 'borrador',
-	`actualizada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	CONSTRAINT `oferta_id` PRIMARY KEY(`id`),
-	CONSTRAINT `oferta_producto_proveedor_uq` UNIQUE(`producto_id`,`proveedor_id`)
-);
-
-CREATE TABLE `oferta_precio_historial` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`oferta_id` bigint NOT NULL,
-	`precio_anterior` int unsigned,
-	`precio_nuevo` int unsigned,
-	`cajas_anteriores` int unsigned,
-	`cajas_nuevas` int unsigned,
-	`motivo` varchar(120),
-	`cambiado_por` bigint,
-	`cambiado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	CONSTRAINT `oferta_precio_historial_id` PRIMARY KEY(`id`)
-);
-
-CREATE TABLE `moderacion_caso` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`tipo` enum('alta_proveedor','ficha_duplicada','precio_fuera_rango','reembolso') NOT NULL,
-	`entidad` varchar(60) NOT NULL,
-	`entidad_id` bigint NOT NULL,
-	`detalle` varchar(300),
-	`estado` enum('abierto','resuelto','descartado') NOT NULL DEFAULT 'abierto',
-	`asignado_a` bigint,
-	`creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	`resuelto_en` datetime,
-	CONSTRAINT `moderacion_caso_id` PRIMARY KEY(`id`)
-);
-
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!50503 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `__drizzle_migrations` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `hash` text NOT NULL,
+  `created_at` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `id` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `auditoria_log` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`usuario_id` bigint,
-	`entidad` varchar(60) NOT NULL,
-	`entidad_id` bigint NOT NULL,
-	`accion` enum('crear','editar','eliminar','aprobar','suspender','reembolsar') NOT NULL,
-	`datos_antes` json,
-	`datos_despues` json,
-	`ip` varbinary(16),
-	`creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	CONSTRAINT `auditoria_log_id` PRIMARY KEY(`id`)
-);
-
-CREATE TABLE `proveedor_documento` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`proveedor_id` bigint NOT NULL,
-	`tipo` enum('carpeta_tributaria','resolucion_sanitaria','vigencia') NOT NULL,
-	`url` varchar(300) NOT NULL,
-	`vence_en` date,
-	`estado` enum('al_dia','por_vencer','vencido') NOT NULL DEFAULT 'al_dia',
-	`revision_estado` enum('pendiente','aprobado','rechazado') NOT NULL DEFAULT 'pendiente',
-	`revisado_por` bigint,
-	`revisado_en` datetime,
-	`motivo_rechazo` varchar(240),
-	CONSTRAINT `proveedor_documento_id` PRIMARY KEY(`id`)
-);
-
-CREATE TABLE `proveedor_cobertura` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`proveedor_id` bigint NOT NULL,
-	`comuna_id` smallint,
-	`region_codigo` varchar(8) NOT NULL,
-	`costo_despacho` int unsigned NOT NULL,
-	`plazo_horas` smallint,
-	CONSTRAINT `proveedor_cobertura_id` PRIMARY KEY(`id`),
-	CONSTRAINT `proveedor_cobertura_prov_region_comuna_uq` UNIQUE(`proveedor_id`,`region_codigo`,`comuna_id`)
-);
-
-CREATE TABLE `punto_retiro` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`proveedor_id` bigint NOT NULL,
-	`direccion_id` bigint NOT NULL,
-	`nombre` varchar(120) NOT NULL,
-	`horario` varchar(180),
-	`activo` tinyint NOT NULL DEFAULT 1,
-	CONSTRAINT `punto_retiro_id` PRIMARY KEY(`id`)
-);
-
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `usuario_id` bigint DEFAULT NULL,
+  `entidad` varchar(60) NOT NULL,
+  `entidad_id` bigint NOT NULL,
+  `accion` enum('crear','editar','eliminar','aprobar','suspender','reembolsar') NOT NULL,
+  `datos_antes` json DEFAULT NULL,
+  `datos_despues` json DEFAULT NULL,
+  `ip` varbinary(16) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `auditoria_log_usuario_id_usuario_id_fk` (`usuario_id`),
+  KEY `auditoria_log_entidad_idx` (`entidad`),
+  KEY `auditoria_log_creado_en_idx` (`creado_en`),
+  CONSTRAINT `auditoria_log_usuario_id_usuario_id_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `calificacion` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `orden_envio_id` bigint NOT NULL,
+  `usuario_id` bigint NOT NULL,
+  `puntaje` tinyint unsigned NOT NULL,
+  `comentario` varchar(500) DEFAULT NULL,
+  `creada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `ux_calificacion_orden_envio` (`orden_envio_id`),
+  KEY `calificacion_usuario_id_usuario_id_fk` (`usuario_id`),
+  CONSTRAINT `calificacion_orden_envio_id_orden_envio_id_fk` FOREIGN KEY (`orden_envio_id`) REFERENCES `orden_envio` (`id`),
+  CONSTRAINT `calificacion_usuario_id_usuario_id_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`),
+  CONSTRAINT `ck_calificacion_puntaje` CHECK ((`puntaje` between 1 and 5))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `carro` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`usuario_id` bigint NOT NULL,
-	`estado` enum('abierto','convertido','abandonado') NOT NULL DEFAULT 'abierto',
-	`items` json NOT NULL,
-	`actualizado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	CONSTRAINT `carro_id` PRIMARY KEY(`id`)
-);
-
-CREATE TABLE `orden` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`codigo` varchar(16) NOT NULL,
-	`usuario_id` bigint NOT NULL,
-	`organizacion_id` bigint NOT NULL,
-	`direccion_entrega_id` bigint,
-	`subtotal` int unsigned NOT NULL,
-	`costo_despacho_total` int unsigned NOT NULL,
-	`comision_total` int unsigned NOT NULL,
-	`total` int unsigned NOT NULL,
-	`requiere_factura` tinyint NOT NULL DEFAULT 0,
-	`estado` enum('pendiente_pago','pagada','en_preparacion','despachada','entregada','reembolsada') NOT NULL DEFAULT 'pendiente_pago',
-	`medio_pago` enum('tarjeta','transferencia','linea_credito'),
-	`estado_pago` enum('autorizado','pagado','fallido','reembolsado') NOT NULL DEFAULT 'autorizado',
-	`referencia_pasarela` varchar(80),
-	`creada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	`pagado_en` datetime,
-	CONSTRAINT `orden_id` PRIMARY KEY(`id`),
-	CONSTRAINT `orden_codigo_unique` UNIQUE(`codigo`)
-);
-
-CREATE TABLE `liquidacion` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`proveedor_id` bigint NOT NULL,
-	`periodo_desde` date NOT NULL,
-	`periodo_hasta` date NOT NULL,
-	`monto_bruto` int unsigned NOT NULL,
-	`comision` int unsigned NOT NULL,
-	`monto_neto` int unsigned NOT NULL,
-	`estado` enum('pendiente','pagada') NOT NULL DEFAULT 'pendiente',
-	`pagada_en` datetime,
-	CONSTRAINT `liquidacion_id` PRIMARY KEY(`id`)
-);
-
-CREATE TABLE `orden_envio` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`orden_id` bigint NOT NULL,
-	`proveedor_id` bigint NOT NULL,
-	`modalidad` enum('despacho','retiro') NOT NULL,
-	`punto_retiro_id` bigint,
-	`direccion_entrega_id` bigint,
-	`plazo_horas` smallint,
-	`costo_despacho` int unsigned,
-	`subtotal` int unsigned NOT NULL,
-	`comision_pct` decimal(5,2) NOT NULL,
-	`comision_monto` int unsigned NOT NULL,
-	`estado` enum('por_despachar','en_preparacion','listo_retiro','despachado','entregado','cancelado') NOT NULL DEFAULT 'por_despachar',
-	`liquidacion_id` bigint,
-	`monto_bruto_liquidado` int unsigned,
-	`comision_liquidada` int unsigned,
-	`monto_neto_liquidado` int unsigned,
-	`actualizado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	CONSTRAINT `orden_envio_id` PRIMARY KEY(`id`)
-);
-
-CREATE TABLE `orden_linea` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`orden_envio_id` bigint NOT NULL,
-	`oferta_id` bigint NOT NULL,
-	`producto_id` bigint NOT NULL,
-	`nombre_producto` varchar(180) NOT NULL,
-	`formato` varchar(80),
-	`precio_unitario` int unsigned NOT NULL,
-	`cantidad` int unsigned NOT NULL,
-	`total_linea` int unsigned NOT NULL,
-	CONSTRAINT `orden_linea_id` PRIMARY KEY(`id`)
-);
-
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `usuario_id` bigint NOT NULL,
+  `estado` enum('abierto','convertido','abandonado') NOT NULL DEFAULT 'abierto',
+  `items` json NOT NULL,
+  `actualizado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `carro_usuario_id_usuario_id_fk` (`usuario_id`),
+  KEY `carro_estado_idx` (`estado`),
+  CONSTRAINT `carro_usuario_id_usuario_id_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `categoria` (
+  `id` smallint NOT NULL AUTO_INCREMENT,
+  `padre_id` smallint DEFAULT NULL,
+  `nombre` varchar(80) NOT NULL,
+  `slug` varchar(80) NOT NULL,
+  `orden` smallint DEFAULT NULL,
+  `estado` enum('activa','oculta') NOT NULL DEFAULT 'activa',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `categoria_slug_unique` (`slug`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `comuna` (
+  `id` smallint NOT NULL AUTO_INCREMENT,
+  `codigo` varchar(8) NOT NULL,
+  `nombre` varchar(80) NOT NULL,
+  `region_codigo` varchar(8) NOT NULL,
+  `region_nombre` varchar(80) NOT NULL,
+  `region_orden` smallint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `comuna_codigo_unique` (`codigo`),
+  KEY `comuna_nombre_idx` (`nombre`),
+  KEY `comuna_region_codigo_idx` (`region_codigo`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `direccion` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `comuna_id` smallint NOT NULL,
+  `calle` varchar(160) NOT NULL,
+  `numero` varchar(20) DEFAULT NULL,
+  `complemento` varchar(80) DEFAULT NULL,
+  `referencia` varchar(240) DEFAULT NULL,
+  `latitud` decimal(9,6) DEFAULT NULL,
+  `longitud` decimal(9,6) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `direccion_comuna_id_comuna_id_fk` (`comuna_id`),
+  CONSTRAINT `direccion_comuna_id_comuna_id_fk` FOREIGN KEY (`comuna_id`) REFERENCES `comuna` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `documento_tributario` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`tipo_dte` smallint NOT NULL,
-	`folio` int unsigned NOT NULL,
-	`orden_id` bigint,
-	`orden_envio_id` bigint,
-	`emisor_rut` varchar(12) NOT NULL,
-	`receptor_rut` varchar(12),
-	`neto` int unsigned,
-	`iva` int unsigned,
-	`total` int unsigned NOT NULL,
-	`track_id_sii` varchar(40),
-	`estado_sii` enum('pendiente','enviado','aceptado','rechazado') NOT NULL DEFAULT 'pendiente',
-	`xml_url` varchar(300),
-	`pdf_url` varchar(300),
-	`emitido_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	CONSTRAINT `documento_tributario_id` PRIMARY KEY(`id`),
-	CONSTRAINT `documento_tributario_folio_uq` UNIQUE(`tipo_dte`,`folio`,`emisor_rut`)
-);
-
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `tipo_dte` smallint NOT NULL,
+  `folio` int unsigned NOT NULL,
+  `orden_id` bigint DEFAULT NULL,
+  `orden_envio_id` bigint DEFAULT NULL,
+  `emisor_rut` varchar(12) NOT NULL,
+  `receptor_rut` varchar(12) DEFAULT NULL,
+  `neto` int unsigned DEFAULT NULL,
+  `iva` int unsigned DEFAULT NULL,
+  `total` int unsigned NOT NULL,
+  `track_id_sii` varchar(40) DEFAULT NULL,
+  `estado_sii` enum('pendiente','enviado','aceptado','rechazado') NOT NULL DEFAULT 'pendiente',
+  `xml_url` varchar(300) DEFAULT NULL,
+  `pdf_url` varchar(300) DEFAULT NULL,
+  `emitido_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `documento_tributario_folio_uq` (`tipo_dte`,`folio`,`emisor_rut`),
+  KEY `documento_tributario_orden_id_orden_id_fk` (`orden_id`),
+  KEY `documento_tributario_orden_envio_id_orden_envio_id_fk` (`orden_envio_id`),
+  KEY `documento_tributario_tipo_dte_idx` (`tipo_dte`),
+  KEY `documento_tributario_estado_sii_idx` (`estado_sii`),
+  CONSTRAINT `documento_tributario_orden_envio_id_orden_envio_id_fk` FOREIGN KEY (`orden_envio_id`) REFERENCES `orden_envio` (`id`),
+  CONSTRAINT `documento_tributario_orden_id_orden_id_fk` FOREIGN KEY (`orden_id`) REFERENCES `orden` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `evento_analitico` (
-	`id` bigint AUTO_INCREMENT NOT NULL,
-	`tipo_evento` enum('vista_producto','click_oferta','busqueda') NOT NULL,
-	`producto_id` bigint,
-	`oferta_id` bigint,
-	`usuario_id` bigint,
-	`sesion_id` char(36) NOT NULL,
-	`comuna_id` smallint,
-	`origen` enum('catalogo','busqueda','directo'),
-	`convirtio` tinyint,
-	`termino` varchar(160),
-	`resultados` smallint unsigned,
-	`detalle` json,
-	`creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	CONSTRAINT `evento_analitico_id` PRIMARY KEY(`id`)
-);
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `tipo_evento` enum('vista_producto','click_oferta','busqueda') NOT NULL,
+  `producto_id` bigint DEFAULT NULL,
+  `oferta_id` bigint DEFAULT NULL,
+  `usuario_id` bigint DEFAULT NULL,
+  `sesion_id` char(36) NOT NULL,
+  `comuna_id` smallint DEFAULT NULL,
+  `origen` enum('catalogo','busqueda','directo') DEFAULT NULL,
+  `convirtio` tinyint DEFAULT NULL,
+  `termino` varchar(160) DEFAULT NULL,
+  `resultados` smallint unsigned DEFAULT NULL,
+  `detalle` json DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`,`creado_en`),
+  KEY `evento_analitico_sesion_id_idx` (`sesion_id`),
+  KEY `evento_analitico_creado_en_idx` (`creado_en`),
+  KEY `ix_evento_analitico_tipo_evento` (`tipo_evento`,`creado_en`),
+  KEY `ix_evento_analitico_producto_id` (`producto_id`,`tipo_evento`,`creado_en`),
+  KEY `ix_evento_analitico_oferta_id` (`oferta_id`,`creado_en`,`convirtio`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+/*!50500 PARTITION BY RANGE  COLUMNS(creado_en)
+(PARTITION p_anterior VALUES LESS THAN ('2026-09-01') ENGINE = InnoDB,
+ PARTITION p202609 VALUES LESS THAN ('2026-10-01') ENGINE = InnoDB,
+ PARTITION p202610 VALUES LESS THAN ('2026-11-01') ENGINE = InnoDB,
+ PARTITION p202611 VALUES LESS THAN ('2026-12-01') ENGINE = InnoDB,
+ PARTITION p202612 VALUES LESS THAN ('2027-01-01') ENGINE = InnoDB,
+ PARTITION p202701 VALUES LESS THAN ('2027-02-01') ENGINE = InnoDB,
+ PARTITION p202702 VALUES LESS THAN ('2027-03-01') ENGINE = InnoDB,
+ PARTITION pmax VALUES LESS THAN (MAXVALUE) ENGINE = InnoDB) */;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `liquidacion` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `proveedor_id` bigint NOT NULL,
+  `periodo_desde` date NOT NULL,
+  `periodo_hasta` date NOT NULL,
+  `monto_bruto` int unsigned NOT NULL,
+  `comision` int unsigned NOT NULL,
+  `monto_neto` int unsigned NOT NULL,
+  `estado` enum('pendiente','pagada') NOT NULL DEFAULT 'pendiente',
+  `pagada_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `liquidacion_proveedor_id_organizacion_id_fk` (`proveedor_id`),
+  KEY `liquidacion_estado_idx` (`estado`),
+  CONSTRAINT `liquidacion_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `moderacion_caso` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `tipo` enum('alta_proveedor','ficha_duplicada','precio_fuera_rango','reembolso') NOT NULL,
+  `entidad` varchar(60) NOT NULL,
+  `entidad_id` bigint NOT NULL,
+  `detalle` varchar(300) DEFAULT NULL,
+  `estado` enum('abierto','resuelto','descartado') NOT NULL DEFAULT 'abierto',
+  `asignado_a` bigint DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `resuelto_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `moderacion_caso_asignado_a_usuario_id_fk` (`asignado_a`),
+  KEY `moderacion_caso_tipo_idx` (`tipo`),
+  KEY `moderacion_caso_estado_idx` (`estado`),
+  CONSTRAINT `moderacion_caso_asignado_a_usuario_id_fk` FOREIGN KEY (`asignado_a`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `oferta` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `producto_id` bigint NOT NULL,
+  `proveedor_id` bigint NOT NULL,
+  `precio_unitario` int unsigned NOT NULL,
+  `unidades_por_caja` smallint unsigned DEFAULT NULL,
+  `cajas_disponibles` int unsigned DEFAULT NULL,
+  `cajas_iniciales` int unsigned DEFAULT NULL,
+  `minimo_compra` smallint unsigned DEFAULT NULL,
+  `plazo_horas` smallint DEFAULT NULL,
+  `modalidad_entrega` enum('despacho','retiro','ambos') NOT NULL,
+  `notas_cliente` varchar(240) DEFAULT NULL,
+  `estado` enum('borrador','publicada','pausada') NOT NULL DEFAULT 'borrador',
+  `actualizada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `oferta_producto_proveedor_uq` (`producto_id`,`proveedor_id`),
+  KEY `oferta_proveedor_id_organizacion_id_fk` (`proveedor_id`),
+  KEY `ix_oferta_comparador` (`producto_id`,`precio_unitario`),
+  KEY `oferta_estado_idx` (`estado`),
+  CONSTRAINT `oferta_producto_id_producto_id_fk` FOREIGN KEY (`producto_id`) REFERENCES `producto` (`id`),
+  CONSTRAINT `oferta_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `oferta_precio_historial` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `oferta_id` bigint NOT NULL,
+  `precio_anterior` int unsigned DEFAULT NULL,
+  `precio_nuevo` int unsigned DEFAULT NULL,
+  `cajas_anteriores` int unsigned DEFAULT NULL,
+  `cajas_nuevas` int unsigned DEFAULT NULL,
+  `motivo` varchar(120) DEFAULT NULL,
+  `cambiado_por` bigint DEFAULT NULL,
+  `cambiado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `oferta_precio_historial_oferta_id_oferta_id_fk` (`oferta_id`),
+  KEY `oferta_precio_historial_cambiado_por_usuario_id_fk` (`cambiado_por`),
+  KEY `oferta_precio_historial_cambiado_en_idx` (`cambiado_en`),
+  CONSTRAINT `oferta_precio_historial_cambiado_por_usuario_id_fk` FOREIGN KEY (`cambiado_por`) REFERENCES `usuario` (`id`),
+  CONSTRAINT `oferta_precio_historial_oferta_id_oferta_id_fk` FOREIGN KEY (`oferta_id`) REFERENCES `oferta` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `orden` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `codigo` varchar(16) NOT NULL,
+  `usuario_id` bigint NOT NULL,
+  `organizacion_id` bigint NOT NULL,
+  `direccion_entrega_id` bigint DEFAULT NULL,
+  `subtotal` int unsigned NOT NULL,
+  `costo_despacho_total` int unsigned NOT NULL,
+  `comision_total` int unsigned NOT NULL,
+  `total` int unsigned NOT NULL,
+  `requiere_factura` tinyint NOT NULL DEFAULT '0',
+  `estado` enum('pendiente_pago','pagada','en_preparacion','despachada','entregada','reembolsada') NOT NULL DEFAULT 'pendiente_pago',
+  `medio_pago` enum('tarjeta','transferencia','linea_credito') DEFAULT NULL,
+  `estado_pago` enum('autorizado','pagado','fallido','reembolsado') NOT NULL DEFAULT 'autorizado',
+  `referencia_pasarela` varchar(80) DEFAULT NULL,
+  `creada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `pagado_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `orden_codigo_unique` (`codigo`),
+  KEY `orden_usuario_id_usuario_id_fk` (`usuario_id`),
+  KEY `orden_organizacion_id_organizacion_id_fk` (`organizacion_id`),
+  KEY `orden_direccion_entrega_id_direccion_id_fk` (`direccion_entrega_id`),
+  KEY `orden_estado_idx` (`estado`),
+  KEY `ix_orden_estado_pago` (`estado_pago`,`creada_en`),
+  CONSTRAINT `orden_direccion_entrega_id_direccion_id_fk` FOREIGN KEY (`direccion_entrega_id`) REFERENCES `direccion` (`id`),
+  CONSTRAINT `orden_organizacion_id_organizacion_id_fk` FOREIGN KEY (`organizacion_id`) REFERENCES `organizacion` (`id`),
+  CONSTRAINT `orden_usuario_id_usuario_id_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `orden_envio` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `orden_id` bigint NOT NULL,
+  `proveedor_id` bigint NOT NULL,
+  `modalidad` enum('despacho','retiro') NOT NULL,
+  `punto_retiro_id` bigint DEFAULT NULL,
+  `direccion_entrega_id` bigint DEFAULT NULL,
+  `plazo_horas` smallint DEFAULT NULL,
+  `costo_despacho` int unsigned DEFAULT NULL,
+  `subtotal` int unsigned NOT NULL,
+  `comision_pct` decimal(5,2) NOT NULL,
+  `comision_monto` int unsigned NOT NULL,
+  `estado` enum('por_despachar','en_preparacion','listo_retiro','despachado','entregado','cancelado') NOT NULL DEFAULT 'por_despachar',
+  `liquidacion_id` bigint DEFAULT NULL,
+  `monto_bruto_liquidado` int unsigned DEFAULT NULL,
+  `comision_liquidada` int unsigned DEFAULT NULL,
+  `monto_neto_liquidado` int unsigned DEFAULT NULL,
+  `actualizado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `orden_envio_orden_id_orden_id_fk` (`orden_id`),
+  KEY `orden_envio_punto_retiro_id_punto_retiro_id_fk` (`punto_retiro_id`),
+  KEY `orden_envio_direccion_entrega_id_direccion_id_fk` (`direccion_entrega_id`),
+  KEY `orden_envio_liquidacion_id_liquidacion_id_fk` (`liquidacion_id`),
+  KEY `orden_envio_proveedor_estado_idx` (`proveedor_id`,`estado`),
+  CONSTRAINT `orden_envio_direccion_entrega_id_direccion_id_fk` FOREIGN KEY (`direccion_entrega_id`) REFERENCES `direccion` (`id`),
+  CONSTRAINT `orden_envio_liquidacion_id_liquidacion_id_fk` FOREIGN KEY (`liquidacion_id`) REFERENCES `liquidacion` (`id`),
+  CONSTRAINT `orden_envio_orden_id_orden_id_fk` FOREIGN KEY (`orden_id`) REFERENCES `orden` (`id`),
+  CONSTRAINT `orden_envio_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`),
+  CONSTRAINT `orden_envio_punto_retiro_id_punto_retiro_id_fk` FOREIGN KEY (`punto_retiro_id`) REFERENCES `punto_retiro` (`id`),
+  CONSTRAINT `ck_orden_envio_destino` CHECK ((((`modalidad` = _utf8mb4'retiro') and (`punto_retiro_id` is not null) and (`direccion_entrega_id` is null)) or ((`modalidad` = _utf8mb4'despacho') and (`direccion_entrega_id` is not null) and (`punto_retiro_id` is null))))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `orden_linea` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `orden_envio_id` bigint NOT NULL,
+  `oferta_id` bigint NOT NULL,
+  `producto_id` bigint NOT NULL,
+  `nombre_producto` varchar(180) NOT NULL,
+  `formato` varchar(80) DEFAULT NULL,
+  `precio_unitario` int unsigned NOT NULL,
+  `cantidad` int unsigned NOT NULL,
+  `total_linea` int unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `orden_linea_orden_envio_id_orden_envio_id_fk` (`orden_envio_id`),
+  KEY `orden_linea_oferta_id_oferta_id_fk` (`oferta_id`),
+  KEY `orden_linea_producto_id_producto_id_fk` (`producto_id`),
+  CONSTRAINT `orden_linea_oferta_id_oferta_id_fk` FOREIGN KEY (`oferta_id`) REFERENCES `oferta` (`id`),
+  CONSTRAINT `orden_linea_orden_envio_id_orden_envio_id_fk` FOREIGN KEY (`orden_envio_id`) REFERENCES `orden_envio` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `orden_linea_producto_id_producto_id_fk` FOREIGN KEY (`producto_id`) REFERENCES `producto` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `organizacion` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `tipo` enum('cliente','proveedor','interna') NOT NULL,
+  `razon_social` varchar(180) NOT NULL,
+  `rut` varchar(12) NOT NULL,
+  `nombre_fantasia` varchar(180) DEFAULT NULL,
+  `giro` varchar(180) DEFAULT NULL,
+  `email_contacto` varchar(160) DEFAULT NULL,
+  `telefono` varchar(24) DEFAULT NULL,
+  `direccion_id` bigint DEFAULT NULL,
+  `estado` enum('activa','en_revision','suspendida') NOT NULL DEFAULT 'en_revision',
+  `comision_pct` decimal(5,2) DEFAULT NULL,
+  `plazo_estandar_horas` smallint DEFAULT NULL,
+  `plazo_fuera_region_horas` smallint DEFAULT NULL,
+  `hora_corte` time DEFAULT NULL,
+  `despacho_gratis_desde` int unsigned DEFAULT NULL,
+  `ofrece_despacho` tinyint DEFAULT NULL,
+  `ofrece_retiro` tinyint DEFAULT NULL,
+  `entregas_a_tiempo_pct` decimal(5,2) DEFAULT NULL,
+  `banco` varchar(60) DEFAULT NULL,
+  `cuenta_bancaria` varchar(40) DEFAULT NULL,
+  `creada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `organizacion_rut_unique` (`rut`),
+  KEY `organizacion_direccion_id_direccion_id_fk` (`direccion_id`),
+  KEY `organizacion_tipo_idx` (`tipo`),
+  KEY `organizacion_razon_social_idx` (`razon_social`),
+  FULLTEXT KEY `organizacion_busqueda_ft` (`razon_social`,`nombre_fantasia`),
+  CONSTRAINT `organizacion_direccion_id_direccion_id_fk` FOREIGN KEY (`direccion_id`) REFERENCES `direccion` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `producto` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `categoria_id` smallint NOT NULL,
+  `sku` varchar(24) NOT NULL,
+  `ean` varchar(14) DEFAULT NULL,
+  `nombre` varchar(180) NOT NULL,
+  `marca` varchar(80) DEFAULT NULL,
+  `formato` varchar(80) DEFAULT NULL,
+  `contenido` decimal(10,3) DEFAULT NULL,
+  `unidad` enum('kg','L','unidad') NOT NULL,
+  `descripcion` text,
+  `precio_referencia` int unsigned DEFAULT NULL,
+  `tope_sobre_referencia_pct` smallint DEFAULT NULL,
+  `imagenes` json DEFAULT NULL,
+  `estado` enum('borrador','publicado','archivado') NOT NULL DEFAULT 'borrador',
+  `creado_por` bigint DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `producto_sku_unique` (`sku`),
+  UNIQUE KEY `producto_ean_unique` (`ean`),
+  KEY `producto_categoria_id_categoria_id_fk` (`categoria_id`),
+  KEY `producto_creado_por_usuario_id_fk` (`creado_por`),
+  KEY `producto_estado_idx` (`estado`),
+  FULLTEXT KEY `ix_producto_nombre_fulltext` (`nombre`),
+  CONSTRAINT `producto_categoria_id_categoria_id_fk` FOREIGN KEY (`categoria_id`) REFERENCES `categoria` (`id`),
+  CONSTRAINT `producto_creado_por_usuario_id_fk` FOREIGN KEY (`creado_por`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `proveedor_cobertura` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `proveedor_id` bigint NOT NULL,
+  `comuna_id` smallint DEFAULT NULL,
+  `region_codigo` varchar(8) NOT NULL,
+  `costo_despacho` int unsigned NOT NULL,
+  `plazo_horas` smallint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `proveedor_cobertura_prov_region_comuna_uq` (`proveedor_id`,`region_codigo`,`comuna_id`),
+  KEY `proveedor_cobertura_comuna_id_comuna_id_fk` (`comuna_id`),
+  CONSTRAINT `proveedor_cobertura_comuna_id_comuna_id_fk` FOREIGN KEY (`comuna_id`) REFERENCES `comuna` (`id`),
+  CONSTRAINT `proveedor_cobertura_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `proveedor_documento` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `proveedor_id` bigint NOT NULL,
+  `tipo` enum('carpeta_tributaria','resolucion_sanitaria','vigencia') NOT NULL,
+  `url` varchar(300) NOT NULL,
+  `vence_en` date DEFAULT NULL,
+  `estado` enum('al_dia','por_vencer','vencido') NOT NULL DEFAULT 'al_dia',
+  `revision_estado` enum('pendiente','aprobado','rechazado') NOT NULL DEFAULT 'pendiente',
+  `revisado_por` bigint DEFAULT NULL,
+  `revisado_en` datetime DEFAULT NULL,
+  `motivo_rechazo` varchar(240) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `proveedor_documento_proveedor_id_organizacion_id_fk` (`proveedor_id`),
+  KEY `proveedor_documento_revisado_por_usuario_id_fk` (`revisado_por`),
+  KEY `proveedor_documento_vence_en_idx` (`vence_en`),
+  CONSTRAINT `proveedor_documento_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`),
+  CONSTRAINT `proveedor_documento_revisado_por_usuario_id_fk` FOREIGN KEY (`revisado_por`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `punto_retiro` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `proveedor_id` bigint NOT NULL,
+  `direccion_id` bigint NOT NULL,
+  `nombre` varchar(120) NOT NULL,
+  `horario` varchar(180) DEFAULT NULL,
+  `activo` tinyint NOT NULL DEFAULT '1',
+  PRIMARY KEY (`id`),
+  KEY `punto_retiro_proveedor_id_organizacion_id_fk` (`proveedor_id`),
+  KEY `punto_retiro_direccion_id_direccion_id_fk` (`direccion_id`),
+  CONSTRAINT `punto_retiro_direccion_id_direccion_id_fk` FOREIGN KEY (`direccion_id`) REFERENCES `direccion` (`id`),
+  CONSTRAINT `punto_retiro_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `rol` (
+  `id` smallint NOT NULL AUTO_INCREMENT,
+  `codigo` varchar(40) NOT NULL,
+  `nombre` varchar(80) NOT NULL,
+  `descripcion` varchar(240) DEFAULT NULL,
+  `es_sistema` tinyint NOT NULL DEFAULT '0',
+  `permisos` json NOT NULL,
+  `permisos_actualizado_por` bigint DEFAULT NULL,
+  `permisos_actualizado_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `rol_codigo_unique` (`codigo`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `usuario` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `organizacion_id` bigint NOT NULL,
+  `rol_id` smallint NOT NULL,
+  `nombre` varchar(120) NOT NULL,
+  `email` varchar(160) NOT NULL,
+  `rut` varchar(12) DEFAULT NULL,
+  `telefono` varchar(24) DEFAULT NULL,
+  `hash_clave` char(60) NOT NULL,
+  `mfa_estado` enum('activo','pendiente','opcional','inactivo') NOT NULL DEFAULT 'inactivo',
+  `ultimo_acceso` datetime DEFAULT NULL,
+  `estado` enum('activo','invitado','suspendido') NOT NULL DEFAULT 'invitado',
+  `mfa_secreto` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `usuario_email_unique` (`email`),
+  KEY `usuario_organizacion_id_organizacion_id_fk` (`organizacion_id`),
+  KEY `usuario_rol_id_rol_id_fk` (`rol_id`),
+  KEY `usuario_estado_idx` (`estado`),
+  KEY `usuario_nombre_idx` (`nombre`),
+  FULLTEXT KEY `usuario_busqueda_ft` (`nombre`,`email`),
+  CONSTRAINT `usuario_organizacion_id_organizacion_id_fk` FOREIGN KEY (`organizacion_id`) REFERENCES `organizacion` (`id`),
+  CONSTRAINT `usuario_rol_id_rol_id_fk` FOREIGN KEY (`rol_id`) REFERENCES `rol` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
-ALTER TABLE `direccion` ADD CONSTRAINT `direccion_comuna_id_comuna_id_fk` FOREIGN KEY (`comuna_id`) REFERENCES `comuna`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `organizacion` ADD CONSTRAINT `organizacion_direccion_id_direccion_id_fk` FOREIGN KEY (`direccion_id`) REFERENCES `direccion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `usuario` ADD CONSTRAINT `usuario_organizacion_id_organizacion_id_fk` FOREIGN KEY (`organizacion_id`) REFERENCES `organizacion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `usuario` ADD CONSTRAINT `usuario_rol_id_rol_id_fk` FOREIGN KEY (`rol_id`) REFERENCES `rol`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `producto` ADD CONSTRAINT `producto_categoria_id_categoria_id_fk` FOREIGN KEY (`categoria_id`) REFERENCES `categoria`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `producto` ADD CONSTRAINT `producto_creado_por_usuario_id_fk` FOREIGN KEY (`creado_por`) REFERENCES `usuario`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `oferta` ADD CONSTRAINT `oferta_producto_id_producto_id_fk` FOREIGN KEY (`producto_id`) REFERENCES `producto`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `oferta` ADD CONSTRAINT `oferta_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `oferta_precio_historial` ADD CONSTRAINT `oferta_precio_historial_oferta_id_oferta_id_fk` FOREIGN KEY (`oferta_id`) REFERENCES `oferta`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `oferta_precio_historial` ADD CONSTRAINT `oferta_precio_historial_cambiado_por_usuario_id_fk` FOREIGN KEY (`cambiado_por`) REFERENCES `usuario`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `moderacion_caso` ADD CONSTRAINT `moderacion_caso_asignado_a_usuario_id_fk` FOREIGN KEY (`asignado_a`) REFERENCES `usuario`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `auditoria_log` ADD CONSTRAINT `auditoria_log_usuario_id_usuario_id_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuario`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `proveedor_documento` ADD CONSTRAINT `proveedor_documento_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `proveedor_documento` ADD CONSTRAINT `proveedor_documento_revisado_por_usuario_id_fk` FOREIGN KEY (`revisado_por`) REFERENCES `usuario`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `proveedor_cobertura` ADD CONSTRAINT `proveedor_cobertura_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `proveedor_cobertura` ADD CONSTRAINT `proveedor_cobertura_comuna_id_comuna_id_fk` FOREIGN KEY (`comuna_id`) REFERENCES `comuna`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `punto_retiro` ADD CONSTRAINT `punto_retiro_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `punto_retiro` ADD CONSTRAINT `punto_retiro_direccion_id_direccion_id_fk` FOREIGN KEY (`direccion_id`) REFERENCES `direccion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `carro` ADD CONSTRAINT `carro_usuario_id_usuario_id_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuario`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `orden` ADD CONSTRAINT `orden_usuario_id_usuario_id_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuario`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `orden` ADD CONSTRAINT `orden_organizacion_id_organizacion_id_fk` FOREIGN KEY (`organizacion_id`) REFERENCES `organizacion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `orden` ADD CONSTRAINT `orden_direccion_entrega_id_direccion_id_fk` FOREIGN KEY (`direccion_entrega_id`) REFERENCES `direccion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `liquidacion` ADD CONSTRAINT `liquidacion_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `orden_envio` ADD CONSTRAINT `orden_envio_orden_id_orden_id_fk` FOREIGN KEY (`orden_id`) REFERENCES `orden`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `orden_envio` ADD CONSTRAINT `orden_envio_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `orden_envio` ADD CONSTRAINT `orden_envio_punto_retiro_id_punto_retiro_id_fk` FOREIGN KEY (`punto_retiro_id`) REFERENCES `punto_retiro`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `orden_envio` ADD CONSTRAINT `orden_envio_direccion_entrega_id_direccion_id_fk` FOREIGN KEY (`direccion_entrega_id`) REFERENCES `direccion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `orden_envio` ADD CONSTRAINT `orden_envio_liquidacion_id_liquidacion_id_fk` FOREIGN KEY (`liquidacion_id`) REFERENCES `liquidacion`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `orden_linea` ADD CONSTRAINT `orden_linea_orden_envio_id_orden_envio_id_fk` FOREIGN KEY (`orden_envio_id`) REFERENCES `orden_envio`(`id`) ON DELETE cascade ON UPDATE no action;
-ALTER TABLE `orden_linea` ADD CONSTRAINT `orden_linea_oferta_id_oferta_id_fk` FOREIGN KEY (`oferta_id`) REFERENCES `oferta`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `orden_linea` ADD CONSTRAINT `orden_linea_producto_id_producto_id_fk` FOREIGN KEY (`producto_id`) REFERENCES `producto`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `documento_tributario` ADD CONSTRAINT `documento_tributario_orden_id_orden_id_fk` FOREIGN KEY (`orden_id`) REFERENCES `orden`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `documento_tributario` ADD CONSTRAINT `documento_tributario_orden_envio_id_orden_envio_id_fk` FOREIGN KEY (`orden_envio_id`) REFERENCES `orden_envio`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `evento_analitico` ADD CONSTRAINT `evento_analitico_producto_id_producto_id_fk` FOREIGN KEY (`producto_id`) REFERENCES `producto`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `evento_analitico` ADD CONSTRAINT `evento_analitico_oferta_id_oferta_id_fk` FOREIGN KEY (`oferta_id`) REFERENCES `oferta`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `evento_analitico` ADD CONSTRAINT `evento_analitico_usuario_id_usuario_id_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuario`(`id`) ON DELETE no action ON UPDATE no action;
-ALTER TABLE `evento_analitico` ADD CONSTRAINT `evento_analitico_comuna_id_comuna_id_fk` FOREIGN KEY (`comuna_id`) REFERENCES `comuna`(`id`) ON DELETE no action ON UPDATE no action;
-CREATE INDEX `comuna_nombre_idx` ON `comuna` (`nombre`);
-CREATE INDEX `comuna_region_codigo_idx` ON `comuna` (`region_codigo`);
-CREATE INDEX `organizacion_tipo_idx` ON `organizacion` (`tipo`);
-CREATE INDEX `usuario_estado_idx` ON `usuario` (`estado`);
-CREATE INDEX `producto_estado_idx` ON `producto` (`estado`);
-CREATE INDEX `ix_oferta_comparador` ON `oferta` (`producto_id`,`precio_unitario`);
-CREATE INDEX `oferta_estado_idx` ON `oferta` (`estado`);
-CREATE INDEX `oferta_precio_historial_cambiado_en_idx` ON `oferta_precio_historial` (`cambiado_en`);
-CREATE INDEX `moderacion_caso_tipo_idx` ON `moderacion_caso` (`tipo`);
-CREATE INDEX `moderacion_caso_estado_idx` ON `moderacion_caso` (`estado`);
-CREATE INDEX `auditoria_log_entidad_idx` ON `auditoria_log` (`entidad`);
-CREATE INDEX `auditoria_log_creado_en_idx` ON `auditoria_log` (`creado_en`);
-CREATE INDEX `proveedor_documento_vence_en_idx` ON `proveedor_documento` (`vence_en`);
-CREATE INDEX `carro_estado_idx` ON `carro` (`estado`);
-CREATE INDEX `orden_estado_idx` ON `orden` (`estado`);
-CREATE INDEX `orden_estado_pago_idx` ON `orden` (`estado_pago`);
-CREATE INDEX `liquidacion_estado_idx` ON `liquidacion` (`estado`);
-CREATE INDEX `orden_envio_proveedor_estado_idx` ON `orden_envio` (`proveedor_id`,`estado`);
-CREATE INDEX `documento_tributario_tipo_dte_idx` ON `documento_tributario` (`tipo_dte`);
-CREATE INDEX `documento_tributario_estado_sii_idx` ON `documento_tributario` (`estado_sii`);
-CREATE INDEX `evento_analitico_tipo_evento_idx` ON `evento_analitico` (`tipo_evento`);
-CREATE INDEX `evento_analitico_sesion_id_idx` ON `evento_analitico` (`sesion_id`);
-CREATE INDEX `evento_analitico_creado_en_idx` ON `evento_analitico` (`creado_en`);
-CREATE INDEX `evento_analitico_producto_id_idx` ON `evento_analitico` (`producto_id`);
-CREATE INDEX `evento_analitico_oferta_id_idx` ON `evento_analitico` (`oferta_id`);
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+
+-- Historial de migraciones (hash = sha256 del .sql, created_at = "when" del journal).
+INSERT INTO `__drizzle_migrations` VALUES (1,'741c85e785cb1de8f8a2ab1d13d42614b781399c1b6d004a9902c908ae51a81b',1792849833888),(2,'44fb077543cf17c6b413d5ec7d3d1a05a1eba86b828288bd458c8cc6284a61f8',1795050941215),(3,'2ecd379d1022812668f469fc9dc0e09833ab8e442c86ec2eb28725affc556bf0',1795207945231),(4,'609047699f032810a670909201e768d06fc28a3461bdd9d2eb6d8a749bd94b81',1795234906889),(5,'3abd806b3b3dc260eee02eb52e6159c83bbb2f6cadbb247af9a2e201a970428d',1796781995180);

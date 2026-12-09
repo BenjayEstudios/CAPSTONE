@@ -10,6 +10,13 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Estado real de la épica KAN-86 (página administradora)](2026-12-08-estado-real-de-la-epica-kan-86.md) | KAN-86 | KAN-211 |
+| 2026-12-08 | [Esquema de arranque de Docker regenerado desde las migraciones](2026-12-08-esquema-de-arranque-de-docker.md) | KAN-88 | KAN-225 |
+| 2026-12-08 | [Matriz de objetivos y evidencias, y guía de la demo del 12-12](2026-12-08-matriz-de-evidencias-y-guia-de-la-demo.md) | — | KAN-208, KAN-225 |
+| 2026-12-08 | [Índices compuestos de `evento_analitico` y `orden` (migración 0004)](2026-12-08-indices-evento-analitico.md) | KAN-88 | — (índices de KAN-143) |
+| 2026-12-08 | [Metabase como herramienta de BI (local)](2026-12-08-metabase.md) | KAN-88 | KAN-221 |
+| 2026-12-08 | [Conversión real y KPIs de la plataforma en el dashboard del administrador](2026-12-08-conversion-real-en-kpis.md) | KAN-88 | KAN-220 |
+| 2026-12-08 | [Rol `admin_general` en todo el código y dashboard del editor de catálogo](2026-12-08-rol-admin-general-y-dashboard-del-editor.md) | KAN-88 | KAN-223 |
 | 2026-12-08 | [Seguimiento del courier en la app y el ecommerce, y APK contra QA](2026-12-08-seguimiento-de-envios-en-apps.md) | KAN-87, KAN-85, KAN-88 | KAN-215, KAN-132, KAN-201, KAN-138 |
 | 2026-12-08 | [Courier preparado vía Envíame, con adaptador simulado](2026-12-08-courier-via-enviame.md) | KAN-88 | KAN-215 |
 | 2026-12-08 | [Devolución del dinero por Webpay al reembolsar](2026-12-08-devolucion-por-webpay.md) | KAN-88 | KAN-148, KAN-120 |

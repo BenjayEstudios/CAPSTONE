@@ -12,7 +12,7 @@ const usuarios: Record<number, { rolId: number; permisos: Record<string, string>
   3: { rolId: 3, permisos: { cambiar_permisos: "parcial" } }
 };
 const rolesDb = [
-  { id: 1, codigo: "administrador", nombre: "Admin", descripcion: null, esSistema: true, permisos: { cambiar_permisos: "total" }, permisosActualizadoPor: null, permisosActualizadoEn: null },
+  { id: 1, codigo: "admin_general", nombre: "Admin", descripcion: null, esSistema: true, permisos: { cambiar_permisos: "total" }, permisosActualizadoPor: null, permisosActualizadoEn: null },
   { id: 2, codigo: "editor", nombre: "Editor", descripcion: null, esSistema: false, permisos: {}, permisosActualizadoPor: null, permisosActualizadoEn: null }
 ];
 vi.mock("@cotizapp/infrastructure", async (orig) => ({

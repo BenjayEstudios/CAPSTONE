@@ -31,9 +31,12 @@ del schema; `db:migrate` lo aplica contra `DATABASE_URL`.
 |---|---|---|
 | `0000_schema_inicial.sql` | Todo el modelo (consolidación del 24-oct de las migraciones anteriores) | KAN-139 |
 | `0001_kan140_indices_restricciones_particiones.sql` | CHECK de `orden_envio`, FULLTEXT de `producto.nombre` y particionado mensual de `evento_analitico` (lo que la consolidación dejó fuera) | KAN-140 |
+| `0002_usuario_mfa_secreto.sql` | Secreto TOTP del usuario (2FA) | KAN-144 |
+| `0003_indices_busqueda_usuarios.sql` | Índices y FULLTEXT del listado de usuarios y del selector de organizaciones | KAN-151 |
+| `0004_indices_evento_analitico.sql` | Índices compuestos de analítica: `evento_analitico` `ix_*_tipo_evento (tipo_evento, creado_en)`, `ix_*_producto_id (producto_id, tipo_evento, creado_en)`, `ix_*_oferta_id (oferta_id, creado_en, convirtio)` y `orden.ix_orden_estado_pago (estado_pago, creada_en)`; borra los simples que cubren | KAN-88 (de KAN-143) |
 
-Los índices compuestos de analítica (KAN-143, ver más abajo) también
-quedaron fuera de la consolidación y **todavía no se recuperaron**.
+Los índices compuestos de analítica (KAN-143, ver más abajo) quedaron fuera
+de la consolidación de `0000`; se recuperaron en `0004` (2026-12-08).
 
 `0001` lleva DDL escrito a mano que drizzle-kit no genera ni conoce. Por eso **no se usa `drizzle-kit push`**: al comparar el schema
 contra la base, borraría el FULLTEXT y las particiones. `generate` no los
@@ -115,10 +118,19 @@ conexión dentro de una transacción). Para los `SELECT` escritos con
   fechado por `orden.creada_en`.
 - Embudo: vistas de la ficha (compartida) → clicks y conversiones en la
   oferta de ese proveedor.
+- Conversión (KAN-220): un `click_oferta` con `convirtio = 1`. La ingesta
+  pública siempre lo guarda en 0; lo pone en 1 el backend cuando se aprueba
+  el pago de una orden (`marcarConversionesDeOrden`, llamado desde
+  `DrizzleOrdenRepository.registrarResultadoPago`): el último clic de cada
+  oferta comprada, de la misma persona (su `usuario_id`, o una sesión anónima
+  en la que después entró a su cuenta), entre 7 días antes de crear la orden y
+  el pago. `kpisPlataforma` y `embudoPorProducto` cuentan esas marcas;
+  `GET /dashboard/kpis` y `GET /dashboard/catalogo` exponen los KPIs y las
+  búsquedas sin resultado.
 
 SQL escrito a mano y revisado con `EXPLAIN ANALYZE` sobre datos de volumen
 (40 mil órdenes, 800 mil eventos). De ahí salieron los índices compuestos de
-`0005`: `evento_analitico (producto_id, tipo_evento, creado_en)`,
+`0004_indices_evento_analitico`: `evento_analitico (producto_id, tipo_evento, creado_en)`,
 `(oferta_id, creado_en, convirtio)`, `(tipo_evento, creado_en)` y
 `orden (estado_pago, creada_en)`. Los planes, los tiempos antes/después y el
 script para repetir la prueba están en

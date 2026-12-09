@@ -91,8 +91,10 @@ prototipo es KAN-216.
 - Confirmarlo con el equipo y crear los tickets en Jira.
 - Proveedor y costo del LLM, y dónde vive la API key (secreto del droplet,
   nunca en el repo).
-- Si Metabase cabe en la RAM del droplet (su JVM pide ~1 GB) o corre solo en
-  local para la demo.
+- ~~Si Metabase cabe en la RAM del droplet o corre solo en local.~~ Resuelto
+  el 2026-12-08 (KAN-221): **corre solo en local**, con el perfil `bi` del
+  compose de desarrollo; en el droplet de 1 GB no cabe su JVM. Guía en
+  [METABASE.md](../desarrollo/METABASE.md).
 
 ## 15. "Marca propia" en la búsqueda
 

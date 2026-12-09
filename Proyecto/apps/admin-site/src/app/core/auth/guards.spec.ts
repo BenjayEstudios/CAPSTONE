@@ -7,7 +7,7 @@ import { UsuarioSesion } from "../models/auth.models";
 import { SessionState, TOKEN_STORAGE_KEY } from "../state/session.state";
 import { sesionInternaGuard, guestGuard, permisoGuard } from "./guards";
 
-const usuario = (rol = "administrador", permisos: UsuarioSesion["permisos"] = {}): UsuarioSesion => ({
+const usuario = (rol = "admin_general", permisos: UsuarioSesion["permisos"] = {}): UsuarioSesion => ({
   id: "1",
   nombre: "A",
   email: "a@b.cl",
@@ -60,7 +60,7 @@ describe("guards", () => {
     const req = ctrl.expectOne(`${environment.apiUrl}/auth/me`);
     req.flush({ usuario: usuario() });
     expect(await p).toBeTrue();
-    expect(session.usuario()?.rol).toBe("administrador");
+    expect(session.usuario()?.rol).toBe("admin_general");
     expect(session.validando()).toBeFalse();
   });
 
@@ -90,7 +90,7 @@ describe("guards", () => {
 
   it("permisoGuard exige permiso parcial o total", async () => {
     setup();
-    session.iniciar("t", usuario("administrador", { ver_auditoria: "total", crear_usuario: "ninguno" }));
+    session.iniciar("t", usuario("admin_general", { ver_auditoria: "total", crear_usuario: "ninguno" }));
     expect(await run(permisoGuard("ver_auditoria"))).toBeTrue();
     const res = (await run(permisoGuard("crear_usuario"))) as UrlTree;
     expect(router.serializeUrl(res)).toBe("/dashboard");

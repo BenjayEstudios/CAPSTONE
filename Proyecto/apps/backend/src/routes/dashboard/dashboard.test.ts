@@ -8,8 +8,11 @@ let app: FastifyInstance;
 
 const usuarios: Record<number, unknown> = {
   1: { usuario: { id: 1, estado: "activo", organizacionId: 1 }, rol: { permisos: { ver_todas_ordenes: "total" } }, organizacion: { id: 1, tipo: "interna", estado: "activa" } },
-  2: { usuario: { id: 2, estado: "activo", organizacionId: 1 }, rol: { permisos: { crear_producto: "total" } }, organizacion: { id: 1, tipo: "interna", estado: "activa" } }
+  2: { usuario: { id: 2, estado: "activo", organizacionId: 1 }, rol: { permisos: { crear_producto: "total" } }, organizacion: { id: 1, tipo: "interna", estado: "activa" } },
+  // soporte: ve ordenes, no el catalogo
+  3: { usuario: { id: 3, estado: "activo", organizacionId: 1 }, rol: { permisos: { ver_todas_ordenes: "total", crear_producto: "ninguno" } }, organizacion: { id: 1, tipo: "interna", estado: "activa" } }
 };
+const rangosAnalitica: Array<{ desde: Date; hasta: Date }> = [];
 vi.mock("@cotizapp/infrastructure", async (orig) => ({
   ...(await orig<typeof import("@cotizapp/infrastructure")>()),
   DrizzleUsuarioRepository: class {
@@ -24,6 +27,20 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
     async productosSinImagen() { return { total: 0, items: [] }; }
     async productosSinOfertas() { return { total: 0, items: [] }; }
     async productosParaDuplicados() { return []; }
+  },
+  DrizzleAnaliticaRepository: class {
+    async resumenBusquedas(r: { desde: Date; hasta: Date }) {
+      rangosAnalitica.push(r);
+      return { busquedas: 20, sinResultados: 5 };
+    }
+    async terminosSinResultados() { return [{ termino: "levadura", veces: 3 }]; }
+    async kpisPlataforma() {
+      return {
+        ordenes: 2, gmv: 200000, ticketPromedio: 100000, comisiones: 16000, proveedoresConVentas: 1, clientesConCompras: 2,
+        vistas: 100, clicks: 20, conversiones: 4, tasaClick: 0.2, tasaConversion: 0.2, tasaVistaConversion: 0.04,
+        busquedas: 20, busquedasSinResultados: 5
+      };
+    }
   }
 }));
 
@@ -57,5 +74,46 @@ describe("GET /dashboard/resumen", () => {
     expect((await app.inject({ method: "GET", url: "/dashboard/resumen?mes=2026-13", headers: bearer("1") })).statusCode).toBe(400);
     const r = await app.inject({ method: "GET", url: "/dashboard/resumen", headers: bearer("1") });
     expect(r.json().mes).toMatch(/^\d{4}-\d{2}$/);
+  });
+});
+
+describe("GET /dashboard/catalogo (KAN-223)", () => {
+  it("401 sin token; 403 sin permiso de catalogo (soporte)", async () => {
+    expect((await app.inject({ method: "GET", url: "/dashboard/catalogo" })).statusCode).toBe(401);
+    expect((await app.inject({ method: "GET", url: "/dashboard/catalogo", headers: bearer("3") })).statusCode).toBe(403);
+  });
+  it("el editor de catalogo (crear_producto, sin ordenes) ve salud y busquedas sin resultado", async () => {
+    const r = await app.inject({ method: "GET", url: "/dashboard/catalogo?mes=2026-10", headers: bearer("2") });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({
+      mes: "2026-10",
+      saludCatalogo: { sinImagen: 0, sinOfertas: 0, duplicadas: 0, detalle: [] },
+      busquedas: { total: 20, sinResultados: 5, tasaSinResultados: 0.25, terminos: [{ termino: "levadura", veces: 3 }] }
+    });
+    expect(rangosAnalitica.at(-1)).toEqual({ desde: new Date("2026-10-01T00:00:00Z"), hasta: new Date("2026-11-01T00:00:00Z") });
+    // y sigue sin poder ver el resumen con ordenes
+    expect((await app.inject({ method: "GET", url: "/dashboard/resumen", headers: bearer("2") })).statusCode).toBe(403);
+  });
+  it("mes invalido -> 400", async () => {
+    expect((await app.inject({ method: "GET", url: "/dashboard/catalogo?mes=2026-1", headers: bearer("2") })).statusCode).toBe(400);
+  });
+});
+
+describe("GET /dashboard/kpis (KAN-220)", () => {
+  it("401 sin token y 403 para el editor de catalogo (sin ordenes)", async () => {
+    expect((await app.inject({ method: "GET", url: "/dashboard/kpis" })).statusCode).toBe(401);
+    expect((await app.inject({ method: "GET", url: "/dashboard/kpis", headers: bearer("2") })).statusCode).toBe(403);
+  });
+  it("embudo con conversion real, ventas y busquedas sin resultado del mes", async () => {
+    const r = await app.inject({ method: "GET", url: "/dashboard/kpis?mes=2026-10", headers: bearer("1") });
+    expect(r.statusCode).toBe(200);
+    const b = r.json();
+    expect(b.mes).toBe("2026-10");
+    expect(b.embudo).toEqual({ vistas: 100, clicks: 20, conversiones: 4, tasaClick: 0.2, tasaConversion: 0.2, tasaVistaConversion: 0.04, tasaVistaOrden: 0.02 });
+    expect(b.ventas.ordenesPagadas).toBe(2);
+    expect(b.busquedas).toEqual({ total: 20, sinResultados: 5, tasaSinResultados: 0.25, terminos: [{ termino: "levadura", veces: 3 }] });
+  });
+  it("mes invalido -> 400", async () => {
+    expect((await app.inject({ method: "GET", url: "/dashboard/kpis?mes=x", headers: bearer("1") })).statusCode).toBe(400);
   });
 });

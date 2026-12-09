@@ -10,7 +10,7 @@ import {
 import { ErrorAplicacion } from "../errors.js";
 import { validar } from "../validacion.js";
 
-export const ROL_ADMINISTRADOR = "administrador";
+export const ROL_ADMINISTRADOR = "admin_general";
 const PERMISO_ADMIN = "cambiar_permisos";
 
 /** Matriz completa: todos los codigos del catalogo, los ausentes como "ninguno". */

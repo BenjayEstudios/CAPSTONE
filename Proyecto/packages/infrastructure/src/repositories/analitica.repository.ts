@@ -3,6 +3,7 @@ import type {
   AnaliticaRepository,
   EmbudoProducto,
   PotencialesComuna,
+  ResumenBusquedas,
   StockDelMes,
   KpisPlataforma,
   RangoFechasAnalitica,
@@ -44,7 +45,7 @@ const ventaDelProveedor = (proveedorId: number, rango: RangoFechasAnalitica) => 
 export class DrizzleAnaliticaRepository implements AnaliticaRepository {
   constructor(private readonly db: DbClient) {}
 
-  // Plan: ix_orden_envio_proveedor_estado -> orden por PRIMARY.
+  // Plan: orden_envio_proveedor_estado_idx -> orden por PRIMARY.
   async ventasPorSemana(proveedorId: number, rango: RangoFechasAnalitica): Promise<VentaSemanal[]> {
     const filas = await consultar<{ semana: string; envios: number; ventas: string; despacho: string; comision: string }>(
       this.db,
@@ -74,7 +75,7 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
     return semanas;
   }
 
-  // Plan: ix_orden_envio_proveedor_estado -> orden por PRIMARY -> orden_linea
+  // Plan: orden_envio_proveedor_estado_idx -> orden por PRIMARY -> orden_linea
   // por su FK (orden_envio_id) -> producto por PRIMARY.
   async ventasPorProducto(proveedorId: number, rango: RangoFechasAnalitica, limite = 10): Promise<VentaProducto[]> {
     const filas = await consultar<{ productoId: number; nombre: string; unidades: string; ventas: string }>(
@@ -282,7 +283,9 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
 
     const ordenes = n(ventas?.ordenes);
     const gmv = n(ventas?.gmv);
+    const vistas = n(eventos?.vistas);
     const clicks = n(eventos?.clicks);
+    // Conversiones reales (KAN-220): clics marcados al pagarse la orden.
     const conversiones = n(eventos?.conversiones);
     return {
       ordenes,
@@ -291,13 +294,30 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
       comisiones: n(ventas?.comisiones),
       proveedoresConVentas: n(ventas?.proveedores),
       clientesConCompras: n(ventas?.clientes),
-      vistas: n(eventos?.vistas),
+      vistas,
       clicks,
       conversiones,
+      tasaClick: tasa(clicks, vistas),
       tasaConversion: tasa(conversiones, clicks),
+      tasaVistaConversion: tasa(conversiones, vistas),
       busquedas: n(eventos?.busquedas),
       busquedasSinResultados: n(eventos?.sinResultados)
     };
+  }
+
+  // Dashboard del editor de catalogo (KAN-223). Mismo acceso que
+  // terminosSinResultados: indice de tipo_evento y solo las particiones del
+  // rango.
+  async resumenBusquedas(rango: RangoFechasAnalitica): Promise<ResumenBusquedas> {
+    const [fila] = await consultar<{ busquedas: number; sinResultados: string | null }>(
+      this.db,
+      sql`
+        SELECT COUNT(*) AS busquedas, SUM(resultados = 0) AS sinResultados
+        FROM evento_analitico
+        WHERE tipo_evento = 'busqueda'
+          AND creado_en >= ${utc(rango.desde)} AND creado_en < ${utc(rango.hasta)}`
+    );
+    return { busquedas: n(fila?.busquedas), sinResultados: n(fila?.sinResultados) };
   }
 
   // Plan: range scan en ix_evento_analitico_tipo_evento (tipo_evento,

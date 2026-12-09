@@ -54,7 +54,7 @@ const proveedor6 = { id: 6, tipo: "proveedor", razonSocial: "Prov 6", estado: "e
 const casoAlta = { id: 40, tipo: "alta_proveedor", entidad: "organizacion", entidadId: 6, estado: "abierto", asignadoA: null };
 
 const bearer = (sub: string) => ({
-  authorization: `Bearer ${jwt.sign({ sub, organizacionId: 1, rol: "administrador" }, SECRET)}`
+  authorization: `Bearer ${jwt.sign({ sub, organizacionId: 1, rol: "admin_general" }, SECRET)}`
 });
 
 beforeAll(async () => {

@@ -42,5 +42,7 @@ export const orden = mysqlTable(
     creadaEn: datetime("creada_en").notNull().default(sql`CURRENT_TIMESTAMP`),
     pagadoEn: datetime("pagado_en")
   },
-  (t) => [index("orden_estado_idx").on(t.estado), index("orden_estado_pago_idx").on(t.estadoPago)]
+  // ix_orden_estado_pago (estado_pago, creada_en): ventas pagadas de un rango
+  // de fechas (kpisPlataforma, dashboard) como range scan (migracion 0004).
+  (t) => [index("orden_estado_idx").on(t.estado), index("ix_orden_estado_pago").on(t.estadoPago, t.creadaEn)]
 );

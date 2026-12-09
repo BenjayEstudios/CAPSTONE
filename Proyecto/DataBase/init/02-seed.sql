@@ -1,10 +1,14 @@
 -- Datos semilla SOLO PARA DESARROLLO. Todo es ficticio (RUT, correos, precios).
 -- Todas las cuentas usan la clave: cotizapp123
+-- Solo arranca el MySQL de Docker con un volumen vacio. El seed principal
+-- (cuentas de prueba, QA y tests) es `pnpm --filter @cotizapp/infrastructure
+-- db:seed`, que vacia las tablas y lo reemplaza. El rol administrador se
+-- llama admin_general en los dos (KAN-223).
 SET NAMES utf8mb4;
 
 -- Roles ---------------------------------------------------------------------
 INSERT INTO `rol` (`id`, `codigo`, `nombre`, `descripcion`, `es_sistema`, `permisos`) VALUES
-(1, 'administrador', 'Administrador general', 'Acceso total al panel de administracion', 1,
+(1, 'admin_general', 'Administrador general', 'Acceso total al panel de administracion', 1,
  '{"crear_producto":"total","cargar_imagenes":"total","aprobar_proveedor":"total","ver_todas_ordenes":"total","ver_ordenes_propias":"total","publicar_precio_stock":"total","emitir_reembolso":"total","liquidar_proveedor":"total","crear_usuario":"total","cambiar_permisos":"total","ver_auditoria":"total"}'),
 (2, 'editor_catalogo', 'Editor de catalogo', 'Gestiona fichas de producto y categorias', 1,
  '{"crear_producto":"total","cargar_imagenes":"total","aprobar_proveedor":"ninguno","ver_todas_ordenes":"ninguno","ver_ordenes_propias":"ninguno","publicar_precio_stock":"ninguno","emitir_reembolso":"ninguno","liquidar_proveedor":"ninguno","crear_usuario":"ninguno","cambiar_permisos":"ninguno","ver_auditoria":"parcial"}'),

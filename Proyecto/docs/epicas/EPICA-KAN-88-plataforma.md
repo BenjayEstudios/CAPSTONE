@@ -14,7 +14,7 @@ Ocean, pasarela de pago, DTE simulado, analítica y pruebas.
 | KAN-140 | Índices y restricciones especiales | ✅ [entrada](../cambios/2026-10-23-indices-restricciones-y-particiones.md) (sin commitear) |
 | KAN-141 | Datos semilla y de prueba | ✅ [entrada](../cambios/2026-10-23-datos-semilla.md) |
 | KAN-142 | Modelo de calificaciones | ✅ [entrada](../cambios/2026-10-23-calificaciones-de-proveedores.md) (sin commitear) |
-| KAN-143 | Consultas de analítica para los paneles | ✅ [entrada](../cambios/2026-10-23-consultas-de-analitica.md) (sin commitear) |
+| KAN-143 | Consultas de analítica para los paneles | ✅ [entrada](../cambios/2026-10-23-consultas-de-analitica.md); sus índices compuestos, que la consolidación de `0000` había dejado fuera, volvieron en la migración `0004` ([entrada](../cambios/2026-12-08-indices-evento-analitico.md)) |
 
 ## API — Benjamín González / Sebastián Ramírez
 
@@ -65,6 +65,18 @@ El orden de la tabla es el orden acordado en
 |---|---|---|
 | KAN-164 | Pruebas end-to-end del flujo de compra | ✅ [entrada](../cambios/2026-11-20-pruebas-e2e-flujo-de-compra.md) |
 | KAN-165 | Pruebas de usabilidad con usuarios piloto | 🔄 Guion, formulario y plantilla listos ([entrada](../cambios/2026-11-20-material-pruebas-de-usabilidad.md)); faltan las sesiones y el informe |
+
+## Fase 3: roles, analítica y BI para la presentación del 12-12
+
+Lo que refuerza la demo del administrador ("dashboard con KPIs → aprobar
+proveedor en revisión → matriz de permisos y 2FA") y la tecnología emergente
+(análisis descriptivo y BI, [decisión abierta 14](../decisiones/DECISIONES-ABIERTAS.md#14-tecnología-emergente-que-pide-la-rúbrica)).
+
+| Ticket | Historia | Estado |
+|---|---|---|
+| KAN-220 | KPIs de plataforma y búsquedas sin resultado con ruta y en el dashboard; conversión real (la marca el backend al pagarse la orden) | ✅ [entrada](../cambios/2026-12-08-conversion-real-en-kpis.md) |
+| KAN-221 | Metabase como herramienta de BI: servicio opcional (perfil `bi`), usuario de solo lectura y guía con el SQL de 4 tableros; corre en local | ✅ [entrada](../cambios/2026-12-08-metabase.md), [guía](../desarrollo/METABASE.md) |
+| KAN-223 | Rol `admin_general` en todo el código y dashboard del editor de catálogo | ✅ [entrada](../cambios/2026-12-08-rol-admin-general-y-dashboard-del-editor.md) |
 
 ## Pendiente transversal
 

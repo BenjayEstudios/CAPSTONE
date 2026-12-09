@@ -2,7 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { UsuarioSesion } from "../models/auth.models";
 import { SessionState, TOKEN_STORAGE_KEY } from "./session.state";
 
-const usuario = (permisos: UsuarioSesion["permisos"] = {}, rol = "administrador"): UsuarioSesion => ({
+const usuario = (permisos: UsuarioSesion["permisos"] = {}, rol = "admin_general"): UsuarioSesion => ({
   id: "1",
   nombre: "Admin",
   email: "a@b.cl",

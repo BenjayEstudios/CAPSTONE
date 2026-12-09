@@ -50,7 +50,7 @@ describe("auth y validacion de productos/categorias", () => {
     }
   });
   it("sin permiso en la matriz -> 403 aunque el rol del JWT diga administrador", async () => {
-    const res = await app.inject({ method: "GET", url: "/productos", headers: bearer("administrador", "4") });
+    const res = await app.inject({ method: "GET", url: "/productos", headers: bearer("admin_general", "4") });
     expect(res.statusCode).toBe(403);
     expect(res.json().error.code).toBe("FORBIDDEN");
   });
@@ -64,7 +64,7 @@ describe("auth y validacion de productos/categorias", () => {
   });
   it("usuario suspendido o inexistente -> 401", async () => {
     for (const sub of ["5", "99"]) {
-      const res = await app.inject({ method: "GET", url: "/productos", headers: bearer("administrador", sub) });
+      const res = await app.inject({ method: "GET", url: "/productos", headers: bearer("admin_general", sub) });
       expect(res.statusCode).toBe(401);
     }
   });
@@ -74,7 +74,7 @@ describe("auth y validacion de productos/categorias", () => {
     expect(res.json().error.code).toBe("VALIDACION");
   });
   it("id invalido con admin -> 400 VALIDACION (error handler mapea ZodError)", async () => {
-    const res = await app.inject({ method: "GET", url: "/productos/abc", headers: bearer("administrador") });
+    const res = await app.inject({ method: "GET", url: "/productos/abc", headers: bearer("admin_general") });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.code).toBe("VALIDACION");
   });

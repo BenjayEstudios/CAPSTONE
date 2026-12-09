@@ -12,6 +12,7 @@ el MySQL local del `docker-compose.yml`.
 | `db:seed` | **Vacía** todas las tablas y carga los datos de prueba | Para rearmar la base de desarrollo o la demo |
 | `db:particiones` | Crea las particiones mensuales de `evento_analitico` que falten | **Una vez al mes**, en cada base |
 | `test` | Tests de integración de los repositorios | Con la base local migrada y con el seed |
+| `bash scripts/generar-schema-init.sh [--probar]` | Regenera `DataBase/init/01-schema.sql` (arranque del MySQL de Docker) aplicando las migraciones en una base temporal; `--probar` comprueba que un `db:migrate` encima no aplica nada | **Cada vez que se agrega una migración** |
 
 ## Lo que no hay que hacer
 

@@ -79,6 +79,9 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
     expect(kpis.vistas + kpis.clicks + kpis.busquedas).toBe(esperado!.eventos);
     expect(kpis.busquedasSinResultados).toBe(Number(esperado!.sinResultados));
     expect(kpis.tasaConversion).toBeCloseTo(kpis.conversiones / kpis.clicks, 4);
+    // KAN-220: embudo completo, todas las tasas sobre los mismos conteos.
+    expect(kpis.tasaClick).toBeCloseTo(kpis.clicks / kpis.vistas, 4);
+    expect(kpis.tasaVistaConversion).toBeCloseTo(kpis.conversiones / kpis.vistas, 4);
   });
 
   it("los limites del rango se comparan en UTC, igual que como se guardan las fechas", async () => {
@@ -96,8 +99,22 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
     expect(veces).toEqual([...veces].sort((a, b) => b - a));
   });
 
+  it("resumenBusquedas (KAN-223): busquedas del rango y las sin resultado, que suman lo mismo que los terminos", async () => {
+    const resumen = await repo().resumenBusquedas(RANGO);
+    const [esperado] = await consultar<{ busquedas: number; sinResultados: string }>(
+      db(),
+      sql`SELECT COUNT(*) AS busquedas, SUM(resultados = 0) AS sinResultados FROM evento_analitico WHERE tipo_evento = 'busqueda'`
+    );
+    expect(resumen).toEqual({ busquedas: esperado!.busquedas, sinResultados: Number(esperado!.sinResultados) });
+    expect(resumen.sinResultados).toBeGreaterThan(0);
+    const terminos = await repo().terminosSinResultados(RANGO, 100);
+    expect(terminos.reduce((t, x) => t + x.veces, 0)).toBe(resumen.sinResultados);
+    const vacio = { desde: new Date("2025-01-06T00:00:00Z"), hasta: new Date("2025-01-13T00:00:00Z") };
+    expect(await repo().resumenBusquedas(vacio)).toEqual({ busquedas: 0, sinResultados: 0 });
+  });
+
   it("las subconsultas del embudo y los terminos usan los indices compuestos y podan particiones", async () => {
-    type Plan = { key: string; partitions: string; Extra: string | null };
+    type Plan = { key: string; partitions: string; type: string; Extra: string | null };
     const plan = async (q: ReturnType<typeof sql>) => (await consultar<Plan>(db(), sql`EXPLAIN ${q}`))[0]!;
     const quincena = sql`creado_en >= '2026-10-01' AND creado_en < '2026-10-15'`;
 
@@ -111,12 +128,23 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
 
     const terminos = await plan(sql`SELECT termino FROM evento_analitico WHERE tipo_evento = 'busqueda' AND resultados = 0 AND ${quincena}`);
     expect(terminos).toMatchObject({ key: "ix_evento_analitico_tipo_evento", partitions: "p202610" });
+
+    // Migracion 0004: el rango de fechas es un range scan dentro del indice.
+    expect(terminos).toMatchObject({ type: "range" });
+    const clicks = await plan(sql`SELECT COUNT(*) FROM evento_analitico WHERE oferta_id = 1 AND ${quincena}`);
+    expect(clicks).toMatchObject({ key: "ix_evento_analitico_oferta_id", partitions: "p202610", type: "range" });
+    const ventas = await plan(
+      sql`SELECT COUNT(*), SUM(total) FROM orden WHERE estado_pago = 'pagado' AND creada_en >= '2026-10-01' AND creada_en < '2026-10-08'`
+    );
+    expect(ventas).toMatchObject({ key: "ix_orden_estado_pago", type: "range" });
   });
 
   it("un rango sin datos devuelve ceros y tasas null", async () => {
     // Lunes a lunes: exactamente una semana.
     const vacio = { desde: new Date("2025-01-06T00:00:00Z"), hasta: new Date("2025-01-13T00:00:00Z") };
-    expect(await repo().kpisPlataforma(vacio)).toMatchObject({ ordenes: 0, gmv: 0, ticketPromedio: null, tasaConversion: null });
+    expect(await repo().kpisPlataforma(vacio)).toMatchObject({
+      ordenes: 0, gmv: 0, ticketPromedio: null, tasaClick: null, tasaConversion: null, tasaVistaConversion: null
+    });
     expect(await repo().ventasPorSemana(LOS_ANDES, vacio)).toEqual([
       { semana: "2025-01-06", envios: 0, ventas: 0, despacho: 0, comision: 0, neto: 0 }
     ]);

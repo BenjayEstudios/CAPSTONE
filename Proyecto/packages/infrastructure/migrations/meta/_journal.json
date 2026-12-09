@@ -29,6 +29,13 @@
       "when": 1795234906889,
       "tag": "0003_indices_busqueda_usuarios",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1796781995180,
+      "tag": "0004_indices_evento_analitico",
+      "breakpoints": true
     }
   ]
 }

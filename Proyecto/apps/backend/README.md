@@ -285,6 +285,18 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Semanas lunes a domingo recortadas al mes. Variacion % vs mes anterior (null si el anterior fue 0).
 - Catalogo: sin imagen / sin ofertas publicadas (productos publicados); duplicada = mismo EAN o mismo nombre normalizado + formato (no archivados). Detalle maximo 20.
 
+`GET /dashboard/kpis?mes=YYYY-MM` (KAN-220, permiso `ver_todas_ordenes`): expone `kpisPlataforma` y `terminosSinResultados` (KAN-143), que no tenian ruta.
+
+- `ventas`: `ordenesPagadas` (`estado_pago = pagado`, por `creada_en`), `gmv`, `ticketPromedio`, `comisiones`, `proveedoresConVentas`, `clientesConCompras`.
+- `embudo`: `vistas` (`vista_producto`), `clicks` (`click_oferta`) y `conversiones` (clics con `convirtio = 1`), fechados por el evento; `tasaClick` = clicks/vistas, `tasaConversion` = conversiones/clicks, `tasaVistaConversion` = conversiones/vistas, y `tasaVistaOrden` = ordenes pagadas/vistas para contrastar. Tasas en [0, 1], null si el denominador es 0.
+- **Conversion real:** `POST /eventos` y `/eventos/lote` guardan todo `click_oferta` con `convirtio = 0` (el valor del cliente se ignora). Al aprobarse un pago (`registrarResultadoPago`), el backend marca `convirtio = 1` en el ultimo clic de cada oferta comprada hecho por el comprador (su `usuario_id`, o una sesion anonima donde despues tuvo eventos con sesion iniciada) entre 7 dias antes de crear la orden y el pago. Un fallo al marcar no revierte el pago.
+- `busquedas`: igual que en `/dashboard/catalogo`.
+
+`GET /dashboard/catalogo?mes=YYYY-MM` (KAN-223): dashboard del editor de catalogo, **sin ordenes ni montos**. Pide lo mismo que leer el catalogo de administracion (`REQUISITOS_LECTURA_CATALOGO`: `crear_producto`, o `cargar_imagenes` en total): lo ven `editor_catalogo` y `admin_general`; soporte no.
+
+- `saludCatalogo`: el mismo bloque que en `/dashboard/resumen` (estado actual, no depende del mes).
+- `busquedas`: `{ total, sinResultados, tasaSinResultados, terminos }` del mes. `total` = eventos `busqueda`; `sinResultados` = los con `resultados = 0`; `tasaSinResultados` en [0, 1] (null sin busquedas); `terminos` = top 10 de terminos sin resultado (`LOWER(TRIM(termino))`).
+
 ## Documentos tributarios simulados (KAN-153) y reembolsos (KAN-120)
 
 **Simulacion**: no hay integracion real con el SII (fuera del MVP). Los DTE se "aceptan" al emitirse (`estado_sii = aceptado`, `track_id_sii = SIM-<tipo>-<folio>`), y el PDF
