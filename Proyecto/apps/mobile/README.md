@@ -190,15 +190,21 @@ en cualquier teléfono. Para uno más liviano por arquitectura:
 `flutter build apk --release --split-per-abi --dart-define=USE_FAKES=true`
 (usar el `app-arm64-v8a-release.apk` en teléfonos actuales).
 
-Contra el API productivo, cuando exista el dominio y `POST /auth/login`:
+Contra la API de QA (`https://cotizapp.duckdns.org/api`), probado el 2026-12-08:
 
 ```bash
+cd Proyecto/apps/mobile
 flutter build apk --release \
   --dart-define=USE_FAKES=false \
-  --dart-define=API_URL=http://<APP_DOMAIN>/api
+  --dart-define=API_URL=https://cotizapp.duckdns.org/api
+# -> build/app/outputs/flutter-apk/app-release.apk (~58 MB)
 ```
 
-(nginx expone el backend en `/api`; con HTTPS, `https://`).
+nginx expone el backend en `/api`. Con este APK el pago por Webpay abre
+`https://cotizapp.duckdns.org/api/pagos/webpay/ir?...` y vuelve a la app por
+`cotizapp://app/...` (ver `API_CONTRACT.md`). Firmar con la keystore de la
+demo (ver "Firma"): sin `android/key.properties` en la carpeta donde se
+compila, sale firmado con la clave debug.
 
 ### Firma
 

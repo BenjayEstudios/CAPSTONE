@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Seguimiento del courier en la app y el ecommerce, y APK contra QA](2026-12-08-seguimiento-de-envios-en-apps.md) | KAN-87, KAN-85, KAN-88 | KAN-215, KAN-132, KAN-201, KAN-138 |
 | 2026-12-08 | [Courier preparado vía Envíame, con adaptador simulado](2026-12-08-courier-via-enviame.md) | KAN-88 | KAN-215 |
 | 2026-12-08 | [Devolución del dinero por Webpay al reembolsar](2026-12-08-devolucion-por-webpay.md) | KAN-88 | KAN-148, KAN-120 |
 | 2026-12-08 | [Pago con Webpay desde la app mobile y vuelta a la app](2026-12-08-pago-webpay-desde-mobile.md) | KAN-88, KAN-87 | KAN-148, KAN-131 |

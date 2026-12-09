@@ -24,7 +24,7 @@ cuando el backend tenga el endpoint, sin tocar pantallas.
 | KAN-129 | Ficha con comparador de proveedores | [catálogo](../cambios/2026-10-23-mobile-catalogo-y-comparador.md) | ✅ `/catalogo/productos/:id` |
 | KAN-130 | Carro multiproveedor | [carro](../cambios/2026-11-18-mobile-carro-multiproveedor.md) | ✅ `/carro` |
 | KAN-131 | Checkout y pago | [checkout](../cambios/2026-11-18-mobile-checkout-y-pago.md) | ✅ `/carro/confirmar`, opciones de entrega, comunas, pago (Webpay) |
-| KAN-132 | Mis pedidos | [pedidos](../cambios/2026-11-18-mobile-mis-pedidos.md) | ✅ `/ordenes`, calificar |
+| KAN-132 | Mis pedidos | [pedidos](../cambios/2026-11-18-mobile-mis-pedidos.md), [seguimiento](../cambios/2026-12-08-seguimiento-de-envios-en-apps.md) | ✅ `/ordenes`, calificar, `/ordenes/envios/:id/seguimiento` |
 | KAN-133 | Estadísticas de venta | [ventas](../cambios/2026-11-18-mobile-estadisticas-de-venta.md) | ✅ `/estadisticas/proveedor/ventas` |
 | KAN-134 | Visitas y conversión | [visitas](../cambios/2026-11-18-mobile-visitas-y-conversion.md) | ✅ `/estadisticas/proveedor`, `/eventos/lote` |
 | KAN-135 | Calificaciones recibidas | [reseñas](../cambios/2026-11-18-mobile-calificaciones-recibidas.md) | ✅ `/calificaciones/recibidas` |
@@ -41,7 +41,12 @@ cuando el backend tenga el endpoint, sin tocar pantallas.
   El diseño Laguna y la app lista para la API real (sesión validada con
   `GET /auth/me`, enlace profundo `cotizapp://app/`) se integraron el
   2026-12-08 ([entrada](../cambios/2026-12-08-mobile-laguna-y-api-real-integrados.md)).
-  Falta generar el APK de release apuntando a QA.
+  El 2026-12-08 también se generó el APK de release contra QA
+  (`API_URL=https://cotizapp.duckdns.org/api`, `USE_FAKES=false`; comando en el
+  [README de mobile](../../apps/mobile/README.md#release-kan-138)), y la app usa
+  la `organizacion` de `GET /auth/me` y el seguimiento del courier
+  ([entrada](../cambios/2026-12-08-seguimiento-de-envios-en-apps.md)). Falta
+  firmarlo con la keystore de la demo y probarlo en un teléfono.
 - **APK apuntando al API productivo** (criterio de KAN-138): falta el dominio
   de producción. El comando está listo en el
   [README de mobile](../../apps/mobile/README.md#release-kan-138).
