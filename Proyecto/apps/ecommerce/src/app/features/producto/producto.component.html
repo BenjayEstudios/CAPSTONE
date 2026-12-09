@@ -24,7 +24,7 @@
 
         <div class="columnas">
           <figure class="imagen">
-            @if (f.imagenUrl) { <img [src]="f.imagenUrl" [alt]="f.nombre" /> }
+            @if (f.imagenUrl) { <img [src]="f.imagenUrl" [alt]="f.nombre" /><app-atribucion-imagen [atribucion]="f.imagenAtribucion" /> }
             @else { <span class="sin-imagen">Imagen del producto<br /><small>{{ f.formato }}</small></span> }
             <figcaption>La imagen es de referencia. El envase puede variar según el distribuidor.</figcaption>
           </figure>

@@ -1,3 +1,6 @@
+import 'atribucion_imagen.dart';
+export 'atribucion_imagen.dart';
+
 // Unidad de medida del contenido (enum unidad de la tabla producto): permite
 // comparar precio por kg / L / unidad entre formatos distintos.
 enum Unidad {
@@ -154,6 +157,7 @@ class ProductoDetalle {
     required this.categoria,
     required this.precioReferencia,
     required this.ofertas,
+    this.atribucionImagen,
   });
 
   final int id;
@@ -168,6 +172,8 @@ class ProductoDetalle {
   final CategoriaProducto categoria;
   final int? precioReferencia;
   final List<OfertaProducto> ofertas;
+  // Origen y licencia de la foto si no es propia (KAN-222).
+  final AtribucionImagen? atribucionImagen;
 
   int? get precioMinimo =>
       ofertas.isEmpty ? null : ofertas.map((o) => o.precioUnitario).reduce((a, b) => a < b ? a : b);

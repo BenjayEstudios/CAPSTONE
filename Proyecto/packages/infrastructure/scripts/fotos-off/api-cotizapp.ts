@@ -6,6 +6,8 @@
 //   POST /productos/:id/imagenes/archivo  (sube el archivo y valida JPG/PNG y ancho)
 //   PUT  /productos/:id/imagenes          (registra la imagen en el producto)
 
+import type { AtribucionImagen } from "@cotizapp/domain";
+
 type Fetch = typeof fetch;
 
 export interface Credenciales {
@@ -30,6 +32,8 @@ interface ImagenRegistrada {
   orden?: number;
   ancho?: number;
   alto?: number;
+  // KAN-222: origen y licencia, se muestran bajo la foto en el ecommerce y la app.
+  atribucion?: AtribucionImagen | null;
 }
 
 export class ApiCotizapp {

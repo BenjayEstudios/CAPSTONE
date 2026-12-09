@@ -51,7 +51,7 @@ Hoy existen `GET /health-check` y `GET/POST /categorias`, más los
 | KAN-159 | HTTPS con Let's Encrypt | 🔄 Código listo ([entrada](../cambios/2026-11-21-https-con-lets-encrypt.md)); falta el dominio DuckDNS y activarlo en el droplet |
 | KAN-162 | Hardening y control de accesos del droplet | 🔄 `endurecer.sh` y cloud-init listos ([entrada](../cambios/2026-12-08-hardening-del-droplet.md)); falta correrlo en el droplet actual |
 | KAN-163 | Monitoreo y logs | 🔄 Tope de logs en el compose, backend en JSON y `vigilar.sh` listos ([entrada](../cambios/2026-12-08-monitoreo-y-logs.md)); falta instalar el crontab en el droplet, configurar el webhook y un monitor externo |
-| KAN-222 | Fotos de productos desde Open Food Facts | 🔄 Script `fotos:off` listo ([entrada](../cambios/2026-12-08-fotos-de-productos-desde-open-food-facts.md)); falta correrlo con revisión humana y mostrar la atribución CC BY-SA en la ficha |
+| KAN-222 | Fotos de productos desde Open Food Facts | 🔄 Script `fotos:off` y atribución CC BY-SA visible en la ficha del ecommerce y de la app listos ([entrada](../cambios/2026-12-08-fotos-de-productos-desde-open-food-facts.md)); falta correrlo en QA con revisión humana |
 | KAN-224 | Cabeceras de seguridad en la API | ✅ [entrada](../cambios/2026-12-08-cabeceras-de-seguridad-en-la-api.md) — `@fastify/helmet`; se activa con el próximo deploy |
 
 El orden de la tabla es el orden acordado en

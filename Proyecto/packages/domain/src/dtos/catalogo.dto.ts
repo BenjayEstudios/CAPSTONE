@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ProductoUnidad } from "../entities/producto.entity.js";
+import type { AtribucionImagen, ProductoUnidad } from "../entities/producto.entity.js";
 
 // Catalogo publico del comprador (KAN-145): GET /catalogo/productos y
 // GET /catalogo/productos/:id. Contrato en apps/mobile/API_CONTRACT.md.
@@ -132,6 +132,8 @@ export interface FichaCatalogoDto {
   unidad: ProductoUnidad;
   categoriaId: number;
   imagenUrl: string | null;
+  /** Atribucion de la imagen principal si no es propia (KAN-222); se muestra bajo la foto. */
+  imagenAtribucion?: AtribucionImagen | null;
   descripcion: string | null;
   precioReferencia: number | null;
   categoria: { id: number; nombre: string; padre: { id: number; nombre: string } | null };

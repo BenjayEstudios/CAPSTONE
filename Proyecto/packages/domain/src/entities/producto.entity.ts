@@ -1,8 +1,17 @@
 export type ProductoUnidad = "kg" | "L" | "unidad";
 export type ProductoEstado = "borrador" | "publicado" | "archivado";
 
-// Elemento de producto.imagenes (JSON del DBML). ancho/alto son extras
-// opcionales (no estan en la nota del DBML).
+// Origen y licencia de una imagen ajena (KAN-222, ver atribucionImagenSchema).
+export interface AtribucionImagen {
+  fuente: string;
+  autor?: string | null;
+  licencia: string;
+  licenciaUrl?: string | null;
+  urlFuente?: string | null;
+}
+
+// Elemento de producto.imagenes (JSON del DBML). ancho/alto y atribucion son
+// extras opcionales (no estan en la nota del DBML).
 export interface ProductoImagen {
   url: string;
   textoAlt: string | null;
@@ -12,6 +21,7 @@ export interface ProductoImagen {
   subidaEn: string; // ISO 8601
   ancho?: number;
   alto?: number;
+  atribucion?: AtribucionImagen;
 }
 
 // Ver DataBase/dbDiagram.sql -> Table producto.

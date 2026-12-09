@@ -30,11 +30,8 @@ es lento. La revisión humana es obligatoria porque la búsqueda por nombre
 puede traer otro producto, y la atribución porque las imágenes de OFF son
 CC BY-SA 3.0.
 
-**Licencia — pendiente**: la atribución queda en el CSV y en
-`aplicadas.csv`, pero hoy no se ve en la ficha: `producto.imagenes` no tiene
-campo para guardarla. Falta (catálogo, KAN-85) un campo `atribucion`
-opcional en la imagen del producto y mostrarlo bajo la foto, o una página de
-créditos. Hasta entonces no aplicar fotos de OFF en un ambiente abierto.
+**Licencia**: la atribución CC BY-SA se guarda con cada foto y se ve bajo la
+foto en la ficha del ecommerce y de la app (ver la actualización de abajo).
 
 **Verificación**: `scripts/fotos-off/fotos-off.test.ts` (11 tests, `fetch`
 simulado, sin red ni MySQL): carpeta de imágenes de OFF, elección de la foto
@@ -48,3 +45,46 @@ vuelve a subirla). No se corrió contra Open Food Facts real.
 `check-types` de `scripts/`), `packages/infrastructure/README.md`,
 `.gitignore`, `docs/desarrollo/FOTOS-DE-PRODUCTOS.md` y
 `docs/desarrollo/README.md`.
+
+## Actualización (2026-12-08): atribución CC BY-SA visible
+
+**Qué cambió**
+
+- `packages/domain`: nuevo `atribucionImagenSchema`, con `fuente` y
+  `licencia` obligatorias y `autor`, `licenciaUrl` y `urlFuente` opcionales
+  (URL solo http/https). Se agrega como campo opcional `atribucion` en
+  `imagenProductoInputSchema`, en `ProductoImagen` y en
+  `FichaCatalogoDto.imagenAtribucion`.
+- **`PUT /productos/:id/imagenes`** acepta `atribucion` de forma aditiva:
+  - sin el campo, se conserva la que tenía la misma URL (el admin-site no la
+    conoce);
+  - `null` la quita.
+  - Se guarda en el JSON `producto.imagenes` (claves snake_case,
+    `packages/infrastructure/src/repositories/atribucion-imagen.ts`), **sin
+    migración**: la columna ya era JSON.
+- `GET /catalogo/productos/:id` entrega `imagenAtribucion` de la imagen
+  principal (`null` si es propia).
+- `fotos:off --aplicar` manda la atribución (fuente Open Food Facts, autor,
+  licencia, enlace a la licencia y página del producto en OFF).
+- **Ecommerce:** componente nuevo `shared/atribucion-imagen`, un texto chico
+  bajo la foto de la ficha con enlaces. **Mobile:** widget nuevo
+  `AtribucionFoto` bajo la foto de la ficha; al tocarlo abre el origen. Los
+  dos son componentes aparte, con cambios mínimos en las fichas.
+- Documentación: `docs/desarrollo/FOTOS-DE-PRODUCTOS.md`,
+  `apps/backend/README.md`, `apps/mobile/API_CONTRACT.md`, nota de
+  `producto.imagenes` en `DataBase/dbDiagram.sql` y en el schema de Drizzle.
+  Ya no corre la advertencia de "no aplicar en un ambiente abierto".
+
+**Tests**
+
+- Dominio: `packages/domain/test/atribucion-imagen.test.ts`.
+- Caso de uso: `reemplazar-imagenes-atribucion.test.ts`; conserva, quita y
+  rechaza.
+- Infraestructura: `test/atribucion-imagen.test.ts`; ida y vuelta del JSON,
+  y contra MySQL en una transacción revertida, la ficha del catálogo trae la
+  atribución.
+- Ruta: `src/routes/productos/imagenes-atribucion.test.ts`, de PUT a la
+  ficha pública, con aditividad y 400 por URL `javascript:`.
+- Angular: `atribucion-imagen.component.spec.ts`.
+- Flutter: `test/features/catalogo/atribucion_foto_test.dart`.
+- Script: lo que manda `--aplicar` pasa `reemplazarImagenesSchema`.

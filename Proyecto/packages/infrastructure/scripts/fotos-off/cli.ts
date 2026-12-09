@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ApiCotizapp, type ProductoSinFoto } from "./api-cotizapp.js";
 import { escribirCsv, leerCsv } from "./csv.js";
-import { buscarCandidato, ClienteOff } from "./open-food-facts.js";
+import { buscarCandidato, ClienteOff, LICENCIA_IMAGENES, URL_LICENCIA } from "./open-food-facts.js";
 
 export const COLUMNAS_REVISION = [
   "producto_id",
@@ -184,7 +184,17 @@ async function aplicar(dir: string, limite: number, deps: Dependencias, api: Api
         continue;
       }
       const subida = await api.subirArchivo(id, archivo, readFileSync(path.join(dir, archivo)));
-      await api.registrarImagenes(id, [{ url: subida.url, textoAlt: p.nombre, esPrincipal: true, orden: 0, ancho: subida.ancho, alto: subida.alto }]);
+      // La atribucion CC BY-SA viaja con la imagen y se muestra bajo la foto (KAN-222).
+      const atribucion = {
+        fuente: "Open Food Facts",
+        autor: f.autor || null,
+        licencia: f.licencia || LICENCIA_IMAGENES,
+        licenciaUrl: URL_LICENCIA,
+        urlFuente: f.pagina_off || null
+      };
+      await api.registrarImagenes(id, [
+        { url: subida.url, textoAlt: p.nombre, esPrincipal: true, orden: 0, ancho: subida.ancho, alto: subida.alto, atribucion }
+      ]);
       aplicadas.push({
         producto_id: String(id),
         sku: p.sku,

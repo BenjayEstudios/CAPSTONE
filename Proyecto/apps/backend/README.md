@@ -67,6 +67,15 @@ pertenencia producto-proveedor todavia.
 
 ## Subida de imagenes de producto
 
+Atribucion (KAN-222): cada imagen de `PUT /productos/:id/imagenes` acepta
+`atribucion` opcional `{ fuente, licencia, autor?, licenciaUrl?, urlFuente? }`
+(URL solo http/https) para fotos ajenas, p. ej. de Open Food Facts (CC BY-SA).
+Es aditivo: sin el campo se conserva la que ya tenia la misma URL (el
+admin-site no la conoce) y `null` la quita. Se guarda en el JSON
+`producto.imagenes`, sin migracion, y la ficha publica
+(`GET /catalogo/productos/:id`) la entrega como `imagenAtribucion` de la
+imagen principal. Tests en `src/routes/productos/imagenes-atribucion.test.ts`.
+
 `POST /productos/:id/imagenes/archivo` (multipart, un archivo): valida firma
 binaria JPG/PNG, tamano maximo y ancho minimo 1200 px; genera el nombre en el
 servidor y responde `201 { url, clave, ancho, alto }`. No registra la imagen:
