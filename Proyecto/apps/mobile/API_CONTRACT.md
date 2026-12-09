@@ -26,6 +26,7 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `GET /health-check` | ✅ | Conexión |
 | `GET /categorias` | ✅ | Catálogo (KAN-127) |
 | `POST /auth/login` | ✅ | Login (KAN-126) |
+| `GET /auth/me` | ✅ | Validar la sesión guardada al abrir la app (KAN-126) |
 | `GET /catalogo/productos` | ✅ | Inicio, listado y búsqueda (KAN-127, 128) |
 | `GET /catalogo/productos/:id` | ✅ | Ficha con comparador (KAN-129) |
 | `GET /carro` · `PUT /carro` | ✅ | Carro (KAN-130) |
@@ -84,8 +85,10 @@ Público. Lista plana del árbol de 2 niveles; la app descarta las `oculta`.
 Login de comprador y distribuidor. Mismas reglas que `loginAdmin`
 (`packages/application/src/use-cases/login-admin.use-case.ts`: bcrypt,
 mensaje genérico, 2FA TOTP solo para internos) **sin** exigir organización
-interna: acepta organizaciones `cliente` y `proveedor`. La app rechaza por su
-cuenta los roles internos.
+interna: acepta organizaciones `cliente` y `proveedor`. La app decide el
+perfil por `organizacion.tipo` (`cliente` → comprador, `proveedor` →
+distribuidor; el código de rol no importa) y rechaza por su cuenta las
+organizaciones internas.
 
 Request: `{ "email": "compras@elfogon.test", "clave": "Cotizapp.2026" }`
 
@@ -112,6 +115,19 @@ cuenta:
 - Errores: `401 CREDENCIALES_INVALIDAS` (email o clave), `403 USUARIO_NO_ACTIVO`
   (usuario no `activo` u organización no `activa`, ej. `contacto@laspalmas.test`),
   `400 VALIDACION`; `403` si el usuario no es de una organización cliente. Sin `POST /auth/logout`: el JWT no guarda estado.
+
+## ✅ `GET /auth/me` — KAN-126
+
+Cualquier token activo (`requireAuth`). Al abrir la app, la sesión guardada
+se restaura al tiro y después se valida con este endpoint (el token va
+explícito en el header): `401` → vuelve al login (el JWT dura 8 h); `200` →
+refresca `nombre`, `email` y `rol`; sin red → sigue con lo guardado.
+
+Response `200` (`UsuarioSesionDto`, plano, sin token ni organización):
+`{ "id": 8, "nombre": "...", "email": "...", "organizacionId": 6, "rol": "comprador", "permisos": {} }`.
+Si `id` u `organizacionId` no calzan con la sesión guardada, se descarta.
+Pedido aditivo: incluir `organizacion: { id, nombre, tipo }` como en el login,
+para no depender de lo guardado en el teléfono.
 
 ## ✅ `GET /catalogo/productos` — KAN-127, KAN-128 (implementado en KAN-145)
 
@@ -491,8 +507,52 @@ Token proveedor. Todo lo que la pestaña Alertas necesita en una llamada:
 - Los umbrales (20 cajas, 45 días) son una decisión abierta: ver
   `docs/decisiones/DECISIONES-ABIERTAS.md`.
 
+**Mientras no exista** (el backend responde 404 sin `code`), la app arma una
+versión parcial con endpoints que ya existen y lo avisa en la pantalla:
+
+- `liquidacionesPendientes` y `total`: suma de `montoNeto` de
+  `GET /liquidaciones/mias?estado=pendiente&tamano=100` (pagina si hay más).
+- `enviosPorDespachar`: `total` de `GET /ordenes?estado=por_despachar&tamano=1`.
+- `proximaLiquidacion`: el próximo martes, calculado en la app.
+- Sin `documentos`, `stockBajo` ni `entregadoSinLiquidar` (no hay de dónde
+  sacarlos).
+
+## ✅ `GET /liquidaciones/mias` — KAN-137
+
+Token proveedor (`ver_ordenes_propias` y organización `proveedor`; un
+comprador recibe `403`). `?estado=pendiente|pagada&desde=&hasta=&pagina=&tamano=`
+(máximo 100). `proveedorId` lo pone el backend desde el token.
+
+```json
+{ "items": [{ "id": 3, "proveedorId": 2, "periodoDesde": "2026-10-13", "periodoHasta": "2026-10-19",
+              "montoBruto": 104000, "comision": 6633, "montoNeto": 97367, "estado": "pendiente",
+              "pagadaEn": null, "proveedorNombre": "Los Andes Food Service" }],
+  "pagina": 1, "tamano": 100, "total": 1, "totalPaginas": 1 }
+```
+
 ## Notas para backend
 
+**Prueba contra producción (2026-11-21, `https://cotizapp.duckdns.org/api`)**:
+todas las rutas de la app responden y se parsean, salvo
+`GET /calificaciones/recibidas` (404; la app arma una versión parcial con
+`/proveedor/perfil` y la ficha del catálogo). Además:
+
+- `GET /alertas/proveedor` devuelve `documentos[].estado = "falta"` (documento
+  exigido sin subir), `documentos[].revision` y el tipo `vigencia`: la app ya
+  los muestra.
+- `GET /ordenes` ordena por `id`, no por `creadaEn`: en "Mis pedidos" una orden
+  del 6 de octubre queda debajo de una del 31 de agosto. Ordenar por
+  `creada_en desc`.
+- `proveedorNombre` en `/ordenes` es la razón social ("Distribuidora Los Andes
+  Ltda.") y en el catálogo es el nombre de fantasía ("Los Andes Food
+  Service"). Usar el nombre de fantasía en ambos.
+
+Pendientes que quedan de esa prueba (el resto ya se resolvió en `main`):
+
+- `GET /auth/me` no devuelve `organizacion`; la app usa la que guardó al
+  hacer login.
+- `GET /estadisticas/proveedor` responde `200` vacío a un comprador en vez de
+  `403`, y agrupa por día UTC (KAN-218).
 - `cantidad` del carro está en **cajas** y `planificarOrden` multiplica
   `precio_unitario × cantidad`, mientras el mockup del proveedor define
   "precio por unidad" y "unidades por caja". Ver decisión abierta en

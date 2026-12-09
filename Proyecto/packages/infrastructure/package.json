@@ -14,6 +14,7 @@
     "db:seed": "tsx src/db/seed/run.ts",
     "db:seed:admin": "tsx src/seed/seed.ts",
     "db:particiones": "tsx src/db/particiones/run.ts",
+    "datos-qa:generar": "tsx datos-qa/generar.ts",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {

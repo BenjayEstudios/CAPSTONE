@@ -6,7 +6,8 @@ de los mismos datos (`apps/mobile/lib/core/fake/seed.dart`), así que las
 cuentas sirven igual con o sin backend.
 
 **Clave de todas:** `Cotizapp.2026` (constante `CLAVE_PRUEBA` en
-`packages/infrastructure/src/db/seed/seed.ts`).
+`packages/infrastructure/src/db/seed/seed.ts`). Están cargadas en local y en
+QA (droplet, ver [OPERAR-LA-BASE.md](OPERAR-LA-BASE.md#base-de-qa-droplet-de-digital-ocean)).
 
 | Correo | Rol | Organización | Para qué sirve |
 |---|---|---|---|

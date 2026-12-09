@@ -34,5 +34,14 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Sesion?> validar(Sesion sesion) async {
+    final yo = await _datasource.yo(sesion.token);
+    if (yo == null) return null;
+    final actualizada = parsear(() => sesionActualizada(sesion, yo));
+    await _local.guardar(sesionAJson(actualizada));
+    return actualizada;
+  }
+
+  @override
   Future<void> cerrarSesion() => _local.borrar();
 }

@@ -10,7 +10,12 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Mobile: diseño Laguna y app lista para la API real, integrados en `main`](2026-12-08-mobile-laguna-y-api-real-integrados.md) | KAN-87 | KAN-201 |
 | 2026-12-08 | [Modelo de negocio, carta Gantt y alcance para la presentación final](2026-12-08-modelo-de-negocio-y-planificacion-fase-3.md) | KAN-202, KAN-203 | KAN-204, KAN-206, KAN-207, KAN-219 |
+| 2026-11-21 | [Mobile: prueba contra la API de QA](2026-11-21-mobile-prueba-con-la-api-productiva.md) | KAN-87 | KAN-201 |
+| 2026-11-21 | [Mobile: lista para pasar a la API real](2026-11-21-mobile-lista-para-la-api-real.md) | KAN-87 | KAN-126, KAN-131, KAN-132, KAN-133, KAN-137 |
+| 2026-11-21 | [Mobile: diseño Laguna](2026-11-21-mobile-diseno-laguna.md) | KAN-87 | — |
+| 2026-11-21 | [HTTPS activo en QA (`cotizapp.duckdns.org`)](2026-11-21-https-activo-en-qa.md) | KAN-88 | KAN-159 |
 | 2026-11-21 | [HTTPS con Let's Encrypt (código)](2026-11-21-https-con-lets-encrypt.md) | KAN-88 | KAN-159 |
 | 2026-11-21 | [Integración del rediseño "Laguna" en el admin-site](2026-11-21-integracion-rediseno-laguna-admin-site.md) | KAN-86 | — |
 | 2026-11-21 | [Ecommerce con el tema Laguna del admin-site](2026-11-21-ecommerce-tema-laguna.md) | KAN-88 | — |
@@ -18,6 +23,7 @@ qué, y qué archivos toca.
 | 2026-11-21 | [Calificaciones recibidas, devolución por PayPal y datos de prueba](2026-11-21-calificaciones-recibidas-devolucion-paypal-y-datos-de-prueba.md) | KAN-88 | KAN-200, KAN-148 |
 | 2026-11-21 | [Pago con PayPal (sandbox) y job de vigencia de documentos](2026-11-21-paypal-sandbox-y-vigencia-de-documentos.md) | KAN-88 | KAN-148, KAN-150 |
 | 2026-11-21 | [Correos de compra y caso de moderación en reembolsos; Fastify se mantiene](2026-11-21-correos-de-compra-y-caso-de-reembolso.md) | KAN-88 | KAN-155, KAN-156, KAN-169 |
+| 2026-11-20 | [Datos de prueba para la base de QA](2026-11-20-datos-de-qa.md) | KAN-88 | — |
 | 2026-11-20 | [Material para las pruebas de usabilidad](2026-11-20-material-pruebas-de-usabilidad.md) | KAN-88 | KAN-165 |
 | 2026-11-20 | [Pruebas end-to-end del flujo de compra](2026-11-20-pruebas-e2e-flujo-de-compra.md) | KAN-88 | KAN-164 |
 | 2026-11-20 | [CI: fallos intermitentes por la caché de Turborepo](2026-11-20-ci-fallos-intermitentes-tsbuildinfo.md) | — | — |

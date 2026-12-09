@@ -57,9 +57,12 @@ class _CalificarSheetState extends ConsumerState<_CalificarSheet> {
     } on Failure catch (f) {
       setState(() {
         _enviando = false;
-        _error = switch (f.code) {
-          'YA_CALIFICADO' => 'Este envío ya fue calificado.',
-          'ENVIO_NO_CALIFICABLE' => 'Solo se puede calificar un envío entregado.',
+        _error = switch (f) {
+          _ when f.code == 'YA_CALIFICADO' => 'Este envío ya fue calificado.',
+          _ when f.code == 'ENVIO_NO_CALIFICABLE' => 'Solo se puede calificar un envío entregado.',
+          // 404 sin code: el backend todavía no tiene
+          // POST /ordenes/envios/:id/calificacion (un envío ajeno trae code).
+          NotFoundFailure(code: null) => 'Calificar todavía no está disponible. Inténtalo más adelante.',
           _ => f.message,
         };
       });
@@ -89,7 +92,7 @@ class _CalificarSheetState extends ConsumerState<_CalificarSheet> {
                   tooltip: '$i estrella${i == 1 ? '' : 's'}',
                   onPressed: _enviando ? null : () => setState(() => _puntaje = i),
                   icon:
-                      Icon(i <= _puntaje ? Icons.star_rounded : Icons.star_outline_rounded, color: AppColors.amarillo),
+                      Icon(i <= _puntaje ? Icons.star_rounded : Icons.star_outline_rounded, color: AppColors.estrella),
                 ),
             ],
           ),
@@ -101,7 +104,7 @@ class _CalificarSheetState extends ConsumerState<_CalificarSheet> {
             maxLines: 3,
             decoration: const InputDecoration(labelText: 'Comentario (opcional)'),
           ),
-          if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.magenta)),
+          if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.alerta)),
           const SizedBox(height: 8),
           FilledButton(
             onPressed: _puntaje == 0 || _enviando ? null : _enviar,

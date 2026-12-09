@@ -73,7 +73,7 @@ class _ProductoPageState extends ConsumerState<ProductoPage> {
         const SizedBox(height: 16),
         Text(
           [if (p.categoria.padreNombre != null) p.categoria.padreNombre!, p.categoria.nombre].join(' › '),
-          style: textTheme.labelMedium?.copyWith(color: AppColors.magenta, fontWeight: FontWeight.w700),
+          style: textTheme.labelMedium?.copyWith(color: AppColors.turquesa, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 4),
         Text(p.nombre, style: textTheme.headlineSmall),
@@ -199,7 +199,7 @@ class _ResumenPrecios extends ConsumerWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppColors.tinta, AppColors.tintaClara],
+          colors: AppColors.degradado,
         ),
       ),
       child: Row(
@@ -226,7 +226,7 @@ class _ResumenPrecios extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: AppColors.amarillo,
+                color: AppColors.arena,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Column(
@@ -259,7 +259,7 @@ class _TarjetaOferta extends ConsumerWidget {
     return Card(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: masBajo ? AppColors.magenta : AppColors.divisor, width: masBajo ? 1.5 : 1),
+        side: BorderSide(color: masBajo ? AppColors.turquesa : AppColors.divisor, width: masBajo ? 1.5 : 1),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -416,9 +416,9 @@ class _Insignia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, icono) = switch (texto) {
-      'Más bajo' => (AppColors.magenta, Icons.trending_down_rounded),
-      'Más rápido' => (AppColors.acento, Icons.bolt_rounded),
-      _ => (const Color(0xFFB98E00), Icons.star_rounded),
+      'Más bajo' => (AppColors.turquesa, Icons.trending_down_rounded),
+      'Más rápido' => (AppColors.turquesa, Icons.bolt_rounded),
+      _ => (AppColors.estrella, Icons.star_rounded),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

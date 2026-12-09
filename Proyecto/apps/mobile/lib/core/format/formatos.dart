@@ -31,3 +31,11 @@ String formatearPrecioPorUnidad(int precio, String abreviatura) => '${formatearC
 
 // 4.666 -> "4,7"
 String formatearPromedio(double promedio) => _unDecimal.format(promedio);
+
+// "El Fogón" -> "EF"; "FrigoSur" -> "FR" (avatares).
+String iniciales(String nombre) {
+  final palabras = nombre.split(' ').where((p) => p.isNotEmpty).toList();
+  if (palabras.isEmpty) return '';
+  if (palabras.length >= 2) return (palabras[0][0] + palabras[1][0]).toUpperCase();
+  return nombre.substring(0, nombre.length >= 2 ? 2 : nombre.length).toUpperCase();
+}

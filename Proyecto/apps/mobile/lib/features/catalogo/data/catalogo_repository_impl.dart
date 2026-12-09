@@ -11,7 +11,8 @@ class CatalogoRepositoryImpl implements CatalogoRepository {
 
   final CatalogoDatasource _datasource;
 
-  // Solo categorías activas: /categorias también devuelve las ocultas.
+  // Solo categorías activas. GET /categorias ya las filtra sin
+  // ?incluirOcultas=true; el filtro queda por si cambia (y para el fake).
   @override
   Future<List<Categoria>> categorias() async {
     final json = await _datasource.categorias();

@@ -7,8 +7,8 @@ import '../../helpers/pruebas.dart';
 import '../carro/carro_flujo_test.dart' show irA, tocarEnLinea;
 
 Future<void> ingresar(WidgetTester tester, String correo) async {
-  await tester.enterText(find.widgetWithText(TextFormField, 'Correo'), correo);
-  await tester.enterText(find.widgetWithText(TextFormField, 'Clave'), 'Cotizapp.2026');
+  await tester.enterText(find.byKey(const Key('login-correo')), correo);
+  await tester.enterText(find.byKey(const Key('login-clave')), 'Cotizapp.2026');
   await tester.tap(find.widgetWithText(FilledButton, 'Ingresar'));
   await tester.pumpAndSettle();
 }

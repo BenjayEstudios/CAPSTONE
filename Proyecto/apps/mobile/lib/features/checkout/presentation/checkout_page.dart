@@ -329,7 +329,7 @@ class _Paso extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 13,
-                    backgroundColor: AppColors.magenta,
+                    backgroundColor: AppColors.turquesa,
                     child: Text('$numero', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                   ),
                   const SizedBox(width: 10),
@@ -493,7 +493,7 @@ class _AsiLlega extends StatelessWidget {
                           ? Icons.store_mall_directory_outlined
                           : Icons.local_shipping_outlined,
                       size: 20,
-                      color: AppColors.magenta,
+                      color: AppColors.turquesa,
                     ),
                     const SizedBox(width: 10),
                     Expanded(

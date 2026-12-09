@@ -1,22 +1,37 @@
 // Avisos operativos del distribuidor (KAN-137).
 
-enum EstadoDocumento { alDia, porVencer, vencido }
+// falta: el documento exigido nunca se subió.
+enum EstadoDocumento { alDia, porVencer, vencido, falta }
+
+// Revisión del admin sobre el último documento subido.
+enum RevisionDocumento { pendiente, aprobado, rechazado }
 
 class DocumentoProveedor {
-  const DocumentoProveedor(
-      {required this.tipo, required this.venceEn, required this.estado, required this.diasParaVencer});
+  const DocumentoProveedor({
+    required this.tipo,
+    required this.venceEn,
+    required this.estado,
+    required this.diasParaVencer,
+    this.revision,
+  });
 
-  // carpeta_tributaria | resolucion_sanitaria
+  // carpeta_tributaria | resolucion_sanitaria | vigencia
   final String tipo;
   final DateTime? venceEn;
   final EstadoDocumento estado;
   final int? diasParaVencer;
+  // null si falta.
+  final RevisionDocumento? revision;
 
   String get nombre => switch (tipo) {
         'carpeta_tributaria' => 'Carpeta tributaria',
         'resolucion_sanitaria' => 'Resolución sanitaria',
+        'vigencia' => 'Certificado de vigencia',
         _ => tipo,
       };
+
+  // Para concordar "vencida"/"vencido" y "la"/"el".
+  bool get femenino => tipo != 'vigencia';
 }
 
 class StockBajo {
@@ -51,12 +66,16 @@ class AlertasProveedor {
     required this.stockBajo,
     required this.porCobrar,
     required this.enviosPorDespachar,
+    this.parcial = false,
   });
 
   final List<DocumentoProveedor> documentos;
   final List<StockBajo> stockBajo;
   final PorCobrar porCobrar;
   final int enviosPorDespachar;
+  // Armado sin GET /alertas/proveedor (liquidaciones y órdenes): no trae
+  // documentos, stock ni lo entregado sin liquidar.
+  final bool parcial;
 }
 
 enum Severidad { critica, advertencia, informativa }

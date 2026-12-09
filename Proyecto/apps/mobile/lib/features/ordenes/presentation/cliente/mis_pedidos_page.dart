@@ -85,7 +85,7 @@ class _TarjetaPedido extends ConsumerWidget {
                           ? 'El último intento de pago fue rechazado'
                           : (orden.medioPago?.etiqueta ?? ''),
                       style: textTheme.bodySmall
-                          ?.copyWith(color: orden.pagoRechazado ? AppColors.magenta : AppColors.textoSuave),
+                          ?.copyWith(color: orden.pagoRechazado ? AppColors.turquesa : AppColors.textoSuave),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

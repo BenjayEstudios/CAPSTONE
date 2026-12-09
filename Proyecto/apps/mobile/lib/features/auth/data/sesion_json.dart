@@ -9,7 +9,7 @@ Sesion sesionDesdeJson(Map<String, dynamic> json) {
   final organizacion = usuario['organizacion'] as Map<String, dynamic>;
   final rol = usuario['rol'] as String;
 
-  final perfil = Perfil.desdeRol(rol);
+  final perfil = Perfil.desdeOrganizacion(organizacion['tipo'] as String);
   if (perfil == null) {
     throw const ForbiddenFailure(
       'Esta app es para compradores y distribuidores. El equipo Cotizapp usa el panel de administración.',
@@ -29,6 +29,27 @@ Sesion sesionDesdeJson(Map<String, dynamic> json) {
         nombre: organizacion['nombre'] as String,
         tipo: organizacion['tipo'] as String,
       ),
+    ),
+  );
+}
+
+// GET /auth/me devuelve el usuario plano, sin token ni organización:
+// {id, nombre, email, organizacionId, rol, permisos}. Se refrescan nombre,
+// email y rol sobre la sesión guardada; si la organización no es la misma,
+// la sesión guardada ya no corresponde.
+Sesion sesionActualizada(Sesion guardada, Map<String, dynamic> yo) {
+  if (yo['id'] != guardada.usuario.id || yo['organizacionId'] != guardada.usuario.organizacion.id) {
+    throw const UnauthorizedFailure('La sesión guardada no corresponde a este usuario.');
+  }
+  return Sesion(
+    token: guardada.token,
+    perfil: guardada.perfil,
+    usuario: UsuarioSesion(
+      id: guardada.usuario.id,
+      nombre: yo['nombre'] as String,
+      email: yo['email'] as String,
+      rol: yo['rol'] as String,
+      organizacion: guardada.usuario.organizacion,
     ),
   );
 }

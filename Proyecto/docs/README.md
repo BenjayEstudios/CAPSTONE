@@ -8,7 +8,7 @@ Toda la documentación del proyecto, por tema. Cada carpeta tiene su propio
 | [arquitectura/](arquitectura/README.md) | El patrón general: capas, reglas de dependencia, cada app, el modelo de datos y la infraestructura. |
 | [epicas/](epicas/README.md) | Un archivo por épica de Jira, con su alcance, lo cerrado y lo pendiente por ticket. Incluye la tabla de estado general. |
 | [decisiones/](decisiones/README.md) | Decisiones que cruzan varias épicas, abiertas y cerradas, con su motivo. |
-| [diseno/](diseno/IDENTIDAD-VISUAL.md) | Identidad visual: paleta, de dónde sale y dónde está implementada. |
+| [diseno/](diseno/README.md) | Identidad visual: paleta, de dónde sale y dónde está implementada. |
 | [cambios/](cambios/README.md) | Bitácora cronológica: qué cambió, por qué y qué toca. |
 | [negocio/](negocio/README.md) | Modelo de negocio, cómo gana dinero, predicción por kiosco, Blue Express y material de la presentación (KAN-202). |
 | [desarrollo/](desarrollo/README.md) | Cuentas de prueba, operación de la base y lo que hace falta para trabajar en el proyecto. |

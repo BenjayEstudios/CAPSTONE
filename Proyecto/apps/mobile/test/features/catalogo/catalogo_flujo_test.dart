@@ -17,7 +17,6 @@ void main() {
   testWidgets('el inicio muestra categorías y los productos con mayor diferencia', (tester) async {
     await _entrarComoComprador(tester);
 
-    expect(find.text('Categorías'), findsOneWidget);
     expect(find.text('Abarrotes'), findsOneWidget);
     expect(find.text('Mayor diferencia de precio hoy'), findsOneWidget);
     expect(find.text('Harina sin polvos de hornear'), findsOneWidget);

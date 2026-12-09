@@ -69,7 +69,7 @@ restart) sin reinstalar.
 
 | Paso | Qué hacer | Qué se ve |
 |---|---|---|
-| 11 | Entrar como Los Andes → **Resumen** | KPIs de noviembre vs el mismo tramo de octubre (con la orden recién pagada); tocar **Octubre**: $218.070 en 3 envíos. Venta semanal (tocar una barra) y productos más vendidos |
+| 11 | Entrar como Los Andes → **Resumen** | Abre en noviembre si se pagó en el paso 8 (KPIs vs el mismo tramo de octubre); si no, en octubre, el último mes con ventas. **Octubre**: $218.070 en 3 envíos, neto $210.604 en el encabezado. Venta semanal (tocar una barra), productos más vendidos y los 3 envíos por despachar que vencen primero |
 | 12 | Resumen → **Visitas → Últimos 90 días** | 1094 vistas, 213 clicks, 19,5% de conversión; vistas por día, por producto y por comuna |
 | 13 | **Órdenes** | `CM-90012` de El Fogón (si se pagó en el paso 8) y `CM-10002` listo para retiro; **Empezar a preparar** / **Marcar entregado** con confirmación |
 | 14 | **Reseñas** | 4,7 con 6 calificaciones, distribución, 96,5% de entregas a tiempo y los comentarios |
@@ -85,6 +85,9 @@ Casos extra para mostrar validaciones:
 - **Rechazar pago** en la pasarela: la orden queda guardada y se puede reintentar (también desde Mis pedidos).
 - Como `pedidos@vallecentral.test`: **Alertas** muestra la resolución sanitaria vencida (urgente) y un envío por despachar.
 - Como `compras@dulcehogar.test`: **Pedidos → CM-10010** tiene envíos entregados sin calificar.
+- **+** en una tarjeta del inicio o del listado: agrega la oferta más barata sin abrir la ficha ("… de Los Andes al carro", con **Ver carro**).
+- Vuelta de la pasarela por enlace profundo (con la app abierta o cerrada; sin sesión pasa por el login y retoma):
+  `adb shell am start -a android.intent.action.VIEW -d "cotizapp://app/comprador/pedidos/11/pago"` → "¡Pago aprobado!" de `CM-10011`.
 
 ## Usuarios de prueba
 
@@ -114,9 +117,9 @@ lib/
 │   ├── fake/             # FakeBackend en memoria + copia del seed (USE_FAKES=true)
 │   ├── format/           # CLP, plazos, fechas, RUT
 │   ├── network/          # ApiClient (Dio) hacia apps/backend
-│   ├── router/           # go_router, redirect por perfil, shells
-│   ├── theme/            # ThemeData (paleta de marca)
-│   └── widgets/          # marca (logo, ondas), estados, gráficos
+│   ├── router/           # go_router, redirect por perfil, enlaces cotizapp://app/<ruta>, shells
+│   ├── theme/            # ThemeData Laguna (AppColors, Manrope)
+│   └── widgets/          # marca Laguna (isotipo, ondas, encabezado, barra de estado), estados, gráficos
 ├── features/             # una por feature, Clean Architecture (ver su README)
 └── main.dart             # entrypoint (ProviderScope + runApp)
 test/                     # espejo de lib/
@@ -247,3 +250,6 @@ flutter test
 
 `dart_test.yaml` corta cualquier test a 1 minuto para que un test colgado
 no bloquee el CI.
+
+Los datasources remotos se prueban sin backend con `test/helpers/api_simulada.dart`
+(respuestas por ruta; lo no registrado responde 404 como Fastify).

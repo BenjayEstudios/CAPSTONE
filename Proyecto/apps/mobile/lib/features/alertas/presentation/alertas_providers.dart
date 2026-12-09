@@ -10,7 +10,7 @@ final alertasRepositoryProvider = Provider<AlertasRepository>((ref) {
   final AlertasDatasource ds = ref.watch(appConfigProvider).usarFakes
       ? AlertasFakeDatasource(ref.watch(fakeBackendProvider), ref.watch(usuarioFakeProvider),
           latencia: ref.watch(latenciaFakeProvider))
-      : AlertasRemoteDatasource(ref.watch(apiClientProvider));
+      : AlertasRemoteDatasource(ref.watch(apiClientProvider), ahora: ref.watch(ahoraProvider));
   return AlertasRepositoryImpl(ds);
 });
 
@@ -22,11 +22,24 @@ final alertasProveedorProvider = FutureProvider.autoDispose<AlertasProveedor>((r
 List<Alerta> alertasDe(AlertasProveedor a) {
   final lista = <Alerta>[
     for (final d in a.documentos)
-      if (d.estado == EstadoDocumento.vencido)
+      if (d.estado == EstadoDocumento.falta)
         Alerta(
           severidad: Severidad.critica,
-          titulo: '${d.nombre} vencida',
-          detalle: 'Venció el ${formatearFecha(d.venceEn!)}. Súbela de nuevo para seguir publicando ofertas.',
+          titulo: 'Falta ${d.femenino ? 'la' : 'el'} ${d.nombre.toLowerCase()}',
+          detalle: 'Súbel${d.femenino ? 'a' : 'o'} desde el panel web de Cotizapp para que tu cuenta quede completa.',
+        )
+      else if (d.revision == RevisionDocumento.rechazado)
+        Alerta(
+          severidad: Severidad.critica,
+          titulo: '${d.nombre} ${d.femenino ? 'rechazada' : 'rechazado'}',
+          detalle: 'Revisa el motivo en el panel web y súbel${d.femenino ? 'a' : 'o'} de nuevo.',
+        )
+      else if (d.estado == EstadoDocumento.vencido)
+        Alerta(
+          severidad: Severidad.critica,
+          titulo: '${d.nombre} ${d.femenino ? 'vencida' : 'vencido'}',
+          detalle: 'Venció el ${formatearFecha(d.venceEn!)}. '
+              'Súbel${d.femenino ? 'a' : 'o'} de nuevo para seguir publicando ofertas.',
         )
       else if (d.estado == EstadoDocumento.porVencer)
         Alerta(

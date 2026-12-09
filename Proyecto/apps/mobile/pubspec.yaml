@@ -25,3 +25,19 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Manrope (diseño Laguna), incluida en la app para que funcione sin
+  # internet. Licencia SIL OFL 1.1: assets/fonts/manrope/OFL.txt.
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/manrope/Manrope-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/manrope/Manrope-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/manrope/Manrope-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/manrope/Manrope-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/manrope/Manrope-ExtraBold.ttf
+          weight: 800

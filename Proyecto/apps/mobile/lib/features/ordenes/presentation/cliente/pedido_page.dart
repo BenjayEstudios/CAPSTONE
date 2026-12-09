@@ -124,7 +124,7 @@ class _TarjetaEnvio extends StatelessWidget {
             Row(
               children: [
                 Icon(envio.esRetiro ? Icons.store_mall_directory_outlined : Icons.local_shipping_outlined,
-                    color: AppColors.magenta),
+                    color: AppColors.turquesa),
                 const SizedBox(width: 8),
                 Expanded(
                     child: Text(envio.proveedorNombre,
@@ -223,7 +223,7 @@ class _Seguimiento extends StatelessWidget {
                 Container(
                   height: 6,
                   decoration: BoxDecoration(
-                    color: i <= actual ? AppColors.verde : AppColors.superficie,
+                    color: i <= actual ? AppColors.exito : AppColors.superficie,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -262,7 +262,7 @@ class _TuCalificacion extends StatelessWidget {
             const Text('Tu calificación  ', style: TextStyle(fontWeight: FontWeight.w600)),
             for (var i = 1; i <= 5; i++)
               Icon(i <= calificacion.puntaje ? Icons.star_rounded : Icons.star_outline_rounded,
-                  size: 18, color: AppColors.amarillo),
+                  size: 18, color: AppColors.estrella),
           ],
         ),
         if (calificacion.comentario != null) ...[

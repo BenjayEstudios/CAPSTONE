@@ -7,6 +7,7 @@ import '../../../core/analitica/analitica.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/estado_views.dart';
+import '../../carro/presentation/agregar_rapido.dart';
 import '../domain/categoria.dart';
 import '../domain/filtros_catalogo.dart';
 import '../domain/producto.dart';
@@ -180,7 +181,7 @@ class _ListadoPageState extends ConsumerState<ListadoPage> {
                   isSelected: porUnidad,
                   tooltip: porUnidad ? 'Ver precio por formato' : 'Ver precio por kg / L',
                   icon: const Icon(Icons.scale_outlined),
-                  selectedIcon: const Icon(Icons.scale_rounded, color: AppColors.magenta),
+                  selectedIcon: const Icon(Icons.scale_rounded, color: AppColors.turquesa),
                   onPressed: () => ref.read(verPrecioPorUnidadProvider.notifier).state = !porUnidad,
                 ),
               ],
@@ -209,6 +210,7 @@ class _ListadoPageState extends ConsumerState<ListadoPage> {
                         return ProductoCard(
                           producto: p,
                           onTap: () => context.push(Rutas.producto(p.id, origen: origen)),
+                          onAgregar: () => agregarMasBarato(context, ref, p),
                         );
                       },
                     ),

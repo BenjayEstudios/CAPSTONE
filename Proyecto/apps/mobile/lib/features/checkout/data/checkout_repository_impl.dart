@@ -1,4 +1,5 @@
 import '../../../core/network/parseo.dart';
+import '../../../core/router/rutas.dart';
 import '../../ordenes/domain/orden.dart';
 import '../domain/checkout.dart';
 import '../domain/checkout_repository.dart';
@@ -61,11 +62,13 @@ class CheckoutRepositoryImpl implements CheckoutRepository {
 
   @override
   Future<InicioPago> iniciarPago(int ordenId, MedioPago medio) async {
-    final j = await _datasource.iniciarPago(ordenId, {'medioPago': medio.codigo, 'urlRetorno': urlRetornoPago});
+    final j =
+        await _datasource.iniciarPago(ordenId, {'medioPago': medio.codigo, 'urlRetorno': urlRetornoPago(ordenId)});
     return parsear(() => InicioPago(ordenId: j['ordenId'] as int, urlPago: j['urlPago'] as String));
   }
 }
 
-// Adónde vuelve la pasarela. La app no registra este esquema todavía: el
-// usuario vuelve a mano y la pantalla de resultado consulta la orden.
-const urlRetornoPago = 'cotizapp://pago';
+// Adónde manda el backend al usuario cuando la pasarela termina: un enlace
+// profundo a la pantalla de resultado de esa orden, que relee su estado. Si
+// el usuario vuelve a mano, la misma pantalla consulta al volver a la app.
+String urlRetornoPago(int ordenId) => Rutas.enlace(Rutas.resultadoPago(ordenId));

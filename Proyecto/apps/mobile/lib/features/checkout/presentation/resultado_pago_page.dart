@@ -68,15 +68,15 @@ class _ResultadoPagoPageState extends ConsumerState<ResultadoPagoPage> {
         const Center(
           child: CircleAvatar(
             radius: 40,
-            backgroundColor: Color(0x222E9D5B),
-            child: Icon(Icons.check_rounded, size: 48, color: AppColors.verde),
+            backgroundColor: Color(0x221F7A4D), // exito al 13 %
+            child: Icon(Icons.check_rounded, size: 48, color: AppColors.exito),
           ),
         ),
         const SizedBox(height: 16),
         Text('¡Pago aprobado!', textAlign: TextAlign.center, style: textTheme.headlineSmall),
         const SizedBox(height: 6),
         Text('Folio ${o.codigo}',
-            textAlign: TextAlign.center, style: textTheme.titleMedium?.copyWith(color: AppColors.magenta)),
+            textAlign: TextAlign.center, style: textTheme.titleMedium?.copyWith(color: AppColors.turquesa)),
         const SizedBox(height: 4),
         Text(
           'Pagaste ${formatearClp(o.total)}. Repartimos tu pedido entre ${n == 1 ? '1 proveedor' : '$n proveedores'}:',
@@ -90,7 +90,7 @@ class _ResultadoPagoPageState extends ConsumerState<ResultadoPagoPage> {
               for (final e in o.envios)
                 ListTile(
                   leading: Icon(e.esRetiro ? Icons.store_mall_directory_outlined : Icons.local_shipping_outlined,
-                      color: AppColors.magenta),
+                      color: AppColors.turquesa),
                   title: Text(e.proveedorNombre),
                   subtitle: Text([
                     e.esRetiro ? 'Retiro en bodega' : 'Despacho',
@@ -119,7 +119,7 @@ class _ResultadoPagoPageState extends ConsumerState<ResultadoPagoPage> {
         Center(
           child: CircleAvatar(
             radius: 40,
-            backgroundColor: AppColors.amarillo.withValues(alpha: 0.25),
+            backgroundColor: AppColors.arena.withValues(alpha: 0.25),
             child:
                 Icon(rechazado ? Icons.close_rounded : Icons.hourglass_top_rounded, size: 44, color: AppColors.texto),
           ),

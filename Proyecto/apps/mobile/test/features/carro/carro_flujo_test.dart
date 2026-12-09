@@ -88,8 +88,8 @@ void main() {
     usarPantallaDeTelefono(tester);
     await tester.pumpWidget(ProviderScope(overrides: overridesDePrueba(), child: const CotizappMobileApp()));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextFormField, 'Correo'), 'compras@dulcehogar.test');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Clave'), 'Cotizapp.2026');
+    await tester.enterText(find.byKey(const Key('login-correo')), 'compras@dulcehogar.test');
+    await tester.enterText(find.byKey(const Key('login-clave')), 'Cotizapp.2026');
     await tester.tap(find.widgetWithText(FilledButton, 'Ingresar'));
     await tester.pumpAndSettle();
     await irA(tester, 'Carro');

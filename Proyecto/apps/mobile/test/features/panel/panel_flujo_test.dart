@@ -6,6 +6,12 @@ import '../carro/carro_flujo_test.dart' show entrarComo, irA;
 void main() {
   testWidgets('resumen: KPIs del mes en curso vs el mismo tramo, octubre completo y visitas', (tester) async {
     await entrarComo(tester, 'Distribuidor');
+    // Noviembre todavía no tiene ventas en el seed: abre en octubre completo.
+    expect(find.text('Octubre completo, comparado con septiembre.'), findsOneWidget);
+    expect(find.text(r'$218.070'), findsOneWidget);
+
+    await tester.tap(find.text('Noviembre'));
+    await tester.pumpAndSettle();
     expect(find.text('Cifras al 18 de noviembre, comparadas con el mismo tramo de octubre.'), findsOneWidget);
 
     await tester.tap(find.text('Octubre'));
@@ -17,7 +23,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Últimos 90 días'));
     await tester.pumpAndSettle();
-    expect(find.text('1094'), findsOneWidget);
+    // Las vistas salen en la cifra del encabezado y en su KPI.
+    expect(find.text('1094'), findsNWidgets(2));
     expect(find.text('213'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -42,8 +42,14 @@ class CalificacionesPage extends ConsumerWidget {
             children: [
               _Resumen(datos: c),
               const SizedBox(height: 16),
-              Text(c.items.isEmpty ? 'Todavía no tienes calificaciones' : 'Lo que dicen tus clientes',
-                  style: Theme.of(context).textTheme.titleMedium),
+              if (c.parcial)
+                Text(
+                  'Los comentarios y el detalle por estrella todavía no llegan desde el servidor.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textoSuave),
+                )
+              else
+                Text(c.items.isEmpty ? 'Todavía no tienes calificaciones' : 'Lo que dicen tus clientes',
+                    style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
               for (final i in c.items) ...[
                 _TarjetaCalificacion(calificacion: i),
@@ -74,7 +80,7 @@ class Estrellas extends StatelessWidget {
                 ? Icons.star_rounded
                 : (puntaje >= i - 0.5 ? Icons.star_half_rounded : Icons.star_outline_rounded),
             size: tamano,
-            color: AppColors.amarillo,
+            color: AppColors.estrella,
           ),
       ],
     );
@@ -117,24 +123,26 @@ class _Resumen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            BarrasHorizontales(
-              maximo: datos.cantidad == 0 ? 1 : datos.cantidad,
-              filas: [
-                for (var p = 5; p >= 1; p--)
-                  (
-                    etiqueta: '$p ${p == 1 ? 'estrella' : 'estrellas'}',
-                    valor: datos.distribucion[p] ?? 0,
-                    texto: '${datos.distribucion[p] ?? 0}',
-                    nota: null,
-                  ),
-              ],
-            ),
+            if (!datos.parcial) ...[
+              const SizedBox(height: 14),
+              BarrasHorizontales(
+                maximo: datos.cantidad == 0 ? 1 : datos.cantidad,
+                filas: [
+                  for (var p = 5; p >= 1; p--)
+                    (
+                      etiqueta: '$p ${p == 1 ? 'estrella' : 'estrellas'}',
+                      valor: datos.distribucion[p] ?? 0,
+                      texto: '${datos.distribucion[p] ?? 0}',
+                      nota: null,
+                    ),
+                ],
+              ),
+            ],
             if (datos.entregasATiempoPct != null) ...[
               const Divider(height: 28),
               Row(
                 children: [
-                  const Icon(Icons.schedule_rounded, color: AppColors.acento),
+                  const Icon(Icons.schedule_rounded, color: AppColors.turquesa),
                   const SizedBox(width: 10),
                   const Expanded(child: Text('Entregas a tiempo')),
                   Text('${formatearPromedio(datos.entregasATiempoPct!)}%',
@@ -147,8 +155,8 @@ class _Resumen extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: datos.entregasATiempoPct! / 100,
                   minHeight: 8,
-                  color: AppColors.acento,
-                  backgroundColor: AppColors.acento.withValues(alpha: 0.12),
+                  color: AppColors.turquesa,
+                  backgroundColor: AppColors.turquesa.withValues(alpha: 0.12),
                 ),
               ),
               const SizedBox(height: 6),

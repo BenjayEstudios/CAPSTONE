@@ -95,7 +95,7 @@ class _ResumenEstados extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(colors: [AppColors.tinta, AppColors.tintaClara]),
+        gradient: const LinearGradient(colors: AppColors.degradado),
       ),
       child: Row(
         children: [

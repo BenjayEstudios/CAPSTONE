@@ -1,10 +1,12 @@
 import 'package:cotizapp_mobile/core/error/failure.dart';
 import 'package:cotizapp_mobile/features/auth/data/auth_datasource.dart';
 import 'package:cotizapp_mobile/features/auth/data/auth_fake_datasource.dart';
+import 'package:cotizapp_mobile/features/auth/data/auth_remote_datasource.dart';
 import 'package:cotizapp_mobile/features/auth/data/auth_repository_impl.dart';
 import 'package:cotizapp_mobile/features/auth/domain/perfil.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/api_simulada.dart';
 import '../../helpers/pruebas.dart';
 
 class _RespuestaFija implements AuthDatasource {
@@ -13,6 +15,9 @@ class _RespuestaFija implements AuthDatasource {
 
   @override
   Future<Map<String, dynamic>> login({required String email, required String clave}) async => json;
+
+  @override
+  Future<Map<String, dynamic>?> yo(String token) async => null;
 }
 
 void main() {
@@ -80,5 +85,68 @@ void main() {
   test('respuesta de login con forma inesperada es ServerFailure', () {
     final roto = AuthRepositoryImpl(const _RespuestaFija({'token': 1}), local);
     expect(roto.iniciarSesion(email: 'a@b.cl', clave: 'x'), throwsA(isA<ServerFailure>()));
+  });
+
+  group('validar la sesión guardada con GET /auth/me', () {
+    Future<(AuthRepositoryImpl, ApiSimulada)> conApi((int, Object?) respuesta) async {
+      final api = ApiSimulada({'GET /auth/me': respuesta});
+      final guardado = SesionEnMemoria();
+      // La sesión se guarda con el fake y se valida contra la API simulada.
+      await AuthRepositoryImpl(const AuthFakeDatasource(latencia: Duration.zero), guardado)
+          .iniciarSesion(email: 'compras@elfogon.test', clave: 'Cotizapp.2026');
+      return (AuthRepositoryImpl(AuthRemoteDatasource(api.cliente(token: null)), guardado), api);
+    }
+
+    test('200: refresca nombre y rol, conserva token y organización, y lo guarda', () async {
+      final (repo, api) = await conApi((
+        200,
+        {
+          'id': 8,
+          'nombre': 'Compras Fogón',
+          'email': 'compras@elfogon.test',
+          'organizacionId': 6,
+          'rol': 'comprador',
+          'permisos': {}
+        }
+      ));
+      final guardada = (await repo.sesionGuardada())!;
+      final validada = (await repo.validar(guardada))!;
+      expect(validada.usuario.nombre, 'Compras Fogón');
+      expect(validada.token, guardada.token);
+      expect(validada.usuario.organizacion.nombre, 'El Fogón');
+      expect(validada.perfil, Perfil.comprador);
+      expect((await repo.sesionGuardada())!.usuario.nombre, 'Compras Fogón');
+      // El token va explícito: al restaurar todavía no está en la sesión.
+      expect(api.pedidos.single.headers['Authorization'], 'Bearer ${guardada.token}');
+    });
+
+    test('401: la sesión expiró', () async {
+      final (repo, _) = await conApi((
+        401,
+        {
+          'error': {'code': 'UNAUTHORIZED', 'message': 'Token expirado'}
+        }
+      ));
+      final guardada = (await repo.sesionGuardada())!;
+      expect(repo.validar(guardada), throwsA(isA<UnauthorizedFailure>()));
+    });
+
+    test('otro usuario u otra organización: la sesión guardada no corresponde', () async {
+      final (repo, _) = await conApi(
+          (200, {'id': 8, 'nombre': 'x', 'email': 'x', 'organizacionId': 99, 'rol': 'comprador', 'permisos': {}}));
+      final guardada = (await repo.sesionGuardada())!;
+      expect(repo.validar(guardada), throwsA(isA<UnauthorizedFailure>()));
+    });
+
+    test('con fakes no hay a quién preguntar', () async {
+      await repo.iniciarSesion(email: 'compras@elfogon.test', clave: 'Cotizapp.2026');
+      expect(await repo.validar((await repo.sesionGuardada())!), isNull);
+    });
+  });
+
+  test('el perfil sale del tipo de organización, no del código de rol', () {
+    expect(Perfil.desdeOrganizacion('cliente'), Perfil.comprador);
+    expect(Perfil.desdeOrganizacion('proveedor'), Perfil.proveedor);
+    expect(Perfil.desdeOrganizacion('interna'), isNull);
   });
 }

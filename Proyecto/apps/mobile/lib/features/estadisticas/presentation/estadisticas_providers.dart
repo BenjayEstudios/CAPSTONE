@@ -56,3 +56,24 @@ final visitasProvider = FutureProvider.autoDispose.family<Visitas, int>((ref, di
   final hoy = _soloDia(ref.watch(ahoraProvider)());
   return ref.watch(estadisticasRepositoryProvider).visitas(desde: hoy.subtract(Duration(days: dias - 1)), hasta: hoy);
 });
+
+// Mes de los KPIs de ventas elegido a mano en el Resumen (null = automático).
+final mesElegidoProvider = StateProvider.autoDispose<DateTime?>((ref) => null);
+
+// Mes que muestra el Resumen; lo comparten el encabezado (cifra principal) y
+// la vista de abajo. Sin elección, el mes en curso si ya tiene ventas; si no
+// (los primeros días del mes, o el seed, que llega a octubre), el anterior
+// completo, para no abrir en "$0 · -100 %". null mientras se averigua.
+final mesResumenProvider = Provider.autoDispose<DateTime?>((ref) {
+  final elegido = ref.watch(mesElegidoProvider);
+  if (elegido != null) return elegido;
+  final hoy = ref.watch(ahoraProvider)();
+  final actual = DateTime(hoy.year, hoy.month);
+  final c = ref.watch(comparacionMensualProvider(actual));
+  if (c.hasError) return actual;
+  final v = c.valueOrNull;
+  if (v == null) return null;
+  return v.actual.envios > 0 || v.anterior.envios == 0 ? actual : DateTime(hoy.year, hoy.month - 1);
+});
+
+final diasVisitasProvider = StateProvider.autoDispose<int>((ref) => 30);

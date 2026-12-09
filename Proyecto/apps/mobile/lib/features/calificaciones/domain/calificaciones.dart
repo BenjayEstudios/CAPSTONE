@@ -23,6 +23,7 @@ class CalificacionesRecibidas {
     required this.distribucion,
     required this.entregasATiempoPct,
     required this.items,
+    this.parcial = false,
   });
 
   // null sin calificaciones.
@@ -32,6 +33,9 @@ class CalificacionesRecibidas {
   final Map<int, int> distribucion;
   final double? entregasATiempoPct;
   final List<CalificacionRecibida> items;
+  // true mientras el backend no tenga /calificaciones/recibidas: hay promedio,
+  // cantidad y entregas a tiempo, pero no la distribución ni los comentarios.
+  final bool parcial;
 }
 
 abstract interface class CalificacionesRepository {

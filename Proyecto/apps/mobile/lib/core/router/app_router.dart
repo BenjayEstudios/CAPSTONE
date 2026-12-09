@@ -36,7 +36,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: Rutas.splash,
     refreshListenable: refrescar,
-    redirect: (context, state) => redirigir(ref.read(sesionProvider), state.uri.path),
+    redirect: (context, state) => redirigir(ref.read(sesionProvider), state.uri.toString()),
     routes: [
       GoRoute(path: Rutas.splash, builder: (context, state) => const SplashPage()),
       GoRoute(path: Rutas.login, builder: (context, state) => const LoginPage()),
@@ -68,7 +68,7 @@ final _shellComprador = StatefulShellRoute.indexedStack(
       NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Inicio'),
       NavigationDestination(icon: IconoCarro(), selectedIcon: IconoCarro(seleccionado: true), label: 'Carro'),
       NavigationDestination(
-          icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Pedidos'),
+          icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Pedidos'),
       NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Cuenta'),
     ],
   ),
@@ -142,11 +142,13 @@ final _shellProveedor = StatefulShellRoute.indexedStack(
   builder: (context, state, shell) => PerfilShell(
     shell: shell,
     destinos: const [
-      NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights), label: 'Resumen'),
       NavigationDestination(
-          icon: Icon(Icons.local_shipping_outlined), selectedIcon: Icon(Icons.local_shipping), label: 'Órdenes'),
+          icon: Icon(Icons.bar_chart_rounded), selectedIcon: Icon(Icons.bar_chart_rounded), label: 'Resumen'),
+      NavigationDestination(
+          icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Órdenes'),
       // "Calificaciones" no cabe en una barra de 5 pestañas (se partía en dos líneas).
-      NavigationDestination(icon: Icon(Icons.star_outline), selectedIcon: Icon(Icons.star), label: 'Reseñas'),
+      NavigationDestination(
+          icon: Icon(Icons.star_outline_rounded), selectedIcon: Icon(Icons.star_rounded), label: 'Reseñas'),
       NavigationDestination(icon: IconoAlertas(), selectedIcon: IconoAlertas(seleccionado: true), label: 'Alertas'),
       NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Cuenta'),
     ],
