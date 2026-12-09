@@ -54,129 +54,115 @@ a correr: cambia la clave y repite los permisos.
 
 ## Conectarlo a la base
 
-En el asistente inicial de Metabase (o en *Admin → Bases de datos → Agregar*):
+El script de abajo crea la conexión solo. A mano, en *Admin → Bases de
+datos → Agregar*:
 
 | Campo | Valor |
 |---|---|
 | Tipo | MySQL |
 | Host | `mysql` (el nombre del servicio en la red del compose) |
 | Puerto | `3306` |
-| Base de datos | `cotizapp` |
+| Base de datos | `cotizapp`, o `cotizapp_metabase` (ver abajo) |
 | Usuario | `cotizapp_bi` |
 | Clave | la de `CLAVE_BI` |
+| Opciones JDBC | `allowPublicKeyRetrieval=true` (MySQL 8 con `caching_sha2_password`) |
 
-Las fechas se guardan en UTC. Los SQL de abajo agrupan en UTC, igual que el
-backend; para Santiago, *Admin → Localización → Zona horaria del informe*.
+## Base con datos de la demo
+
+Con solo el seed hay 11 órdenes y los gráficos se ven vacíos. Para que el
+tablero muestre lo mismo que QA, se arma una base aparte,
+`cotizapp_metabase`, con el esquema actual, el seed y los datos extra de QA
+(`packages/infrastructure/datos-qa/`). Esa base es solo para BI; la de
+desarrollo (`cotizapp`) no se toca. Desde `Proyecto/`:
+
+```bash
+M="docker exec -i cotizapp-mysql mysql -uroot -pcotizapp"
+$M -e "DROP DATABASE IF EXISTS cotizapp_metabase; CREATE DATABASE cotizapp_metabase"
+for f in DataBase/init/01-schema.sql DataBase/init/02-seed.sql packages/infrastructure/datos-qa/0*.sql; do
+  $M cotizapp_metabase < "$f" || break
+done
+# usuario de solo lectura sobre esa base
+sed 's/cotizapp\./cotizapp_metabase./g' DataBase/bi/usuario-solo-lectura.sql | \
+  docker exec -i cotizapp-mysql mysql -uroot -pcotizapp --init-command="SET @clave_bi='$CLAVE_BI'" cotizapp_metabase
+```
+
+Quedan 53 órdenes (50 pagadas) y unos 6.250 eventos, del 21-ago al
+18-nov-2026. Para usar la base de desarrollo, omitir este paso y correr el
+script del usuario tal como está (sección anterior).
+
+## Armar el tablero con un comando
+
+`DataBase/bi/armar-tableros.py` (Python, solo biblioteca estándar) hace todo
+por la API de Metabase:
+
+1. el asistente inicial, con la cuenta `metabase@cotizapp.test` (ver
+   [CUENTAS-DE-PRUEBA.md](CUENTAS-DE-PRUEBA.md));
+2. la conexión a MySQL con `cotizapp_bi`;
+3. la zona horaria America/Santiago y el formato chileno ($ 1.234.567 y
+   fechas en español con hora de 24 h);
+4. borra el contenido de ejemplo que trae Metabase;
+5. crea una pregunta por cada `DataBase/bi/tableros/*.sql`;
+6. arma el tablero **Cotizapp · BI** con un filtro **Desde**.
+
+Con Metabase recién levantado (volumen vacío):
+
+```bash
+CLAVE_BI="$CLAVE_BI" BD=cotizapp_metabase python3 DataBase/bi/armar-tableros.py
+```
+
+Abrir <http://localhost:3001/dashboard/2>. Si el tablero ya existe, el script
+no cambia nada; para rehacerlo, borrar el volumen (ver "Levantarlo") y
+correrlo de nuevo. Así se ve con la base de la demo:
+
+![Tablero Cotizapp · BI](metabase-tablero.png)
 
 ## Tableros
 
-Cada pregunta es *Nueva → Consulta SQL*. Los `[[ ... {{desde}} ]]` son filtros
-opcionales de Metabase: crean una variable de tipo fecha y, si se deja vacía,
-la línea no se aplica. Para correr el SQL en el cliente `mysql`, borrar esas
-líneas. Todas usan tablas reales del esquema
-(`packages/infrastructure/src/db/schema`).
+El SQL vive en `DataBase/bi/tableros/`, un archivo por pregunta. Cada
+archivo empieza con comentarios `-- clave: valor` que el script usa:
 
-### 1. Ventas por semana
+- `titulo` y `descripcion`;
+- `visualizacion`: `scalar`, `bar`, `line`, `row`, `funnel` o `table`;
+- `x` e `y`: los ejes;
+- `moneda`: columnas que se muestran en pesos;
+- `eje_x` y `eje_y`: títulos de los ejes;
+- `columnas`: títulos de las columnas.
 
-Orden contada = pagada y no reembolsada, como `GET /dashboard/resumen`.
-Visualización: barras (`semana` en X, `monto_transado` en Y).
+Para crear una pregunta a mano, copiar el SQL en *Nuevo → Consulta SQL*.
 
-```sql
-SELECT DATE_FORMAT(DATE(o.creada_en) - INTERVAL WEEKDAY(o.creada_en) DAY, '%Y-%m-%d') AS semana,
-       COUNT(*) AS ordenes,
-       SUM(o.total) AS monto_transado,
-       SUM(o.comision_total) AS comision,
-       ROUND(AVG(o.total)) AS ticket_promedio
-FROM orden o
-WHERE o.estado_pago = 'pagado' AND o.estado <> 'reembolsada'
-  [[AND o.creada_en >= {{desde}}]]
-  [[AND o.creada_en < {{hasta}}]]
-GROUP BY semana
-ORDER BY semana;
-```
+| Archivo | Pregunta | Gráfico |
+|---|---|---|
+| `01` a `03` | Monto transado, órdenes pagadas y comisión de Cotizapp | número |
+| `04-ventas-por-semana` | Órdenes pagadas y no reembolsadas por semana, como `GET /dashboard/resumen` | barras |
+| `05-embudo` | Vistas → clics → compras tras el clic (`convirtio = 1`, KAN-220) | embudo |
+| `06-embudo-por-mes` | Las tasas del embudo mes a mes | tabla |
+| `07-demanda-por-comuna` | Compras pagadas por comuna de entrega: la del envío si es despacho, la del cliente si retira | barras horizontales |
+| `08-busquedas-sin-resultado` | Los 20 términos más buscados que el catálogo no tiene | tabla |
+| `09-tasa-sin-resultado` | Porcentaje semanal de búsquedas sin resultado | línea |
 
-### 2. Embudo vista → clic → compra
+**Filtros.** Los `[[ ... {{desde}} ]]` son filtros opcionales de Metabase:
+si la variable queda vacía, la línea no se aplica. Para correr el SQL en el
+cliente `mysql`, borrar esas líneas. El filtro **Desde** del tablero está
+conectado a la variable `desde` de las nueve preguntas.
 
-Una compra es un clic con `convirtio = 1`, que marca el backend cuando se paga
-una orden con esa oferta (KAN-220). Visualización: tabla o "Embudo" con
-`vistas`, `clics` y `compras_tras_clic`.
-
-```sql
-SELECT DATE_FORMAT(e.creado_en, '%Y-%m') AS mes,
-       SUM(e.tipo_evento = 'vista_producto') AS vistas,
-       SUM(e.tipo_evento = 'click_oferta') AS clics,
-       SUM(e.tipo_evento = 'click_oferta' AND e.convirtio = 1) AS compras_tras_clic,
-       ROUND(100 * SUM(e.tipo_evento = 'click_oferta') / NULLIF(SUM(e.tipo_evento = 'vista_producto'), 0), 1) AS pct_vista_clic,
-       ROUND(100 * SUM(e.tipo_evento = 'click_oferta' AND e.convirtio = 1) / NULLIF(SUM(e.tipo_evento = 'click_oferta'), 0), 1) AS pct_clic_compra,
-       ROUND(100 * SUM(e.tipo_evento = 'click_oferta' AND e.convirtio = 1) / NULLIF(SUM(e.tipo_evento = 'vista_producto'), 0), 2) AS pct_vista_compra
-FROM evento_analitico e
-WHERE e.creado_en >= '2026-09-01'  -- acota las particiones mensuales que se leen
-  [[AND e.creado_en >= {{desde}}]]
-GROUP BY mes
-ORDER BY mes;
-```
-
-### 3. Búsquedas sin resultado
-
-Lo que los compradores buscan y el catálogo no tiene. Dos preguntas: el
-ranking de términos (tabla) y la tasa semanal (línea con `pct_sin_resultado`).
-
-```sql
-SELECT LOWER(TRIM(e.termino)) AS termino, COUNT(*) AS veces, MAX(e.creado_en) AS ultima_vez
-FROM evento_analitico e
-WHERE e.tipo_evento = 'busqueda' AND e.resultados = 0
-  AND e.creado_en >= '2026-09-01'
-  [[AND e.creado_en >= {{desde}}]]
-GROUP BY LOWER(TRIM(e.termino))
-ORDER BY veces DESC, termino
-LIMIT 20;
-```
-
-```sql
-SELECT DATE_FORMAT(DATE(e.creado_en) - INTERVAL WEEKDAY(e.creado_en) DAY, '%Y-%m-%d') AS semana,
-       COUNT(*) AS busquedas,
-       SUM(e.resultados = 0) AS sin_resultado,
-       ROUND(100 * SUM(e.resultados = 0) / COUNT(*), 1) AS pct_sin_resultado
-FROM evento_analitico e
-WHERE e.tipo_evento = 'busqueda' AND e.creado_en >= '2026-09-01'
-GROUP BY semana
-ORDER BY semana;
-```
-
-### 4. Demanda por comuna
-
-Compras pagadas por la comuna donde se entregan: la dirección del envío si es
-despacho, o la del cliente si retira. Visualización: barras horizontales, o
-mapa de regiones agrupando por `region`.
-
-```sql
-SELECT c.region_nombre AS region,
-       c.nombre AS comuna,
-       COUNT(DISTINCT o.id) AS ordenes,
-       COUNT(DISTINCT o.organizacion_id) AS clientes,
-       SUM(oe.subtotal) AS monto_productos
-FROM orden o
-JOIN orden_envio oe ON oe.orden_id = o.id AND oe.estado <> 'cancelado'
-JOIN organizacion cli ON cli.id = o.organizacion_id
-LEFT JOIN direccion de ON de.id = oe.direccion_entrega_id
-LEFT JOIN direccion dc ON dc.id = cli.direccion_id
-JOIN comuna c ON c.id = COALESCE(de.comuna_id, dc.comuna_id)
-WHERE o.estado_pago = 'pagado' AND o.estado <> 'reembolsada'
-  [[AND o.creada_en >= {{desde}}]]
-GROUP BY c.region_nombre, c.nombre
-ORDER BY monto_productos DESC;
-```
-
-Con las cuatro preguntas guardadas: *Nuevo → Tablero* "Cotizapp · BI", y
-agregarlas. Un filtro de fecha del tablero se puede conectar a las variables
-`desde`/`hasta` de cada pregunta.
+**Fechas.** Se guardan en UTC y las semanas se agrupan en UTC, igual que en
+el backend. El `>= '2026-09-01'` de los eventos acota las particiones
+mensuales que se leen.
 
 ## Para tener en cuenta
 
-- Con el seed (`db:seed`) los datos son de septiembre y octubre de 2026, y las
-  conversiones del seed son sintéticas (se insertan directo en la tabla). Las
-  compras que se paguen en local quedan marcadas de verdad.
-- Los SQL se probaron con `cotizapp_bi` contra la MySQL local con el seed
-  cargado (2026-12-08).
-- Si se cambia el esquema de una tabla usada acá, revisar estas consultas y los
-  `GRANT` de `DataBase/bi/usuario-solo-lectura.sql`.
+- **Datos de prueba.** Las conversiones del seed y de `datos-qa` se insertan
+  directo en la tabla, sin compras reales. Las compras que se pagan en local
+  sí quedan marcadas de verdad. El tablero muestra la capacidad, no el
+  mercado real; así se dice en la presentación.
+- **"Hubo un problema al mostrar este gráfico".** Pasa justo después de
+  correr el script, si la pestaña quedó abierta de una instancia anterior o
+  la base todavía se está sincronizando. Se arregla recargando la página.
+- **El gráfico `row` (barras horizontales) falla con títulos de eje en la
+  v0.58.** Por eso el script no se los pone.
+- **Se probó el 2026-12-09.** Las nueve preguntas corrieron con
+  `cotizapp_bi` contra `cotizapp_metabase`, sin errores de permisos, y con
+  el filtro **Desde**.
+- **Cambios de esquema.** Si cambia una tabla que se usa acá, revisar los
+  `.sql` de `tableros/` y los `GRANT` de
+  `DataBase/bi/usuario-solo-lectura.sql`.

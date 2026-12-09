@@ -26,6 +26,11 @@ este (`db:seed`, el principal), el de arranque del MySQL de Docker
 (`DataBase/init/02-seed.sql`, solo con volumen vacío; generado desde este mismo seed, con las mismas cuentas) y el
 que crea solo un administrador para una base sin demo (`db:seed:admin`).
 
+**Metabase local (KAN-221).** La cuenta de administrador de Metabase es
+`metabase@cotizapp.test`, con la misma clave. No está en la base de
+Cotizapp: la crea `DataBase/bi/armar-tableros.py` en el Metabase del
+computador (ver [METABASE.md](METABASE.md)).
+
 En mobile con `USE_FAKES=true`, el login muestra dos tarjetas de acceso
 rápido: **Comprador · El Fogón** y **Distribuidor · Los Andes**.
 

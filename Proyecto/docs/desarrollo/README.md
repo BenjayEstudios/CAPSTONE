@@ -8,7 +8,7 @@ cuentas de prueba, datos sembrados, comandos que se usan poco y se olvidan.
 | [CUENTAS-DE-PRUEBA.md](CUENTAS-DE-PRUEBA.md) | Usuarios del seed, para qué sirve cada uno y qué datos de demo hay |
 | [OPERAR-LA-BASE.md](OPERAR-LA-BASE.md) | Migraciones, seed, particiones mensuales, tests de repositorios y lo que no hay que hacer |
 | [DEMO-12-12.md](DEMO-12-12.md) | Demo de la presentación final (KAN-225): recorrido por rol con las cuentas, datos que deben existir en QA, checklist previo y plan B local con Docker (y qué no funciona tal como está) |
-| [METABASE.md](METABASE.md) | BI con Metabase (KAN-221): levantarlo en local con el perfil `bi`, usuario MySQL de solo lectura y el SQL de los tableros (ventas por semana, embudo, búsquedas sin resultado, demanda por comuna) |
+| [METABASE.md](METABASE.md) | BI con Metabase (KAN-221): levantarlo en local con el perfil `bi`, usuario MySQL de solo lectura, base con los datos de la demo y el tablero **Cotizapp · BI** armado con `DataBase/bi/armar-tableros.py` (ventas, embudo, comunas, búsquedas sin resultado) |
 | [FOTOS-DE-PRODUCTOS.md](FOTOS-DE-PRODUCTOS.md) | Script `fotos:off`: fotos de productos sin imagen desde Open Food Facts, revisión humana, subida por la API y licencia CC BY-SA |
 | [ATAJOS-DE-TERMINAL.md](ATAJOS-DE-TERMINAL.md) | Funciones de bash para levantar el emulador, correr la app mobile y el backend (`mobile-demo`, `backend-cotizapp`, ...) |
 | [postman/](postman/README.md) | Colección de Postman con todos los endpoints del backend, login automático y tokens de comprador/proveedor para dev |
