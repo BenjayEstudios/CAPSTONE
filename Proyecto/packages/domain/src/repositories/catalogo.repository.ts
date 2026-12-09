@@ -20,9 +20,9 @@ export interface ZonaComprador {
   comunaId: number | null;
 }
 
-// La ficha tal como sale de la base: sin calificacion ni precio normalizado
-// (los agrega el caso de uso).
-export type OfertaCatalogoBase = Omit<OfertaCatalogoDto, "precioNormalizado" | "proveedor"> & {
+// La ficha tal como sale de la base: sin calificacion, precio por unidad ni
+// precio normalizado (los agrega el caso de uso).
+export type OfertaCatalogoBase = Omit<OfertaCatalogoDto, "precioPorUnidad" | "precioNormalizado" | "proveedor"> & {
   proveedor: Omit<OfertaCatalogoDto["proveedor"], "calificacion">;
 };
 export type FichaCatalogoBase = Omit<FichaCatalogoDto, "ofertas"> & { ofertas: OfertaCatalogoBase[] };

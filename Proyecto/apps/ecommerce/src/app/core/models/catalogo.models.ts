@@ -26,10 +26,15 @@ export interface ProductoCatalogo {
   unidad: Unidad;
   categoriaId: number;
   imagenUrl: string | null;
+  /** Precio de la caja mas barata y mas cara (KAN-212: el precio de la oferta es por caja). */
   precioDesde: number;
   precioHasta: number;
+  /** Precio por unidad mas bajo y mas alto (caja / unidades por caja): lo que se compara. */
+  precioPorUnidadDesde: number;
+  precioPorUnidadHasta: number;
   ofertas: number;
   plazoMinHoras: number | null;
+  /** El de menor precio por unidad. */
   proveedorMasBarato: { id: number; nombre: string };
 }
 
@@ -64,10 +69,15 @@ export interface FiltrosCatalogo {
 // GET /catalogo/productos/:id (KAN-92): ficha con el comparador.
 export interface OfertaFicha {
   id: number;
+  /** Precio de una caja (KAN-212). La cantidad del carro va en cajas. */
   precioUnitario: number;
+  /** precioUnitario / unidadesPorCaja, redondeado. */
+  precioPorUnidad: number;
+  /** Por kg, L o unidad de contenido, a partir del precio por unidad. */
   precioNormalizado: { valor: number; por: Unidad } | null;
   unidadesPorCaja: number | null;
   cajasDisponibles: number | null;
+  /** En cajas. */
   minimoCompra: number | null;
   plazoHoras: number | null;
   modalidadEntrega: "despacho" | "retiro" | "ambos";

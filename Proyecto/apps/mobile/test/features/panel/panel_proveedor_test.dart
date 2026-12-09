@@ -23,11 +23,14 @@ void main() {
     test('octubre de Los Andes: 3 envíos, ventas, despacho, comisión y neto', () async {
       final r = await repo(losAndes).ventas(desde: DateTime(2026, 10, 1), hasta: DateTime(2026, 10, 31));
       expect(r.totales.envios, 3);
-      expect(r.totales.ventas, 84710 + 32950 + 100410);
-      expect(r.totales.despacho, 4990 + 0 + 4990);
-      expect(r.totales.comision, 6777 + 2636 + 8033);
-      expect(r.totales.neto, 210604);
-      expect(r.totales.ticketPromedio, (218070 / 3).round());
+      // Precio por caja × cajas (KAN-212): CM-10001 2 aceite + 1 arroz + 1 huevos,
+      // CM-10009 1 aceite + 1 oliva, CM-10002 2 huevos (retiro). Las dos con
+      // despacho pasan los $150.000: despacho gratis.
+      expect(r.totales.ventas, 168220 + 163840 + 79080);
+      expect(r.totales.despacho, 0);
+      expect(r.totales.comision, 13458 + 13107 + 6326);
+      expect(r.totales.neto, 411140 - 32891);
+      expect(r.totales.ticketPromedio, (411140 / 3).round());
     });
 
     test('semanas de lunes a domingo con ceros donde no hubo ventas; top de productos', () async {
@@ -35,14 +38,17 @@ void main() {
       expect(r.semanas, hasLength(13));
       expect(r.semanas.first.semana, DateTime.utc(2026, 8, 24));
       expect(r.semanas.last.ventas, 0);
-      expect(r.productos.first.nombre, 'Aceite vegetal maravilla');
-      expect(r.productos.first.unidades, 12);
+      // Oliva: 2 cajas × $113.880; el aceite vegetal (4 cajas × $49.960) queda segundo.
+      expect(r.productos.first.nombre, 'Aceite de oliva extra virgen');
+      expect(r.productos.first.unidades, 2);
+      expect(r.productos[1].nombre, 'Aceite vegetal maravilla');
+      expect(r.productos[1].unidades, 4);
     });
 
     test('una orden pendiente de pago no cuenta como venta', () async {
       b.reemplazarCarro(9, {
         'items': [
-          {'ofertaId': 1, 'cantidad': 1, 'precioVisto': 12490},
+          {'ofertaId': 1, 'cantidad': 1, 'precioVisto': 49960},
         ],
       });
       b.confirmarCarro(9, {'direccionId': 7});
@@ -101,7 +107,7 @@ void main() {
       expect(a.stockBajo.map((s) => (s.producto, s.cajasDisponibles)),
           [('Leche entera', 20), ('Posta negra de vacuno', 20)]);
       expect(a.documentos.every((d) => d.estado == EstadoDocumento.alDia), isTrue);
-      expect(a.porCobrar.liquidacionesPendientes, 97367);
+      expect(a.porCobrar.liquidacionesPendientes, 150733);
       expect(a.porCobrar.proximaLiquidacion, DateTime(2026, 11, 24));
       expect(alertasDe(a).map((x) => x.severidad), [Severidad.advertencia, Severidad.advertencia]);
     });
@@ -124,8 +130,8 @@ void main() {
         b.cambiarEstadoEnvio(valleCentral, envio, {'estado': e});
       }
       final despues = (await repo.obtener()).porCobrar.entregadoSinLiquidar;
-      // CM-10011: 28920 + 5990 de despacho - 7,5% de comisión
-      expect(despues - antes, 28920 + 5990 - (28920 * 7.5 / 100).round());
+      // CM-10011: 1 caja de arroz + 1 de lentejas = 52860 + 5990 de despacho - 7,5% de comisión
+      expect(despues - antes, 52860 + 5990 - (52860 * 7.5 / 100).round());
     });
   });
 }

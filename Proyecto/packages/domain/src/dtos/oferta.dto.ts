@@ -9,11 +9,27 @@ export type OfertaEstado = (typeof OFERTA_ESTADOS)[number];
 export const MODALIDADES_ENTREGA = ["despacho", "retiro", "ambos"] as const;
 export type ModalidadEntrega = (typeof MODALIDADES_ENTREGA)[number];
 
+/**
+ * Precio por mayor (KAN-212): precioUnitario de una oferta es el precio de UNA
+ * CAJA (el formato mayorista) y la cantidad del carro y de la orden va en
+ * cajas. Para comparar proveedores con cajas de distinto tamano se usa el
+ * precio por unidad. Una oferta sin unidades por caja (o con 0) vende de a 1.
+ */
+export function unidadesDeCaja(unidadesPorCaja: number | null | undefined): number {
+  return unidadesPorCaja && unidadesPorCaja > 0 ? unidadesPorCaja : 1;
+}
+
+/** Precio de una unidad de la caja, redondeado al peso: 49960 por caja de 4 -> 12490. */
+export function precioPorUnidad(precioCaja: number, unidadesPorCaja: number | null | undefined): number {
+  return Math.round(precioCaja / unidadesDeCaja(unidadesPorCaja));
+}
+
 const entero = (min: number, max: number) => z.number().int().min(min).max(max);
 const camposOferta = {
   precioUnitario: entero(1, 100_000_000),
   unidadesPorCaja: entero(1, 10_000).nullable().optional(),
   cajasDisponibles: entero(0, 10_000_000).nullable().optional(),
+  // Minimo de compra en CAJAS, la misma unidad que la cantidad del carro (KAN-212).
   minimoCompra: entero(1, 10_000).nullable().optional(),
   plazoHoras: entero(1, 720).nullable().optional(),
   modalidadEntrega: z.enum(MODALIDADES_ENTREGA),
@@ -65,10 +81,14 @@ export interface OfertaProveedorDto {
   id: number;
   productoId: number;
   proveedorId: number;
+  /** Precio de una caja (KAN-212). */
   precioUnitario: number;
+  /** precioUnitario / unidadesPorCaja, redondeado. Aditivo (KAN-212). */
+  precioPorUnidad: number;
   unidadesPorCaja: number | null;
   cajasDisponibles: number | null;
   cajasIniciales: number | null;
+  /** Minimo de compra en cajas (KAN-212). */
   minimoCompra: number | null;
   plazoHoras: number | null;
   modalidadEntrega: ModalidadEntrega;
@@ -99,14 +119,21 @@ export interface ComparacionOfertaDto {
   productoId: number;
   producto: string;
   formato: string | null;
+  /** Precio de mi caja. */
   miPrecio: number;
-  /** 1 = el mas barato; los empates comparten posicion. */
+  /** 1 = el mas barato POR UNIDAD (KAN-212): las cajas pueden ser de distinto tamano. Los empates comparten posicion. */
   posicion: number;
   /** Ofertas visibles del producto, incluida la mia. */
   total: number;
+  /** El precio por unidad mas bajo llevado a mi caja: lo que costaria mi caja a ese precio (KAN-212). */
   precioMasBajo: number;
   /** miPrecio - precioMasBajo (0 si soy el mas barato). */
   diferencia: number;
+  /** Aditivos (KAN-212): las unidades de mi caja (1 si la oferta no las declara) y la misma comparacion por unidad. */
+  unidadesPorCaja: number;
+  miPrecioPorUnidad: number;
+  precioMasBajoPorUnidad: number;
+  diferenciaPorUnidad: number;
 }
 
 /** Una fila de oferta_precio_historial (GET /ofertas/:id/historial, KAN-103). */
@@ -121,12 +148,21 @@ export interface CambioOfertaDto {
   cambiadoEn: Date;
 }
 
-/** Si el precio supera el tope sobre la referencia: el caso de moderacion abierto. */
+/**
+ * Si el precio supera el tope sobre la referencia: el caso de moderacion
+ * abierto. La referencia es por unidad (por formato), asi que se compara el
+ * precio por unidad de la caja (KAN-212).
+ */
 export interface RevisionPrecioDto {
   casoId: number;
+  /** Por unidad. */
   precioReferencia: number;
   topePct: number;
+  /** Maximo por unidad sin revision. */
   precioMaximo: number;
+  /** Aditivos (KAN-212): el precio por unidad evaluado y el maximo llevado a la caja de la oferta. */
+  precioPorUnidad: number;
+  precioMaximoPorCaja: number;
 }
 
 export interface ResultadoOfertaDto {

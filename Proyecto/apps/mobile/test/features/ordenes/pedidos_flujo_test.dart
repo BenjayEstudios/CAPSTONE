@@ -27,7 +27,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Valle Central Mayorista'), findsOneWidget);
     expect(find.text('Por despachar'), findsWidgets);
-    expect(find.text(r'$34.910'), findsWidgets);
+    expect(find.text(r'$58.850'), findsWidgets);
+    // La línea lleva el precio de la caja (KAN-212).
+    expect(find.text(r'Arroz grado 1 grano largo · Saco 5 kg · $27.960 por caja'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

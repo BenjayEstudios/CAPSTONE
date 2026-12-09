@@ -16,27 +16,30 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
     const semanas = await repo().ventasPorSemana(LOS_ANDES, RANGO);
     // Calculado a mano desde seedOrdenes: subtotal de los envios de Los
     // Andes por semana (lunes UTC) de orden.creada_en; la del 21-sep no tuvo.
+    // Precio por caja x cajas (KAN-212): p. ej. CM-10003 = 113.880 + 25.900 +
+    // 2 x 13.080 = 165.940, con despacho gratis por pasar los $150.000.
     expect(semanas.map((s) => [s.semana, s.envios, s.ventas, s.despacho])).toEqual([
-      ["2026-08-31", 1, 109000, 4990],
-      ["2026-09-07", 1, 52650, 0],
-      ["2026-09-14", 1, 71340, 4990],
+      ["2026-08-31", 1, 165940, 0],
+      ["2026-09-07", 1, 125860, 0],
+      ["2026-09-14", 1, 84520, 4990],
       ["2026-09-21", 0, 0, 0],
       ["2026-09-28", 1, 47300, 4990],
-      ["2026-10-05", 1, 84710, 4990],
-      ["2026-10-12", 1, 100410, 4990],
-      ["2026-10-19", 1, 32950, 0],
+      ["2026-10-05", 1, 168220, 0],
+      ["2026-10-12", 1, 163840, 0],
+      ["2026-10-19", 1, 79080, 0],
       ["2026-10-26", 0, 0, 0]
     ]);
     for (const s of semanas) expect(s.neto).toBe(s.ventas + s.despacho - s.comision);
-    expect(semanas.find((s) => s.semana === "2026-10-05")!.comision).toBe(6777);
+    expect(semanas.find((s) => s.semana === "2026-10-05")!.comision).toBe(13458);
   });
 
   it("ventasPorProducto: ranking por monto y suma igual al total de la semana", async () => {
     const productos = await repo().ventasPorProducto(LOS_ANDES, RANGO, 3);
     expect(productos).toEqual([
-      { productoId: 1, nombre: "Aceite vegetal maravilla", unidades: 12, ventas: 149880 },
-      { productoId: 2, nombre: "Aceite de oliva extra virgen", unidades: 10, ventas: 94900 },
-      { productoId: 11, nombre: "Huevos blancos extra", unidades: 11, ventas: 72490 }
+      // "unidades" suma la cantidad de las lineas, que va en cajas (KAN-212).
+      { productoId: 2, nombre: "Aceite de oliva extra virgen", unidades: 2, ventas: 227760 },
+      { productoId: 1, nombre: "Aceite vegetal maravilla", unidades: 4, ventas: 199840 },
+      { productoId: 11, nombre: "Huevos blancos extra", unidades: 4, ventas: 158160 }
     ]);
     const todos = await repo().ventasPorProducto(LOS_ANDES, RANGO, 100);
     const semanas = await repo().ventasPorSemana(LOS_ANDES, RANGO);
@@ -64,7 +67,7 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
 
   it("kpisPlataforma: totales de las 11 ordenes pagadas y de los eventos del rango", async () => {
     const kpis = await repo().kpisPlataforma(RANGO);
-    expect(kpis).toMatchObject({ ordenes: 11, gmv: 1831000, ticketPromedio: Math.round(1831000 / 11), proveedoresConVentas: 3, clientesConCompras: 2 });
+    expect(kpis).toMatchObject({ ordenes: 11, gmv: 2439320, ticketPromedio: Math.round(2439320 / 11), proveedoresConVentas: 3, clientesConCompras: 2 });
 
     const [esperado] = await consultar<{ comisiones: string; eventos: number; sinResultados: string }>(
       db(),

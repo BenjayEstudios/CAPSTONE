@@ -20,7 +20,7 @@ export const listarCatalogoQuerySchema = z.object({
   categoriaId: entero(1, 65_535).optional(),
   plazoMaxHoras: entero(1, 10_000).optional(),
   maxUnidadesPorCaja: entero(1, 10_000).optional(),
-  // KAN-90/91: minimo de compra maximo (1 = "sin minimo"; una oferta sin minimo cuenta como 1).
+  // KAN-90/91: minimo de compra maximo, en cajas (1 = "sin minimo"; una oferta sin minimo cuenta como 1).
   maxMinimoCompra: entero(1, 10_000).optional(),
   // KAN-91: solo ofertas que se pueden retirar (modalidad retiro o ambos).
   conRetiro: booleano,
@@ -49,11 +49,15 @@ export interface ProductoCatalogoDto {
   unidad: ProductoUnidad;
   categoriaId: number;
   imagenUrl: string | null;
+  /** Precio por caja mas bajo y mas alto de las ofertas visibles (KAN-212: el precio de la oferta es por caja). */
   precioDesde: number;
   precioHasta: number;
+  /** Precio por unidad mas bajo y mas alto (caja / unidades por caja). Aditivos (KAN-212). Es lo que se compara. */
+  precioPorUnidadDesde: number;
+  precioPorUnidadHasta: number;
   ofertas: number;
   plazoMinHoras: number | null;
-  /** El distribuidor de la oferta mas barata entre las que cumplen los filtros (KAN-91). */
+  /** El distribuidor de la oferta mas barata POR UNIDAD entre las que cumplen los filtros (KAN-91, KAN-212). */
   proveedorMasBarato: { id: number; nombre: string };
 }
 
@@ -74,8 +78,8 @@ export interface PaginaCatalogoDto {
 
 /**
  * Precio normalizado para comparar formatos distintos (bidon de 5 L vs
- * botella de 1 L): precio unitario / contenido, por kg, por L o por unidad.
- * null si el producto no declara contenido.
+ * botella de 1 L): precio por unidad de la caja / contenido, por kg, por L o
+ * por unidad (KAN-212). null si el producto no declara contenido.
  */
 export interface PrecioNormalizadoDto {
   valor: number;
@@ -84,10 +88,14 @@ export interface PrecioNormalizadoDto {
 
 export interface OfertaCatalogoDto {
   id: number;
+  /** Precio de una caja (KAN-212). La cantidad del carro va en cajas. */
   precioUnitario: number;
+  /** precioUnitario / unidadesPorCaja, redondeado. Aditivo (KAN-212). */
+  precioPorUnidad: number;
   precioNormalizado: PrecioNormalizadoDto | null;
   unidadesPorCaja: number | null;
   cajasDisponibles: number | null;
+  /** En cajas (KAN-212). */
   minimoCompra: number | null;
   plazoHoras: number | null;
   modalidadEntrega: "despacho" | "retiro" | "ambos";
@@ -135,6 +143,6 @@ export interface FichaCatalogoDto {
   descripcion: string | null;
   precioReferencia: number | null;
   categoria: { id: number; nombre: string; padre: { id: number; nombre: string } | null };
-  /** Ordenadas por precioUnitario ascendente (el comparador). */
+  /** Ordenadas por precioPorUnidad ascendente (el comparador, KAN-212). */
   ofertas: OfertaCatalogoDto[];
 }

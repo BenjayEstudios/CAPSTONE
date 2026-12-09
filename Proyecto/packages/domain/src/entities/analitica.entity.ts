@@ -25,6 +25,7 @@ export interface VentaSemanal {
 export interface VentaProducto {
   productoId: number;
   nombre: string;
+  /** Suma de la cantidad vendida, que va en cajas (KAN-212). */
   unidades: number;
   ventas: number;
 }

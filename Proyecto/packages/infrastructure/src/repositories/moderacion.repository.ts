@@ -153,12 +153,13 @@ export class DrizzleModeracionRepository implements ModeracionRepository {
       return f ? { entidad, id: entidadId, etiqueta: f.n } : null;
     }
     if (entidad === "oferta") {
-      // Casos precio_fuera_rango (KAN-146): "Producto · Proveedor · $precio".
+      // Casos precio_fuera_rango (KAN-146): "Producto · Proveedor · $precio por caja (N un.)" (KAN-212).
       const [f] = await this.db
         .select({
           producto: producto.nombre,
           proveedor: sql<string>`COALESCE(${organizacion.nombreFantasia}, ${organizacion.razonSocial})`,
-          precio: oferta.precioUnitario
+          precio: oferta.precioUnitario,
+          unidades: oferta.unidadesPorCaja
         })
         .from(oferta)
         .innerJoin(producto, eq(oferta.productoId, producto.id))
@@ -166,7 +167,11 @@ export class DrizzleModeracionRepository implements ModeracionRepository {
         .where(eq(oferta.id, entidadId))
         .limit(1);
       return f
-        ? { entidad, id: entidadId, etiqueta: `${f.producto} · ${f.proveedor} · $${f.precio.toLocaleString("es-CL")}` }
+        ? {
+            entidad,
+            id: entidadId,
+            etiqueta: `${f.producto} · ${f.proveedor} · $${f.precio.toLocaleString("es-CL")} por caja (${f.unidades && f.unidades > 0 ? f.unidades : 1} un.)`
+          }
         : null;
     }
     return null;

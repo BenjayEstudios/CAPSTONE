@@ -37,7 +37,11 @@ casos de moderación.
 Los IDs son fijos: se pueden referenciar desde los frontends y los tests.
 
 Producto bueno para mostrar el comparador: **Aceite vegetal maravilla**
-(Los Andes $12.490, ★ 4,7, 24 h vs. Valle Central $12.890, ★ 3,8, 48 h).
+(Los Andes: caja de 4 bidones a $49.960 = $12.490 c/u, ★ 4,7, 24 h vs.
+Valle Central: caja de 3 bidones a $38.670 = $12.890 c/u, ★ 3,8, 48 h). El
+precio de la oferta es el de la caja (KAN-212): la caja de Valle Central es
+más barata, pero el bidón de Los Andes sale $400 menos, y por eso gana en el
+comparador.
 
 ## Rearmarlas
 

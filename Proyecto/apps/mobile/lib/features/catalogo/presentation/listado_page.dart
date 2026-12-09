@@ -179,7 +179,7 @@ class _ListadoPageState extends ConsumerState<ListadoPage> {
                 ),
                 IconButton(
                   isSelected: porUnidad,
-                  tooltip: porUnidad ? 'Ver precio por formato' : 'Ver precio por kg / L',
+                  tooltip: porUnidad ? 'Ver precio por unidad' : 'Ver precio por kg / L',
                   icon: const Icon(Icons.scale_outlined),
                   selectedIcon: const Icon(Icons.scale_rounded, color: AppColors.turquesa),
                   onPressed: () => ref.read(verPrecioPorUnidadProvider.notifier).state = !porUnidad,

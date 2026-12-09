@@ -65,6 +65,16 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
   `message` del backend van sin tildes y pensados para desarrolladores, así
   que las pantallas traducen los `code` conocidos y usan `detalle` cuando
   existe.
+- **Precio por mayor (KAN-212)**: `precioUnitario` de una oferta es el precio
+  de **una caja** (el formato mayorista) y `cantidad` (carro y órdenes) va en
+  cajas: la línea cobra `precioUnitario × cantidad`. El precio por unidad es
+  `round(precioUnitario / unidadesPorCaja)`, con `unidadesPorCaja` `null` o
+  `0` tratado como 1. Las comparaciones entre proveedores ("más barato",
+  orden por precio, diferencia) se hacen **por unidad**, porque dos
+  proveedores pueden vender cajas de distinto tamaño. `minimoCompra` se mide
+  en **cajas** (`cantidad >= minimoCompra`). `producto.precioReferencia` es
+  por unidad (por formato). La app muestra "$X por caja (N un.) · $Y c/u"
+  (`lib/core/format/precio_caja.dart`).
 
 ---
 
@@ -143,10 +153,17 @@ ofertas visibles. **Oferta visible** = `oferta.estado = 'publicada'` y
 | `categoriaId` | Esa categoría **y sus subcategorías** |
 | `plazoMaxHoras` | Solo cuentan ofertas con `plazo_horas <= N` |
 | `maxUnidadesPorCaja` | Solo cuentan ofertas con `unidades_por_caja <= N` ("caja chica", la app manda 6) |
-| `orden` | `relevancia` (default), `precio` (precioDesde asc), `diferencia` (precioHasta − precioDesde desc, solo productos con 2+ ofertas), `nombre` |
+| `orden` | `relevancia` (default), `precio` (precioPorUnidadDesde asc), `diferencia` (precioPorUnidadHasta − precioPorUnidadDesde desc, solo productos con 2+ ofertas), `nombre` |
 | `pagina` / `porPagina` | Default `1` / `20` |
 
 Agregados en KAN-90/91 (opcionales, la app puede ignorarlos): `maxMinimoCompra`, `conRetiro=true`, `marca`; cada item trae `proveedorMasBarato: { id, nombre }` y la respuesta `marcas: [{ marca, productos }]`.
+
+Agregados en KAN-212: `precioDesde`/`precioHasta` son el rango del **precio
+por caja**; `precioPorUnidadDesde`/`precioPorUnidadHasta` (enteros) son el
+rango del **precio por unidad**, que es el que la app muestra y compara.
+`proveedorMasBarato` es el de menor precio por unidad. `maxMinimoCompra` va
+en cajas. Si un backend viejo no manda los campos por unidad, la app usa los
+de la caja.
 
 Los filtros de plazo y caja se aplican **por oferta**: el producto aparece si
 al menos una cumple, y los campos de precio se calculan solo con esas.
@@ -156,7 +173,8 @@ al menos una cumple, y los campos de precio se calculan solo con esas.
   "items": [{
     "id": 1, "sku": "ACE-0001", "nombre": "Aceite vegetal maravilla", "marca": "Belmont",
     "formato": "Bidón 5 L", "contenido": 5, "unidad": "L", "categoriaId": 8, "imagenUrl": null,
-    "precioDesde": 12490, "precioHasta": 12890, "ofertas": 2, "plazoMinHoras": 24
+    "precioDesde": 38670, "precioHasta": 49960, "precioPorUnidadDesde": 12490, "precioPorUnidadHasta": 12890,
+    "ofertas": 2, "plazoMinHoras": 24, "proveedorMasBarato": { "id": 2, "nombre": "Los Andes Food Service" }
   }],
   "total": 17, "pagina": 1, "porPagina": 50
 }
@@ -167,8 +185,9 @@ El inicio pide `?orden=diferencia&porPagina=5`.
 
 ## ✅ `GET /catalogo/productos/:id` — KAN-129 (implementado en KAN-145)
 
-Público. Ficha con todas las ofertas visibles ordenadas por `precioUnitario`
-asc. `?origen=catalogo|busqueda|directo` se acepta, pero el `vista_producto`
+Público. Ficha con todas las ofertas visibles ordenadas por `precioPorUnidad`
+asc (desempate `precioUnitario`, `id`; KAN-212).
+`?origen=catalogo|busqueda|directo` se acepta, pero el `vista_producto`
 **no** se registra acá: lo manda la app por `/eventos/lote` (registrarlo en
 los dos lados lo contaría doble).
 
@@ -179,7 +198,8 @@ los dos lados lo contaría doble).
   "descripcion": null, "precioReferencia": 12990,
   "categoria": { "id": 8, "nombre": "Aceites", "padre": { "id": 1, "nombre": "Abarrotes" } },
   "ofertas": [{
-    "id": 1, "precioUnitario": 12490, "unidadesPorCaja": 4, "cajasDisponibles": 40, "minimoCompra": 1,
+    "id": 1, "precioUnitario": 49960, "unidadesPorCaja": 4, "precioPorUnidad": 12490,
+    "cajasDisponibles": 40, "minimoCompra": 1,
     "plazoHoras": 24, "modalidadEntrega": "ambos", "notasCliente": null,
     "precioNormalizado": { "valor": 2498, "por": "L" },
     "proveedor": {
@@ -192,8 +212,13 @@ los dos lados lo contaría doble).
 }
 ```
 
-- `precioNormalizado` (agregado en KAN-145): `precioUnitario / contenido`, por
-  kg, L o unidad; `null` si el producto no declara contenido.
+- `precioUnitario`: precio de una caja. `precioPorUnidad` (agregado en
+  KAN-212): `round(precioUnitario / unidadesPorCaja)`; la app lo recalcula con
+  la misma regla, así que funciona también sin el campo.
+- `precioNormalizado` (agregado en KAN-145, corregido en KAN-212):
+  `precioUnitario / unidadesPorCaja / contenido`, por kg, L o unidad; `null`
+  si el producto no declara contenido.
+- `minimoCompra`: en cajas (KAN-212).
 - `proveedor.costoDespacho`: tarifa de `proveedor_cobertura` para la comuna
   del comprador (con token de comprador; si no, la de su región, y sin sesión
   la RM). `null` si el proveedor no despacha a esa región.
@@ -208,7 +233,7 @@ Token de usuario de organización `cliente` (`403` si no). `PUT` reemplaza
 todos los ítems (`reemplazarCarroSchema`):
 
 ```json
-{ "items": [{ "ofertaId": 17, "cantidad": 24, "precioVisto": 1090 }] }
+{ "items": [{ "ofertaId": 17, "cantidad": 2, "precioVisto": 13080 }] }
 ```
 
 Respuesta de ambos (`detalleItems` en `carro.use-cases.ts`):
@@ -217,9 +242,10 @@ Respuesta de ambos (`detalleItems` en `carro.use-cases.ts`):
 {
   "id": 1, "estado": "abierto", "actualizadoEn": "2026-10-23T12:00:00.000Z",
   "items": [{
-    "ofertaId": 17, "cantidad": 24, "precioVisto": 1090, "precioActual": 1090,
+    "ofertaId": 17, "cantidad": 2, "precioVisto": 13080, "precioActual": 13080,
     "productoId": 9, "nombreProducto": "Leche entera", "formato": "Caja 1 L",
-    "proveedorId": 2, "disponible": true, "cajasDisponibles": 20
+    "proveedorId": 2, "disponible": true, "cajasDisponibles": 20,
+    "unidadesPorCaja": 12, "precioPorUnidad": 1090, "minimoCompra": 1
   }]
 }
 ```
@@ -227,8 +253,11 @@ Respuesta de ambos (`detalleItems` en `carro.use-cases.ts`):
 Errores de `PUT`: `400 ITEM_DUPLICADO`, `404 OFERTA_NO_ENCONTRADA`,
 `409 OFERTA_NO_DISPONIBLE` (`detalle.ofertaIds`). La app completa cada línea
 con la ficha del catálogo (nombre del proveedor, plazo, mínimo, despacho,
-ahorro). **Ojo con el seed**: el carro de El Fogón pide 24 cajas de leche y
-la oferta tiene 20; la app lo marca y no deja pagar hasta ajustar.
+ahorro). `cantidad`, `precioVisto` y `precioActual` son por caja;
+`unidadesPorCaja`, `precioPorUnidad` (del `precioActual`) y `minimoCompra`
+(en cajas) se agregaron en KAN-212 y son `null` si la oferta ya no existe.
+Si una línea pide más cajas que `cajasDisponibles`, la app la marca y no deja
+pagar hasta ajustar.
 
 ## ✅ `GET /carro/opciones-entrega` — KAN-131, KAN-95
 
@@ -299,7 +328,8 @@ por proveedor:
 Errores `409` en este orden (`planificarOrden`): `CARRO_VACIO`,
 `OFERTA_NO_DISPONIBLE`, `PRECIO_CAMBIO`, `MINIMO_COMPRA`, `SIN_STOCK`,
 `PROVEEDOR_NO_DISPONIBLE`, `RETIRO_NO_DISPONIBLE`, `MODALIDAD_NO_DISPONIBLE`,
-`SIN_COBERTURA`; `400 DIRECCION_REQUERIDA`. Nombre, RUT y correo que pide el
+`SIN_COBERTURA`; `400 DIRECCION_REQUERIDA`. `MINIMO_COMPRA` compara
+`cantidad` (cajas) con `minimoCompra` (cajas) desde KAN-212. Nombre, RUT y correo que pide el
 checkout **no** van en el body (el schema no los acepta): la factura sale de
 los datos de la organización.
 
@@ -362,7 +392,9 @@ comisiones (`comisionPct`, `comisionMonto`, `montoALiquidar` y
 }
 ```
 
-`GET /ordenes/:id` agrega `direccionEntrega` y `lineas` por envío.
+`GET /ordenes/:id` agrega `direccionEntrega` y `lineas` por envío. En cada
+línea, `precioUnitario` es el precio de la caja y `cantidad` va en cajas
+(KAN-212); la app la muestra como "$X por caja".
 
 **⏳ Campos aditivos que pide la app en `GET /ordenes/:id`** (no rompen a
 nadie; mientras no estén, la app los trata como desconocidos):
@@ -553,7 +585,7 @@ Pendientes que quedan de esa prueba (el resto ya se resolvió en `main`):
   hacer login.
 - `GET /estadisticas/proveedor` responde `200` vacío a un comprador en vez de
   `403`, y agrupa por día UTC (KAN-218).
-- `cantidad` del carro está en **cajas** y `planificarOrden` multiplica
-  `precio_unitario × cantidad`, mientras el mockup del proveedor define
-  "precio por unidad" y "unidades por caja". Ver decisión abierta en
-  `docs/decisiones/DECISIONES-ABIERTAS.md`.
+- Resuelto en KAN-212: `precio_unitario` es el precio de la caja, `cantidad`
+  y `minimoCompra` van en cajas y la app muestra además el precio por unidad
+  (decisión "El precio de la oferta es el precio por caja" en
+  `docs/decisiones/DECISIONES-CERRADAS.md`).

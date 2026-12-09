@@ -111,6 +111,15 @@ describe("planificarOrden", () => {
     const m = ctx(carro([[1, 1, 1000]]), { ofertas: [oferta(1, 2, 1000, { minimoCompra: 5 })] });
     expect(await falla(() => planificarOrden(m, dto()))).toMatchObject({ code: "MINIMO_COMPRA" });
   });
+  it("KAN-212: el minimo de compra va en cajas, no en unidades; se cobra precio de caja x cajas", async () => {
+    // 2 cajas de 12 unidades = 24 unidades, pero el minimo es 3 cajas.
+    const bajo = ctx(carro([[1, 2, 12000]]), { ofertas: [oferta(1, 2, 12000, { unidadesPorCaja: 12, minimoCompra: 3 })] });
+    expect(await falla(() => planificarOrden(bajo, dto()))).toMatchObject({
+      code: "MINIMO_COMPRA", detalle: { lineas: [{ ofertaId: 1, cantidad: 2, minimoCompra: 3 }] }
+    });
+    const justo = planificarOrden(ctx(carro([[1, 3, 12000]]), { ofertas: [oferta(1, 2, 12000, { unidadesPorCaja: 12, minimoCompra: 3 })] }), dto());
+    expect(justo.envios[0]!.lineas[0]).toMatchObject({ cantidad: 3, precioUnitario: 12000, totalLinea: 36000 });
+  });
 });
 
 // ---- repos en memoria ----
@@ -150,7 +159,7 @@ describe("carro y confirmacion", () => {
     expect(await falla(put(5, { items: [{ ofertaId: 2, cantidad: 1, precioVisto: 500 }] }))).toMatchObject({ code: "OFERTA_NO_DISPONIBLE" });
     expect(await falla(put(5, { items: [{ ofertaId: 1, cantidad: 0, precioVisto: 1 }] }))).toMatchObject({ code: "VALIDACION" });
     const ok = await put(5, { items: [{ ofertaId: 1, cantidad: 2, precioVisto: 1000 }] });
-    expect(ok.items[0]).toMatchObject({ ofertaId: 1, disponible: true, precioActual: 1000 });
+    expect(ok.items[0]).toMatchObject({ ofertaId: 1, disponible: true, precioActual: 1000, unidadesPorCaja: 1, precioPorUnidad: 1000, minimoCompra: null });
   });
   it("solo clientes tienen carro", async () => {
     expect(await falla(reemplazarCarro(setup(null).deps)(3, { items: [] }))).toMatchObject({ statusCode: 403 });

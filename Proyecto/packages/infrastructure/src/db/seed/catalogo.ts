@@ -152,8 +152,10 @@ export const categorias = [
 ];
 
 // Fichas del catalogo maestro. precioReferencia en CLP por unidad de venta
-// (el "formato"); topeSobreReferenciaPct marca el maximo aceptado antes de
-// abrir un caso de moderacion por precio fuera de rango. imagenes queda en
+// (el "formato", p. ej. un bidon), NO por caja: el tamano de la caja lo decide
+// cada proveedor en su oferta, asi que el tope se compara contra el precio por
+// unidad de la oferta (KAN-212). topeSobreReferenciaPct marca el maximo
+// aceptado antes de abrir un caso de moderacion por precio fuera de rango. imagenes queda en
 // NULL hasta que se defina el almacenamiento (KAN-157).
 type Unidad = "kg" | "L" | "unidad";
 

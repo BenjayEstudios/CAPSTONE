@@ -8,22 +8,26 @@ import { estadoVisible, MisProductosComponent, textoCambio, textoDiferencia, tex
 
 const API = environment.apiUrl;
 const oferta = (id: number, nombre: string, extra: Partial<OfertaProveedor> = {}): OfertaProveedor => ({
-  id, productoId: id, precioUnitario: 12490, unidadesPorCaja: 4, cajasDisponibles: 40, cajasIniciales: 40, minimoCompra: null, plazoHoras: 24,
+  id, productoId: id, precioUnitario: 49960, unidadesPorCaja: 4, cajasDisponibles: 40, cajasIniciales: 40, minimoCompra: null, plazoHoras: 24,
   modalidadEntrega: "ambos", notasCliente: null, estado: "publicada", actualizadaEn: "2026-11-20T12:00:00Z",
   producto: { id, sku: `SKU-${id}`, nombre, formato: "Bidón 5 L", unidad: "L", contenido: 5, precioReferencia: 12990, topeSobreReferenciaPct: 30 },
   ...extra
 });
 const OFERTAS = [
   oferta(1, "Aceite vegetal maravilla"),
-  oferta(17, "Leche entera", { precioUnitario: 1090, cajasDisponibles: 0, unidadesPorCaja: 12, producto: { id: 9, sku: "LEC-0001", nombre: "Leche entera", formato: "Caja 1 L", unidad: "L", contenido: 1, precioReferencia: 1190, topeSobreReferenciaPct: 30 } }),
+  oferta(17, "Leche entera", { precioUnitario: 13080, cajasDisponibles: 0, unidadesPorCaja: 12, producto: { id: 9, sku: "LEC-0001", nombre: "Leche entera", formato: "Caja 1 L", unidad: "L", contenido: 1, precioReferencia: 1190, topeSobreReferenciaPct: 30 } }),
   oferta(30, "Tomate larga vida", { estado: "pausada" }),
   oferta(31, "Palta Hass", { estado: "borrador" })
 ];
 
+// Precios por caja; la posicion y la diferencia se comparan por unidad (KAN-212).
 const COMPARACION = [
-  { ofertaId: 1, productoId: 1, producto: "Aceite vegetal maravilla", formato: "Bidón 5 L", miPrecio: 12490, posicion: 1, total: 2, precioMasBajo: 12490, diferencia: 0 },
-  { ofertaId: 5, productoId: 3, producto: "Arroz grado 1 grano largo", formato: "Saco 5 kg", miPrecio: 7190, posicion: 2, total: 2, precioMasBajo: 6990, diferencia: 200 },
-  { ofertaId: 34, productoId: 17, producto: "Guantes de nitrilo", formato: "Caja 100 un", miPrecio: 7590, posicion: 1, total: 1, precioMasBajo: 7590, diferencia: 0 }
+  { ofertaId: 1, productoId: 1, producto: "Aceite vegetal maravilla", formato: "Bidón 5 L", miPrecio: 49960, posicion: 1, total: 2, precioMasBajo: 49960, diferencia: 0,
+    unidadesPorCaja: 4, miPrecioPorUnidad: 12490, precioMasBajoPorUnidad: 12490, diferenciaPorUnidad: 0 },
+  { ofertaId: 5, productoId: 3, producto: "Arroz grado 1 grano largo", formato: "Saco 5 kg", miPrecio: 28760, posicion: 2, total: 2, precioMasBajo: 27960, diferencia: 800,
+    unidadesPorCaja: 4, miPrecioPorUnidad: 7190, precioMasBajoPorUnidad: 6990, diferenciaPorUnidad: 200 },
+  { ofertaId: 34, productoId: 17, producto: "Guantes de nitrilo", formato: "Caja 100 un", miPrecio: 75900, posicion: 1, total: 1, precioMasBajo: 75900, diferencia: 0,
+    unidadesPorCaja: 10, miPrecioPorUnidad: 7590, precioMasBajoPorUnidad: 7590, diferenciaPorUnidad: 0 }
 ];
 
 describe("Mis productos publicados (KAN-103)", () => {
@@ -48,11 +52,11 @@ describe("Mis productos publicados (KAN-103)", () => {
     const f = await montar();
     const el = f.nativeElement as HTMLElement;
     const encabezados = Array.from(el.querySelectorAll("thead th")).map((t) => t.textContent!.trim());
-    expect(encabezados.slice(0, 9)).toEqual(["Producto", "Formato", "Tu precio", "Unitario", "Cajas", "Unidades", "Despacho", "Mínimo", "Estado"]);
+    expect(encabezados.slice(0, 9)).toEqual(["Producto", "Formato", "Precio por caja", "Por unidad", "Cajas", "Unidades", "Despacho", "Mínimo", "Estado"]);
     const aceite = filas(el).find((r) => r.startsWith("Aceite"))!;
     expect(aceite).toContain("Bidón 5 L");
-    expect(aceite).toContain("$12.490");
-    expect(aceite).toContain("$2.498/L");
+    expect(aceite).toContain("$49.960 (4 un.)");
+    expect(aceite).toContain("$12.490 c/u · $2.498/L");
     expect(aceite).toContain("160 un.");
     expect(aceite).toContain("24 h · despacho o retiro");
     expect(aceite).toContain("Publicada");
@@ -78,25 +82,50 @@ describe("Mis productos publicados (KAN-103)", () => {
     void c.editar(OFERTAS[0]!);
     ctrl.expectOne(`${API}/ofertas/1/historial`).flush({ items: [] });
     await f.whenStable();
-    c.precio.set(11990);
+    c.precio.set(47960);
     c.cajas.set(55);
     c.motivo.set("Llegó un camión");
     const p = c.guardar(OFERTAS[0]!);
     const req = ctrl.expectOne(`${API}/ofertas/1`);
     expect(req.request.method).toBe("PATCH");
-    expect(req.request.body).toEqual({ precioUnitario: 11990, cajasDisponibles: 55, motivo: "Llegó un camión" });
-    req.flush({ oferta: { ...OFERTAS[0]!, precioUnitario: 11990, cajasDisponibles: 55 }, revisionPrecio: null });
+    expect(req.request.body).toEqual({ precioUnitario: 47960, cajasDisponibles: 55, motivo: "Llegó un camión" });
+    req.flush({ oferta: { ...OFERTAS[0]!, precioUnitario: 47960, cajasDisponibles: 55 }, revisionPrecio: null });
     await Promise.resolve();
     await Promise.resolve();
     ctrl.expectOne(`${API}/ofertas/1/historial`).flush({
-      items: [{ id: 9, precioAnterior: 12490, precioNuevo: 11990, cajasAnteriores: 40, cajasNuevas: 55, motivo: "Llegó un camión", cambiadoPor: "Ventas", cambiadoEn: "2026-11-20T23:00:00Z" }]
+      items: [{ id: 9, precioAnterior: 49960, precioNuevo: 47960, cajasAnteriores: 40, cajasNuevas: 55, motivo: "Llegó un camión", cambiadoPor: "Ventas", cambiadoEn: "2026-11-20T23:00:00Z" }]
     });
     await p;
     f.detectChanges();
     const texto = f.nativeElement.textContent.replace(/\s+/g, " ");
     expect(texto).toContain("Guardado. El cambio quedó en el historial de la oferta.");
-    expect(texto).toContain("Precio $12.490 → $11.990 · Cajas 40 → 55");
-    expect(filas(f.nativeElement).find((r) => r.startsWith("Aceite"))).toContain("$11.990");
+    expect(texto).toContain("Precio $49.960 → $47.960 · Cajas 40 → 55");
+    expect(filas(f.nativeElement).find((r) => r.startsWith("Aceite"))).toContain("$47.960");
+  });
+
+  it("KAN-212: el formulario pide precio por caja y unidades por caja, y muestra el precio por unidad", async () => {
+    const f = await montar();
+    const c = f.componentInstance;
+    void c.editar(OFERTAS[0]!);
+    ctrl.expectOne(`${API}/ofertas/1/historial`).flush({ items: [] });
+    await f.whenStable();
+    f.detectChanges();
+    const editor = (f.nativeElement.querySelector(".editor") as HTMLElement).textContent!.replace(/\s+/g, " ");
+    expect(editor).toContain("Precio por caja (CLP)");
+    expect(editor).toContain("Unidades por caja");
+    expect(editor).toContain("$12.490 c/u");
+    expect(editor).toContain("Tope de publicación: $16.887 por unidad ($67.548 por caja)");
+    // Caja de 6 al mismo precio: baja el precio por unidad y se manda el cambio de unidades.
+    c.porCaja.set(6);
+    f.detectChanges();
+    expect(c.precioUnidadEditado()).toBe("$8.327 c/u");
+    const p = c.guardar(OFERTAS[0]!);
+    const req = ctrl.expectOne(`${API}/ofertas/1`);
+    expect(req.request.body).toEqual({ unidadesPorCaja: 6 });
+    req.flush({ oferta: { ...OFERTAS[0]!, unidadesPorCaja: 6 }, revisionPrecio: null });
+    await p;
+    ctrl.match(`${API}/ofertas/comparacion`).forEach((r) => r.flush({ items: COMPARACION }));
+    ctrl.match(`${API}/ofertas/1/historial`).forEach((r) => r.flush({ items: [] }));
   });
 
   it("pausar y reactivar; sobre el tope una publicada no se guarda", async () => {
@@ -121,7 +150,8 @@ describe("Mis productos publicados (KAN-103)", () => {
 
     void c.editar(OFERTAS[1]!);
     ctrl.expectOne(`${API}/ofertas/17/historial`).flush({ items: [] });
-    c.precio.set(9999);
+    // Tope de la leche: $1.547 por unidad. Caja de 12 a $19.999 = $1.667 c/u.
+    c.precio.set(19999);
     f.detectChanges();
     expect(c.sobreTope(OFERTAS[1]!)).toBeTrue();
     expect((f.nativeElement.querySelector(".editor button[type=submit]") as HTMLButtonElement).disabled).toBeTrue();
@@ -141,16 +171,16 @@ describe("Mis productos publicados (KAN-103)", () => {
     expect(filasRanking[0]).toContain("1.º de 2");
     expect(filasRanking[0]).toContain("eres el más bajo");
     expect(filasRanking[1]).toContain("2.º de 2");
-    expect(filasRanking[1]).toContain("+$200 sobre el más bajo");
-    expect(filasRanking[1]).toContain("el más bajo publica $6.990");
+    expect(filasRanking[1]).toContain("+$200 por unidad sobre el más bajo");
+    expect(filasRanking[1]).toContain("el más bajo publica $6.990 c/u; tu caja a ese precio: $27.960");
     expect(filasRanking[2]).toContain("eres el único que lo publica");
     expect(filasRanking[2]).not.toContain("el más bajo publica");
   });
 
   it("textos de posicion", () => {
     expect(textoPosicion({ posicion: 2, total: 5 })).toBe("2.º de 5");
-    expect(textoDiferencia({ posicion: 1, total: 3, diferencia: 0 })).toBe("eres el más bajo");
-    expect(textoDiferencia({ posicion: 2, total: 3, diferencia: 1500 })).toBe("+$1.500 sobre el más bajo");
-    expect(textoDiferencia({ posicion: 3, total: 3, diferencia: 0 })).toBe("empatas con el más bajo");
+    expect(textoDiferencia({ posicion: 1, total: 3, diferenciaPorUnidad: 0 })).toBe("eres el más bajo");
+    expect(textoDiferencia({ posicion: 2, total: 3, diferenciaPorUnidad: 1500 })).toBe("+$1.500 por unidad sobre el más bajo");
+    expect(textoDiferencia({ posicion: 3, total: 3, diferenciaPorUnidad: 0 })).toBe("empatas con el más bajo");
   });
 });

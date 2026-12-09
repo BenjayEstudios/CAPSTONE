@@ -23,9 +23,11 @@ class ProductoCard extends ConsumerWidget {
     final porUnidad = ref.watch(verPrecioPorUnidadProvider);
     final raiz = ref.watch(categoriasProvider).valueOrNull?.raizDe(producto.categoriaId)?.id;
     final precioUnidad = producto.precioDesdePorUnidad;
+    // Precio por unidad (la caja de cada proveedor puede traer distinto número, KAN-212);
+    // con el toggle, por kg / L.
     final precio = porUnidad && precioUnidad != null
         ? formatearPrecioPorUnidad(precioUnidad, producto.unidad.abreviatura)
-        : formatearClp(producto.precioDesde);
+        : '${formatearClp(producto.precioPorUnidadDesde)} c/u';
     final proveedores = producto.cantidadOfertas == 1 ? '1 proveedor' : '${producto.cantidadOfertas} proveedores';
     final detalle = [if (producto.marca != null) producto.marca!, if (producto.formato != null) producto.formato!];
 
@@ -78,7 +80,7 @@ class ProductoCard extends ConsumerWidget {
                     ),
                     if (producto.diferencia > 0) ...[
                       const SizedBox(height: 6),
-                      _Pildora(texto: 'Ahorras hasta ${formatearClp(producto.diferencia)}'),
+                      _Pildora(texto: 'Ahorras hasta ${formatearClp(producto.diferencia)} c/u'),
                     ],
                   ],
                 ),

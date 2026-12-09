@@ -48,6 +48,11 @@ toca.
 - **Destino del envío**: `CHECK ck_orden_envio_destino` en `orden_envio` —
   retiro exige `punto_retiro_id` sin dirección; despacho exige
   `direccion_entrega_id` sin punto de retiro.
+- **Precio por caja (KAN-212)**: `oferta.precio_unitario` es el precio de UNA
+  caja; `cantidad` (carro, `orden_linea`) y `minimo_compra` van en cajas. El
+  precio por unidad (`precio_unitario / unidades_por_caja`, NULL o 0 = 1) es el
+  que se compara entre proveedores y con `producto.precio_referencia`, que es
+  por unidad de venta (el formato), no por caja.
 - **Comparador**: `ix_oferta_comparador (producto_id, precio_unitario)`,
   verificado con EXPLAIN (ref por producto, orden por precio sin filesort).
 

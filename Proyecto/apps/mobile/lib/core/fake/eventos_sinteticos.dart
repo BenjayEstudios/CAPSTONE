@@ -131,7 +131,8 @@ List<EventoSeed> eventosSinteticos() {
             origen: busco && v == 0 ? 'busqueda' : elegir(const ['catalogo', 'catalogo', 'directo']));
 
         final delProducto = publicadas.where((o) => o.productoId == productoId).toList()
-          ..sort((a, b) => a.precioUnitario.compareTo(b.precioUnitario));
+          // La más barata por unidad, no por caja (KAN-212), como en seed.ts.
+          ..sort((a, b) => (a.precioUnitario / a.unidadesPorCaja).compareTo(b.precioUnitario / b.unidadesPorCaja));
         if (delProducto.isEmpty || azar() >= 0.35) continue;
         final oferta = azar() < 0.6 ? delProducto.first : elegir(delProducto);
         evento('click_oferta', productoId: productoId, ofertaId: oferta.id, convirtio: azar() < 0.2);

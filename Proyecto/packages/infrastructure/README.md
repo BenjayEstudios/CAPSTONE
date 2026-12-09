@@ -95,7 +95,9 @@ reemplaza** la corrida mensual (los deploys no tienen fecha fija).
 `src/db/seed/` carga un escenario coherente para desarrollar y hacer demos:
 7 organizaciones (Cotizapp interna, 4 proveedores — uno en revisión — y 2
 clientes), 9 usuarios, 17 productos en 15 categorías, 34 ofertas (cada
-producto con 1-3 proveedores a precios distintos, para el comparador), 11
+producto con 1-3 proveedores a precios distintos, para el comparador; el
+precio de la oferta es el de **una caja** y las cantidades de carro y órdenes
+van en cajas, KAN-212), 11
 órdenes multiproveedor (septiembre-octubre 2026: 9 entregadas, 1 en
 preparación, 1 recién pagada) con sus envíos, líneas, cortes de liquidación
 semanales y DTE, 16 calificaciones de envíos entregados (Los Andes 4,67 · 6,

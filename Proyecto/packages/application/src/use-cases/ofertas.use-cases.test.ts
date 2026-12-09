@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { precioPorUnidad } from "@cotizapp/domain";
 import type {
   CambioPrecioStock,
   ModeracionCaso,
@@ -42,7 +43,7 @@ function montar(o: { tipoOrg?: "proveedor" | "cliente" | "interna"; estadoOrg?: 
   let sec = 100;
 
   const aDto = (id: number, n: NuevaOferta): OfertaProveedorDto => ({
-    id, ...n, cajasIniciales: n.cajasDisponibles, actualizadaEn: new Date(),
+    id, ...n, precioPorUnidad: precioPorUnidad(n.precioUnitario, n.unidadesPorCaja), cajasIniciales: n.cajasDisponibles, actualizadaEn: new Date(),
     producto: { id: n.productoId, sku: "X", nombre: productos[n.productoId]!.nombre, formato: null, unidad: "L", precioReferencia: productos[n.productoId]!.precioReferencia }
   });
   const ofertaRepository: OfertaRepository = {
@@ -76,7 +77,8 @@ function montar(o: { tipoOrg?: "proveedor" | "cliente" | "interna"; estadoOrg?: 
     comparacion: async (pid) =>
       [...ofertas.values()]
         .filter((x) => x.proveedorId === pid && x.estado === "publicada")
-        .map((x) => ({ ofertaId: x.id, productoId: x.productoId, producto: x.producto.nombre, formato: null, miPrecio: x.precioUnitario, posicion: 1, total: 1, precioMasBajo: x.precioUnitario, diferencia: 0 }))
+        .map((x) => ({ ofertaId: x.id, productoId: x.productoId, producto: x.producto.nombre, formato: null, miPrecio: x.precioUnitario, posicion: 1, total: 1, precioMasBajo: x.precioUnitario, diferencia: 0,
+          unidadesPorCaja: x.unidadesPorCaja ?? 1, miPrecioPorUnidad: x.precioPorUnidad, precioMasBajoPorUnidad: x.precioPorUnidad, diferenciaPorUnidad: 0 }))
   };
   const moderacionRepository = {
     buscarAbierto: async (tipo: string, entidad: string, entidadId: number) =>
@@ -127,7 +129,7 @@ describe("crearOferta", () => {
   it("sobre el tope como borrador: se guarda y abre un caso precio_fuera_rango (uno solo); publicarlo se rechaza", async () => {
     const m = montar();
     const r = await crearOferta(m.deps)(USUARIO, { ...base, precioUnitario: 7990, estado: "borrador" });
-    expect(r.revisionPrecio).toEqual({ casoId: 1, precioReferencia: 5490, topePct: 30, precioMaximo: 7137 });
+    expect(r.revisionPrecio).toEqual({ casoId: 1, precioReferencia: 5490, topePct: 30, precioMaximo: 7137, precioPorUnidad: 7990, precioMaximoPorCaja: 7137 });
     expect(m.casos[0]).toMatchObject({ tipo: "precio_fuera_rango", entidad: "oferta", entidadId: r.oferta.id });
     const otra = await actualizarOferta(m.deps)(USUARIO, { id: r.oferta.id }, { precioUnitario: 8500 });
     expect(otra.revisionPrecio?.casoId).toBe(1);
@@ -135,6 +137,32 @@ describe("crearOferta", () => {
     await expect(actualizarOferta(m.deps)(USUARIO, { id: r.oferta.id }, { estado: "publicada" })).rejects.toMatchObject({ code: "PRECIO_SOBRE_TOPE" });
     // Bajando el precio al tope si se publica.
     expect((await actualizarOferta(m.deps)(USUARIO, { id: r.oferta.id }, { precioUnitario: 7137, estado: "publicada" })).oferta.estado).toBe("publicada");
+  });
+
+  it("KAN-212: el tope compara el precio POR UNIDAD de la caja con la referencia (que es por unidad)", async () => {
+    const m = montar();
+    // Caja de 12 a $84.000 = $7.000 c/u: bajo el tope de $7.137 aunque la caja supere la referencia.
+    const ok = await crearOferta(m.deps)(USUARIO, { ...base, precioUnitario: 84000, unidadesPorCaja: 12 });
+    expect(ok.revisionPrecio).toBeNull();
+    expect(ok.oferta.precioPorUnidad).toBe(7000);
+    // Caja de 12 a $86.400 = $7.200 c/u: sobre el tope; el detalle trae el maximo por caja.
+    await expect(crearOferta(m.deps)(USUARIO, { ...base, productoId: 10, precioUnitario: 86400, unidadesPorCaja: 12, estado: "publicada" })).rejects.toMatchObject({
+      code: "PRECIO_SOBRE_TOPE",
+      detalle: { precioMaximo: 7137, precioPorUnidad: 7200, unidadesPorCaja: 12, precioMaximoPorCaja: 85644 }
+    });
+    // Achicar la caja de una publicada sin bajar el precio sube el precio por unidad: tambien se rechaza.
+    await expect(actualizarOferta(m.deps)(USUARIO, { id: ok.oferta.id }, { unidadesPorCaja: 10 })).rejects.toMatchObject({ code: "PRECIO_SOBRE_TOPE" });
+    expect(m.casos).toHaveLength(0);
+  });
+
+  it("KAN-212: un borrador con la caja sobre el tope abre el caso con el precio por unidad en el detalle", async () => {
+    const m = montar();
+    const r = await crearOferta(m.deps)(USUARIO, { ...base, precioUnitario: 74900, unidadesPorCaja: 10, estado: "borrador" });
+    expect(r.revisionPrecio).toMatchObject({ precioPorUnidad: 7490, precioMaximo: 7137, precioMaximoPorCaja: 71370 });
+    expect(m.casos[0]!.detalle).toContain("Precio por unidad $7.490 (caja de 10 a $74.900)");
+    // Agrandar la caja deja el precio por unidad bajo el tope: ya se puede publicar.
+    const publicada = await actualizarOferta(m.deps)(USUARIO, { id: r.oferta.id }, { unidadesPorCaja: 12, estado: "publicada" });
+    expect(publicada.oferta.estado).toBe("publicada");
   });
 
   it("justo en el tope no abre caso; sin referencia nunca", async () => {

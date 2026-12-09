@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/format/formatos.dart';
+import '../../../../core/format/precio_caja.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/estado_views.dart';
 import '../estado_chip.dart';
@@ -76,7 +77,7 @@ class OrdenProveedorPage extends ConsumerWidget {
                       Text('Qué preparar', style: textTheme.titleSmall),
                       const SizedBox(height: 8),
                       for (final l in e.lineas)
-                        fila('${l.cantidad} × ${l.nombreProducto}${l.formato == null ? '' : ' · ${l.formato}'}',
+                        fila('${cajas(l.cantidad)} × ${l.nombreProducto}${l.formato == null ? '' : ' · ${l.formato}'}',
                             formatearClp(l.totalLinea)),
                       const Divider(height: 20),
                       fila('Productos', formatearClp(e.subtotal)),

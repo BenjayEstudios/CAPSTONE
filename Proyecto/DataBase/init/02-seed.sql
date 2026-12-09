@@ -79,13 +79,15 @@ INSERT INTO `producto`
 (7, 4, 'VER-001', NULL,            'Papa blanca',               NULL,        'Saco 25 kg',      25.000, 'kg', 'Papa blanca de guarda.',             650, 25, 'borrador',  2);
 
 -- Ofertas (dos proveedores compiten por el mismo producto) -------------------
+-- KAN-212: precio_unitario es el precio de UNA CAJA (precio por unidad x
+-- unidades_por_caja) y minimo_compra va en cajas, como en pnpm db:seed.
 INSERT INTO `oferta`
 (`id`, `producto_id`, `proveedor_id`, `precio_unitario`, `unidades_por_caja`, `cajas_disponibles`, `cajas_iniciales`, `minimo_compra`, `plazo_horas`, `modalidad_entrega`, `estado`) VALUES
-(1, 1, 2, 1180,  1, 200, 200,  1, 48, 'ambos',    'publicada'),
-(2, 1, 3, 1230,  1, 120, 120,  2, 72, 'despacho', 'publicada'),
-(3, 2, 2, 1850,  1,  80,  80,  1, 48, 'ambos',    'publicada'),
-(4, 3, 2, 2700,  4, 150, 150,  1, 48, 'ambos',    'publicada'),
-(5, 3, 3, 2760,  4, 100, 100,  1, 72, 'despacho', 'publicada'),
-(6, 4, 3, 1050, 12, 300, 300,  5, 72, 'despacho', 'publicada'),
-(7, 5, 2, 7500, 10,  60,  60,  1, 48, 'ambos',    'publicada'),
-(8, 6, 2,  850,  6, 400, 400, 10, 48, 'ambos',    'pausada');
+(1, 1, 2,  1180,  1, 200, 200,  1, 48, 'ambos',    'publicada'),
+(2, 1, 3,  1230,  1, 120, 120,  2, 72, 'despacho', 'publicada'),
+(3, 2, 2,  1850,  1,  80,  80,  1, 48, 'ambos',    'publicada'),
+(4, 3, 2, 10800,  4, 150, 150,  1, 48, 'ambos',    'publicada'),
+(5, 3, 3, 11040,  4, 100, 100,  1, 72, 'despacho', 'publicada'),
+(6, 4, 3, 12600, 12, 300, 300,  1, 72, 'despacho', 'publicada'),
+(7, 5, 2, 75000, 10,  60,  60,  1, 48, 'ambos',    'publicada'),
+(8, 6, 2,  5100,  6, 400, 400,  2, 48, 'ambos',    'pausada');

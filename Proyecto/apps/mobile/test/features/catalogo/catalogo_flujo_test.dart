@@ -37,6 +37,11 @@ void main() {
     expect(find.text('Los Andes Food Service'), findsOneWidget);
     expect(find.text('Más bajo'), findsOneWidget);
     expect(find.text('4,7'), findsOneWidget);
+    // Precio por caja con el precio por unidad al lado (KAN-212): gana Los
+    // Andes por unidad aunque la caja de 3 de Valle Central sea más barata.
+    expect(find.text(r'$12.490 c/u'), findsOneWidget);
+    expect(find.text('por caja (4 un.)'), findsOneWidget);
+    expect(find.text(r'$12.490 c/u · $2.498/L'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // Ordenar por plazo deja primero a Los Andes (24 h) y sigue sin errores.

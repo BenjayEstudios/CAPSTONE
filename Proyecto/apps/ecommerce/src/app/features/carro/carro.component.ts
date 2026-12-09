@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
 import { CarroState } from "../../core/state/carro.state";
 import { SessionState } from "../../core/state/session.state";
-import { cajas } from "../../shared/compra";
+import { cajas, textoMinimo, textoPrecioCaja } from "../../shared/compra";
 import { formatearClp, plazo } from "../../shared/formato";
 import { armarCarro, LineaCarro } from "./carro.calculo";
 import { FichasDelCarro } from "./fichas-del-carro";
@@ -101,9 +101,13 @@ export class CarroComponent {
     return this.resumen().noDisponibles.map((l) => l.nombre).join(", ");
   }
 
-  /** "Caja 1 L · mínimo 12 un. · 12 un. por caja". */
+  /** "Caja 1 L · Mínimo 2 cajas" (el minimo va en cajas, KAN-212). */
   detalle(l: LineaCarro): string {
-    const partes = [l.formato, l.minimoCompra ? `mínimo ${l.minimoCompra} un.` : "sin mínimo", l.unidadesPorCaja ? `${l.unidadesPorCaja} un. por caja` : null];
-    return partes.filter(Boolean).join(" · ");
+    return [l.formato, textoMinimo(l.minimoCompra)].filter(Boolean).join(" · ");
+  }
+
+  /** "$49.960 por caja (4 unidades) · $12.490 c/u". */
+  precioCaja(l: LineaCarro): string {
+    return textoPrecioCaja(l.precioActual ?? l.precioVisto, l.unidadesPorCaja);
   }
 }

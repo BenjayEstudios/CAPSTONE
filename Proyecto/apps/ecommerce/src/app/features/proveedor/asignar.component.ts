@@ -11,18 +11,23 @@ import {
   precioMaximo,
   ProductoDisponible
 } from "../../core/proveedor/ofertas-proveedor.service";
+import { precioPorUnidad, unidadesDeCaja } from "../../shared/compra";
 import { formatearClp, formatearEntero, plazo } from "../../shared/formato";
 
-/** Donde quedaria el precio frente a los demas distribuidores del producto. */
-export function posicionFrente(precio: number, otros: number[]): string {
+/**
+ * Donde quedaria el precio POR UNIDAD frente a los precios por unidad de los
+ * demas distribuidores del producto: las cajas pueden ser de distinto tamano,
+ * asi que no se comparan cajas (KAN-212).
+ */
+export function posicionFrente(porUnidad: number, otros: number[]): string {
   if (!otros.length) return "Serías el único distribuidor de este producto.";
   const ordenados = [...otros].sort((a, b) => a - b);
   const total = ordenados.length + 1;
   const masBarato = ordenados[0]!;
-  if (precio < masBarato) return `Serías el más barato de ${total}: el siguiente cobra ${formatearClp(masBarato)}.`;
-  if (precio === masBarato) return `Empatarías con el más barato (${formatearClp(masBarato)}) entre ${total} distribuidores.`;
-  const lugar = ordenados.filter((p) => p < precio).length + 1;
-  return `Quedarías ${lugar}.º de ${total}: el más barato cobra ${formatearClp(masBarato)} (${formatearClp(precio - masBarato)} menos).`;
+  if (porUnidad < masBarato) return `Serías el más barato de ${total}: el siguiente cobra ${formatearClp(masBarato)} por unidad.`;
+  if (porUnidad === masBarato) return `Empatarías con el más barato (${formatearClp(masBarato)} por unidad) entre ${total} distribuidores.`;
+  const lugar = ordenados.filter((p) => p < porUnidad).length + 1;
+  return `Quedarías ${lugar}.º de ${total}: el más barato cobra ${formatearClp(masBarato)} por unidad (${formatearClp(porUnidad - masBarato)} menos).`;
 }
 
 const ERRORES: Record<string, string> = {
@@ -33,8 +38,9 @@ const ERRORES: Record<string, string> = {
 };
 
 // /proveedor/asignar (KAN-102): el proveedor busca un producto del catalogo
-// maestro (no crea fichas) y publica sus condiciones: precio, caja, stock,
-// minimo, plazo, modalidad y notas. Calcula stock total, valor del stock,
+// maestro (no crea fichas) y publica sus condiciones: precio POR CAJA,
+// unidades por caja, stock en cajas, minimo en cajas, plazo, modalidad y
+// notas (KAN-212). El tope de la ficha y la posicion se comparan por unidad. Calcula stock total, valor del stock,
 // precio por kg/L y la posicion frente a los demas; el corte, el despacho y
 // las zonas son del proveedor (GET /proveedor/cobertura). Sobre el tope de
 // la ficha no se publica, pero si se puede guardar como borrador.
@@ -77,32 +83,43 @@ export class AsignarProductoComponent {
   readonly plazo = plazo;
   private espera: ReturnType<typeof setTimeout> | null = null;
 
+  /** Tope POR UNIDAD de la ficha (la referencia es por unidad). */
   readonly tope = computed(() => {
     const p = this.elegido();
     return p ? precioMaximo(p) : null;
   });
+  /** El mismo tope llevado a la caja que se esta publicando. */
+  readonly topeCaja = computed(() => {
+    const t = this.tope();
+    return t === null ? null : t * unidadesDeCaja(this.porCaja());
+  });
+  /** Precio de una unidad de la caja (caja / unidades por caja). */
+  readonly precioUnidad = computed(() => {
+    const precio = this.precio();
+    return precio ? precioPorUnidad(precio, this.porCaja()) : null;
+  });
   readonly sobreTope = computed(() => {
     const t = this.tope();
     const p = this.precio();
-    return t !== null && p !== null && p > t;
+    return t !== null && p !== null && p / unidadesDeCaja(this.porCaja()) > t;
   });
   readonly stockTotal = computed(() => (this.cajas() ?? 0) * (this.porCaja() ?? 0));
-  readonly valorStock = computed(() => this.stockTotal() * (this.precio() ?? 0));
+  readonly valorStock = computed(() => (this.cajas() ?? 0) * (this.precio() ?? 0));
   readonly porUnidadDeMedida = computed(() => {
     const p = this.elegido();
     const precio = this.precio();
     if (!p || !precio || !p.contenido) return null;
-    return `${formatearClp(Math.round(precio / p.contenido))}/${p.unidad === "unidad" ? "u" : p.unidad}`;
+    return `${formatearClp(Math.round(precio / unidadesDeCaja(this.porCaja()) / p.contenido))}/${p.unidad === "unidad" ? "u" : p.unidad}`;
   });
   readonly posicion = computed(() => {
-    const precio = this.precio();
-    return precio ? posicionFrente(precio, this.preciosOtros()) : null;
+    const porUnidad = this.precioUnidad();
+    return porUnidad ? posicionFrente(porUnidad, this.preciosOtros()) : null;
   });
 
   /** Lo que falta para poder enviar, en palabras. */
   readonly faltantes = computed(() => {
     const f: string[] = [];
-    if (!this.precio() || this.precio()! < 1) f.push("el precio");
+    if (!this.precio() || this.precio()! < 1) f.push("el precio por caja");
     if (!this.porCaja() || this.porCaja()! < 1) f.push("las unidades por caja");
     if (this.cajas() === null || this.cajas()! < 0) f.push("las cajas disponibles");
     return f;
@@ -142,7 +159,8 @@ export class AsignarProductoComponent {
     this.preciosOtros.set([]);
     try {
       const ficha = await this.catalogo.ficha(p.id);
-      if (this.elegido()?.id === p.id) this.preciosOtros.set(ficha.ofertas.map((o) => o.precioUnitario));
+      // Se compara por unidad: los demas pueden vender cajas de otro tamano.
+      if (this.elegido()?.id === p.id) this.preciosOtros.set(ficha.ofertas.map((o) => o.precioPorUnidad ?? precioPorUnidad(o.precioUnitario, o.unidadesPorCaja)));
     } catch {
       // Sin ofertas publicadas la ficha no esta en el catalogo: seria el primero.
     }

@@ -26,8 +26,13 @@ void main() {
     final pagina = await repo.buscarProductos(const FiltrosCatalogo());
     expect(pagina.total, 17);
     final aceite = pagina.items.firstWhere((p) => p.id == 1);
-    expect(aceite.precioDesde, 12490);
-    expect(aceite.precioHasta, 12890);
+    // precioDesde/Hasta: por caja (Valle Central, caja de 3, es la caja más barata).
+    expect(aceite.precioDesde, 38670);
+    expect(aceite.precioHasta, 49960);
+    // Lo que se compara es el precio por unidad (KAN-212).
+    expect(aceite.precioPorUnidadDesde, 12490);
+    expect(aceite.precioPorUnidadHasta, 12890);
+    expect(aceite.diferencia, 400);
     expect(aceite.cantidadOfertas, 2);
     expect(aceite.precioDesdePorUnidad, 2498);
     expect(aceite.unidad, Unidad.litro);
@@ -52,7 +57,7 @@ void main() {
 
   test('caja chica considera solo ofertas de hasta 6 unidades por caja', () async {
     final pagina = await repo.buscarProductos(const FiltrosCatalogo(cajaChica: true));
-    // aceite y arroz (cajas de 4), harina y azúcar (1), quesos, huevos y bebida (6)
+    // aceite y arroz (cajas de 3 y 4), harina y azúcar (1), quesos, huevos y bebida (6)
     expect(pagina.total, 8);
   });
 
@@ -70,6 +75,19 @@ void main() {
     final losAndes = p.ofertas.first.proveedor.calificacion;
     expect(losAndes.cantidad, 6);
     expect(losAndes.promedio, closeTo(4.67, 0.01));
+  });
+
+  test('ficha: la caja más barata no gana si su unidad es más cara (KAN-212)', () async {
+    final p = await repo.detalleProducto(1);
+    final losAndes = p.ofertas.first;
+    final valleCentral = p.ofertas.last;
+    // Los Andes: caja de 4 a $49.960 = $12.490 c/u. Valle Central: caja de 3 a $38.670 = $12.890 c/u.
+    expect((losAndes.precioUnitario, losAndes.unidadesPorCaja, losAndes.precioPorUnidad), (49960, 4, 12490));
+    expect((valleCentral.precioUnitario, valleCentral.unidadesPorCaja, valleCentral.precioPorUnidad), (38670, 3, 12890));
+    expect(p.precioMinimo, 12490);
+    expect(p.precioMaximo, 12890);
+    expect(p.ofertaMasBarata?.id, losAndes.id);
+    expect(([valleCentral, losAndes]..sort(compararPorPrecioUnidad)).first.id, losAndes.id);
   });
 
   test('ficha: no muestra ofertas en borrador, pausadas ni de proveedores en revisión', () async {

@@ -26,7 +26,7 @@
           <table class="tabla">
             <thead>
               <tr>
-                <th scope="col">Producto</th><th scope="col">Formato</th><th scope="col" class="num">Tu precio</th><th scope="col" class="num">Unitario</th>
+                <th scope="col">Producto</th><th scope="col">Formato</th><th scope="col" class="num">Precio por caja</th><th scope="col" class="num">Por unidad</th>
                 <th scope="col" class="num">Cajas</th><th scope="col" class="num">Unidades</th><th scope="col">Despacho</th><th scope="col" class="num">Mínimo</th>
                 <th scope="col">Estado</th><th scope="col"><span class="visualmente-oculto">Acciones</span></th>
               </tr>
@@ -36,12 +36,12 @@
                 <tr [class.abierta]="editando() === o.id">
                   <th scope="row"><span class="nombre">{{ o.producto.nombre }}</span><small>SKU {{ o.producto.sku }}</small></th>
                   <td class="suave">{{ o.producto.formato }}</td>
-                  <td class="num fuerte">{{ clp(o.precioUnitario) }}</td>
+                  <td class="num fuerte">{{ clp(o.precioUnitario) }} <small class="suave">({{ porCajaTexto(o) }})</small></td>
                   <td class="num suave">{{ unitario(o) }}</td>
                   <td class="num">{{ o.cajasDisponibles ?? "—" }}</td>
                   <td class="num suave">{{ unidades(o) }}</td>
                   <td>{{ despacho(o) }}</td>
-                  <td class="num suave">{{ o.minimoCompra ? o.minimoCompra + " un." : "—" }}</td>
+                  <td class="num suave">{{ minimo(o) }}</td>
                   <td>@let e = estadoVisible(o); <span class="tag" [attr.data-tono]="e.tono">{{ e.texto }}</span></td>
                   <td class="acciones">
                     <button type="button" class="btn-link" [attr.aria-expanded]="editando() === o.id" (click)="editar(o)">{{ editando() === o.id ? "Cerrar" : "Editar" }}</button>
@@ -62,9 +62,13 @@
                     <td colspan="10">
                       <form class="edicion" (ngSubmit)="guardar(o)" novalidate>
                         <div class="campos">
-                          <label class="field"><span>Precio por unidad (CLP)</span>
+                          <label class="field"><span>Precio por caja (CLP)</span>
                             <input class="input" type="number" name="precio" min="1" step="1" [ngModel]="precio()" (ngModelChange)="precio.set($event)" [class.invalido]="sobreTope(o)" />
                           </label>
+                          <label class="field"><span>Unidades por caja</span>
+                            <input class="input" type="number" name="porCaja" min="1" step="1" [ngModel]="porCaja()" (ngModelChange)="porCaja.set($event)" />
+                          </label>
+                          <p class="field calculado"><span>Precio por unidad</span><strong>{{ precioUnidadEditado() }}</strong></p>
                           <label class="field"><span>Cajas disponibles</span>
                             <input class="input" type="number" name="cajas" min="0" step="1" [ngModel]="cajas()" (ngModelChange)="cajas.set($event)" />
                           </label>
@@ -73,7 +77,7 @@
                           </label>
                         </div>
                         @if (tope(o) !== null) {
-                          <p class="tope" [class.sobre]="sobreTope(o)">Tope de publicación: {{ clp(tope(o)!) }}.@if (sobreTope(o)) { Con este precio no puede seguir publicada: bájalo o pausa la oferta. }</p>
+                          <p class="tope" [class.sobre]="sobreTope(o)">Tope de publicación: {{ clp(tope(o)!) }} por unidad ({{ clp(topeCaja(o)!) }} por caja).@if (sobreTope(o)) { Con este precio no puede seguir publicada: bájalo o pausa la oferta. }</p>
                         }
                         @if (error()?.ofertaId === o.id) { <p class="mensaje error" role="alert">{{ error()!.texto }}</p> }
                         <div class="botones">
@@ -119,8 +123,8 @@
             <li [class.primero]="c.posicion === 1">
               <span class="nombre">{{ c.producto }}<small>{{ c.formato }}</small></span>
               <span class="puesto">{{ textoPosicion(c) }}</span>
-              <span class="diferencia" [class.arriba]="c.diferencia > 0">{{ textoDiferencia(c) }}</span>
-              @if (c.total > 1) { <span class="minimo">el más bajo publica {{ clp(c.precioMasBajo) }}</span> }
+              <span class="diferencia" [class.arriba]="c.diferenciaPorUnidad > 0">{{ textoDiferencia(c) }}</span>
+              @if (c.total > 1) { <span class="minimo">el más bajo publica {{ clp(c.precioMasBajoPorUnidad) }} c/u; tu caja a ese precio: {{ clp(c.precioMasBajo) }}</span> }
             </li>
           }
         </ul>

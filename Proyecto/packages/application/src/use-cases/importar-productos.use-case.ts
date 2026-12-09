@@ -34,7 +34,7 @@ export const COLUMNAS_IMPORTACION: ColumnaImportacion[] = [
   { clave: "contenido", encabezado: "Contenido", obligatoria: false, ejemplo: 25, ayuda: "Cantidad por envase, en la unidad indicada (hasta 3 decimales)." },
   { clave: "ean", encabezado: "EAN", obligatoria: false, ejemplo: "7801234567890", ayuda: "8 a 14 digitos. No se puede repetir." },
   { clave: "descripcion", encabezado: "Descripcion", obligatoria: false, ejemplo: "Arroz de grano largo", ayuda: "Max. 5000 caracteres." },
-  { clave: "precioReferencia", encabezado: "Precio referencia", obligatoria: false, ejemplo: 28000, ayuda: "CLP, entero positivo." },
+  { clave: "precioReferencia", encabezado: "Precio referencia", obligatoria: false, ejemplo: 28000, ayuda: "CLP por unidad de venta (el formato), no por caja: el tope se compara con el precio por unidad de cada oferta. Entero positivo." },
   { clave: "topeSobreReferenciaPct", encabezado: "Tope sobre referencia (%)", obligatoria: false, ejemplo: 10, ayuda: "Entero de 0 a 100. Requiere precio de referencia." },
   { clave: "estado", encabezado: "Estado", obligatoria: false, ejemplo: "borrador", ayuda: "borrador, publicado o archivado. Publicar exige imagen principal (se sube desde la ficha)." }
 ];

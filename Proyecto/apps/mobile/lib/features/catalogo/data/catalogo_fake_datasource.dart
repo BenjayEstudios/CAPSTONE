@@ -1,4 +1,5 @@
 import '../../../core/error/failure.dart';
+import '../../../core/format/precio_caja.dart';
 import '../../../core/fake/fake_backend.dart';
 import '../../../core/fake/fake_panel_proveedor.dart';
 import '../../../core/fake/seed.dart';
@@ -51,20 +52,28 @@ class CatalogoFakeDatasource implements CatalogoDatasource {
           .toList();
       if (ofertas.isEmpty) continue;
 
+      // precioDesde/Hasta: rango del precio por caja. precioPorUnidadDesde/
+      // Hasta: rango del precio por unidad, que es lo que se compara (KAN-212).
       final precios = ofertas.map((o) => o.precioUnitario).toList()..sort();
+      final porUnidad = ofertas.map(_porUnidad).toList()..sort();
+      final barata = ([...ofertas]..sort(_compararPorUnidad)).first;
       items.add({
         ..._productoJson(p),
         'precioDesde': precios.first,
         'precioHasta': precios.last,
+        'precioPorUnidadDesde': porUnidad.first,
+        'precioPorUnidadHasta': porUnidad.last,
         'ofertas': ofertas.length,
         'plazoMinHoras': ofertas.map((o) => o.plazoHoras).reduce((a, b) => a < b ? a : b),
+        'proveedorMasBarato': {'id': barata.proveedorId, 'nombre': seedOrganizacion(barata.proveedorId).nombre},
       });
     }
 
-    int diferencia(Map<String, dynamic> i) => (i['precioHasta'] as int) - (i['precioDesde'] as int);
+    int diferencia(Map<String, dynamic> i) =>
+        (i['precioPorUnidadHasta'] as int) - (i['precioPorUnidadDesde'] as int);
     switch (orden) {
       case 'precio':
-        items.sort((a, b) => (a['precioDesde'] as int).compareTo(b['precioDesde'] as int));
+        items.sort((a, b) => (a['precioPorUnidadDesde'] as int).compareTo(b['precioPorUnidadDesde'] as int));
       case 'diferencia':
         items.removeWhere((i) => (i['ofertas'] as int) < 2);
         items.sort((a, b) => diferencia(b).compareTo(diferencia(a)));
@@ -90,7 +99,8 @@ class CatalogoFakeDatasource implements CatalogoDatasource {
     final categoria = seedCategorias.firstWhere((c) => c.id == p.categoriaId);
     final padre = categoria.padreId == null ? null : seedCategorias.firstWhere((c) => c.id == categoria.padreId);
 
-    final ofertas = _ofertasVisibles(id)..sort((a, b) => a.precioUnitario.compareTo(b.precioUnitario));
+    final ofertas = _ofertasVisibles(id)..sort(_compararPorUnidad);
+    final contenido = p.contenido;
     return {
       ..._productoJson(p),
       'descripcion': null,
@@ -105,6 +115,10 @@ class CatalogoFakeDatasource implements CatalogoDatasource {
           {
             'id': o.id,
             'precioUnitario': o.precioUnitario,
+            'precioPorUnidad': _porUnidad(o),
+            'precioNormalizado': contenido <= 0
+                ? null
+                : {'valor': (o.precioUnitario / unidadesDeCaja(o.unidadesPorCaja) / contenido).round(), 'por': p.unidad},
             'unidadesPorCaja': o.unidadesPorCaja,
             'cajasDisponibles': backend?.stock[o.id] ?? o.cajasDisponibles,
             'minimoCompra': o.minimoCompra,
@@ -121,6 +135,17 @@ class CatalogoFakeDatasource implements CatalogoDatasource {
       .where((o) => o.productoId == productoId && o.estado == 'publicada')
       .where((o) => seedOrganizacion(o.proveedorId).estado == 'activa')
       .toList();
+
+  static int _porUnidad(SeedOferta o) => precioPorUnidadDeCaja(o.precioUnitario, o.unidadesPorCaja);
+
+  // Como el backend: precio por unidad exacto, luego caja, luego id.
+  static int _compararPorUnidad(SeedOferta a, SeedOferta b) {
+    final c = (a.precioUnitario / unidadesDeCaja(a.unidadesPorCaja))
+        .compareTo(b.precioUnitario / unidadesDeCaja(b.unidadesPorCaja));
+    if (c != 0) return c;
+    final d = a.precioUnitario.compareTo(b.precioUnitario);
+    return d != 0 ? d : a.id.compareTo(b.id);
+  }
 
   static int? _padreDe(int categoriaId) => seedCategorias.firstWhere((c) => c.id == categoriaId).padreId;
 

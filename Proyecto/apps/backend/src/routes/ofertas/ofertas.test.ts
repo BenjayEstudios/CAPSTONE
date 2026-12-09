@@ -24,7 +24,12 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
     async productosDisponibles() { return { items: [], total: 0 }; }
     async buscarPorId(id: number) { return ofertas.get(id) ?? null; }
     async buscarPorProductoYProveedor() { return null; }
-    async productoParaOfertar(id: number) { return { id, nombre: "P", estado: "publicado", precioReferencia: null, topeSobreReferenciaPct: null }; }
+    async productoParaOfertar(id: number) {
+      // El 10 tiene referencia (por unidad) $5.490 con tope de 30 %: maximo $7.137 por unidad.
+      return id === 10
+        ? { id, nombre: "Crema", estado: "publicado", precioReferencia: 5490, topeSobreReferenciaPct: 30 }
+        : { id, nombre: "P", estado: "publicado", precioReferencia: null, topeSobreReferenciaPct: null };
+    }
     async tieneVentas() { return false; }
     async crear(n: Record<string, unknown>) {
       const o = { id: 50, ...n };
@@ -74,6 +79,26 @@ describe("rutas de ofertas", () => {
     const d = await app.inject({ method: "DELETE", url: "/ofertas/50", headers: PROVEEDOR });
     expect(d.statusCode).toBe(409);
     expect(d.json().error.code).toBe("OFERTA_NO_ELIMINABLE");
+  });
+
+  it("KAN-212: el tope compara el precio por unidad de la caja; el 409 trae el maximo por caja", async () => {
+    const sobre = await app.inject({
+      method: "POST", url: "/ofertas", headers: PROVEEDOR,
+      payload: { productoId: 10, precioUnitario: 86400, unidadesPorCaja: 12, modalidadEntrega: "ambos" }
+    });
+    expect(sobre.statusCode).toBe(409);
+    expect(sobre.json().error).toMatchObject({
+      code: "PRECIO_SOBRE_TOPE",
+      detalle: { precioMaximo: 7137, precioPorUnidad: 7200, unidadesPorCaja: 12, precioMaximoPorCaja: 85644 }
+    });
+    // La misma caja a $84.000 son $7.000 por unidad: se publica aunque supere la referencia.
+    const bajo = await app.inject({
+      method: "POST", url: "/ofertas", headers: PROVEEDOR,
+      payload: { productoId: 10, precioUnitario: 84000, unidadesPorCaja: 12, modalidadEntrega: "ambos" }
+    });
+    expect(bajo.statusCode).toBe(201);
+    expect(bajo.json().revisionPrecio).toBeNull();
+    ofertas.delete(50);
   });
 
   it("borrador se elimina con 204; id invalido 400", async () => {

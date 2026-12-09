@@ -157,8 +157,14 @@ class _TarjetaEnvio extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${l.cantidad} ×  ', style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    // La cantidad va en cajas y el precio de la línea es por caja (KAN-212).
                     Expanded(
-                      child: Text([l.nombreProducto, if (l.formato != null) l.formato!].join(' · '),
+                      child: Text(
+                          [
+                            l.nombreProducto,
+                            if (l.formato != null) l.formato!,
+                            '${formatearClp(l.precioUnitario)} por caja',
+                          ].join(' · '),
                           style: textTheme.bodyMedium),
                     ),
                     Text(formatearClp(l.totalLinea)),

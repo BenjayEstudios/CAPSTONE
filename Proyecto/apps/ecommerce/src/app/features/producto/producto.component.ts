@@ -7,7 +7,7 @@ import { CatalogoService } from "../../core/catalogo/catalogo.service";
 import { FichaProducto, OfertaFicha, OrigenVisita } from "../../core/models/catalogo.models";
 import { CarroState } from "../../core/state/carro.state";
 import { SessionState } from "../../core/state/session.state";
-import { cajas as textoCajas, cajasMinimas } from "../../shared/compra";
+import { cajas as textoCajas, cajasMinimas, textoMinimo, unidades, unidadesDeCaja } from "../../shared/compra";
 import { formatearClp, plazo } from "../../shared/formato";
 
 export interface Aviso {
@@ -17,8 +17,9 @@ export interface Aviso {
 }
 
 // /producto/:id (KAN-92 y KAN-93): ficha unica del producto con el
-// comparador de distribuidores, en tabla (todos, por precio unitario) o lado a
-// lado (los 3 mas baratos). "Comprar" agrega esa oferta al carro. Registra
+// comparador de distribuidores, en tabla (todos, por precio por unidad) o lado
+// a lado (los 3 mas baratos). El precio de la oferta es el de la caja; se
+// compara por unidad porque las cajas pueden ser de distinto tamano (KAN-212). "Comprar" agrega esa oferta al carro. Registra
 // vista_producto al abrir y click_oferta al comprar.
 @Component({
   selector: "app-producto",
@@ -46,12 +47,14 @@ export class ProductoComponent {
 
   readonly masBarata = computed(() => this.ficha()?.ofertas[0] ?? null);
   readonly masCara = computed(() => this.ficha()?.ofertas.at(-1) ?? null);
-  readonly diferencia = computed(() => (this.masCara()?.precioUnitario ?? 0) - (this.masBarata()?.precioUnitario ?? 0));
+  /** Diferencia POR UNIDAD entre el mas barato y el mas caro (las ofertas vienen ordenadas por unidad). */
+  readonly diferencia = computed(() => (this.masCara()?.precioPorUnidad ?? 0) - (this.masBarata()?.precioPorUnidad ?? 0));
   readonly tresMasBaratas = computed(() => this.ficha()?.ofertas.slice(0, 3) ?? []);
 
   readonly clp = formatearClp;
   readonly plazo = plazo;
   readonly cajasMinimas = cajasMinimas;
+  readonly textoMinimo = textoMinimo;
   private vistaRegistrada: number | null = null;
 
   constructor() {
@@ -82,8 +85,13 @@ export class ProductoComponent {
     void this.router.navigate([], { queryParams: { vista: v === "lado" ? "lado" : null }, queryParamsHandling: "merge", replaceUrl: true });
   }
 
-  /** Precio por kg/L de la oferta: "$2.498/L". */
-  porUnidad(o: OfertaFicha): string {
+  /** "4 unidades" (la caja sin dato de unidades se vende de a 1). */
+  unidadesCaja(o: OfertaFicha): string {
+    return unidades(unidadesDeCaja(o.unidadesPorCaja));
+  }
+
+  /** Precio por kg/L de la oferta, a partir del precio por unidad: "$2.498/L". */
+  porMedida(o: OfertaFicha): string {
     return o.precioNormalizado ? `${this.clp(o.precioNormalizado.valor)}/${o.precioNormalizado.por === "unidad" ? "u" : o.precioNormalizado.por}` : "—";
   }
 

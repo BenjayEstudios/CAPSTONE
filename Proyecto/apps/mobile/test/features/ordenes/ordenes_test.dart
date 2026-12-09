@@ -17,8 +17,8 @@ void main() {
     final pagina = await repo(elFogon).listar();
     expect(pagina.items.map((o) => o.codigo), ['CM-10011', 'CM-10009', 'CM-10007', 'CM-10005', 'CM-10003', 'CM-10001']);
     final o = pagina.items.first;
-    // arroz 2 x 6990 + lentejas 6 x 2490 + despacho Valle Central RM
-    expect((o.subtotal, o.costoDespachoTotal, o.total), (28920, 5990, 34910));
+    // Cajas a precio por caja: arroz 1 x 27960 + lentejas 1 x 24900 + despacho Valle Central RM
+    expect((o.subtotal, o.costoDespachoTotal, o.total), (52860, 5990, 58850));
     expect(o.montoALiquidarTotal, isNull);
     expect(o.clienteOrganizacion, isNull);
   });
@@ -40,8 +40,8 @@ void main() {
         isTrue);
     final o2 = pagina.items.firstWhere((o) => o.codigo == 'CM-10002');
     expect(o2.clienteOrganizacion, 'Dulce Hogar');
-    expect(o2.total, 5 * 6590); // solo su tramo (retiro, sin despacho)
-    expect(o2.montoALiquidarTotal, 5 * 6590 - (5 * 6590 * 8 / 100).round());
+    expect(o2.total, 2 * 39540); // solo su tramo (2 cajas de huevos, retiro, sin despacho)
+    expect(o2.montoALiquidarTotal, 2 * 39540 - (2 * 39540 * 8 / 100).round());
   });
 
   test('un cliente no puede ver la orden de otro', () {

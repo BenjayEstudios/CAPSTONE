@@ -85,10 +85,17 @@ describeDb("DrizzleOfertaRepository", (db) => {
     expect(await repo().tieneVentas(vendida!.oferta_id)).toBe(true);
   });
 
-  it("moderacion describe una oferta como producto · proveedor · precio", async () => {
-    const o = await repo().crear(nueva({ precioUnitario: 1990 }), alta());
+  it("moderacion describe una oferta como producto · proveedor · precio por caja (KAN-212)", async () => {
+    const o = await repo().crear(nueva({ precioUnitario: 19900 }), alta());
     expect(await new DrizzleModeracionRepository(db()).resolverEntidad("oferta", o.id)).toEqual({
-      entidad: "oferta", id: o.id, etiqueta: "Tomate larga vida · Los Andes Food Service · $1.990"
+      entidad: "oferta", id: o.id, etiqueta: "Tomate larga vida · Los Andes Food Service · $19.900 por caja (10 un.)"
     });
+  });
+
+  it("KAN-212: la oferta trae el precio por unidad de la caja", async () => {
+    const o = await repo().crear(nueva({ precioUnitario: 14500 }), alta());
+    expect(o).toMatchObject({ precioUnitario: 14500, unidadesPorCaja: 10, precioPorUnidad: 1450 });
+    const sinUnidades = await repo().actualizar(o.id, { unidadesPorCaja: null }, null);
+    expect(sinUnidades.precioPorUnidad).toBe(14500);
   });
 });

@@ -11,8 +11,12 @@ export function formatearEntero(n: number): string {
   return entero.format(n);
 }
 
-/** Precio por kg, L o unidad: 12490 por un bidon de 5 L -> "$2.498/L"; sin contenido -> "—". */
-export function precioPorUnidad(precio: number, contenido: number | null, unidad: "kg" | "L" | "unidad"): string {
+/**
+ * Precio por kg, L o unidad de contenido: 12490 por un bidon de 5 L ->
+ * "$2.498/L"; sin contenido -> "—". Recibe el precio de UNA unidad (bidon,
+ * botella), no el de la caja (KAN-212).
+ */
+export function precioPorMedida(precio: number, contenido: number | null, unidad: "kg" | "L" | "unidad"): string {
   if (!contenido || contenido <= 0) return "—";
   return `${formatearClp(Math.round(precio / contenido))}/${unidad === "unidad" ? "u" : unidad}`;
 }

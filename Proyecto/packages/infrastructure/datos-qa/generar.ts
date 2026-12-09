@@ -445,9 +445,20 @@ const PRODUCTOS: DefProducto[] = [
 
 // Prefijo de SKU por categoria (mismo estilo que el seed).
 const PREFIJO: Record<number, string> = { 1: "ABA", 2: "HUE", 3: "CAR", 4: "FRV", 5: "BEB", 6: "PAN", 7: "ASE", 8: "ACE", 9: "LEG", 10: "QUE", 11: "LEC", 12: "VAC", 13: "POL", 14: "HAR", 15: "AZU" };
-const UNIDADES_POR_CAJA: Record<string, number> = { kg: 6, L: 12, unidad: 10 };
+// Precio por mayor (KAN-212): el precio de la oferta es el de UNA CAJA. Las
+// unidades por caja salen del formato: los sacos y bidones grandes (10 kg o L
+// o mas) se venden de a uno; los formatos de 3 a 9 kg o L, de a 4; los chicos,
+// de a 6 (kg) o 12 (L); lo que se cuenta por unidad, en cajas de 10 paquetes.
+function unidadesPorCaja(unidad: string, contenido: string | number | null): number {
+  const c = Number(contenido ?? 0);
+  if (unidad === "unidad") return 10;
+  if (c >= 10) return 1;
+  if (c >= 3) return 4;
+  return unidad === "L" ? 12 : 6;
+}
 
-type Oferta = { id: number; productoId: number; proveedorId: number; precio: number; nombre: string; formato: string; estado: string };
+// precio = el de la caja; porUnidad = el que se compara con la referencia.
+type Oferta = { id: number; productoId: number; proveedorId: number; precio: number; porUnidad: number; unidades: number; nombre: string; formato: string; estado: string };
 
 function generar02() {
   const contadorSku = new Map<string, number>();
@@ -472,16 +483,19 @@ function generar02() {
   const ofertas: Oferta[] = [];
   const filasOferta: Fila[] = [];
   let idOferta = 1000;
-  const agregarOferta = (productoId: number, prov: Prov, ref: number, nombre: string, formato: string, unidad: string, estado = "publicada", factor?: number) => {
+  const agregarOferta = (productoId: number, prov: Prov, ref: number, nombre: string, formato: string, unidad: string, contenido: string | number | null, estado = "publicada", factor?: number) => {
     if (ofertas.some((o) => o.productoId === productoId && o.proveedorId === prov.id)) {
       throw new Error(`Oferta repetida: producto ${productoId} x proveedor ${prov.id}`);
     }
-    const precioUnitario = precio(ref * (factor ?? 0.9 + azar() * 0.16));
+    // La referencia es por unidad: el precio de la caja es el de la unidad x unidades.
+    const porUnidad = precio(ref * (factor ?? 0.9 + azar() * 0.16));
+    const unidades = unidadesPorCaja(unidad, contenido);
+    const precioCaja = porUnidad * unidades;
     const cajas = 20 + entre(0, 80);
     const id = idOferta++;
-    ofertas.push({ id, productoId, proveedorId: prov.id, precio: precioUnitario, nombre, formato, estado });
+    ofertas.push({ id, productoId, proveedorId: prov.id, precio: precioCaja, porUnidad, unidades, nombre, formato, estado });
     filasOferta.push({
-      id, producto_id: productoId, proveedor_id: prov.id, precio_unitario: precioUnitario, unidades_por_caja: UNIDADES_POR_CAJA[unidad] ?? 6,
+      id, producto_id: productoId, proveedor_id: prov.id, precio_unitario: precioCaja, unidades_por_caja: unidades,
       cajas_disponibles: cajas - entre(0, 15), cajas_iniciales: cajas, minimo_compra: 1, plazo_horas: prov.plazoHoras,
       modalidad_entrega: prov.modalidad, notas_cliente: prov.puntoRetiro ? `Retiro en ${prov.puntoRetiro.nombre}` : null, estado,
       actualizada_en: new Date(DESDE.getTime() - entre(0, 10) * DIA)
@@ -496,20 +510,20 @@ function generar02() {
     if (p.rubro === "pescados") {
       // La pesquera en revision deja sus ofertas en borrador; FrigoSur y
       // Carnes Austral venden pescado mientras tanto.
-      agregarOferta(p.fila.id as number, pesca, p.ref, p.nombre, p.formato, def[6], "borrador");
-      for (const pr of [PROV.get(4)!, PROV.get(1003)!]) agregarOferta(p.fila.id as number, pr, p.ref, p.nombre, p.formato, def[6], p.publicado ? "publicada" : "borrador");
+      agregarOferta(p.fila.id as number, pesca, p.ref, p.nombre, p.formato, def[6], def[5], "borrador");
+      for (const pr of [PROV.get(4)!, PROV.get(1003)!]) agregarOferta(p.fila.id as number, pr, p.ref, p.nombre, p.formato, def[6], def[5], p.publicado ? "publicada" : "borrador");
       return;
     }
     const n = Math.min(candidatos.length, i % 5 === 0 ? 1 : i % 3 === 0 ? 3 : 2);
     const elegidos = [...candidatos].sort((a, b) => ((a.id * 7 + i * 13) % 11) - ((b.id * 7 + i * 13) % 11)).slice(0, n);
-    for (const pr of elegidos) agregarOferta(p.fila.id as number, pr, p.ref, p.nombre, p.formato, def[6], p.publicado ? "publicada" : "borrador");
+    for (const pr of elegidos) agregarOferta(p.fila.id as number, pr, p.ref, p.nombre, p.formato, def[6], def[5], p.publicado ? "publicada" : "borrador");
   });
 
   // Competencia nueva sobre productos del seed.
   const extra: [number, number][] = [[14, 1000], [15, 1000], [5, 1001], [6, 1001], [10, 1001], [16, 1002], [17, 1002], [12, 1003], [13, 1003], [9, 1002]];
   for (const [productoId, provId] of extra) {
     const ps = productosSeed.find((x) => x.id === productoId)!;
-    agregarOferta(productoId, PROV.get(provId)!, ps.precioReferencia, ps.nombre, ps.formato, ps.unidad);
+    agregarOferta(productoId, PROV.get(provId)!, ps.precioReferencia, ps.nombre, ps.formato, ps.unidad, ps.contenido);
   }
   // Una oferta por sobre el tope de referencia (genera caso de moderacion) y
   // dos pausadas por quiebre de stock.
@@ -521,7 +535,8 @@ function generar02() {
     if (caraProveedor) { caraProducto = p; break; }
   }
   if (!caraProducto || !caraProveedor) throw new Error("No hay par libre para la oferta fuera de rango");
-  const ofertaCara = agregarOferta(caraProducto.fila.id as number, caraProveedor, caraProducto.ref, caraProducto.nombre, caraProducto.formato, PRODUCTOS[(caraProducto.fila.id as number) - 1000]![6], "publicada", 1.38);
+  const defCara = PRODUCTOS[(caraProducto.fila.id as number) - 1000]!;
+  const ofertaCara = agregarOferta(caraProducto.fila.id as number, caraProveedor, caraProducto.ref, caraProducto.nombre, caraProducto.formato, defCara[6], defCara[5], "publicada", 1.38);
   const pausadas = [ofertas.find((o) => o.proveedorId === 1002 && o.estado === "publicada")!, ofertas.find((o) => o.proveedorId === 1000 && o.estado === "publicada" && o.productoId > 1040)!];
   for (const o of pausadas) {
     o.estado = "pausada";
@@ -535,7 +550,7 @@ function generar02() {
     .filter((o, i) => o.estado === "publicada" && i % 9 === 0)
     .slice(0, 14)
     .map((o, i) => ({
-      id: 1000 + i, oferta_id: o.id, precio_anterior: precio(o.precio * 1.06), precio_nuevo: o.precio, cajas_anteriores: null, cajas_nuevas: null,
+      id: 1000 + i, oferta_id: o.id, precio_anterior: precio(o.porUnidad * 1.06) * o.unidades, precio_nuevo: o.precio, cajas_anteriores: null, cajas_nuevas: null,
       motivo: elegir(["Ajuste por costo de proveedor", "Promoción mensual", "Precio por volumen", "Ajuste de temporada"]),
       cambiado_por: USUARIO_DE_PROVEEDOR[o.proveedorId]!, cambiado_en: new Date(HOY.getTime() - entre(2, 60) * DIA)
     }));
@@ -545,7 +560,7 @@ function generar02() {
 
   const ofertaCaraDef = ofertas.find((o) => o.id === ofertaCara)!;
   const moderacion: Fila[] = [
-    { id: 1001, tipo: "precio_fuera_rango", entidad: "oferta", entidad_id: ofertaCara, detalle: `Precio $${ofertaCaraDef.precio.toLocaleString("es-CL")} supera en más de 30% la referencia de $${caraProducto.ref.toLocaleString("es-CL")} (${caraProducto.nombre})`, estado: "abierto", asignado_a: USR_SEED.soporte, creado_en: new Date(HOY.getTime() - 6 * DIA), resuelto_en: null },
+    { id: 1001, tipo: "precio_fuera_rango", entidad: "oferta", entidad_id: ofertaCara, detalle: `Precio por unidad $${ofertaCaraDef.porUnidad.toLocaleString("es-CL")} (caja de ${ofertaCaraDef.unidades} a $${ofertaCaraDef.precio.toLocaleString("es-CL")}) supera en más de 30% la referencia de $${caraProducto.ref.toLocaleString("es-CL")} (${caraProducto.nombre})`, estado: "abierto", asignado_a: USR_SEED.soporte, creado_en: new Date(HOY.getTime() - 6 * DIA), resuelto_en: null },
     { id: 1002, tipo: "ficha_duplicada", entidad: "producto", entidad_id: 1019, detalle: "Posible duplicado de otra ficha de queso de cabra cargada por catálogo", estado: "descartado", asignado_a: USR_SEED.editor, creado_en: new Date(HOY.getTime() - 25 * DIA), resuelto_en: new Date(HOY.getTime() - 24 * DIA) }
   ];
   const auditoria: Fila[] = productos.filter((_, i) => i % 12 === 0).map((p, i) => ({
@@ -640,8 +655,8 @@ function generar03(ofertas: Oferta[], puntos: Fila[]) {
       const elegidas = [...pool].sort(() => azar() - 0.5).slice(0, nLineas);
       let subtotal = 0;
       for (const o of elegidas) {
-        // Cantidades segun precio: lo barato se compra por caja.
-        const cantidad = o.precio < 3000 ? entre(6, 36) : o.precio < 12000 ? entre(3, 15) : entre(1, 5);
+        // Cantidades en cajas (KAN-212), segun el precio de la caja.
+        const cantidad = o.precio < 30000 ? entre(2, 6) : o.precio < 100000 ? entre(1, 3) : entre(1, 2);
         const total = o.precio * cantidad;
         subtotal += total;
         lineas.push({ id: idLinea++, orden_envio_id: envioId, oferta_id: o.id, producto_id: o.productoId, nombre_producto: o.nombre, formato: o.formato, precio_unitario: o.precio, cantidad, total_linea: total });
@@ -765,7 +780,7 @@ function generar03(ofertas: Oferta[], puntos: Fila[]) {
 
   // Dos carros abiertos de compradores nuevos.
   const carros: Fila[] = [1005, 1007].map((usuarioId, i) => {
-    const items = ofertas.filter((_, k) => k % 23 === i * 5).slice(0, 3).map((o, k) => ({ oferta_id: o.id, cantidad: [6, 2, 12][k], precio_visto: o.precio }));
+    const items = ofertas.filter((_, k) => k % 23 === i * 5).slice(0, 3).map((o, k) => ({ oferta_id: o.id, cantidad: [2, 1, 3][k], precio_visto: o.precio }));
     return { id: 1000 + i, usuario_id: usuarioId, estado: "abierto", items, actualizado_en: new Date(HOY.getTime() - (i + 1) * 5 * HORA) };
   });
 
@@ -795,7 +810,8 @@ const BUSQUEDAS: [string, number][] = [
 function generar04(productos: { fila: Fila; publicado: boolean }[], ofertas: Oferta[]) {
   const publicados = [...productos.filter((p) => p.publicado).map((p) => p.fila.id as number), ...productosSeed.map((p) => p.id)];
   const ofertasDe = new Map<number, Oferta[]>();
-  for (const o of ofertas) ofertasDe.set(o.productoId, [...(ofertasDe.get(o.productoId) ?? []), o].sort((a, b) => a.precio - b.precio));
+  // La mas barata es por unidad, no por caja (KAN-212).
+  for (const o of ofertas) ofertasDe.set(o.productoId, [...(ofertasDe.get(o.productoId) ?? []), o].sort((a, b) => a.porUnidad - b.porUnidad));
   const comunas = ["13101", "13105", "13110", "13114", "13119", "13120", "13123", "13125", "13128", "13201"].map(comunaId);
   const usuarios = [...COMPRADORES.map((c) => c.usuarioId)];
 

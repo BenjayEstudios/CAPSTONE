@@ -14,7 +14,7 @@ cuentas es la del seed (`Cotizapp.2026`).
 | Archivo | Qué carga |
 |---|---|
 | `01-organizaciones-y-usuarios.sql` | 5 proveedores (Huerta del Maipo, Panificadora Los Aromos, Distribuidora Andina, Carnes Austral y Pesquera Caleta Sur, esta última **en revisión** con documentos pendientes) y 5 compradores (casino, hotel, cafetería, minimarket, food truck), con su usuario, dirección, cobertura, puntos de retiro, documentos, auditoría de aprobación y el caso de moderación del alta pendiente |
-| `02-productos-y-ofertas.sql` | 75 productos en las 15 categorías (2 en borrador), ofertas de 1 a 3 proveedores por producto (también sobre productos del seed), historial de precios, 2 ofertas pausadas y una sobre el tope de referencia con su caso de moderación |
+| `02-productos-y-ofertas.sql` | 75 productos en las 15 categorías (2 en borrador), ofertas de 1 a 3 proveedores por producto (también sobre productos del seed), historial de precios, 2 ofertas pausadas y una sobre el tope de referencia con su caso de moderación. El precio de cada oferta es el de **una caja** (precio por unidad x unidades por caja, KAN-212); el tope se compara por unidad |
 | `03-ordenes.sql` | 42 órdenes del 21-ago al 18-nov de 2026 con sus envíos, líneas, liquidaciones semanales, guías/facturas/nota de crédito, calificaciones y 2 carros abiertos. Estados: 34 entregadas, despachadas, en preparación, pagada, 2 pendientes de pago (una con pago fallido) y una reembolsada |
 | `04-analitica.sql` | ~4.250 eventos (vistas, clicks con conversión y búsquedas, algunas sin resultados) del 21-ago al 19-nov de 2026 |
 | `generar.ts` | El generador de los cuatro `.sql` |

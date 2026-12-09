@@ -65,16 +65,16 @@
                   <p class="comparacion">
                     @if (prod.ofertas > 1) {
                       <span class="n-prov">{{ prod.ofertas }} distribuidores</span>, desde <strong>{{ prod.proveedorMasBarato.nombre }}</strong>
-                      — el más caro publica {{ clp(prod.precioHasta) }}
-                      <span class="ahorro">(diferencia {{ clp(prod.precioHasta - prod.precioDesde) }})</span>.
+                      — el más caro publica {{ clp(prod.precioPorUnidadHasta) }} c/u
+                      <span class="ahorro">(diferencia {{ clp(prod.precioPorUnidadHasta - prod.precioPorUnidadDesde) }} por unidad)</span>.
                     } @else {
                       <span class="n-prov">1 distribuidor</span>: <strong>{{ prod.proveedorMasBarato.nombre }}</strong>.
                     }
                   </p>
                 </div>
                 <div class="precio-col">
-                  <p class="precio">{{ clp(prod.precioDesde) }}</p>
-                  <p class="suave">{{ porUnidad(prod.precioDesde, prod.contenido, prod.unidad) }} · entrega desde {{ plazo(prod.plazoMinHoras) }}</p>
+                  <p class="precio">{{ clp(prod.precioPorUnidadDesde) }} <small>c/u</small></p>
+                  <p class="suave">{{ porMedida(prod.precioPorUnidadDesde, prod.contenido, prod.unidad) }} · se vende por caja · entrega desde {{ plazo(prod.plazoMinHoras) }}</p>
                   <a [routerLink]="['/producto', prod.id]" [queryParams]="{ origen: 'busqueda' }" class="btn btn-primary">Comparar</a>
                 </div>
               </li>

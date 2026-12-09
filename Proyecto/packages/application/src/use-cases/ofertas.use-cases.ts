@@ -3,7 +3,9 @@ import {
   crearOfertaSchema,
   idParamSchema,
   listarMisOfertasQuerySchema,
+  precioPorUnidad,
   productosDisponiblesQuerySchema,
+  unidadesDeCaja,
   type ModeracionRepository,
   type OfertaProveedorDto,
   type OfertaRepository,
@@ -51,7 +53,12 @@ function exigirOrganizacionActiva(ctx: UsuarioConContexto) {
   }
 }
 
-/** Precio maximo permitido sin revision: referencia + tope %. null si el producto no define referencia o tope. */
+/**
+ * Precio maximo POR UNIDAD permitido sin revision: referencia + tope %. La
+ * referencia de la ficha es por unidad (por formato), porque el tamano de la
+ * caja lo decide cada proveedor (KAN-212). null si el producto no define
+ * referencia o tope.
+ */
 export function precioMaximoSinRevision(p: Pick<ProductoParaOfertar, "precioReferencia" | "topeSobreReferenciaPct">): number | null {
   if (p.precioReferencia === null || p.topeSobreReferenciaPct === null) return null;
   return Math.floor((p.precioReferencia * (100 + p.topeSobreReferenciaPct)) / 100);
@@ -59,19 +66,38 @@ export function precioMaximoSinRevision(p: Pick<ProductoParaOfertar, "precioRefe
 
 const clp = (n: number) => "$" + n.toLocaleString("es-CL");
 
-// Tope de publicacion (KAN-102): una oferta PUBLICADA no puede quedar sobre
-// referencia x (1 + tope%): 409 PRECIO_SOBRE_TOPE con el maximo. Un borrador o
-// una pausada si puede (no se muestran al comprador); en ese caso se abre (o
-// reutiliza) un caso precio_fuera_rango para que un administrador lo revise.
-// Ver docs/decisiones/DECISIONES-CERRADAS.md.
-function exigirBajoTope(producto: ProductoParaOfertar, precio: number) {
+/** Lo que se compara contra el tope: el precio de la caja y cuantas unidades trae. */
+interface PrecioOferta {
+  precioCaja: number;
+  unidadesPorCaja: number | null;
+}
+
+// Sobre el tope si el precio por unidad (exacto, sin redondear) supera el maximo por unidad.
+function sobreTope(maximo: number | null, p: PrecioOferta): maximo is number {
+  return maximo !== null && p.precioCaja / unidadesDeCaja(p.unidadesPorCaja) > maximo;
+}
+
+// Tope de publicacion (KAN-102): una oferta PUBLICADA no puede quedar con un
+// precio por unidad sobre referencia x (1 + tope%): 409 PRECIO_SOBRE_TOPE con
+// el maximo. Un borrador o una pausada si puede (no se muestran al
+// comprador); en ese caso se abre (o reutiliza) un caso precio_fuera_rango
+// para que un administrador lo revise. Ver docs/decisiones/DECISIONES-CERRADAS.md.
+function exigirBajoTope(producto: ProductoParaOfertar, p: PrecioOferta) {
   const maximo = precioMaximoSinRevision(producto);
-  if (maximo === null || precio <= maximo) return;
+  if (!sobreTope(maximo, p)) return;
+  const unidades = unidadesDeCaja(p.unidadesPorCaja);
   throw new ErrorAplicacion(
     409,
     "PRECIO_SOBRE_TOPE",
-    `El precio supera el tope de publicacion de la ficha (maximo ${clp(maximo)})`,
-    { precioMaximo: maximo, precioReferencia: producto.precioReferencia, topePct: producto.topeSobreReferenciaPct }
+    `El precio por unidad supera el tope de publicacion de la ficha (maximo ${clp(maximo)} por unidad, ${clp(maximo * unidades)} por caja de ${unidades})`,
+    {
+      precioMaximo: maximo,
+      precioReferencia: producto.precioReferencia,
+      topePct: producto.topeSobreReferenciaPct,
+      precioPorUnidad: precioPorUnidad(p.precioCaja, p.unidadesPorCaja),
+      unidadesPorCaja: unidades,
+      precioMaximoPorCaja: maximo * unidades
+    }
   );
 }
 
@@ -80,23 +106,27 @@ async function revisarTope(
   deps: DepsOfertas,
   producto: ProductoParaOfertar,
   ofertaId: number,
-  precio: number,
+  p: PrecioOferta,
   usuarioId: number
 ): Promise<RevisionPrecioDto | null> {
   const maximo = precioMaximoSinRevision(producto);
-  if (maximo === null || precio <= maximo) return null;
+  if (!sobreTope(maximo, p)) return null;
+  const unidades = unidadesDeCaja(p.unidadesPorCaja);
+  const porUnidad = precioPorUnidad(p.precioCaja, p.unidadesPorCaja);
   const { caso } = await abrirCasoModeracion({ moderacionRepository: deps.moderacionRepository })(
     "precio_fuera_rango",
     "oferta",
     ofertaId,
-    `Precio ${clp(precio)} supera en mas de ${producto.topeSobreReferenciaPct}% la referencia de ${clp(producto.precioReferencia as number)} (${producto.nombre})`,
+    `Precio por unidad ${clp(porUnidad)} (caja de ${unidades} a ${clp(p.precioCaja)}) supera en mas de ${producto.topeSobreReferenciaPct}% la referencia de ${clp(producto.precioReferencia as number)} (${producto.nombre})`,
     usuarioId
   );
   return {
     casoId: caso.id,
     precioReferencia: producto.precioReferencia as number,
     topePct: producto.topeSobreReferenciaPct as number,
-    precioMaximo: maximo
+    precioMaximo: maximo,
+    precioPorUnidad: porUnidad,
+    precioMaximoPorCaja: maximo * unidades
   };
 }
 
@@ -139,7 +169,8 @@ export function crearOferta(deps: DepsOfertas) {
     if (!producto || producto.estado !== "publicado") {
       throw new ErrorAplicacion(400, "PRODUCTO_NO_DISPONIBLE", "El producto no existe o no esta publicado en el catalogo");
     }
-    if (d.estado === "publicada") exigirBajoTope(producto, d.precioUnitario);
+    const precio = { precioCaja: d.precioUnitario, unidadesPorCaja: d.unidadesPorCaja ?? null };
+    if (d.estado === "publicada") exigirBajoTope(producto, precio);
     if (await deps.ofertaRepository.buscarPorProductoYProveedor(d.productoId, ctx.organizacion.id)) {
       throw new ErrorAplicacion(409, "OFERTA_DUPLICADA", "Ya tienes una oferta para este producto: editala en vez de crear otra");
     }
@@ -166,7 +197,7 @@ export function crearOferta(deps: DepsOfertas) {
         cambiadoPor: usuarioId
       }
     );
-    const revisionPrecio = await revisarTope(deps, producto, oferta.id, oferta.precioUnitario, usuarioId);
+    const revisionPrecio = await revisarTope(deps, producto, oferta.id, precio, usuarioId);
     return { oferta, revisionPrecio };
   };
 }
@@ -181,10 +212,17 @@ export function actualizarOferta(deps: DepsOfertas) {
     if (c.estado === "publicada") exigirOrganizacionActiva(ctx);
 
     const cambiaPrecio = c.precioUnitario !== undefined && c.precioUnitario !== antes.precioUnitario;
+    // Cambiar las unidades de la caja cambia el precio por unidad, que es lo que se compara con el tope (KAN-212).
+    const cambiaUnidades = c.unidadesPorCaja !== undefined && c.unidadesPorCaja !== antes.unidadesPorCaja;
+    const cambiaPorUnidad = cambiaPrecio || cambiaUnidades;
     const estadoFinal = c.estado ?? antes.estado;
-    // Publicar o cambiar el precio de una publicada: no puede quedar sobre el tope.
-    const producto = cambiaPrecio || c.estado === "publicada" ? await deps.ofertaRepository.productoParaOfertar(antes.productoId) : null;
-    if (producto && estadoFinal === "publicada") exigirBajoTope(producto, c.precioUnitario ?? antes.precioUnitario);
+    const precio = {
+      precioCaja: c.precioUnitario ?? antes.precioUnitario,
+      unidadesPorCaja: c.unidadesPorCaja === undefined ? antes.unidadesPorCaja : c.unidadesPorCaja
+    };
+    // Publicar o cambiar el precio por unidad de una publicada: no puede quedar sobre el tope.
+    const producto = cambiaPorUnidad || c.estado === "publicada" ? await deps.ofertaRepository.productoParaOfertar(antes.productoId) : null;
+    if (producto && estadoFinal === "publicada") exigirBajoTope(producto, precio);
     const cambiaCajas = c.cajasDisponibles !== undefined && c.cajasDisponibles !== antes.cajasDisponibles;
     const historial =
       cambiaPrecio || cambiaCajas
@@ -202,13 +240,14 @@ export function actualizarOferta(deps: DepsOfertas) {
     const oferta = await deps.ofertaRepository.actualizar(antes.id, cambios, historial);
 
     let revisionPrecio: RevisionPrecioDto | null = null;
-    if (cambiaPrecio && producto) revisionPrecio = await revisarTope(deps, producto, oferta.id, oferta.precioUnitario, usuarioId);
+    if (cambiaPorUnidad && producto) revisionPrecio = await revisarTope(deps, producto, oferta.id, precio, usuarioId);
     return { oferta, revisionPrecio };
   };
 }
 
 // GET /ofertas/comparacion (KAN-104): por cada oferta publicada mia, su
 // posicion entre las del mismo producto, el precio mas bajo y la diferencia.
+// Se compara por precio por unidad (KAN-212): las cajas pueden ser de distinto tamano.
 export function compararMisPrecios(deps: DepsOfertas) {
   return async (usuarioId: number) => {
     const ctx = await proveedorDeSesion(deps, usuarioId);

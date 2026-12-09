@@ -52,45 +52,51 @@ const PROVEEDOR = {
 
 type ProveedorId = keyof typeof PROVEEDOR;
 
-// [productoId, proveedorId, precioUnitario, unidadesPorCaja, estado?]
-// Cada producto tiene 1-3 proveedores con precios distintos para que el
-// comparador tenga algo que comparar. La palta de Las Palmas esta a
-// proposito sobre el tope de referencia (genera caso de moderacion).
+// [productoId, proveedorId, precioPorCaja, unidadesPorCaja, estado?]
+// Precio por mayor (KAN-212): precioUnitario es el precio de UNA CAJA y la
+// cantidad del carro y de las ordenes va en cajas. El precio por unidad
+// (caja / unidades) es el que se compara con precio_referencia y entre
+// proveedores. Cada producto tiene 1-3 proveedores con precios distintos para
+// que el comparador tenga algo que comparar. El aceite vegetal de Valle
+// Central viene en caja de 3 bidones: la caja es mas barata que la de Los
+// Andes (de 4), pero el bidon sale mas caro (la demo del comparador). La palta
+// de Las Palmas esta a proposito sobre el tope de referencia por unidad
+// (genera caso de moderacion).
 const OFERTAS: [number, ProveedorId, number, number, ("borrador" | "publicada" | "pausada")?][] = [
-  [1, ORG.losAndes, 12490, 4],
-  [1, ORG.valleCentral, 12890, 4],
-  [2, ORG.losAndes, 9490, 12],
-  [2, ORG.valleCentral, 10290, 12],
-  [3, ORG.losAndes, 7190, 4],
-  [3, ORG.valleCentral, 6990, 4],
-  [4, ORG.losAndes, 2590, 10],
-  [4, ORG.valleCentral, 2490, 10],
+  [1, ORG.losAndes, 49960, 4], //       $12.490 el bidon de 5 L
+  [1, ORG.valleCentral, 38670, 3], //   $12.890 el bidon de 5 L
+  [2, ORG.losAndes, 113880, 12], //     $9.490 la botella
+  [2, ORG.valleCentral, 123480, 12], // $10.290 la botella
+  [3, ORG.losAndes, 28760, 4],
+  [3, ORG.valleCentral, 27960, 4],
+  [4, ORG.losAndes, 25900, 10],
+  [4, ORG.valleCentral, 24900, 10],
   [5, ORG.valleCentral, 20990, 1],
   [5, ORG.losAndes, 22490, 1],
   [6, ORG.valleCentral, 26990, 1],
   [6, ORG.losAndes, 27490, 1],
-  [7, ORG.frigoSur, 10490, 6],
-  [7, ORG.losAndes, 11290, 6],
-  [8, ORG.frigoSur, 8590, 6],
-  [8, ORG.valleCentral, 9190, 6],
-  [9, ORG.losAndes, 1090, 12],
-  [9, ORG.valleCentral, 1150, 12],
-  [9, ORG.frigoSur, 1120, 12],
-  [10, ORG.valleCentral, 5190, 12],
-  [10, ORG.frigoSur, 5390, 12],
-  [11, ORG.losAndes, 6590, 6],
-  [11, ORG.valleCentral, 6890, 6],
-  [12, ORG.frigoSur, 11490, 10],
-  [12, ORG.losAndes, 12490, 10],
-  [13, ORG.frigoSur, 5990, 10],
-  [13, ORG.losAndes, 6290, 10],
-  [14, ORG.valleCentral, 4790, 10],
-  [14, ORG.lasPalmas, 7490, 10, "borrador"],
-  [15, ORG.valleCentral, 1390, 18],
-  [15, ORG.lasPalmas, 1290, 18, "borrador"],
-  [16, ORG.losAndes, 3090, 6],
-  [16, ORG.valleCentral, 3190, 6, "pausada"],
-  [17, ORG.losAndes, 7590, 10]
+  [7, ORG.frigoSur, 62940, 6],
+  [7, ORG.losAndes, 67740, 6],
+  [8, ORG.frigoSur, 51540, 6],
+  [8, ORG.valleCentral, 55140, 6],
+  [9, ORG.losAndes, 13080, 12],
+  [9, ORG.valleCentral, 13800, 12],
+  [9, ORG.frigoSur, 13440, 12],
+  [10, ORG.valleCentral, 62280, 12],
+  [10, ORG.frigoSur, 64680, 12],
+  [11, ORG.losAndes, 39540, 6],
+  [11, ORG.valleCentral, 41340, 6],
+  [12, ORG.frigoSur, 114900, 10],
+  [12, ORG.losAndes, 124900, 10],
+  [13, ORG.frigoSur, 59900, 10],
+  [13, ORG.losAndes, 62900, 10],
+  [14, ORG.valleCentral, 47900, 10],
+  [14, ORG.lasPalmas, 74900, 10, "borrador"], // $7.490/kg: sobre el tope de $6.487/kg
+  [15, ORG.valleCentral, 25020, 18],
+  [15, ORG.lasPalmas, 23220, 18, "borrador"],
+  [16, ORG.losAndes, 18540, 6],
+  [16, ORG.valleCentral, 19140, 6, "pausada"],
+  [17, ORG.losAndes, 75900, 10]
 ];
 
 const ofertas = OFERTAS.map(([productoId, proveedorId, precioUnitario, unidadesPorCaja, estado], i) => {
@@ -104,7 +110,7 @@ const ofertas = OFERTAS.map(([productoId, proveedorId, precioUnitario, unidadesP
     unidadesPorCaja,
     cajasIniciales,
     cajasDisponibles: cajasIniciales - ((id * 7) % 20),
-    minimoCompra: 1,
+    minimoCompra: 1, // en cajas (KAN-212)
     plazoHoras: PROVEEDOR[proveedorId].plazoHoras,
     modalidadEntrega: PROVEEDOR[proveedorId].modalidad,
     estado: estado ?? "publicada"
@@ -213,8 +219,8 @@ export async function seed(db: Db) {
   await db.insert(schema.oferta).values(ofertas);
 
   await db.insert(schema.ofertaPrecioHistorial).values([
-    { ofertaId: ofertaDe(1, ORG.losAndes).id, precioAnterior: 12990, precioNuevo: 12490, motivo: "Ajuste por volumen de compra", cambiadoPor: USR.losAndes, cambiadoEn: new Date("2026-10-01T09:30:00") },
-    { ofertaId: ofertaDe(13, ORG.frigoSur).id, precioAnterior: 6290, precioNuevo: 5990, motivo: "Promoción quincenal", cambiadoPor: USR.frigoSur, cambiadoEn: new Date("2026-10-10T08:00:00") },
+    { ofertaId: ofertaDe(1, ORG.losAndes).id, precioAnterior: 51960, precioNuevo: 49960, motivo: "Ajuste por volumen de compra", cambiadoPor: USR.losAndes, cambiadoEn: new Date("2026-10-01T09:30:00") },
+    { ofertaId: ofertaDe(13, ORG.frigoSur).id, precioAnterior: 62900, precioNuevo: 59900, motivo: "Promoción quincenal", cambiadoPor: USR.frigoSur, cambiadoEn: new Date("2026-10-10T08:00:00") },
     { ofertaId: ofertaDe(16, ORG.valleCentral).id, cajasAnteriores: 12, cajasNuevas: 0, motivo: "Quiebre de stock, oferta pausada", cambiadoPor: USR.valleCentral, cambiadoEn: new Date("2026-10-18T16:45:00") }
   ]);
 
@@ -223,7 +229,7 @@ export async function seed(db: Db) {
     estado: "abierto",
     items: [ofertaDe(9, ORG.losAndes), ofertaDe(7, ORG.frigoSur), ofertaDe(15, ORG.valleCentral)].map((o, i) => ({
       oferta_id: o.id,
-      cantidad: [24, 3, 10][i],
+      cantidad: [2, 1, 2][i], // cajas
       precio_visto: o.precioUnitario
     }))
   });
@@ -261,7 +267,7 @@ export async function seed(db: Db) {
 
   await db.insert(schema.moderacionCaso).values([
     { tipo: "alta_proveedor", entidad: "organizacion", entidadId: ORG.lasPalmas, detalle: "Solicitud de alta pendiente de revisión documental", asignadoA: USR.soporte },
-    { tipo: "precio_fuera_rango", entidad: "oferta", entidadId: ofertaDe(14, ORG.lasPalmas).id, detalle: "Precio $7.490 supera en más de 30% la referencia de $4.990" }
+    { tipo: "precio_fuera_rango", entidad: "oferta", entidadId: ofertaDe(14, ORG.lasPalmas).id, detalle: "Precio por unidad $7.490 (caja de 10 a $74.900) supera en más de 30% la referencia de $4.990" }
   ]);
 }
 
@@ -292,7 +298,7 @@ async function seedOrdenes(db: Db) {
     modalidad: "despacho" | "retiro";
     puntoRetiroId?: number;
     estado: EnvioEstado;
-    lineas: [productoId: number, cantidad: number][];
+    lineas: [productoId: number, cantidad: number][]; // cantidad en cajas (KAN-212)
     // Solo envios entregados. Sin calificacion = el cliente aun no califica.
     calificacion?: [puntaje: number, comentario: string | null];
   };
@@ -322,8 +328,8 @@ async function seedOrdenes(db: Db) {
       medioPago: "tarjeta",
       creadaEn: new Date("2026-10-06T10:15:00"),
       envios: [
-        { proveedorId: ORG.losAndes, modalidad: "despacho", estado: "entregado", lineas: [[1, 4], [3, 3], [11, 2]], calificacion: [5, "Llegó todo antes de la hora de corte y bien embalado."] },
-        { proveedorId: ORG.frigoSur, modalidad: "despacho", estado: "entregado", lineas: [[12, 10], [13, 8]], calificacion: [4, "Buena cadena de frío; el camión llegó una hora tarde."] }
+        { proveedorId: ORG.losAndes, modalidad: "despacho", estado: "entregado", lineas: [[1, 2], [3, 1], [11, 1]], calificacion: [5, "Llegó todo antes de la hora de corte y bien embalado."] },
+        { proveedorId: ORG.frigoSur, modalidad: "despacho", estado: "entregado", lineas: [[12, 1], [13, 1]], calificacion: [4, "Buena cadena de frío; el camión llegó una hora tarde."] }
       ]
     },
     {
@@ -334,8 +340,8 @@ async function seedOrdenes(db: Db) {
       medioPago: "transferencia",
       creadaEn: new Date("2026-10-20T17:40:00"),
       envios: [
-        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "en_preparacion", lineas: [[5, 2], [6, 1], [10, 6]] },
-        { proveedorId: ORG.losAndes, modalidad: "retiro", puntoRetiroId: 1, estado: "listo_retiro", lineas: [[11, 5]] }
+        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "en_preparacion", lineas: [[5, 2], [6, 1], [10, 1]] },
+        { proveedorId: ORG.losAndes, modalidad: "retiro", puntoRetiroId: 1, estado: "listo_retiro", lineas: [[11, 2]] }
       ]
     },
     {
@@ -346,8 +352,8 @@ async function seedOrdenes(db: Db) {
       medioPago: "tarjeta",
       creadaEn: new Date("2026-09-01T09:20:00"),
       envios: [
-        { proveedorId: ORG.losAndes, modalidad: "despacho", estado: "entregado", lineas: [[2, 6], [4, 10], [9, 24]], calificacion: [5, null] },
-        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[8, 4], [14, 6]], calificacion: [4, "Paltas en buen punto."] }
+        { proveedorId: ORG.losAndes, modalidad: "despacho", estado: "entregado", lineas: [[2, 1], [4, 1], [9, 2]], calificacion: [5, null] },
+        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[8, 1], [14, 1]], calificacion: [4, "Paltas en buen punto."] }
       ]
     },
     {
@@ -358,8 +364,8 @@ async function seedOrdenes(db: Db) {
       medioPago: "transferencia",
       creadaEn: new Date("2026-09-04T15:05:00"),
       envios: [
-        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[3, 5], [15, 36]], calificacion: [3, "Llegaron 4 kg de tomate machucados, reclamo resuelto con nota de crédito."] },
-        { proveedorId: ORG.frigoSur, modalidad: "despacho", estado: "entregado", lineas: [[7, 4], [10, 12]], calificacion: [5, "Crema con buena fecha de vencimiento."] }
+        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[3, 1], [15, 2]], calificacion: [3, "Llegaron 4 kg de tomate machucados, reclamo resuelto con nota de crédito."] },
+        { proveedorId: ORG.frigoSur, modalidad: "despacho", estado: "entregado", lineas: [[7, 1], [10, 1]], calificacion: [5, "Crema con buena fecha de vencimiento."] }
       ]
     },
     {
@@ -370,8 +376,8 @@ async function seedOrdenes(db: Db) {
       medioPago: "linea_credito",
       creadaEn: new Date("2026-09-10T11:40:00"),
       envios: [
-        { proveedorId: ORG.frigoSur, modalidad: "despacho", estado: "entregado", lineas: [[12, 6], [13, 10]], calificacion: [4, null] },
-        { proveedorId: ORG.losAndes, modalidad: "retiro", puntoRetiroId: 1, estado: "entregado", lineas: [[1, 3], [17, 2]], calificacion: [4, "Retiro rápido, pero hubo fila en la bodega."] }
+        { proveedorId: ORG.frigoSur, modalidad: "despacho", estado: "entregado", lineas: [[12, 1], [13, 1]], calificacion: [4, null] },
+        { proveedorId: ORG.losAndes, modalidad: "retiro", puntoRetiroId: 1, estado: "entregado", lineas: [[1, 1], [17, 1]], calificacion: [4, "Retiro rápido, pero hubo fila en la bodega."] }
       ]
     },
     {
@@ -382,8 +388,8 @@ async function seedOrdenes(db: Db) {
       medioPago: "transferencia",
       creadaEn: new Date("2026-09-16T08:55:00"),
       envios: [
-        { proveedorId: ORG.losAndes, modalidad: "despacho", estado: "entregado", lineas: [[5, 2], [11, 4]], calificacion: [5, "Siempre puntuales."] },
-        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[6, 2], [9, 24]], calificacion: [4, null] }
+        { proveedorId: ORG.losAndes, modalidad: "despacho", estado: "entregado", lineas: [[5, 2], [11, 1]], calificacion: [5, "Siempre puntuales."] },
+        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[6, 2], [9, 2]], calificacion: [4, null] }
       ]
     },
     {
@@ -394,8 +400,8 @@ async function seedOrdenes(db: Db) {
       medioPago: "tarjeta",
       creadaEn: new Date("2026-09-23T10:30:00"),
       envios: [
-        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[1, 4], [10, 6], [4, 12]], calificacion: [5, "Despacho gratis y a tiempo."] },
-        { proveedorId: ORG.frigoSur, modalidad: "retiro", puntoRetiroId: 2, estado: "entregado", lineas: [[8, 6], [9, 36]], calificacion: [5, null] }
+        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[1, 1], [10, 1], [4, 1]], calificacion: [5, "Despacho gratis y a tiempo."] },
+        { proveedorId: ORG.frigoSur, modalidad: "retiro", puntoRetiroId: 2, estado: "entregado", lineas: [[8, 1], [9, 3]], calificacion: [5, null] }
       ]
     },
     {
@@ -406,8 +412,8 @@ async function seedOrdenes(db: Db) {
       medioPago: "transferencia",
       creadaEn: new Date("2026-09-29T16:10:00"),
       envios: [
-        { proveedorId: ORG.losAndes, modalidad: "despacho", estado: "entregado", lineas: [[3, 4], [16, 6]], calificacion: [4, "Faltó una botella; la repusieron al día siguiente."] },
-        { proveedorId: ORG.frigoSur, modalidad: "despacho", estado: "entregado", lineas: [[13, 12]], calificacion: [4, null] }
+        { proveedorId: ORG.losAndes, modalidad: "despacho", estado: "entregado", lineas: [[3, 1], [16, 1]], calificacion: [4, "Faltó una botella; la repusieron al día siguiente."] },
+        { proveedorId: ORG.frigoSur, modalidad: "despacho", estado: "entregado", lineas: [[13, 1]], calificacion: [4, null] }
       ]
     },
     {
@@ -418,8 +424,8 @@ async function seedOrdenes(db: Db) {
       medioPago: "tarjeta",
       creadaEn: new Date("2026-10-13T09:45:00"),
       envios: [
-        { proveedorId: ORG.losAndes, modalidad: "despacho", estado: "entregado", lineas: [[1, 5], [2, 4]], calificacion: [5, null] },
-        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[11, 3], [5, 1]], calificacion: [3, "Llegó al día siguiente de lo prometido."] }
+        { proveedorId: ORG.losAndes, modalidad: "despacho", estado: "entregado", lineas: [[1, 1], [2, 1]], calificacion: [5, null] },
+        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[11, 1], [5, 1]], calificacion: [3, "Llegó al día siguiente de lo prometido."] }
       ]
     },
     {
@@ -431,8 +437,8 @@ async function seedOrdenes(db: Db) {
       creadaEn: new Date("2026-10-14T12:20:00"),
       // Entregada hace pocos dias y sin calificar todavia.
       envios: [
-        { proveedorId: ORG.frigoSur, modalidad: "despacho", estado: "entregado", lineas: [[7, 6], [12, 4]] },
-        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[15, 24], [14, 4]] }
+        { proveedorId: ORG.frigoSur, modalidad: "despacho", estado: "entregado", lineas: [[7, 1], [12, 1]] },
+        { proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "entregado", lineas: [[15, 2], [14, 1]] }
       ]
     },
     {
@@ -442,7 +448,7 @@ async function seedOrdenes(db: Db) {
       estado: "pagada",
       medioPago: "tarjeta",
       creadaEn: new Date("2026-10-21T18:05:00"),
-      envios: [{ proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "por_despachar", lineas: [[3, 2], [4, 6]] }]
+      envios: [{ proveedorId: ORG.valleCentral, modalidad: "despacho", estado: "por_despachar", lineas: [[3, 1], [4, 1]] }]
     }
   ];
 
@@ -675,7 +681,10 @@ function eventosSinteticos(): (typeof schema.eventoAnalitico.$inferInsert)[] {
         const productoId = azar() < 0.55 ? elegir([...POPULARES]) : 1 + Math.floor(azar() * productos.length);
         evento({ tipoEvento: "vista_producto", productoId, origen: busco && v === 0 ? "busqueda" : elegir(["catalogo", "catalogo", "directo"] as const) });
 
-        const delProducto = publicadas.filter((o) => o.productoId === productoId).sort((a, b) => a.precioUnitario - b.precioUnitario);
+        // La "mas barata" es por unidad, no por caja (KAN-212).
+        const delProducto = publicadas
+          .filter((o) => o.productoId === productoId)
+          .sort((a, b) => a.precioUnitario / a.unidadesPorCaja - b.precioUnitario / b.unidadesPorCaja);
         if (delProducto.length === 0 || azar() >= 0.35) continue;
         const oferta = azar() < 0.6 ? delProducto[0]! : elegir(delProducto);
         evento({ tipoEvento: "click_oferta", productoId, ofertaId: oferta.id, convirtio: azar() < 0.2 ? 1 : 0 });

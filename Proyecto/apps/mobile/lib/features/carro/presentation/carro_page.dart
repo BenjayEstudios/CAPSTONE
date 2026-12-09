@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/format/formatos.dart';
+import '../../../core/format/precio_caja.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/estado_views.dart';
@@ -231,11 +232,11 @@ class _LineaView extends ConsumerWidget {
               children: [
                 Text(linea.nombre, style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
                 Text(
-                  [if (item.formato != null) item.formato!, '${formatearClp(item.precio)} c/u'].join(' · '),
+                  [if (item.formato != null) item.formato!, formatearPrecioCaja(item.precio, linea.unidadesPorCaja)].join(' · '),
                   style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave),
                 ),
                 if (item.precioCambio)
-                  Text('Antes ${formatearClp(item.precioVisto)}',
+                  Text('Antes ${formatearClp(item.precioVisto)} por caja',
                       style: textTheme.bodySmall?.copyWith(color: AppColors.turquesa, fontWeight: FontWeight.w600)),
                 if (linea.excedeStock)
                   Text(

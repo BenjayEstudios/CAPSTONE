@@ -43,7 +43,9 @@ void main() {
     expect(find.text('3 productos · 3 proveedores'), findsOneWidget);
     expect(find.text('Los Andes Food Service'), findsOneWidget);
     expect(find.text('Leche entera'), findsOneWidget);
-    expect(find.text(r'$89.500'), findsWidgets);
+    expect(find.text(r'$157.110'), findsWidgets);
+    // Precio por caja con el precio por unidad al lado (KAN-212).
+    expect(find.text(r'Caja 1 L · $13.080 por caja (12 un.) · $1.090 c/u'), findsOneWidget);
     expect(find.text('Ir a pagar'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -52,20 +54,19 @@ void main() {
     await entrarComo(tester, 'Comprador');
     await irA(tester, 'Carro');
 
-    // La leche del seed (24 cajas) supera el stock (20): avisa y no deja pagar.
-    expect(find.text('Solo quedan 20: ajusta la cantidad'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Ir a pagar')).onPressed, isNull);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Ir a pagar')).onPressed, isNotNull);
 
-    // +1 queso gauda ($10.490) sobre $89.500
+    // +1 caja de queso gauda ($62.940) sobre $157.110; FrigoSur pasa los
+    // $120.000 y su despacho ($6.990) queda gratis.
     await tocarEnLinea(tester, 'Queso gauda laminado', 'Agregar uno');
     await tester.pumpAndSettle();
-    expect(find.text(r'$99.990'), findsWidgets);
+    expect(find.text(r'$213.060'), findsWidgets);
 
+    // Sin la leche (2 × $13.080) el despacho de Los Andes también sale: -$26.160 - $4.990.
     await tocarEnLinea(tester, 'Leche entera', 'Quitar del carro');
     expect(find.text('Leche entera'), findsNothing);
     expect(find.descendant(of: find.byType(Badge), matching: find.text('2')), findsOneWidget);
-    // Sin la línea sin stock ya se puede pagar.
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Ir a pagar')).onPressed, isNotNull);
+    expect(find.text(r'$181.910'), findsWidgets);
   });
 
   testWidgets('agregar desde la ficha suma al carro', (tester) async {

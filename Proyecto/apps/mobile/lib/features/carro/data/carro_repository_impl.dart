@@ -75,4 +75,6 @@ ItemCarro itemCarroDesdeJson(Map<String, dynamic> j) => ItemCarro(
       proveedorId: j['proveedorId'] as int?,
       disponible: j['disponible'] as bool? ?? true,
       cajasDisponibles: j['cajasDisponibles'] as int?,
+      unidadesPorCaja: j['unidadesPorCaja'] as int?,
+      minimoCompra: j['minimoCompra'] as int?,
     );

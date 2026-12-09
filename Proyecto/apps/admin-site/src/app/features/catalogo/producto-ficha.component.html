@@ -60,8 +60,9 @@
       </select>
     </div>
     <div class="field">
-      <label for="p-precio">Precio de referencia (CLP)</label>
-      <input id="p-precio" class="input" inputmode="numeric" [value]="form().precioReferencia" (input)="set('precioReferencia', $any($event.target).value)" />
+      <label for="p-precio">Precio de referencia por unidad (CLP)</label>
+      <input id="p-precio" class="input" inputmode="numeric" aria-describedby="p-precio-ayuda" [value]="form().precioReferencia" (input)="set('precioReferencia', $any($event.target).value)" />
+      <small id="p-precio-ayuda" class="ayuda">Por unidad de venta (el formato), no por caja: cada proveedor publica el precio de su caja y el tope se compara con su precio por unidad.</small>
       @if (erroresCampo()['precioReferencia']) { <small class="err">{{ erroresCampo()['precioReferencia'] }}</small> }
     </div>
     <div class="field">

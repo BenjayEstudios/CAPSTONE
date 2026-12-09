@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../error/failure.dart';
+import '../format/precio_caja.dart';
 import 'eventos_sinteticos.dart';
 import 'seed.dart';
 import 'seed_operacion.dart';
@@ -286,6 +287,10 @@ class FakeBackend {
               'proveedorId': o?.proveedorId,
               'disponible': o != null && o.estado == 'publicada',
               'cajasDisponibles': o == null ? null : stock[o.id],
+              // Aditivos de KAN-212: precio por caja -> por unidad, mínimo en cajas.
+              'unidadesPorCaja': o?.unidadesPorCaja,
+              'precioPorUnidad': o == null ? null : precioPorUnidadDeCaja(o.precioUnitario, o.unidadesPorCaja),
+              'minimoCompra': o?.minimoCompra,
             };
           }(),
       ],
@@ -409,7 +414,8 @@ class FakeBackend {
 
     final bajoMinimo = [
       for (final i in items)
-        if (i.cantidad * seedOferta(i.ofertaId).unidadesPorCaja < seedOferta(i.ofertaId).minimoCompra)
+        // El mínimo de compra se mide en cajas (KAN-212), igual que cantidad.
+        if (i.cantidad < seedOferta(i.ofertaId).minimoCompra)
           {'ofertaId': i.ofertaId, 'cantidad': i.cantidad, 'minimoCompra': seedOferta(i.ofertaId).minimoCompra},
     ];
     if (bajoMinimo.isNotEmpty) {

@@ -8,12 +8,13 @@ import { FichaProducto, OfertaFicha } from "../../core/models/catalogo.models";
 import { CarroState } from "../../core/state/carro.state";
 import { SessionState } from "../../core/state/session.state";
 import { usuarioDePrueba } from "../../core/testing/usuario-de-prueba";
-import { cajasMinimas } from "../../shared/compra";
+import { cajasMinimas, precioPorUnidad, textoMinimo, textoPrecioCaja, unidadesDeCaja } from "../../shared/compra";
 import { ProductoComponent } from "./producto.component";
 
 const API = environment.apiUrl;
+// precio = el de UNA unidad (caja de 1 L); la oferta publica la caja de 12 (KAN-212).
 const oferta = (id: number, precio: number, nombre: string, over: Partial<OfertaFicha> = {}): OfertaFicha => ({
-  id, precioUnitario: precio, precioNormalizado: { valor: precio, por: "L" }, unidadesPorCaja: 12, cajasDisponibles: 50, minimoCompra: 1,
+  id, precioUnitario: precio * 12, precioPorUnidad: precio, precioNormalizado: { valor: precio, por: "L" }, unidadesPorCaja: 12, cajasDisponibles: 50, minimoCompra: 1,
   plazoHoras: 24, modalidadEntrega: "ambos", notasCliente: null,
   proveedor: { id: id + 100, nombre, entregasATiempoPct: 95, despachoGratisDesde: 150000, costoDespacho: 4990,
     zona: { comuna: "Quilicura", region: "Metropolitana de Santiago" }, calificacion: { promedio: 4.67, cantidad: 6 } },
@@ -54,9 +55,10 @@ describe("Ficha de producto (KAN-92, KAN-93)", () => {
     const f = await abrir();
     const texto = f.nativeElement.textContent.replace(/\s+/g, " ");
     expect(texto).toContain("Caja 1 L · Colún · SKU LEC-0001");
-    expect(f.nativeElement.querySelector(".tinta-desfasada").textContent.trim()).toBe("$1.090");
+    expect(f.nativeElement.querySelector(".tinta-desfasada").textContent.trim()).toBe("$13.080");
+    expect(texto).toContain("por caja (12 unidades) · $1.090 c/u");
     expect(texto).toContain("4 distribuidores publican este producto");
-    expect(texto).toContain("$200 entre el más barato y el más caro");
+    expect(texto).toContain("$200 por unidad entre el más barato y el más caro");
     const ev = ctrl.expectOne(`${API}/eventos/lote`);
     expect(ev.request.body.eventos[0]).toEqual(jasmine.objectContaining({ tipo_evento: "vista_producto", producto_id: 9, origen: "catalogo" }));
     ev.flush(null, { status: 202, statusText: "x" });
@@ -69,8 +71,10 @@ describe("Ficha de producto (KAN-92, KAN-93)", () => {
     const primera = filas[0]!.textContent!.replace(/\s+/g, " ");
     expect(primera).toContain("Los Andes Food Service");
     expect(primera).toContain("Quilicura · Metropolitana de Santiago");
+    expect(primera).toContain("$13.080 (12 unidades)");
+    expect(primera).toContain("$1.090 c/u");
     expect(primera).toContain("$1.090/L");
-    expect(primera).toContain("1 un.");
+    expect(primera).toContain("Sin mínimo");
     expect(primera).toContain("Más bajo");
     expect(filas[1]!.textContent).not.toContain("Más bajo");
   });
@@ -81,6 +85,7 @@ describe("Ficha de producto (KAN-92, KAN-93)", () => {
     expect(texto).toContain("Los Andes Food Service");
     expect(texto).toContain("Valle Central Mayorista");
     expect(texto).not.toContain("Otro");
+    expect(texto).toContain("$13.080");
     expect(texto).toContain("+$30");
     expect(texto).toContain("+$60");
     const botones = [...f.nativeElement.querySelectorAll(".lado-a-lado .btn-comprar")].map((b: HTMLElement) => b.textContent?.trim());
@@ -112,7 +117,7 @@ describe("Ficha de producto (KAN-92, KAN-93)", () => {
     const p = f.componentInstance.comprar(FICHA.ofertas[0]!);
     ctrl.match(`${API}/eventos/lote`).forEach((r) => r.flush(null, { status: 202, statusText: "x" }));
     const put = ctrl.expectOne((r) => r.method === "PUT" && r.url === `${API}/carro`);
-    expect(put.request.body).toEqual({ items: [{ ofertaId: 5, cantidad: 2, precioVisto: 3000 }, { ofertaId: 18, cantidad: 1, precioVisto: 1090 }] });
+    expect(put.request.body).toEqual({ items: [{ ofertaId: 5, cantidad: 2, precioVisto: 3000 }, { ofertaId: 18, cantidad: 1, precioVisto: 13080 }] });
     put.flush({ id: 1, estado: "abierto", items: [] });
     await p;
     expect(f.componentInstance.aviso()?.texto).toContain("Agregaste 1 caja de Leche entera de Los Andes Food Service");
@@ -130,10 +135,39 @@ describe("Ficha de producto (KAN-92, KAN-93)", () => {
     expect(g.nativeElement.textContent).toContain("Este producto no está en el catálogo");
   });
 
-  it("cajasMinimas: cumple el minimo (en unidades) con cajas enteras", () => {
-    expect(cajasMinimas({ minimoCompra: null, unidadesPorCaja: 12 })).toBe(1);
-    expect(cajasMinimas({ minimoCompra: 12, unidadesPorCaja: 12 })).toBe(1);
-    expect(cajasMinimas({ minimoCompra: 24, unidadesPorCaja: 10 })).toBe(3);
-    expect(cajasMinimas({ minimoCompra: 5, unidadesPorCaja: null })).toBe(5);
+  it("KAN-212: el minimo de compra va en cajas; al menos 1", () => {
+    expect(cajasMinimas({ minimoCompra: null })).toBe(1);
+    expect(cajasMinimas({ minimoCompra: 1 })).toBe(1);
+    expect(cajasMinimas({ minimoCompra: 3 })).toBe(3);
+    expect(textoMinimo(null)).toBe("Sin mínimo");
+    expect(textoMinimo(2)).toBe("Mínimo 2 cajas");
+  });
+
+  it("KAN-212: precio por unidad de la caja y su texto", () => {
+    expect(unidadesDeCaja(null)).toBe(1);
+    expect(unidadesDeCaja(0)).toBe(1);
+    expect(precioPorUnidad(49960, 4)).toBe(12490);
+    expect(precioPorUnidad(20990, null)).toBe(20990);
+    expect(textoPrecioCaja(49960, 4)).toBe("$49.960 por caja (4 unidades) · $12.490 c/u");
+    expect(textoPrecioCaja(20990, 1)).toBe("$20.990 por caja (1 unidad)");
+  });
+
+  it("KAN-212: la caja mas barata no gana si la unidad sale mas cara (el backend ordena por unidad)", async () => {
+    // Los Andes: caja de 4 a $49.960 ($12.490 c/u). Valle Central: caja de 3 a $38.670 ($12.890 c/u).
+    const aceite: FichaProducto = {
+      ...FICHA, id: 1, nombre: "Aceite vegetal maravilla", formato: "Bidón 5 L", contenido: 5,
+      ofertas: [
+        oferta(1, 12490, "Los Andes Food Service", { precioUnitario: 49960, unidadesPorCaja: 4, precioNormalizado: { valor: 2498, por: "L" } }),
+        oferta(2, 12890, "Valle Central Mayorista", { precioUnitario: 38670, unidadesPorCaja: 3, precioNormalizado: { valor: 2578, por: "L" } })
+      ]
+    };
+    const f = await abrir("/producto/9", { ...aceite, id: 9 });
+    const filas = ([...f.nativeElement.querySelectorAll("tbody tr")] as HTMLElement[]).map((r) => r.textContent!.replace(/\s+/g, " "));
+    expect(filas[0]).toContain("$49.960 (4 unidades)");
+    expect(filas[0]).toContain("$12.490 c/u");
+    expect(filas[0]).toContain("Más bajo");
+    expect(filas[1]).toContain("$38.670 (3 unidades)");
+    expect(filas[1]).toContain("$12.890 c/u");
+    expect(f.nativeElement.textContent.replace(/\s+/g, " ")).toContain("$400 por unidad entre el más barato y el más caro");
   });
 });

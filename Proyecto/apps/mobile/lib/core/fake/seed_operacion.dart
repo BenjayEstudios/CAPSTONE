@@ -158,6 +158,7 @@ const seedCondiciones = <int, SeedCondiciones>{
 const seedVencimientoSanitaria = {2: '2027-06-30', 3: '2026-11-15', 4: '2027-03-31', 5: '2027-01-31'};
 
 // --- Órdenes (seedOrdenes en seed.ts) ---
+// Cantidades en cajas; el precio de la línea es el de la caja (KAN-212).
 
 typedef SeedEnvioDef = ({
   int proveedorId,
@@ -197,7 +198,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(1, 4), (3, 3), (11, 2)],
+        lineas: [(1, 2), (3, 1), (11, 1)],
         calificacion: (5, 'Llegó todo antes de la hora de corte y bien embalado.')
       ),
       (
@@ -205,7 +206,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(12, 10), (13, 8)],
+        lineas: [(12, 1), (13, 1)],
         calificacion: (4, 'Buena cadena de frío; el camión llegó una hora tarde.')
       ),
     ],
@@ -223,7 +224,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'en_preparacion',
-        lineas: [(5, 2), (6, 1), (10, 6)],
+        lineas: [(5, 2), (6, 1), (10, 1)],
         calificacion: null
       ),
       (
@@ -231,7 +232,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'retiro',
         puntoRetiroId: 1,
         estado: 'listo_retiro',
-        lineas: [(11, 5)],
+        lineas: [(11, 2)],
         calificacion: null
       ),
     ],
@@ -249,7 +250,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(2, 6), (4, 10), (9, 24)],
+        lineas: [(2, 1), (4, 1), (9, 2)],
         calificacion: (5, null)
       ),
       (
@@ -257,7 +258,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(8, 4), (14, 6)],
+        lineas: [(8, 1), (14, 1)],
         calificacion: (4, 'Paltas en buen punto.')
       ),
     ],
@@ -275,7 +276,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(3, 5), (15, 36)],
+        lineas: [(3, 1), (15, 2)],
         calificacion: (3, 'Llegaron 4 kg de tomate machucados, reclamo resuelto con nota de crédito.')
       ),
       (
@@ -283,7 +284,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(7, 4), (10, 12)],
+        lineas: [(7, 1), (10, 1)],
         calificacion: (5, 'Crema con buena fecha de vencimiento.')
       ),
     ],
@@ -301,7 +302,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(12, 6), (13, 10)],
+        lineas: [(12, 1), (13, 1)],
         calificacion: (4, null)
       ),
       (
@@ -309,7 +310,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'retiro',
         puntoRetiroId: 1,
         estado: 'entregado',
-        lineas: [(1, 3), (17, 2)],
+        lineas: [(1, 1), (17, 1)],
         calificacion: (4, 'Retiro rápido, pero hubo fila en la bodega.')
       ),
     ],
@@ -327,7 +328,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(5, 2), (11, 4)],
+        lineas: [(5, 2), (11, 1)],
         calificacion: (5, 'Siempre puntuales.')
       ),
       (
@@ -335,7 +336,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(6, 2), (9, 24)],
+        lineas: [(6, 2), (9, 2)],
         calificacion: (4, null)
       ),
     ],
@@ -353,7 +354,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(1, 4), (10, 6), (4, 12)],
+        lineas: [(1, 1), (10, 1), (4, 1)],
         calificacion: (5, 'Despacho gratis y a tiempo.')
       ),
       (
@@ -361,7 +362,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'retiro',
         puntoRetiroId: 2,
         estado: 'entregado',
-        lineas: [(8, 6), (9, 36)],
+        lineas: [(8, 1), (9, 3)],
         calificacion: (5, null)
       ),
     ],
@@ -379,7 +380,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(3, 4), (16, 6)],
+        lineas: [(3, 1), (16, 1)],
         calificacion: (4, 'Faltó una botella; la repusieron al día siguiente.')
       ),
       (
@@ -387,7 +388,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(13, 12)],
+        lineas: [(13, 1)],
         calificacion: (4, null)
       ),
     ],
@@ -405,7 +406,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(1, 5), (2, 4)],
+        lineas: [(1, 1), (2, 1)],
         calificacion: (5, null)
       ),
       (
@@ -413,7 +414,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(11, 3), (5, 1)],
+        lineas: [(11, 1), (5, 1)],
         calificacion: (3, 'Llegó al día siguiente de lo prometido.')
       ),
     ],
@@ -431,7 +432,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(7, 6), (12, 4)],
+        lineas: [(7, 1), (12, 1)],
         calificacion: null
       ),
       (
@@ -439,7 +440,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'entregado',
-        lineas: [(15, 24), (14, 4)],
+        lineas: [(15, 2), (14, 1)],
         calificacion: null
       ),
     ],
@@ -457,7 +458,7 @@ const List<SeedOrdenDef> seedOrdenes = [
         modalidad: 'despacho',
         puntoRetiroId: null,
         estado: 'por_despachar',
-        lineas: [(3, 2), (4, 6)],
+        lineas: [(3, 1), (4, 1)],
         calificacion: null
       ),
     ],
@@ -465,4 +466,5 @@ const List<SeedOrdenDef> seedOrdenes = [
 ];
 
 // Carro abierto de El Fogón (seed.ts): (productoId, proveedorId, cantidad).
-const seedCarroElFogon = [(9, 2, 24), (7, 4, 3), (15, 3, 10)];
+// Cantidades en cajas (KAN-212).
+const seedCarroElFogon = [(9, 2, 2), (7, 4, 1), (15, 3, 2)];

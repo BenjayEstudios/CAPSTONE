@@ -449,14 +449,25 @@ Era la decisión abierta 12. Se cerró el 2026-12-07 en la
   precio por mayor".
 - Con la regla anterior, una caja de 4 bidones se cobraba como un bidón.
 
-**Qué falta corregir (KAN-212):**
+**Qué se hizo (KAN-212, 2026-12-08,
+[entrada](../cambios/2026-12-08-precio-por-caja.md)):**
 
-- El seed, que hoy carga el precio de un bidón, no el de la caja.
-- La etiqueta "c/u" en mobile.
-- El formulario del proveedor, que pide "precio por unidad".
-- El mínimo de compra, que se compara en unidades.
-- El `precioNormalizado` del catálogo, que debe dividir además por
-  `unidades_por_caja` (`packages/application/src/use-cases/catalogo.use-cases.ts`).
+- El seed, los datos de QA y `DataBase/init/02-seed.sql` cargan el precio de
+  la caja (precio por unidad × unidades por caja) y cantidades en cajas.
+- El **mínimo de compra va en cajas**: se valida `cantidad >= minimo_compra`,
+  igual en el backend, el ecommerce y mobile. Así todo lo que se compra se
+  cuenta en la misma unidad que el precio y el stock.
+- `precio_referencia` del producto sigue siendo **por unidad** (por formato),
+  porque el tamaño de la caja lo decide cada proveedor. El tope de moderación
+  compara el precio por unidad de la caja con la referencia.
+- Todo lo que compara proveedores (comparador, "más barato", orden por precio,
+  "cómo se compara tu precio") usa el precio por unidad, porque dos
+  proveedores pueden vender cajas de distinto tamaño. `precioNormalizado`
+  divide además por `unidades_por_caja`.
+- La API expone `precioPorUnidad` y los rangos por unidad de forma aditiva.
+  Ecommerce, admin-site y mobile muestran "$X por caja (N unidades) · $Y c/u",
+  y el formulario del proveedor pide precio por caja y unidades por caja.
+- No hizo falta cambiar el esquema.
 
 ### Regla de los $1.000: alerta al proveedor, no descarte
 
