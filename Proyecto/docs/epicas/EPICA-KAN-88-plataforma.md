@@ -14,7 +14,7 @@ Ocean, pasarela de pago, DTE simulado, analítica y pruebas.
 | KAN-140 | Índices y restricciones especiales | ✅ [entrada](../cambios/2026-10-23-indices-restricciones-y-particiones.md) (sin commitear) |
 | KAN-141 | Datos semilla y de prueba | ✅ [entrada](../cambios/2026-10-23-datos-semilla.md) |
 | KAN-142 | Modelo de calificaciones | ✅ [entrada](../cambios/2026-10-23-calificaciones-de-proveedores.md) (sin commitear) |
-| KAN-143 | Consultas de analítica para los paneles | ✅ [entrada](../cambios/2026-10-23-consultas-de-analitica.md) (sin commitear) |
+| KAN-143 | Consultas de analítica para los paneles | ✅ [entrada](../cambios/2026-10-23-consultas-de-analitica.md); sus índices compuestos, que la consolidación de `0000` había dejado fuera, volvieron en la migración `0004` ([entrada](../cambios/2026-12-08-indices-evento-analitico.md)) |
 
 ## API — Benjamín González / Sebastián Ramírez
 

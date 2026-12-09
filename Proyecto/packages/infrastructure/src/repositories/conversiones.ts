@@ -43,7 +43,8 @@ export async function marcarConversionesDeOrden(db: DbClient, ordenId: number, a
   const desde = utc(new Date(creada.getTime() - VENTANA_CONVERSION_DIAS * DIA_MS));
   const hasta = utc(ahora);
 
-  // Plan: ix por tipo_evento/creado_en sobre las particiones de la ventana;
+  // Plan: range scan en ix_evento_analitico_tipo_evento (tipo_evento,
+  // creado_en) sobre las particiones de la ventana (migracion 0004);
   // las ofertas de la orden salen de orden_envio (FK orden_id) y orden_linea
   // (FK orden_envio_id); las sesiones de la persona, de la misma ventana.
   const clics = await consultar<ClicCandidato>(

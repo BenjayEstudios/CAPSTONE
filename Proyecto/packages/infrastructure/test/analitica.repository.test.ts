@@ -111,7 +111,7 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
   });
 
   it("las subconsultas del embudo y los terminos usan los indices compuestos y podan particiones", async () => {
-    type Plan = { key: string; partitions: string; Extra: string | null };
+    type Plan = { key: string; partitions: string; type: string; Extra: string | null };
     const plan = async (q: ReturnType<typeof sql>) => (await consultar<Plan>(db(), sql`EXPLAIN ${q}`))[0]!;
     const quincena = sql`creado_en >= '2026-10-01' AND creado_en < '2026-10-15'`;
 
@@ -125,6 +125,15 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
 
     const terminos = await plan(sql`SELECT termino FROM evento_analitico WHERE tipo_evento = 'busqueda' AND resultados = 0 AND ${quincena}`);
     expect(terminos).toMatchObject({ key: "ix_evento_analitico_tipo_evento", partitions: "p202610" });
+
+    // Migracion 0004: el rango de fechas es un range scan dentro del indice.
+    expect(terminos).toMatchObject({ type: "range" });
+    const clicks = await plan(sql`SELECT COUNT(*) FROM evento_analitico WHERE oferta_id = 1 AND ${quincena}`);
+    expect(clicks).toMatchObject({ key: "ix_evento_analitico_oferta_id", partitions: "p202610", type: "range" });
+    const ventas = await plan(
+      sql`SELECT COUNT(*), SUM(total) FROM orden WHERE estado_pago = 'pagado' AND creada_en >= '2026-10-01' AND creada_en < '2026-10-08'`
+    );
+    expect(ventas).toMatchObject({ key: "ix_orden_estado_pago", type: "range" });
   });
 
   it("un rango sin datos devuelve ceros y tasas null", async () => {

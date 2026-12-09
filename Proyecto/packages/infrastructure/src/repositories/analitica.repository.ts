@@ -45,7 +45,7 @@ const ventaDelProveedor = (proveedorId: number, rango: RangoFechasAnalitica) => 
 export class DrizzleAnaliticaRepository implements AnaliticaRepository {
   constructor(private readonly db: DbClient) {}
 
-  // Plan: ix_orden_envio_proveedor_estado -> orden por PRIMARY.
+  // Plan: orden_envio_proveedor_estado_idx -> orden por PRIMARY.
   async ventasPorSemana(proveedorId: number, rango: RangoFechasAnalitica): Promise<VentaSemanal[]> {
     const filas = await consultar<{ semana: string; envios: number; ventas: string; despacho: string; comision: string }>(
       this.db,
@@ -75,7 +75,7 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
     return semanas;
   }
 
-  // Plan: ix_orden_envio_proveedor_estado -> orden por PRIMARY -> orden_linea
+  // Plan: orden_envio_proveedor_estado_idx -> orden por PRIMARY -> orden_linea
   // por su FK (orden_envio_id) -> producto por PRIMARY.
   async ventasPorProducto(proveedorId: number, rango: RangoFechasAnalitica, limite = 10): Promise<VentaProducto[]> {
     const filas = await consultar<{ productoId: number; nombre: string; unidades: string; ventas: string }>(

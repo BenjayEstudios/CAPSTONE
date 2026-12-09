@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Índices compuestos de `evento_analitico` y `orden` (migración 0004)](2026-12-08-indices-evento-analitico.md) | KAN-88 | — (índices de KAN-143) |
 | 2026-12-08 | [Metabase como herramienta de BI (local)](2026-12-08-metabase.md) | KAN-88 | KAN-221 |
 | 2026-12-08 | [Conversión real y KPIs de la plataforma en el dashboard del administrador](2026-12-08-conversion-real-en-kpis.md) | KAN-88 | KAN-220 |
 | 2026-12-08 | [Rol `admin_general` en todo el código y dashboard del editor de catálogo](2026-12-08-rol-admin-general-y-dashboard-del-editor.md) | KAN-88 | KAN-223 |
