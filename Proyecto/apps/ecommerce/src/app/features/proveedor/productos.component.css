@@ -70,3 +70,5 @@ h2 small { font-family: var(--font-body); font-weight: 400; font-size: 13px; col
 
 .calculado { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .calculado strong { font-family: var(--font-heading); padding-top: 8px; }
+
+.alerta-precio { grid-column: 1 / -1; font-size: 13px; color: var(--color-accent-2-600); }

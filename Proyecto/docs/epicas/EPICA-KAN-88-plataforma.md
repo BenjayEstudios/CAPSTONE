@@ -42,6 +42,7 @@ Hoy existen `GET /health-check` y `GET/POST /categorias`, más los
 | KAN-215 | Courier preparado vía Envíame (Blue Express): cotización, envío y seguimiento | Samuel | ✅ Puerto `ServicioCourier` con adaptador simulado (la demo) y Envíame escrito sin probar contra la red ([entrada](../cambios/2026-12-08-courier-via-enviame.md), [decisión](../negocio/LOGISTICA-BLUE-EXPRESS.md)); el seguimiento se ve en la app y en Mis pedidos del ecommerce ([entrada](../cambios/2026-12-08-seguimiento-de-envios-en-apps.md)). Falta: credenciales de Envíame y probar en stage |
 | KAN-169 | Decidir Fastify vs Express | Sebastián | ✅ Se queda en Fastify ([decisiones cerradas](../decisiones/DECISIONES-CERRADAS.md)) |
 | KAN-212 | Precio por mayor: el precio de la oferta es el precio por caja | Samuel | ✅ [entrada](../cambios/2026-12-08-precio-por-caja.md) |
+| KAN-213 | Alerta al proveedor cuando su precio supera al más barato | Samuel | ✅ [entrada](../cambios/2026-12-08-alerta-precio-sobre-competencia.md) |
 
 ## Infraestructura — Samuel Alarcón
 

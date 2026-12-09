@@ -1,5 +1,6 @@
 import 'package:cotizapp_mobile/core/error/failure.dart';
 import 'package:cotizapp_mobile/core/fake/fake_backend.dart';
+import 'package:cotizapp_mobile/core/fake/fake_panel_proveedor.dart';
 import 'package:cotizapp_mobile/features/alertas/data/alertas_data.dart';
 import 'package:cotizapp_mobile/features/alertas/domain/alertas.dart';
 import 'package:cotizapp_mobile/features/alertas/presentation/alertas_providers.dart';
@@ -9,7 +10,7 @@ import 'package:cotizapp_mobile/features/estadisticas/data/estadisticas_reposito
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-const losAndes = 4, valleCentral = 5, elFogon = 8;
+const losAndes = 4, valleCentral = 5, frigoSur = 6, elFogon = 8;
 
 // Valores calculados a mano sobre el seed (ver docs/cambios de KAN-133 a 137).
 void main() {
@@ -101,6 +102,31 @@ void main() {
     });
   });
 
+  group('precio sobre la competencia (KAN-213)', () {
+    test('umbral: el mayor entre \$1.000 y el 5 % del más barato, por unidad', () {
+      expect(umbralAlertaPrecio(11490), 1000); // 5 % = 574
+      expect(umbralAlertaPrecio(20990), 1049); // 5 % = 1049,5 -> 1049
+      expect(umbralAlertaPrecio(20000), 1000); // 5 % = 1000 justo
+      expect(umbralAlertaPrecio(40000), 2000);
+    });
+
+    test('Los Andes: la harina sí (1.500 > 1.049); la posta negra queda en el borde (1.000 = umbral) y no', () async {
+      final a = await AlertasRepositoryImpl(AlertasFakeDatasource(b, () => losAndes)).obtener();
+      final p = a.preciosSobreCompetencia.single;
+      expect(p.producto, 'Harina sin polvos de hornear');
+      expect((p.ofertaId, p.miPrecio, p.miPrecioPorUnidad, p.precioMasBajoPorUnidad), (10, 22490, 22490, 20990));
+      expect((p.diferenciaPorUnidad, p.diferenciaPct, p.umbral, p.posicion, p.total), (1500, 7.1, 1049, 2, 2));
+      expect(a.preciosSobreCompetencia.any((x) => x.producto == 'Posta negra de vacuno'), isFalse);
+    });
+
+    test('el más barato o sin competencia no tiene alerta: Valle Central y FrigoSur', () async {
+      for (final u in [valleCentral, frigoSur]) {
+        final a = await AlertasRepositoryImpl(AlertasFakeDatasource(b, () => u)).obtener();
+        expect(a.preciosSobreCompetencia, isEmpty, reason: 'usuario $u');
+      }
+    });
+  });
+
   group('alertas (KAN-137)', () {
     test('Los Andes: stock bajo, documentos al día y por cobrar del último corte', () async {
       final a = await AlertasRepositoryImpl(AlertasFakeDatasource(b, () => losAndes)).obtener();
@@ -109,7 +135,8 @@ void main() {
       expect(a.documentos.every((d) => d.estado == EstadoDocumento.alDia), isTrue);
       expect(a.porCobrar.liquidacionesPendientes, 150733);
       expect(a.porCobrar.proximaLiquidacion, DateTime(2026, 11, 24));
-      expect(alertasDe(a).map((x) => x.severidad), [Severidad.advertencia, Severidad.advertencia]);
+      // Stock bajo (2) y la harina sobre la competencia (KAN-213).
+      expect(alertasDe(a).map((x) => x.severidad), [Severidad.advertencia, Severidad.advertencia, Severidad.advertencia]);
     });
 
     test('Valle Central: resolución sanitaria vencida (15 nov) y envío por despachar', () async {

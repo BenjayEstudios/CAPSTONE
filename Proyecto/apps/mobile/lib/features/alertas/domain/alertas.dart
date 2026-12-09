@@ -60,17 +60,58 @@ class PorCobrar {
   final DateTime proximaLiquidacion;
 }
 
+// Una oferta publicada cuyo precio por unidad supera al más barato del mismo
+// producto por más del umbral (KAN-213). Se avisa; la oferta se sigue
+// mostrando en el comparador. No dice qué distribuidor es el más barato.
+class PrecioSobreCompetencia {
+  const PrecioSobreCompetencia({
+    required this.ofertaId,
+    required this.productoId,
+    required this.producto,
+    required this.formato,
+    required this.unidadesPorCaja,
+    required this.miPrecio,
+    required this.miPrecioPorUnidad,
+    required this.precioMasBajoPorUnidad,
+    required this.diferenciaPorUnidad,
+    required this.diferenciaPct,
+    required this.umbral,
+    required this.posicion,
+    required this.total,
+  });
+
+  final int ofertaId;
+  final int productoId;
+  final String producto;
+  final String? formato;
+  final int unidadesPorCaja;
+  // Precio de mi caja.
+  final int miPrecio;
+  final int miPrecioPorUnidad;
+  final int precioMasBajoPorUnidad;
+  final int diferenciaPorUnidad;
+  // Con un decimal: 7.1 = 7,1 %.
+  final double diferenciaPct;
+  // Por unidad: el mayor entre $1.000 y el 5 % del más barato.
+  final int umbral;
+  final int posicion;
+  final int total;
+}
+
 class AlertasProveedor {
   const AlertasProveedor({
     required this.documentos,
     required this.stockBajo,
     required this.porCobrar,
     required this.enviosPorDespachar,
+    this.preciosSobreCompetencia = const [],
     this.parcial = false,
   });
 
   final List<DocumentoProveedor> documentos;
   final List<StockBajo> stockBajo;
+  // KAN-213 (aditivo): vacío si el backend no lo manda.
+  final List<PrecioSobreCompetencia> preciosSobreCompetencia;
   final PorCobrar porCobrar;
   final int enviosPorDespachar;
   // Armado sin GET /alertas/proveedor (liquidaciones y órdenes): no trae

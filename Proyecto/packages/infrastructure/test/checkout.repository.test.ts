@@ -150,6 +150,17 @@ describeDb("Checkout: opciones de entrega, comunas y pago de la orden", (db) => 
     expect(lista.some((c) => c.posicion > 1 && c.diferencia > 0)).toBe(true);
   });
 
+  it("comparacion (KAN-213): el seed deja a Los Andes con la harina sobre el umbral y la posta justo en el borde", async () => {
+    const lista = await new DrizzleOfertaRepository(db()).comparacion(ORG.losAndes);
+    const de = (productoId: number) => lista.find((c) => c.productoId === productoId)!;
+    // Harina (5): $22.490 contra $20.990 de Valle Central; umbral max($1.000, 5 % = $1.049) -> alerta.
+    expect(de(5)).toMatchObject({ miPrecioPorUnidad: 22490, precioMasBajoPorUnidad: 20990, diferenciaPorUnidad: 1500, posicion: 2, total: 2 });
+    // Posta negra (12): $12.490 contra $11.490 de FrigoSur; $1.000 = umbral -> sin alerta.
+    expect(de(12)).toMatchObject({ miPrecioPorUnidad: 12490, precioMasBajoPorUnidad: 11490, diferenciaPorUnidad: 1000 });
+    // Ninguna otra oferta de Los Andes pasa los $1.000 por unidad sobre el mas barato.
+    expect(lista.filter((c) => c.diferenciaPorUnidad > 1000).map((c) => c.productoId)).toEqual([5]);
+  });
+
   it("comparacion (KAN-212): el aceite de Valle Central tiene la caja mas barata pero no la unidad", async () => {
     const aceite = (lista: Awaited<ReturnType<DrizzleOfertaRepository["comparacion"]>>) => lista.find((c) => c.productoId === 1)!;
     // Los Andes: caja de 4 a $49.960 ($12.490 c/u). Valle Central: caja de 3 a $38.670 ($12.890 c/u).

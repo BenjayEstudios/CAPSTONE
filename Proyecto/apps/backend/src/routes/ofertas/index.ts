@@ -8,6 +8,7 @@ import {
   obtenerMiOferta,
   type DepsOfertas, historialMiOferta, compararMisPrecios } from "@cotizapp/application";
 import { DrizzleModeracionRepository, DrizzleOfertaRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
+import { umbralAlertaPrecio } from "../../lib/umbral-alerta-precio.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 
 // Ofertas del proveedor (KAN-146). Siempre sobre las de la organizacion de
@@ -61,7 +62,7 @@ const comparacionRoute: RouteOptions = {
   method: "GET",
   url: "/ofertas/comparacion",
   preHandler: guardias,
-  handler: async (request) => compararMisPrecios(deps(request))(uid(request))
+  handler: async (request) => compararMisPrecios({ ...deps(request), umbralAlertaPrecio: umbralAlertaPrecio() })(uid(request))
 };
 
 // Ultimos cambios de precio y stock (oferta_precio_historial) de una oferta mia (KAN-103).

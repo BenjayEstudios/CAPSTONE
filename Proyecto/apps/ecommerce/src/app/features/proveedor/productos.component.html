@@ -120,11 +120,12 @@
       @if (lista.length) {
         <ul class="ranking">
           @for (c of lista; track c.ofertaId) {
-            <li [class.primero]="c.posicion === 1">
+            <li [class.primero]="c.posicion === 1" [class.con-alerta]="!!c.alerta">
               <span class="nombre">{{ c.producto }}<small>{{ c.formato }}</small></span>
               <span class="puesto">{{ textoPosicion(c) }}</span>
               <span class="diferencia" [class.arriba]="c.diferenciaPorUnidad > 0">{{ textoDiferencia(c) }}</span>
               @if (c.total > 1) { <span class="minimo">el más bajo publica {{ clp(c.precioMasBajoPorUnidad) }} c/u; tu caja a ese precio: {{ clp(c.precioMasBajo) }}</span> }
+              @if (textoAlertaPrecio(c); as aviso) { <span class="alerta-precio" role="note">{{ aviso }}</span> }
             </li>
           }
         </ul>

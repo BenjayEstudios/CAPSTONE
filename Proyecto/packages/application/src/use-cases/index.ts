@@ -41,6 +41,7 @@ export * from "./documentos-tributarios.use-cases.js";
 export * from "./reembolsos.use-cases.js";
 export * from "./catalogo.use-cases.js";
 export * from "./ofertas.use-cases.js";
+export * from "./alerta-precio.js";
 export * from "./pagos.use-cases.js";
 export * from "./notificar-orden-pagada.use-case.js";
 export * from "./comunas.use-cases.js";

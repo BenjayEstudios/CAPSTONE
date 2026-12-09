@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AnaliticaRepository, PendientesProveedor, ProveedorDocumento, ProveedorRepository } from "@cotizapp/domain";
+import type { AnaliticaRepository, ComparacionOfertaBase, PendientesProveedor, ProveedorDocumento, ProveedorRepository } from "@cotizapp/domain";
 import {
   alertasProveedor,
   conversionClicks,
@@ -44,11 +44,22 @@ describe("alertasProveedor (KAN-101)", () => {
     entregadoSinLiquidar: 10000, liquidacionesPendientes: 97367, enviosPorDespachar: 2, ofertasPublicadas: 13, ofertasBorrador: 1
   };
 
+  // Harina de Los Andes $22.490 contra $20.990 por unidad: supera el umbral de $1.049 (KAN-213).
+  const comparacion: ComparacionOfertaBase[] = [
+    { ofertaId: 10, productoId: 5, producto: "Harina", formato: "Saco 25 kg", miPrecio: 22490, posicion: 2, total: 2, precioMasBajo: 20990, diferencia: 1500,
+      unidadesPorCaja: 1, miPrecioPorUnidad: 22490, precioMasBajoPorUnidad: 20990, diferenciaPorUnidad: 1500 },
+    { ofertaId: 1, productoId: 1, producto: "Aceite", formato: "Bidon 5 L", miPrecio: 49960, posicion: 1, total: 2, precioMasBajo: 49960, diferencia: 0,
+      unidadesPorCaja: 4, miPrecioPorUnidad: 12490, precioMasBajoPorUnidad: 12490, diferenciaPorUnidad: 0 }
+  ];
+  const pedidas: number[] = [];
+  const ofertaRepository = { comparacion: async (id: number) => (pedidas.push(id), comparacion) };
+
   it("documentos con su vigencia de hoy y los que faltan; stock, cobro, envios y ofertas", async () => {
     const umbrales: number[] = [];
     const r = await alertasProveedor({
       analiticaRepository: { pendientesProveedor: async (_id: number, u: number) => (umbrales.push(u), pendientes) } as unknown as AnaliticaRepository,
       proveedorRepository: { listarDocumentos: async () => [doc("carpeta_tributaria", "2026-11-17"), doc("resolucion_sanitaria", "2026-12-20")] } as unknown as ProveedorRepository,
+      ofertaRepository,
       ahora
     })(2);
     expect(umbrales).toEqual([20]);
@@ -61,6 +72,22 @@ describe("alertasProveedor (KAN-101)", () => {
     expect(r.porCobrar).toEqual({ entregadoSinLiquidar: 10000, liquidacionesPendientes: 97367, total: 107367, proximaLiquidacion: "2026-11-24" });
     expect(r.enviosPorDespachar).toBe(2);
     expect(r.ofertas).toEqual({ publicadas: 13, borradores: 1 });
+    // KAN-213: precios sobre la competencia, de la misma consulta de comparacion del proveedor.
+    expect(pedidas).toEqual([2]);
+    expect(r.preciosSobreCompetencia).toEqual([
+      expect.objectContaining({ ofertaId: 10, producto: "Harina", miPrecioPorUnidad: 22490, precioMasBajoPorUnidad: 20990, diferenciaPorUnidad: 1500, diferenciaPct: 7.1, umbral: 1049 })
+    ]);
+  });
+
+  it("KAN-213: el umbral se puede configurar", async () => {
+    const r = await alertasProveedor({
+      analiticaRepository: { pendientesProveedor: async () => pendientes } as unknown as AnaliticaRepository,
+      proveedorRepository: { listarDocumentos: async () => [] } as unknown as ProveedorRepository,
+      ofertaRepository,
+      umbralAlertaPrecio: { clp: 2000, pct: 5 },
+      ahora
+    })(2);
+    expect(r.preciosSobreCompetencia).toEqual([]);
   });
 
   it("vigencia: vencido, por vencer hasta 45 dias, al dia; proximo martes incluye el mismo martes", () => {

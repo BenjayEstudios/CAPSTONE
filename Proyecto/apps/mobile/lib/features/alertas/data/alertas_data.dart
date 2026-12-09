@@ -124,6 +124,24 @@ class AlertasRepositoryImpl implements AlertasRepository {
           proximaLiquidacion: DateTime.parse('${c['proximaLiquidacion']}T00:00:00'),
         ),
         enviosPorDespachar: j['enviosPorDespachar'] as int? ?? 0,
+        preciosSobreCompetencia: [
+          for (final p in (j['preciosSobreCompetencia'] as List?) ?? const [])
+            PrecioSobreCompetencia(
+              ofertaId: p['ofertaId'] as int,
+              productoId: p['productoId'] as int,
+              producto: p['producto'] as String,
+              formato: p['formato'] as String?,
+              unidadesPorCaja: p['unidadesPorCaja'] as int? ?? 1,
+              miPrecio: p['miPrecio'] as int,
+              miPrecioPorUnidad: p['miPrecioPorUnidad'] as int,
+              precioMasBajoPorUnidad: p['precioMasBajoPorUnidad'] as int,
+              diferenciaPorUnidad: p['diferenciaPorUnidad'] as int,
+              diferenciaPct: (p['diferenciaPct'] as num).toDouble(),
+              umbral: p['umbral'] as int,
+              posicion: p['posicion'] as int,
+              total: p['total'] as int,
+            ),
+        ],
         parcial: j['parcial'] as bool? ?? false,
       );
     });

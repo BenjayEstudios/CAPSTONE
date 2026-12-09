@@ -98,6 +98,8 @@ export interface ComparacionOferta {
   miPrecioPorUnidad: number;
   precioMasBajoPorUnidad: number;
   diferenciaPorUnidad: number;
+  /** KAN-213: si supera al mas barato por mas del umbral (mayor entre $1.000 y 5 %, por unidad). */
+  alerta?: { umbral: number; diferenciaPct: number } | null;
 }
 
 export interface CambiosOferta {

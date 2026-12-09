@@ -622,6 +622,28 @@ Token proveedor. Todo lo que la pestaña Alertas necesita en una llamada:
   subido, y `ofertas: { publicadas, borradores }`.
 - Los umbrales (20 cajas, 45 días) son una decisión abierta: ver
   `docs/decisiones/DECISIONES-ABIERTAS.md`.
+- Aditivo (KAN-213): `preciosSobreCompetencia`, lista (vacía si no hay) de
+  mis ofertas publicadas cuyo **precio por unidad** supera al más barato del
+  mismo producto por más del umbral. La oferta se sigue mostrando en el
+  comparador: solo se avisa. No dice qué distribuidor es el más barato.
+
+  ```json
+  "preciosSobreCompetencia": [{
+    "ofertaId": 10, "productoId": 5, "producto": "Harina sin polvos de hornear", "formato": "Saco 25 kg",
+    "unidadesPorCaja": 1, "miPrecio": 22490, "miPrecioPorUnidad": 22490, "precioMasBajoPorUnidad": 20990,
+    "diferenciaPorUnidad": 1500, "diferenciaPct": 7.1, "umbral": 1049, "posicion": 2, "total": 2
+  }]
+  ```
+
+  Regla: solo con competencia visible (`total >= 2`) y si no soy el más
+  barato. Por unidad = caja / unidades por caja (`null` o 0 = 1), redondeado
+  al peso. `umbral = max(1000, floor(precioMasBajoPorUnidad × 5 / 100))`; hay
+  alerta si `diferenciaPorUnidad > umbral` (igual al umbral no avisa).
+  `diferenciaPct = round(diferencia / masBajo × 1000) / 10`. Orden:
+  `diferenciaPct` descendente. Con el seed, solo Los Andes tiene una: la
+  harina ($22.490 contra $20.990, umbral $1.049); su posta negra ($12.490
+  contra $11.490) queda justo en el borde y no avisa. La app la muestra como
+  aviso "Tu precio está sobre la competencia" y la suma al badge.
 
 **Mientras no exista** (el backend responde 404 sin `code`), la app arma una
 versión parcial con endpoints que ya existen y lo avisa en la pantalla:

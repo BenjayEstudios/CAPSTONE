@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import '../format/precio_caja.dart';
 import 'fake_backend.dart';
 import 'seed.dart';
 import 'seed_operacion.dart';
@@ -11,6 +14,15 @@ import 'seed_operacion.dart';
 // docs/decisiones/DECISIONES-ABIERTAS.md.
 const umbralStockBajoCajas = 20;
 const diasAvisoVencimiento = 45;
+
+// Alerta de precio sobre la competencia (KAN-213): el umbral por unidad es el
+// mayor entre $1.000 y el 5 % del más barato. Igual que UMBRAL_ALERTA_PRECIO_*
+// de packages/application.
+const umbralAlertaPrecioClp = 1000;
+const umbralAlertaPrecioPct = 5;
+
+int umbralAlertaPrecio(int precioMasBajoPorUnidad) =>
+    math.max(umbralAlertaPrecioClp, precioMasBajoPorUnidad * umbralAlertaPrecioPct ~/ 100);
 
 extension PanelProveedor on FakeBackend {
   int _proveedorDe(int usuarioId) {
@@ -302,6 +314,45 @@ extension PanelProveedor on FakeBackend {
             for (final e in o.envios)
               if (e.proveedorId == proveedorId && e.estado == 'por_despachar') e.id,
       ].length,
+      'preciosSobreCompetencia': _preciosSobreCompetencia(proveedorId),
     };
+  }
+
+  // Misma regla que GET /ofertas/comparacion + alertaPrecio del backend: mis
+  // ofertas publicadas frente a las visibles del producto (publicadas de
+  // proveedores activos), comparadas por precio por unidad.
+  List<Map<String, dynamic>> _preciosSobreCompetencia(int proveedorId) {
+    bool visible(SeedOferta o) => o.estado == 'publicada' && seedOrganizacion(o.proveedorId).estado == 'activa';
+    double exacto(SeedOferta o) => o.precioUnitario / unidadesDeCaja(o.unidadesPorCaja);
+    final alertas = <Map<String, dynamic>>[];
+    for (final mia in seedOfertas.where((o) => o.proveedorId == proveedorId && o.estado == 'publicada')) {
+      final visibles = seedOfertas.where((o) => o.productoId == mia.productoId && visible(o)).toList();
+      final mio = exacto(mia);
+      final posicion = visibles.where((o) => exacto(o) < mio).length + 1;
+      if (visibles.length < 2 || posicion == 1) continue;
+      final masBajo = visibles.map(exacto).reduce(math.min).round();
+      final miPorUnidad = precioPorUnidadDeCaja(mia.precioUnitario, mia.unidadesPorCaja);
+      final diferencia = miPorUnidad - masBajo;
+      final umbral = umbralAlertaPrecio(masBajo);
+      if (diferencia <= umbral) continue;
+      final producto = seedProductos.firstWhere((p) => p.id == mia.productoId);
+      alertas.add({
+        'ofertaId': mia.id,
+        'productoId': mia.productoId,
+        'producto': producto.nombre,
+        'formato': producto.formato,
+        'unidadesPorCaja': unidadesDeCaja(mia.unidadesPorCaja),
+        'miPrecio': mia.precioUnitario,
+        'miPrecioPorUnidad': miPorUnidad,
+        'precioMasBajoPorUnidad': masBajo,
+        'diferenciaPorUnidad': diferencia,
+        'diferenciaPct': (diferencia / masBajo * 1000).round() / 10,
+        'umbral': umbral,
+        'posicion': posicion,
+        'total': visibles.length,
+      });
+    }
+    alertas.sort((a, b) => (b['diferenciaPct'] as double).compareTo(a['diferenciaPct'] as double));
+    return alertas;
   }
 }

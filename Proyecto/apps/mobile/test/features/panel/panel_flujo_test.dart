@@ -39,8 +39,11 @@ void main() {
     await irA(tester, 'Alertas');
     expect(find.text(r'$150.733'), findsOneWidget);
     expect(find.text('Stock bajo: Leche entera'), findsOneWidget);
-    // Badge con los 2 avisos.
-    expect(find.descendant(of: find.byType(Badge), matching: find.text('2')), findsOneWidget);
+    // KAN-213: la harina de Los Andes supera al más barato por más del umbral.
+    expect(find.text('Tu precio está sobre la competencia: Harina sin polvos de hornear'), findsOneWidget);
+    expect(find.textContaining(r'$1.500 más (7,1 %), sobre el umbral de $1.049'), findsOneWidget);
+    // Badge con los 3 avisos.
+    expect(find.descendant(of: find.byType(Badge), matching: find.text('3')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
