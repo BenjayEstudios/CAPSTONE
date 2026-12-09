@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type {
+  ModeracionCaso,
+  ModeracionRepository,
   Proveedor,
   ProveedorDocumento,
   ProveedorDocumentoTipo,
   ProveedorRepository,
   RegistroAuditoria
 } from "@cotizapp/domain";
-import { aprobarProveedor, rechazarProveedor, suspenderProveedor } from "./cambiar-estado-proveedor.use-case.js";
+import { NOTA_CIERRE_ALTA, aprobarProveedor, rechazarProveedor, suspenderProveedor } from "./cambiar-estado-proveedor.use-case.js";
 import { obtenerProveedor } from "./obtener-proveedor.use-case.js";
 import { revisarDocumentoProveedor } from "./revisar-documento-proveedor.use-case.js";
 
@@ -106,6 +108,91 @@ describe("rechazar / suspender", () => {
     await uc(1, { motivo: "Reclamos" }, 9);
     expect(r.auditoria[0]).toMatchObject({ accion: "suspender" });
     await expect(uc(2, { motivo: "x" }, 9)).rejects.toMatchObject({ code: "TRANSICION_INVALIDA" });
+  });
+});
+
+// Repositorio de moderacion minimo: solo lo que usa la aprobacion (KAN-217).
+function moderacionEnMemoria(casos: ModeracionCaso[], opciones: { fallarAlCambiar?: boolean } = {}) {
+  const auditoria: RegistroAuditoria[] = [];
+  const noUsado = async (): Promise<never> => {
+    throw new Error("no usado");
+  };
+  const repo: ModeracionRepository & { casos: ModeracionCaso[]; auditoria: RegistroAuditoria[] } = {
+    casos,
+    auditoria,
+    listar: noUsado,
+    buscarPorId: async (id) => casos.find((c) => c.id === id) ?? null,
+    buscarAbierto: async (t, e, eid) =>
+      casos.find((c) => c.tipo === t && c.entidad === e && c.entidadId === eid && c.estado === "abierto") ?? null,
+    historial: noUsado,
+    resolverEntidad: noUsado,
+    usuariosInternos: noUsado,
+    crear: noUsado,
+    cambiar: async (id, cambio, a) => {
+      if (opciones.fallarAlCambiar) throw new Error("base caida");
+      const c = casos.find((x) => x.id === id);
+      if (!c || c.estado !== "abierto") return null;
+      if (cambio.estado) c.estado = cambio.estado;
+      if (cambio.resueltoEn !== undefined) c.resueltoEn = cambio.resueltoEn;
+      auditoria.push(a);
+      return c;
+    }
+  };
+  return repo;
+}
+const casoAlta = (id: number, entidadId: number, estado: ModeracionCaso["estado"] = "abierto", tipo: ModeracionCaso["tipo"] = "alta_proveedor"): ModeracionCaso => ({
+  id, tipo, entidad: "organizacion", entidadId, detalle: null, estado, asignadoA: null, creadoEn: new Date(), resueltoEn: null
+});
+
+describe("aprobarProveedor cierra el caso alta_proveedor (KAN-217)", () => {
+  const ahora = new Date("2026-12-08T12:00:00Z");
+  it("resuelve el caso abierto con nota y auditoria a nombre de quien aprueba", async () => {
+    const r = repoEnMemoria([prov(1)], tres(1));
+    const m = moderacionEnMemoria([casoAlta(7, 1)]);
+    const res = await aprobarProveedor({ proveedorRepository: r, moderacionRepository: m, ahora: () => ahora })(1, {}, 9);
+    expect(res.estado).toBe("activa");
+    expect(m.casos[0]).toMatchObject({ estado: "resuelto", resueltoEn: ahora });
+    expect(m.auditoria).toHaveLength(1);
+    expect(m.auditoria[0]).toMatchObject({
+      usuarioId: 9,
+      entidad: "moderacion_caso",
+      entidadId: 7,
+      accion: "editar",
+      datosAntes: { estado: "abierto" },
+      datosDespues: { operacion: "resolver_caso", estado: "resuelto", nota: NOTA_CIERRE_ALTA }
+    });
+  });
+  it("no toca casos de otro tipo, de otra organizacion ni ya cerrados", async () => {
+    const r = repoEnMemoria([prov(1)], tres(1));
+    const m = moderacionEnMemoria([casoAlta(1, 2), casoAlta(2, 1, "descartado"), casoAlta(3, 1, "abierto", "reembolso")]);
+    await aprobarProveedor({ proveedorRepository: r, moderacionRepository: m })(1, {}, 9);
+    expect(m.casos.map((c) => c.estado)).toEqual(["abierto", "descartado", "abierto"]);
+    expect(m.auditoria).toHaveLength(0);
+  });
+  it("sin caso abierto aprueba igual", async () => {
+    const r = repoEnMemoria([prov(1, "suspendida")], tres(1));
+    const res = await aprobarProveedor({ proveedorRepository: r, moderacionRepository: moderacionEnMemoria([]) })(1, {}, 9);
+    expect(res.estado).toBe("activa");
+  });
+  it("si la aprobacion falla, el caso sigue abierto", async () => {
+    const r = repoEnMemoria([prov(1)], []);
+    const m = moderacionEnMemoria([casoAlta(7, 1)]);
+    await expect(aprobarProveedor({ proveedorRepository: r, moderacionRepository: m })(1, {}, 9)).rejects.toMatchObject({ code: "REQUISITOS_INCOMPLETOS" });
+    expect(m.casos[0].estado).toBe("abierto");
+  });
+  it("si cerrar el caso falla, la aprobacion se mantiene y se registra el error", async () => {
+    const r = repoEnMemoria([prov(1)], tres(1));
+    const m = moderacionEnMemoria([casoAlta(7, 1)], { fallarAlCambiar: true });
+    const errores: string[] = [];
+    const res = await aprobarProveedor({ proveedorRepository: r, moderacionRepository: m, log: (msg) => errores.push(msg) })(1, {}, 9);
+    expect(res.estado).toBe("activa");
+    expect(errores).toEqual(["No se pudo cerrar el caso de alta del proveedor 1"]);
+  });
+  it("rechazar y suspender no tocan la moderacion", async () => {
+    const r = repoEnMemoria([prov(1), prov(2, "activa")], []);
+    await rechazarProveedor({ proveedorRepository: r })(1, { motivo: "Docs ilegibles" }, 9);
+    await suspenderProveedor({ proveedorRepository: r })(2, { motivo: "Reclamos" }, 9);
+    expect(r.auditoria.map((a) => a.datosDespues)).toMatchObject([{ operacion: "rechazar_proveedor" }, { operacion: "suspender_proveedor" }]);
   });
 });
 

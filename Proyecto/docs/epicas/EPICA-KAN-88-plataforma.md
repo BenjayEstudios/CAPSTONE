@@ -37,6 +37,7 @@ Hoy existen `GET /health-check` y `GET/POST /categorias`, más los
 | KAN-155 | Auditoría y moderación automáticas | Sebastián | ✅ Casos abiertos al registrar proveedor, en precio fuera de rango y en cada reembolso ([entrada](../cambios/2026-11-21-correos-de-compra-y-caso-de-reembolso.md)) |
 | KAN-156 | Correos transaccionales | Sebastián | ✅ Invitación, 2FA, recuperación de clave, confirmación de compra y aviso al proveedor ([entrada](../cambios/2026-11-21-correos-de-compra-y-caso-de-reembolso.md)). Falta SMTP real en el entorno |
 | KAN-200 | Calificaciones recibidas del proveedor (`GET /calificaciones/recibidas`) | Sebastián | ✅ [entrada](../cambios/2026-11-21-calificaciones-recibidas-devolucion-paypal-y-datos-de-prueba.md) |
+| KAN-217 | Aprobar un proveedor cierra su caso de moderación `alta_proveedor` | Samuel | ✅ [entrada](../cambios/2026-12-08-aprobar-proveedor-cierra-caso.md) |
 | KAN-169 | Decidir Fastify vs Express | Sebastián | ✅ Se queda en Fastify ([decisiones cerradas](../decisiones/DECISIONES-CERRADAS.md)) |
 
 ## Infraestructura — Samuel Alarcón
