@@ -28,7 +28,7 @@ roles, liquidaciones y auditoría.
 | KAN-117 | Crear y editar ficha de producto | ⏳ |
 | KAN-118 | Gestión de categorías | ⏳ (`GET/POST /categorias` existen) |
 | KAN-119 | Órdenes de la plataforma | ⏳ |
-| KAN-120 | Reembolsos | ⏳ |
+| KAN-120 | Reembolsos | ✅ Búsqueda por folio, reembolso total o parcial con nota de crédito, historial y PDF (`features/reembolsos`; API `POST/GET /ordenes/:id/reembolsos`, `GET /reembolsos/buscar`). Desde el 2026-12-08 muestra la devolución por la pasarela ([entrada](../cambios/2026-12-08-devolucion-por-webpay.md)) |
 | KAN-121 | Gestión de usuarios | ⏳ |
 | KAN-122 | Roles y permisos (matriz) | ⏳ |
 | KAN-123 | Liquidaciones a proveedores | ⏳ |

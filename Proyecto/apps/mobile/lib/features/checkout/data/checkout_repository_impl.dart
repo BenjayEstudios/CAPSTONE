@@ -64,11 +64,18 @@ class CheckoutRepositoryImpl implements CheckoutRepository {
   Future<InicioPago> iniciarPago(int ordenId, MedioPago medio) async {
     final j =
         await _datasource.iniciarPago(ordenId, {'medioPago': medio.codigo, 'urlRetorno': urlRetornoPago(ordenId)});
-    return parsear(() => InicioPago(ordenId: j['ordenId'] as int, urlPago: j['urlPago'] as String));
+    return parsear(() => InicioPago(
+          ordenId: j['ordenId'] as int,
+          urlPago: j['urlPago'] as String,
+          metodo: j['metodo'] as String?,
+          token: j['token'] as String?,
+        ));
   }
 }
 
-// Adónde manda el backend al usuario cuando la pasarela termina: un enlace
-// profundo a la pantalla de resultado de esa orden, que relee su estado. Si
-// el usuario vuelve a mano, la misma pantalla consulta al volver a la app.
+// Marca el pago como iniciado desde la app: con un urlRetorno que empieza con
+// cotizapp://app/, el retorno de la pasarela responde una página con el
+// resultado y el botón "Volver a Cotizapp", que abre la pantalla de resultado
+// de esa orden (el backend arma ese enlace, no usa este valor). Si el usuario
+// vuelve a mano, la misma pantalla consulta al volver a la app.
 String urlRetornoPago(int ordenId) => Rutas.enlace(Rutas.resultadoPago(ordenId));

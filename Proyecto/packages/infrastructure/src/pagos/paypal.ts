@@ -1,4 +1,4 @@
-import type { PagoIniciado, PasarelaPago, SolicitudDevolucionPasarela, SolicitudPago, TransaccionPago } from "@cotizapp/domain";
+import type { DevolucionPasarela, PagoIniciado, PasarelaPago, SolicitudDevolucionPasarela, SolicitudPago, TransaccionPago } from "@cotizapp/domain";
 
 // Adaptador de PasarelaPago para PayPal (Orders API v2, sandbox o produccion).
 // https://developer.paypal.com/docs/api/orders/v2/
@@ -159,7 +159,7 @@ export class PayPal implements PasarelaPago {
    * convertido a USD con la misma tasa del cobro. PayPal rechaza (y esto
    * lanza) si el acumulado devuelto supera lo capturado.
    */
-  async devolver(s: SolicitudDevolucionPasarela): Promise<void> {
+  async devolver(s: SolicitudDevolucionPasarela): Promise<DevolucionPasarela> {
     const orden = await this.llamar(`/v2/checkout/orders/${encodeURIComponent(s.referencia)}`, undefined, "GET");
     const captura = orden.purchase_units?.[0]?.payments?.captures?.find((c) => c.status === "COMPLETED") ?? orden.purchase_units?.[0]?.payments?.captures?.[0];
     if (!captura?.id) throw new ErrorPayPal(409, "la orden no tiene una captura que devolver");
@@ -169,5 +169,6 @@ export class PayPal implements PasarelaPago {
       note_to_payer: `Reembolso de la orden ${s.ordenCompra}`
     });
     if (r.status && r.status !== "COMPLETED" && r.status !== "PENDING") throw new ErrorPayPal(502, `la devolucion quedo en estado ${r.status}`);
+    return { referencia: r.id ?? null, tipo: r.status ?? null };
   }
 }

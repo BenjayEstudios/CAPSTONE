@@ -121,6 +121,91 @@ describe("rutas de pago (KAN-95)", () => {
   });
 });
 
+describe("pago desde la app mobile (KAN-148)", () => {
+  const APP = "cotizapp://app/comprador/pedidos/12/pago";
+  const iniciar = (payload: Record<string, unknown>) =>
+    app.inject({ method: "POST", url: "/ordenes/12/pago", headers: bearer("8"), payload });
+
+  it("urlRetorno cotizapp://app/... marca la return_url con ?origen=app; cualquier otro se ignora", async () => {
+    const r = await iniciar({ medioPago: "tarjeta", urlRetorno: APP });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ metodo: "POST", token: st.orden!.referenciaPasarela, urlPago: "https://pasarela.test/pagar" });
+    expect(pasarela.solicitudes.at(-1)!.urlRetorno).toBe("http://api.test/pagos/webpay/retorno?origen=app");
+    for (const urlRetorno of ["https://malo.test/x", "cotizapp://otra/x", "javascript:alert(1)"]) {
+      st.orden = ordenInicial();
+      expect((await iniciar({ urlRetorno })).statusCode).toBe(201);
+      expect(pasarela.solicitudes.at(-1)!.urlRetorno).toBe("http://api.test/pagos/webpay/retorno");
+    }
+  });
+
+  it("GET /pagos/webpay/ir arma el formulario auto-enviado con token_ws hacia la URL de Webpay", async () => {
+    await iniciar({ urlRetorno: APP });
+    const token = String(st.orden!.referenciaPasarela);
+    const r = await app.inject({ method: "GET", url: `/pagos/webpay/ir?token_ws=${token}` });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers["content-type"]).toMatch(/^text\/html/);
+    expect(r.headers["cache-control"]).toBe("no-store");
+    const nonce = /script-src 'nonce-([^']+)'/.exec(String(r.headers["content-security-policy"]))?.[1];
+    expect(nonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    expect(r.body).toContain('<form id="pago" method="POST" action="https://pasarela.test/pagar">');
+    expect(r.body).toContain(`<input type="hidden" name="token_ws" value="${token}">`);
+    expect(r.body).toContain(`<script nonce="${nonce}">document.getElementById("pago").submit();</script>`);
+  });
+
+  it("GET /pagos/webpay/ir: token con formato inseguro -> 400, ajeno o ya usado -> 404, sin reflejar el token", async () => {
+    await iniciar({});
+    const malo = await app.inject({ method: "GET", url: `/pagos/webpay/ir?token_ws=${encodeURIComponent('"><script>alert(1)</script>')}` });
+    expect(malo.statusCode).toBe(400);
+    expect(malo.headers["content-type"]).toMatch(/^text\/html/);
+    expect(malo.body).not.toContain("alert(1)");
+    expect(malo.body).toContain('href="cotizapp://app/comprador/pedidos"');
+    expect((await app.inject({ method: "GET", url: "/pagos/webpay/ir" })).statusCode).toBe(400);
+    expect((await app.inject({ method: "GET", url: "/pagos/webpay/ir?token_ws=tok-999" })).statusCode).toBe(404);
+  });
+
+  it("el retorno con origen=app confirma igual y responde la pagina de vuelta a la app (sin redirect)", async () => {
+    await iniciar({ urlRetorno: APP });
+    const token = String(st.orden!.referenciaPasarela);
+    const r = await app.inject({
+      method: "POST",
+      url: "/pagos/webpay/retorno?origen=app",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      payload: `token_ws=${token}`
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers.location).toBeUndefined();
+    expect(r.headers["content-type"]).toMatch(/^text\/html/);
+    expect(r.body).toContain("Pago aprobado");
+    expect(r.body).toContain(`<a class="boton" id="volver" href="${APP}">Volver a Cotizapp</a>`);
+    expect(r.body).toContain(`window.location.href = "${APP}";`);
+    expect(st.orden).toMatchObject({ estado: "pagada", estadoPago: "pagado" });
+    expect(st.documentos).toEqual([12]);
+  });
+
+  it("anulado con origen=app: pagina con el resultado; el enlace siempre lo arma el backend", async () => {
+    await iniciar({ urlRetorno: APP });
+    const token = String(st.orden!.referenciaPasarela);
+    const r = await app.inject({ method: "GET", url: `/pagos/webpay/retorno?origen=app&TBK_TOKEN=${token}&TBK_ID_SESION=orden-12&urlRetorno=https://malo.test` });
+    expect(r.statusCode).toBe(200);
+    expect(r.body).toContain("Pago anulado");
+    expect(r.body).toContain(`href="${APP}"`);
+    expect(r.body).not.toContain("malo.test");
+    const vacio = await app.inject({ method: "GET", url: "/pagos/webpay/retorno?origen=app" });
+    expect(vacio.body).toContain('href="cotizapp://app/comprador/pedidos"');
+  });
+
+  it("PayPal: el retorno con origen=app tambien vuelve a la app", async () => {
+    await iniciar({ urlRetorno: APP });
+    const token = String(st.orden!.referenciaPasarela);
+    const r = await app.inject({ method: "GET", url: `/pagos/paypal/retorno?origen=app&resultado=ok&token=${token}&PayerID=P1` });
+    expect(r.statusCode).toBe(200);
+    expect(r.body).toContain("Pago aprobado");
+    expect(r.body).toContain(`href="${APP}"`);
+    const sinApp = await app.inject({ method: "GET", url: `/pagos/paypal/retorno?resultado=ok&token=${token}` });
+    expect(sinApp.statusCode).toBe(303);
+  });
+});
+
 describe("retorno de PayPal (KAN-148)", () => {
   it("traduce el retorno de PayPal a la forma de Webpay", async () => {
     const { datosRetornoPayPal } = await import("./index.js");

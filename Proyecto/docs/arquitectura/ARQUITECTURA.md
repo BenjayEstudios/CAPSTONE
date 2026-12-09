@@ -68,6 +68,12 @@ TypeScript puro.
   Lo que falta falla al arrancar, no a mitad de un request.
 - **Errores**: formato único `{ "error": { "code", "message" } }`, que es lo
   que interpreta `apps/mobile`.
+- **Fechas de negocio en hora de Chile** (`America/Santiago`): las
+  estadísticas de visitas (`/estadisticas/plataforma` y
+  `/estadisticas/proveedor`) agrupan por día de Chile en `application`
+  (`resolverRangoChile`, `diaChileDeHora`), porque las bases no tienen las
+  zonas horarias de MySQL; el repositorio entrega conteos por hora UTC. Las
+  ventas y la demanda del panel del proveedor (`resolverRango`) siguen en UTC.
 
 Endpoints que existen hoy: `GET /health-check`, `GET /categorias`,
 `POST /categorias` (protegido). Lo que los frontends necesitan y todavía no
@@ -142,11 +148,45 @@ de ida y la URL de retorno, que se traduce a la misma forma):
    emite la boleta o factura y las guías (`emitirDocumentosOrden`) y redirige
    a `ECOMMERCE_URL/checkout/resultado`.
 
+Desde la app mobile (2026-12-08) el flujo es el mismo, con dos diferencias:
+
+- La app manda `urlRetorno: "cotizapp://app/..."`. El backend solo lo usa
+  para marcar la `return_url` con `?origen=app`; nunca redirige a lo que
+  manda el cliente.
+- Como la app solo abre URLs con GET, para Webpay abre
+  `GET /pagos/webpay/ir?token_ws=`, una página del backend que hace el POST
+  del formulario (`PasarelaPago.urlFormulario`). El retorno con
+  `origen=app` responde una página con el resultado y el botón "Volver a
+  Cotizapp" (`cotizapp://app/comprador/pedidos/<id>/pago`) en vez del
+  redirect al ecommerce.
+
 Ambiente por `WEBPAY_ENTORNO` (`integracion` usa las credenciales públicas
 de prueba) o `PAYPAL_ENTORNO` (`sandbox`). El reparto (split) entre distribuidores es simulado en la base
 propia — no hay split nativo de la pasarela — y se refleja en `liquidacion`.
-La devolución por pasarela de un reembolso queda como punto de extensión
-(`devolverDinero` en `reembolsos.use-cases.ts`, KAN-148).
+Un reembolso devuelve el dinero por la pasarela activa
+(`PasarelaPago.devolver`: Webpay anula o reversa, PayPal devuelve la captura)
+después de confirmar la nota de crédito y el estado de la orden; si la
+pasarela falla, el reembolso queda y la devolución se marca `error` para
+hacerla a mano. El resultado se guarda en `auditoria_log`
+(`devolucion_pasarela`) y el admin-site lo muestra en el historial (KAN-148).
+
+## Courier (KAN-215)
+
+Mismo patrón que la pasarela: puerto `ServicioCourier` en
+`packages/domain/src/services` (`cotizar`, `crearEnvio`, `seguimiento`),
+adaptadores en `packages/infrastructure/src/courier` y selector
+`COURIER_DRIVER` en `apps/backend/src/lib/courier.ts`:
+
+- `simulado` (default) — `CourierSimulado`, determinista, el de la demo.
+- `enviame` — `Enviame`, el agregador que incluye Blue Express (`BLX`).
+  Escrito sobre la API documentada, sin probar contra la red; se activa con
+  `ENVIAME_API_KEY`.
+
+El despacho sigue siendo del proveedor (su flota, su tarifa). El courier
+agrega una cotización referencial (`GET /despachos/cotizar`), crea el envío
+al pasar a `despachado` y da seguimiento (`GET /ordenes/envios/:id/seguimiento`).
+Los envíos del courier se guardan en `auditoria_log` (sin tabla propia por
+ahora). Decisión y alcance: [LOGISTICA-BLUE-EXPRESS.md](../negocio/LOGISTICA-BLUE-EXPRESS.md).
 
 ## Infraestructura
 

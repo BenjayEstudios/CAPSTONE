@@ -1,6 +1,6 @@
 import type { FastifyRequest, RouteOptions } from "fastify";
 import { estadisticasPlataforma, estadisticasProveedor, ventasProveedor } from "@cotizapp/application";
-import { DrizzleAnaliticaRepository, DrizzleEventoAnaliticoRepository } from "@cotizapp/infrastructure";
+import { DrizzleAnaliticaRepository, DrizzleEventoAnaliticoRepository, DrizzleProveedorRepository } from "@cotizapp/infrastructure";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 
 // Solo lectura. Nunca devuelven sesion_id ni usuario_id.
@@ -18,7 +18,12 @@ const proveedorRoute: RouteOptions = {
   method: "GET",
   url: "/estadisticas/proveedor",
   preHandler: [requireAuth, requirePermiso("ver_ordenes_propias")],
-  handler: async (request) => estadisticasProveedor(deps(request))(request.query, Number(request.auth?.organizacionId))
+  // 403 si la organizacion no es proveedor (un comprador tambien tiene ver_ordenes_propias).
+  handler: async (request) =>
+    estadisticasProveedor({ ...deps(request), proveedorRepository: new DrizzleProveedorRepository(request.server.db) })(
+      request.query,
+      Number(request.auth?.organizacionId)
+    )
 };
 
 // Ventas del proveedor por semana y producto (KAN-101, KAN-133). Mismo ?desde&hasta.

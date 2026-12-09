@@ -24,11 +24,14 @@ class OrdenesRepositoryImpl implements OrdenesRepository {
   }
 
   @override
-  Future<({EstadoEnvio envio, EstadoOrden orden})> cambiarEstadoEnvio(int envioId, EstadoEnvio estado) async {
+  Future<({EstadoEnvio envio, EstadoOrden orden, String? codigoSeguimiento})> cambiarEstadoEnvio(
+      int envioId, EstadoEnvio estado) async {
     final json = await _datasource.cambiarEstadoEnvio(envioId, {'estado': estado.codigo});
+    final courier = json['envioCourier'] as Map<String, dynamic>?;
     return parsear(() => (
           envio: EstadoEnvio.desdeCodigo(json['estado'] as String),
           orden: EstadoOrden.desdeCodigo(json['ordenEstado'] as String),
+          codigoSeguimiento: courier?['codigoSeguimiento'] as String?,
         ));
   }
 

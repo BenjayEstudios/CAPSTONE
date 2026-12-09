@@ -10,6 +10,7 @@ import type { Env } from "../config/env.js";
 import { crearAlmacenArchivos } from "../lib/storage.js";
 import { crearServicioCorreo } from "../lib/mail.js";
 import { crearPasarelaPago } from "../lib/pasarela.js";
+import { crearServicioCourier } from "../lib/courier.js";
 import { logger } from "../lib/logger.js";
 import { registerRoutes } from "../routes/index.js";
 
@@ -38,6 +39,9 @@ export async function buildApp(env: Env) {
   app.decorate("adminSiteUrl", env.ADMIN_SITE_URL);
   app.decorate("ecommerceUrl", env.ECOMMERCE_URL);
   app.decorate("pasarelaPago", crearPasarelaPago(env));
+  // Courier preparado via Envíame (KAN-215); por defecto, el simulado.
+  app.decorate("servicioCourier", crearServicioCourier(env, (m) => logger.warn(m)));
+  app.decorate("courierCrearAlDespachar", env.COURIER_CREAR_AL_DESPACHAR);
   app.decorate("publicBaseUrl", env.PUBLIC_BASE_URL.replace(/\/$/, ""));
   // Webpay devuelve al comprador con un formulario (POST x-www-form-urlencoded).
   app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_req, cuerpo, listo) => {

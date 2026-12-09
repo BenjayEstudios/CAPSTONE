@@ -10,6 +10,13 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Seguimiento del courier en la app y el ecommerce, y APK contra QA](2026-12-08-seguimiento-de-envios-en-apps.md) | KAN-87, KAN-85, KAN-88 | KAN-215, KAN-132, KAN-201, KAN-138 |
+| 2026-12-08 | [Courier preparado vía Envíame, con adaptador simulado](2026-12-08-courier-via-enviame.md) | KAN-88 | KAN-215 |
+| 2026-12-08 | [Devolución del dinero por Webpay al reembolsar](2026-12-08-devolucion-por-webpay.md) | KAN-88 | KAN-148, KAN-120 |
+| 2026-12-08 | [Pago con Webpay desde la app mobile y vuelta a la app](2026-12-08-pago-webpay-desde-mobile.md) | KAN-88, KAN-87 | KAN-148, KAN-131 |
+| 2026-12-08 | [Estadísticas del proveedor: `porComuna`, días de Chile y 403 al comprador](2026-12-08-estadisticas-por-comuna-y-dia-de-chile.md) | KAN-88 | KAN-218 |
+| 2026-12-08 | [Correcciones de la API para mobile: orden de `/ordenes`, nombre del proveedor y `/auth/me`](2026-12-08-correcciones-api-para-mobile.md) | KAN-88 | — |
+| 2026-12-08 | [Aprobar un proveedor cierra su caso de moderación](2026-12-08-aprobar-proveedor-cierra-caso.md) | KAN-88 | KAN-217 |
 | 2026-12-08 | [Precio por mayor: el precio de la oferta es el precio por caja](2026-12-08-precio-por-caja.md) | KAN-88 | KAN-212 |
 | 2026-12-08 | [Mobile: diseño Laguna y app lista para la API real, integrados en `main`](2026-12-08-mobile-laguna-y-api-real-integrados.md) | KAN-87 | KAN-201 |
 | 2026-12-08 | [Modelo de negocio, carta Gantt y alcance para la presentación final](2026-12-08-modelo-de-negocio-y-planificacion-fase-3.md) | KAN-202, KAN-203 | KAN-204, KAN-206, KAN-207, KAN-219 |

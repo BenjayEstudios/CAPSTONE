@@ -33,12 +33,14 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `GET /carro/opciones-entrega` | ✅ | Checkout (KAN-131, KAN-95) |
 | `GET /comunas` | ✅ | Checkout (KAN-131, KAN-95) |
 | `POST /carro/confirmar` | ✅ | Checkout (KAN-131) |
-| `POST /ordenes/:id/pago` | ✅ Webpay | Checkout y pago (KAN-131, KAN-95, KAN-148) |
+| `POST /ordenes/:id/pago` | ✅ Webpay y PayPal, con vuelta a la app | Checkout y pago (KAN-131, KAN-95, KAN-148) |
 | `GET /ordenes` · `GET /ordenes/:id` | ✅ + campos ⏳ | Mis pedidos (KAN-132), órdenes vigentes (KAN-136) |
-| `PATCH /ordenes/envios/:id/estado` | ✅ | Órdenes vigentes (KAN-136) |
+| `PATCH /ordenes/envios/:id/estado` | ✅ | Órdenes vigentes (KAN-136); con `envioCourier` al despachar (KAN-215) |
+| `GET /ordenes/envios/:id/seguimiento` | ✅ | Seguimiento del courier en el detalle del pedido (KAN-215) |
+| `GET /despachos/cotizar` | ✅ (app aún no lo usa) | Cotización referencial del courier (KAN-215) |
 | `POST /ordenes/envios/:id/calificacion` | ✅ | Mis pedidos (KAN-132, KAN-99) |
 | `GET /estadisticas/proveedor/ventas` | ✅ | Estadísticas de venta (KAN-133, KAN-101) |
-| `GET /estadisticas/proveedor` | ✅ + campo ⏳ | Visitas y conversión (KAN-134) |
+| `GET /estadisticas/proveedor` | ✅ | Visitas y conversión (KAN-134) |
 | `POST /eventos/lote` | ✅ | Vistas, búsquedas y clicks del comprador (KAN-134) |
 | `GET /calificaciones/recibidas` | ✅ | Calificaciones recibidas (KAN-135, API en KAN-200) |
 | `GET /alertas/proveedor` | ✅ | Alertas (KAN-137, KAN-101) |
@@ -133,11 +135,12 @@ se restaura al tiro y después se valida con este endpoint (el token va
 explícito en el header): `401` → vuelve al login (el JWT dura 8 h); `200` →
 refresca `nombre`, `email` y `rol`; sin red → sigue con lo guardado.
 
-Response `200` (`UsuarioSesionDto`, plano, sin token ni organización):
-`{ "id": 8, "nombre": "...", "email": "...", "organizacionId": 6, "rol": "comprador", "permisos": {} }`.
+Response `200`: el mismo `usuario` del login (`UsuarioSesionConOrgDto`), sin token:
+`{ "id": 8, "nombre": "...", "email": "...", "organizacionId": 6, "rol": "comprador", "permisos": {}, "organizacion": { "id": 6, "nombre": "El Fogón", "tipo": "cliente" } }`.
 Si `id` u `organizacionId` no calzan con la sesión guardada, se descarta.
-Pedido aditivo: incluir `organizacion: { id, nombre, tipo }` como en el login,
-para no depender de lo guardado en el teléfono.
+`organizacion` existe desde el 2026-12-08 (aditivo): la app refresca con ella
+el nombre de la organización guardada; si el `id` no calza o el `tipo` ya no da
+el mismo perfil, descarta la sesión. Sin el campo, usa la guardada.
 
 ## ✅ `GET /catalogo/productos` — KAN-127, KAN-128 (implementado en KAN-145)
 
@@ -339,12 +342,15 @@ Token cliente dueño de la orden. Crea la transacción en la pasarela activa
 (`PASARELA=paypal|webpay`) por el total de la orden y guarda el token en
 `orden.referencia_pasarela`.
 
-Request: `{ "medioPago": "tarjeta" }` (default `tarjeta`; `transferencia` y
-`linea_credito` responden `409 MEDIO_PAGO_NO_DISPONIBLE`, ver decisión abierta
-16). Un `urlRetorno` en el body se ignora.
+Request: `{ "medioPago": "tarjeta", "urlRetorno": "cotizapp://app/comprador/pedidos/12/pago" }`
+(`medioPago` default `tarjeta`; `transferencia` y `linea_credito` responden
+`409 MEDIO_PAGO_NO_DISPONIBLE`, ver decisión abierta 16). `urlRetorno` es
+opcional y **solo marca el pago como iniciado desde la app** si empieza
+exactamente con `cotizapp://app/` (ver "Vuelta a la app" abajo). El backend
+nunca redirige a ese valor; cualquier otro `urlRetorno` se ignora sin error.
 
 Response `201`:
-`{ "ordenId": 12, "codigo": "CM-90012", "total": 80150, "pasarela": "webpay", "urlPago": "https://webpay3gint.transbank.cl/webpayserver/initTransaction", "token": "01ab…" }`
+`{ "ordenId": 12, "codigo": "CM-90012", "total": 80150, "pasarela": "webpay", "urlPago": "https://webpay3gint.transbank.cl/webpayserver/initTransaction", "token": "01ab…", "metodo": "POST" }`
 
 La respuesta trae `metodo`: `"POST"` (Webpay, el default si falta) o `"GET"`
 (PayPal). Con **`"GET"`** el cliente solo abre `urlPago` (URL de aprobación de
@@ -362,12 +368,49 @@ documentos tributarios y redirige (303) a
 Cada reintento crea otra transacción (la orden de compra lleva un sufijo).
 Errores: `409 ORDEN_YA_PAGADA`, `404 ORDEN_NO_ENCONTRADA`.
 
-**Pendiente para la app:** el retorno va al ecommerce, no a la app. Hay que
-registrar `cotizapp://` y que el retorno sepa a qué app volver (KAN-148).
+### ✅ Pago desde la app y vuelta a la app (2026-12-08)
+
+La app no puede hacer el formulario POST de Webpay con `launchUrl` (solo abre
+con GET), y el retorno del navegador tiene que volver a la app y no al
+ecommerce:
+
+1. La app llama `POST /ordenes/:id/pago` con
+   `urlRetorno: "cotizapp://app/comprador/pedidos/<id>/pago"`. El backend
+   agrega `?origen=app` a la `return_url` de la pasarela (Webpay y PayPal);
+   no hay columnas nuevas.
+2. Según `metodo`:
+   - **`"POST"` (Webpay):** la app abre en el navegador
+     `<API_URL>/pagos/webpay/ir?token_ws=<token>` (público). El backend
+     responde un HTML mínimo con un formulario auto-enviado que hace el POST
+     de `token_ws` a la URL de Webpay (la misma `urlPago`; con
+     `PASARELA=simulada`, el retorno). El token tiene que calzar con
+     `^[A-Za-z0-9_-]{1,64}$` y ser el vigente de una orden `pendiente_pago`.
+     Si no, una página de error con `400 TOKEN_INVALIDO`,
+     `404 PAGO_NO_ENCONTRADO` o `409 PAGO_SIN_FORMULARIO` (PayPal).
+   - **`"GET"` (PayPal):** la app abre `urlPago`, como antes.
+3. El retorno (`/pagos/webpay/retorno` o `/pagos/paypal/retorno`) confirma igual
+   que siempre. Con `origen=app`, en vez del `303` al ecommerce responde
+   `200` con una página HTML simple:
+   - el resultado (`Pago aprobado`, `El pago no se completó`, `Pago anulado`
+     o `No pudimos confirmar el pago`);
+   - un botón **"Volver a Cotizapp"** a
+     `cotizapp://app/comprador/pedidos/<ordenId>/pago`;
+   - un script que intenta abrir ese enlace solo.
+
+   El enlace lo arma el backend con el id de la orden (sin orden:
+   `cotizapp://app/comprador/pedidos`), nunca con lo que mandó el cliente.
+4. Sin `origen=app` (el ecommerce) el retorno sigue igual: `303` a
+   `ECOMMERCE_URL/checkout/resultado`.
+
+Con los fakes (`USE_FAKES=true`), `urlPago` es `fake://pasarela/<id>` y la app
+abre su pasarela simulada; no se usa nada de lo anterior.
 
 ## ✅ `GET /ordenes` · `GET /ordenes/:id` — KAN-132, KAN-136
 
-`?estado=&pagina=&tamano=` (la app pide `tamano=100`). Forma de
+`?estado=&pagina=&tamano=` (la app pide `tamano=100`). Ordenado por
+`creadaEn` desc (y `id` desc para desempatar), también para el proveedor.
+`envios[].proveedorNombre` es el nombre de fantasía, o la razón social si no
+tiene (igual que el catálogo). Forma de
 `presentar()` en `ordenes.use-cases.ts`: el cliente ve sus órdenes sin
 comisiones (`comisionPct`, `comisionMonto`, `montoALiquidar` y
 `comisionTotal` en `null`); el proveedor ve solo su envío, sus montos y
@@ -414,6 +457,42 @@ Errores: `404 ENVIO_NO_ENCONTRADO` (también si es de otro proveedor),
 `409 ORDEN_NO_PAGADA`, `409 ORDEN_REEMBOLSADA`, `409 TRANSICION_INVALIDA`
 (`detalle.permitidas`).
 
+Aditivo (KAN-215, desde el 2026-12-08): al pasar un envío de despacho a
+`despachado`, el backend lo crea en el courier y la respuesta suma
+`"envioCourier": { "integracion": "simulado", "courier": "SIMULADO", "codigoSeguimiento": "SIM-…", "etiquetaUrl": null }`
+(`null` si el courier falló: el estado cambia igual). Las demás transiciones
+responden como antes, sin el campo. La app muestra el código en el aviso al
+despachar y en el detalle de la orden del distribuidor.
+
+## ✅ `GET /ordenes/envios/:id/seguimiento` — KAN-215
+
+Token del comprador dueño, del proveedor del envío o admin. Estado del envío
+en el courier (hoy el simulado; Envíame cuando haya contrato):
+
+```json
+{ "envioId": 21, "ordenId": 11, "courier": "SIMULADO", "codigoSeguimiento": "SIM-…", "etiquetaUrl": null,
+  "creadoEn": "2026-12-08T15:00:00.000Z", "estado": "en_transito", "detalle": "En transito (simulado)", "actualizadoEn": "…" }
+```
+
+`estado`: `creado | retirado | en_transito | en_reparto | entregado | incidencia | desconocido`.
+Errores: `404 ENVIO_NO_ENCONTRADO`, `404 SIN_ENVIO_COURIER` (no se despachó
+por courier). Si el courier no responde, `estado: "desconocido"`.
+
+## ✅ `GET /despachos/cotizar` — KAN-215
+
+Cualquier sesión. `?comunaDestino=<id de /comunas>&proveedorId=&bultos=1&pesoKg=`
+(sin `pesoKg`, 10 kg por bulto). **Referencial:** no cambia el costo de
+despacho del checkout, que sigue siendo el del proveedor.
+
+```json
+{ "referencial": true, "integracion": "simulado", "courier": "SIMULADO", "servicio": "normal", "tarifa": 3990, "plazoHoras": 48,
+  "proveedorId": 2, "origen": { "comunaId": 21, "comuna": "Quilicura" }, "destino": { "comunaId": 20, "comuna": "Ñuñoa" },
+  "bultos": 1, "pesoKg": 10 }
+```
+
+Errores: `400 VALIDACION`, `404 PROVEEDOR_SIN_ORIGEN`, `404 COMUNA_NO_ENCONTRADA`,
+`502 COURIER_NO_DISPONIBLE`.
+
 ## ✅ `POST /ordenes/envios/:id/calificacion` — KAN-132, KAN-99
 
 Token cliente. Body (`calificarEnvioSchema`; el usuario sale del token):
@@ -459,7 +538,7 @@ Token proveedor. `?desde&hasta` (default últimos 30 días). Forma de
 }
 ```
 
-**⏳ Campo aditivo `porComuna`** ("clientes potenciales por ubicación"):
+**✅ Campo aditivo `porComuna`** (desde el 2026-12-08, KAN-218) ("clientes potenciales por ubicación"):
 
 ```json
 "porComuna": [{ "comunaId": 20, "comuna": "Ñuñoa", "vistas": 140, "clicks": 31, "cubre": true }]
@@ -469,6 +548,11 @@ Mismas vistas y clicks que `porOferta`, agrupados por
 `evento_analitico.comuna_id` (sin los NULL), ordenado por vistas desc.
 `cubre` = el proveedor tiene `proveedor_cobertura` para esa comuna o su
 región. Sin el campo, la app oculta esa sección.
+
+Los días (`porDia`, `desde`, `hasta` y el "hoy" del rango por defecto) son días
+calendario de Chile (`America/Santiago`), no UTC. `403 FORBIDDEN` si la
+organización del usuario no es proveedor (un comprador también tiene
+`ver_ordenes_propias`).
 
 ## ✅ `POST /eventos/lote` — KAN-134
 
@@ -572,20 +656,21 @@ todas las rutas de la app responden y se parsean, salvo
 - `GET /alertas/proveedor` devuelve `documentos[].estado = "falta"` (documento
   exigido sin subir), `documentos[].revision` y el tipo `vigencia`: la app ya
   los muestra.
-- `GET /ordenes` ordena por `id`, no por `creadaEn`: en "Mis pedidos" una orden
+- ✅ `GET /ordenes` ordena por `id`, no por `creadaEn`: en "Mis pedidos" una orden
   del 6 de octubre queda debajo de una del 31 de agosto. Ordenar por
-  `creada_en desc`.
-- `proveedorNombre` en `/ordenes` es la razón social ("Distribuidora Los Andes
+  `creada_en desc`. Resuelto el 2026-12-08.
+- ✅ `proveedorNombre` en `/ordenes` es la razón social ("Distribuidora Los Andes
   Ltda.") y en el catálogo es el nombre de fantasía ("Los Andes Food
-  Service"). Usar el nombre de fantasía en ambos.
+  Service"). Usar el nombre de fantasía en ambos. Resuelto el 2026-12-08.
 
 Pendientes que quedan de esa prueba (el resto ya se resolvió en `main`):
 
-- `GET /auth/me` no devuelve `organizacion`; la app usa la que guardó al
-  hacer login.
-- `GET /estadisticas/proveedor` responde `200` vacío a un comprador en vez de
-  `403`, y agrupa por día UTC (KAN-218).
-- Resuelto en KAN-212: `precio_unitario` es el precio de la caja, `cantidad`
+- ✅ `GET /auth/me` no devolvía `organizacion`; la app usaba la que guardó al
+  hacer login. Desde el 2026-12-08 la devuelve, como el login.
+- ✅ `GET /estadisticas/proveedor` respondía `200` vacío a un comprador en vez de
+  `403`, y agrupaba por día UTC (KAN-218). Resuelto el 2026-12-08: `403` y días
+  de Chile.
+- ✅ Resuelto en KAN-212: `precio_unitario` es el precio de la caja, `cantidad`
   y `minimoCompra` van en cajas y la app muestra además el precio por unidad
   (decisión "El precio de la oferta es el precio por caja" en
   `docs/decisiones/DECISIONES-CERRADAS.md`).

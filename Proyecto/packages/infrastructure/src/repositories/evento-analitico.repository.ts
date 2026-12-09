@@ -1,12 +1,13 @@
 import { and, count, desc, eq, gte, lt, sql } from "drizzle-orm";
 import type {
+  ConteoComuna,
   ConteoDia,
   ConteoOfertaDia,
   EventoAnaliticoRepository,
   NuevoEventoAnalitico,
   RangoFechas
 } from "@cotizapp/domain";
-import type { DbClient } from "../db/client.js";
+import { consultar, type DbClient } from "../db/client.js";
 import { eventoAnalitico as e } from "../db/schema/evento-analitico.schema.js";
 import { oferta } from "../db/schema/oferta.schema.js";
 import { producto } from "../db/schema/producto.schema.js";
@@ -25,7 +26,10 @@ const aFila = (n: NuevoEventoAnalitico) => ({
 });
 
 // Las agregaciones filtran siempre por creado_en (indice) y luego por tipo_evento / producto_id / oferta_id.
-const dia = sql<string>`DATE_FORMAT(${e.creadoEn}, '%Y-%m-%d')`;
+// Agrupan por hora UTC ('AAAA-MM-DDTHH'); la aplicacion las pasa a dias de Chile.
+const dia = sql<string>`DATE_FORMAT(${e.creadoEn}, '%Y-%m-%dT%H')`;
+// Un Date en sql`` lo formatea mysql2 en hora local: se pasa ya como texto UTC.
+const utc = (d: Date): string => d.toISOString().slice(0, 19).replace("T", " ");
 const enRango = (r: RangoFechas) => and(gte(e.creadoEn, r.desde), lt(e.creadoEn, r.hastaExclusivo));
 
 export class DrizzleEventoAnaliticoRepository implements EventoAnaliticoRepository {
@@ -52,11 +56,11 @@ export class DrizzleEventoAnaliticoRepository implements EventoAnaliticoReposito
 
   async conteoPorDia(r: RangoFechas): Promise<ConteoDia[]> {
     const rows = await this.db
-      .select({ fecha: dia, tipo: e.tipoEvento, total: count() })
+      .select({ hora: dia, tipo: e.tipoEvento, total: count() })
       .from(e)
       .where(enRango(r))
       .groupBy(dia, e.tipoEvento);
-    return rows.map((x) => ({ fecha: x.fecha, tipo: x.tipo, total: Number(x.total) }));
+    return rows.map((x) => ({ hora: x.hora, tipo: x.tipo, total: Number(x.total) }));
   }
 
   async topProductosVistos(r: RangoFechas, limite: number) {
@@ -83,7 +87,7 @@ export class DrizzleEventoAnaliticoRepository implements EventoAnaliticoReposito
   }
 
   async conteoPorOfertaDia(r: RangoFechas, proveedorId: number): Promise<ConteoOfertaDia[]> {
-    const campos = { ofertaId: oferta.id, productoId: oferta.productoId, producto: producto.nombre, fecha: dia, total: count() };
+    const campos = { ofertaId: oferta.id, productoId: oferta.productoId, producto: producto.nombre, hora: dia, total: count() };
     const [vistas, clicks] = await Promise.all([
       this.db
         .select(campos)
@@ -101,7 +105,41 @@ export class DrizzleEventoAnaliticoRepository implements EventoAnaliticoReposito
         .groupBy(oferta.id, oferta.productoId, producto.nombre, dia)
     ]);
     const mapa = (rows: typeof vistas, tipo: ConteoOfertaDia["tipo"]): ConteoOfertaDia[] =>
-      rows.map((x) => ({ ofertaId: Number(x.ofertaId), productoId: Number(x.productoId), producto: x.producto, fecha: x.fecha, tipo, total: Number(x.total) }));
+      rows.map((x) => ({ ofertaId: Number(x.ofertaId), productoId: Number(x.productoId), producto: x.producto, hora: x.hora, tipo, total: Number(x.total) }));
     return [...mapa(vistas, "vista_producto"), ...mapa(clicks, "click_oferta")];
+  }
+
+  // Mismas vistas (del producto de cada oferta del proveedor) y clicks (en sus ofertas) que
+  // conteoPorOfertaDia, por comuna del evento. cubre = cobertura en la comuna o en toda su region.
+  async conteoPorComuna(r: RangoFechas, proveedorId: number): Promise<ConteoComuna[]> {
+    const desde = utc(r.desde);
+    const hasta = utc(r.hastaExclusivo);
+    const filas = await consultar<{ comunaId: number; comuna: string; vistas: string; clicks: string; cubre: number }>(
+      this.db,
+      sql`
+        SELECT t.comuna_id AS comunaId, c.nombre AS comuna, SUM(t.vistas) AS vistas, SUM(t.clicks) AS clicks,
+               EXISTS (SELECT 1 FROM proveedor_cobertura pc
+                        WHERE pc.proveedor_id = ${proveedorId}
+                          AND (pc.comuna_id = t.comuna_id OR (pc.comuna_id IS NULL AND pc.region_codigo = c.region_codigo))) AS cubre
+        FROM (
+          SELECT e.comuna_id, COUNT(*) AS vistas, 0 AS clicks
+          FROM evento_analitico e
+          JOIN oferta f ON f.producto_id = e.producto_id AND f.proveedor_id = ${proveedorId}
+          WHERE e.creado_en >= ${desde} AND e.creado_en < ${hasta}
+            AND e.tipo_evento = 'vista_producto' AND e.comuna_id IS NOT NULL
+          GROUP BY e.comuna_id
+          UNION ALL
+          SELECT e.comuna_id, 0 AS vistas, COUNT(*) AS clicks
+          FROM evento_analitico e
+          JOIN oferta f ON f.id = e.oferta_id AND f.proveedor_id = ${proveedorId}
+          WHERE e.creado_en >= ${desde} AND e.creado_en < ${hasta}
+            AND e.tipo_evento = 'click_oferta' AND e.comuna_id IS NOT NULL
+          GROUP BY e.comuna_id
+        ) t
+        JOIN comuna c ON c.id = t.comuna_id
+        GROUP BY t.comuna_id, c.nombre, c.region_codigo
+        ORDER BY vistas DESC, t.comuna_id ASC`
+    );
+    return filas.map((f) => ({ comunaId: Number(f.comunaId), comuna: f.comuna, vistas: Number(f.vistas), clicks: Number(f.clicks), cubre: Number(f.cubre) === 1 }));
   }
 }

@@ -298,7 +298,7 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Reembolsos (`emitir_reembolso`; escribir exige nivel total, leer cualquiera): `POST /ordenes/:id/reembolsos {monto?, motivo}` (sin monto = total del saldo), `GET /ordenes/:id/reembolsos`, `GET /reembolsos/buscar?codigo=CM-xxxx`.
   Cada reembolso emite una nota de credito (61) y registra `auditoria_log` (accion `reembolsar`, antes/despues, motivo) en la misma transaccion. 409 `ORDEN_NO_PAGADA` / `MONTO_EXCEDE_SALDO`.
   Sin tabla de reembolsos: el acumulado es la suma de las notas de credito. Parcial: `estado_pago` sigue `pagado` (el enum no tiene "parcial"); al cubrir el total: `estado_pago = reembolsado` y `orden.estado = reembolsada`.
-- Punto de extension para devolver el dinero por pasarela (KAN-148): dependencia opcional `devolverDinero` de `crearReembolso` (se invoca tras confirmar la transaccion; resultado en `devolucionPasarela`).
+- Devolucion del dinero por la pasarela (KAN-148): `crearReembolso` recibe `devolverDinero`, que la ruta arma con `PasarelaPago.devolver` de la pasarela activa (Webpay: `POST .../v1.2/transactions/{token}/refunds` con `{ amount }`, `REVERSED` o `NULLIFIED`; PayPal: refund de la captura; la simulada aprueba). Se llama DESPUES de confirmar la nota de credito y el estado: si la pasarela falla, el reembolso queda registrado y la devolucion queda `error` para hacerla a mano. El resultado (`ok`/`error`, pasarela, token de la orden, referencia de la devolucion, tipo y error) se guarda en `auditoria_log` (`accion = editar`, `operacion = devolucion_pasarela`) y sale en `devolucionPasarela` y en `items[].devolucion` (`no_integrada` si no se intento).
 
 ## Checkout y pago con Webpay (KAN-95)
 
@@ -306,11 +306,28 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - `GET /comunas` (público): comunas con su región, para una dirección nueva.
 - `POST /ordenes/:id/pago` (cliente dueño): crea la transacción en Webpay Plus (`iniciarPago`) y devuelve `urlPago` y `token`.
 - `GET|POST /pagos/webpay/retorno` (público, lo llama el navegador al volver de Webpay): `confirmarRetornoPago` confirma, marca la orden y emite documentos; redirige a `ECOMMERCE_URL/checkout/resultado`. Acepta el formulario `x-www-form-urlencoded` de Webpay (parser en `server/app.ts`).
+- **Desde la app mobile** (KAN-148): si el body de `POST /ordenes/:id/pago` trae `urlRetorno` que empieza exactamente con `cotizapp://app/`, la `return_url` de la pasarela lleva `?origen=app` (Webpay y PayPal; sin columnas nuevas). El retorno con `origen=app` responde una página HTML (`src/lib/paginas-pago.ts`) con el resultado y el botón "Volver a Cotizapp" a `cotizapp://app/comprador/pedidos/<ordenId>/pago`, armado por el backend; nunca redirige al `urlRetorno` del cliente. `GET /pagos/webpay/ir?token_ws=` (público, `formularioPago`) responde el formulario auto-enviado que hace el POST de `token_ws` a Webpay (`PasarelaPago.urlFormulario`), porque la app solo abre URLs con GET. Valida el formato del token, exige que sea el de una orden pendiente y escapa todo; las páginas llevan CSP con nonce y `Cache-Control: no-store`.
 
 La pasarela es el puerto `PasarelaPago`; `src/lib/pasarela.ts` arma `WebpayPlus` según `WEBPAY_ENTORNO`, o `PasarelaSimulada` con `PASARELA=simulada` (KAN-164). En tests se usa `PasarelaEnMemoria`. El ambiente de integración de Transbank bloquea (Imperva, 403) un POST cuyo `Origin` es `http://[::1]:…`: para probar en local usar `http://localhost:4200`.
 
+## Courier preparado vía Envíame (KAN-215)
+
+Puerto `ServicioCourier` (`packages/domain/src/services/servicio-courier.ts`): `cotizar`, `crearEnvio` y `seguimiento`. `src/lib/courier.ts` elige el adaptador con `COURIER_DRIVER`:
+
+- `simulado` (default): `CourierSimulado`, determinista y sin red. Tarifa por tramo (misma comuna $2.990/24 h, misma región $3.990/48 h, otra región $6.990/72 h, región extrema $9.990/120 h) + $1.000 por bulto adicional + $150 por kg sobre 20. El código `SIM-<minuto>-<huella>` lleva su hora de creación y el seguimiento avanza solo (creado, retirado, en tránsito, en reparto, entregado a las 48 h).
+- `enviame`: `Enviame` (stage o producción, carrier `BLX` = Blue Express). Las llamadas están escritas según docs.enviame.io pero **sin probar contra la red**; sin `ENVIAME_API_KEY` queda apagado y se usa el simulado.
+
+Rutas:
+
+- `GET /despachos/cotizar?comunaDestino=&proveedorId=&bultos=&pesoKg=` (cualquier sesión): cotización referencial desde la bodega del proveedor (su dirección o su primer punto de retiro activo). Sin `pesoKg`, 10 kg por bulto. No cambia el costo de despacho del checkout. Errores: `400`, `404 PROVEEDOR_SIN_ORIGEN`, `404 COMUNA_NO_ENCONTRADA`, `502 COURIER_NO_DISPONIBLE`.
+- `PATCH /ordenes/envios/:id/estado` a `despachado` (modalidad despacho): además crea el envío en el courier y responde `envioCourier: { integracion, courier, codigoSeguimiento, etiquetaUrl }` (o `null` si el courier falló; el estado cambia igual). `COURIER_CREAR_AL_DESPACHAR=false` lo apaga.
+- `GET /ordenes/envios/:id/seguimiento` (comprador dueño, proveedor del envío o admin): código y estado en el courier. `404 SIN_ENVIO_COURIER` si no se despachó por courier.
+
+Sin migración: el envío del courier se guarda en `auditoria_log` (`entidad = orden_envio`, `operacion = crear_envio_courier`), con `DrizzleDespachoRepository`.
+
 ## Panel del proveedor (KAN-101)
 
+- `GET /estadisticas/proveedor?desde&hasta` (`estadisticasProveedor`): vistas y clicks de las ofertas del proveedor por día y por oferta, y `porComuna` (`{ comunaId, comuna, vistas, clicks, cubre }`). Días de Chile (`resolverRangoChile`; los conteos llegan por hora UTC). Relee la organización con `ProveedorRepository.buscarPorId`: si no es proveedor (un comprador), `403 FORBIDDEN`.
 - `GET /estadisticas/proveedor/ventas?desde&hasta` (`ventasProveedor`): totales, semanas (lunes, con ceros) y top de productos, sobre `AnaliticaRepository.ventasPorSemana/ventasPorProducto`. Venta = envío no cancelado de una orden pagada.
 - `GET /alertas/proveedor` (`alertasProveedor`): vigencia de documentos calculada hoy (y los que faltan), stock bajo, por cobrar con la próxima liquidación (martes), envíos por despachar y conteo de ofertas (`AnaliticaRepository.pendientesProveedor`). Umbrales en `UMBRAL_STOCK_BAJO` (20) y `DIAS_POR_VENCER` (45).
 - Ambas usan la organización del token (`ver_ordenes_propias`); las consume el ecommerce y la app móvil.

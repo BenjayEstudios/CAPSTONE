@@ -8,6 +8,7 @@ import '../../domain/orden.dart';
 import '../estado_chip.dart';
 import '../ordenes_providers.dart';
 import 'calificar_sheet.dart';
+import 'seguimiento_courier.dart';
 
 // Detalle de un pedido (KAN-132): un bloque por envío/proveedor con su
 // seguimiento, líneas y montos, y la calificación cuando ya se entregó.
@@ -148,6 +149,7 @@ class _TarjetaEnvio extends StatelessWidget {
             if (!cancelado && !orden.pagoPendiente) ...[
               const SizedBox(height: 14),
               _Seguimiento(envio: envio),
+              SeguimientoCourier(envio: envio),
             ],
             const Divider(height: 24),
             for (final l in envio.lineas)

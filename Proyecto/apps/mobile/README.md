@@ -88,6 +88,10 @@ Casos extra para mostrar validaciones:
 - **+** en una tarjeta del inicio o del listado: agrega la oferta más barata sin abrir la ficha ("… de Los Andes al carro", con **Ver carro**).
 - Vuelta de la pasarela por enlace profundo (con la app abierta o cerrada; sin sesión pasa por el login y retoma):
   `adb shell am start -a android.intent.action.VIEW -d "cotizapp://app/comprador/pedidos/11/pago"` → "¡Pago aprobado!" de `CM-10011`.
+- Pago con la API real (`USE_FAKES=false`): con Webpay (`metodo: "POST"`) la app abre
+  `<API_URL>/pagos/webpay/ir?token_ws=<token>`, que envía el formulario a Webpay; con PayPal
+  (`"GET"`) abre `urlPago`. Al terminar, el backend muestra el resultado y el botón
+  **Volver a Cotizapp**, que abre ese mismo enlace profundo (ver `API_CONTRACT.md`).
 
 ## Usuarios de prueba
 
@@ -186,15 +190,21 @@ en cualquier teléfono. Para uno más liviano por arquitectura:
 `flutter build apk --release --split-per-abi --dart-define=USE_FAKES=true`
 (usar el `app-arm64-v8a-release.apk` en teléfonos actuales).
 
-Contra el API productivo, cuando exista el dominio y `POST /auth/login`:
+Contra la API de QA (`https://cotizapp.duckdns.org/api`), probado el 2026-12-08:
 
 ```bash
+cd Proyecto/apps/mobile
 flutter build apk --release \
   --dart-define=USE_FAKES=false \
-  --dart-define=API_URL=http://<APP_DOMAIN>/api
+  --dart-define=API_URL=https://cotizapp.duckdns.org/api
+# -> build/app/outputs/flutter-apk/app-release.apk (~58 MB)
 ```
 
-(nginx expone el backend en `/api`; con HTTPS, `https://`).
+nginx expone el backend en `/api`. Con este APK el pago por Webpay abre
+`https://cotizapp.duckdns.org/api/pagos/webpay/ir?...` y vuelve a la app por
+`cotizapp://app/...` (ver `API_CONTRACT.md`). Firmar con la keystore de la
+demo (ver "Firma"): sin `android/key.properties` en la carpeta donde se
+compila, sale firmado con la clave debug.
 
 ### Firma
 

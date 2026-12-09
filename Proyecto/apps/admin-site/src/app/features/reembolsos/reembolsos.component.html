@@ -88,7 +88,7 @@
     } @else {
       <div class="tabla-wrap">
         <table class="tabla">
-          <thead><tr><th>Nota de crédito</th><th>Fecha</th><th>Motivo</th><th class="num">Monto</th><th>PDF</th></tr></thead>
+          <thead><tr><th>Nota de crédito</th><th>Fecha</th><th>Motivo</th><th class="num">Monto</th><th>Devolución</th><th>PDF</th></tr></thead>
           <tbody>
             @for (i of r.items; track i.id) {
               <tr>
@@ -96,6 +96,7 @@
                 <td>{{ i.creadoEn | date: "dd-MM-yyyy HH:mm" }}</td>
                 <td>{{ i.motivo || "—" }}</td>
                 <td class="num">{{ clp(i.monto) }}</td>
+                <td [class.devolucion-error]="i.devolucion?.resultado === 'error'">{{ textoDevolucion(i.devolucion) }}</td>
                 <td><button type="button" class="link" (click)="verPdf(i)">Ver PDF</button></td>
               </tr>
             }

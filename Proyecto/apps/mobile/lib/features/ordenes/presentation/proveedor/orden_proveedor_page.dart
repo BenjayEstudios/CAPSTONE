@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/estado_views.dart';
 import '../estado_chip.dart';
 import '../ordenes_providers.dart';
+import '../cliente/seguimiento_courier.dart';
 import 'avanzar_envio.dart';
 
 // Detalle de una orden para el distribuidor (KAN-136): qué preparar, para
@@ -63,6 +64,8 @@ class OrdenProveedorPage extends ConsumerWidget {
                       if (e.plazoHoras != null)
                         Text('Plazo comprometido: ${formatearPlazo(e.plazoHoras!)}',
                             style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave)),
+                      // Código del courier del envío despachado (KAN-215).
+                      SeguimientoCourier(envio: e),
                     ],
                   ),
                 ),
