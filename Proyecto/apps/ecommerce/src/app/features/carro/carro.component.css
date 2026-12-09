@@ -70,7 +70,8 @@ a.nombre:hover { text-decoration: underline; }
 .resumen dl div { display: flex; gap: 12px; }
 .resumen dt { flex: 1; }
 .resumen dd { margin: 0; font-variant-numeric: tabular-nums; }
-.resumen .ahorro { color: var(--color-accent-2-800); }
+/* Es un ahorro (no resta del total): en verde y sin signo, no en el rojo de los errores. */
+.resumen .ahorro { color: #14664a; }
 .total { display: flex; align-items: baseline; border-top: 1px solid var(--color-divider); margin-top: 18px; padding-top: 18px; }
 .total span { flex: 1; font-family: var(--font-heading); font-weight: 600; font-size: 17px; }
 .total strong { font-family: var(--font-heading); font-size: 27px; }
