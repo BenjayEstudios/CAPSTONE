@@ -20,6 +20,7 @@ test/                         # tests de integración (vitest) contra el seed lo
 docs/                         # CONSULTAS_ANALITICA.md (planes con EXPLAIN) + volumen.sql
 drizzle.config.ts            # config de drizzle-kit (schema, migraciones, dialecto mysql)
 migrations/                   # migraciones SQL generadas por drizzle-kit
+scripts/generar-schema-init.sh  # regenera DataBase/init/01-schema.sql desde las migraciones
 ```
 
 El schema traduce 1:1 el modelo de `../../DataBase/dbDiagram.sql`
@@ -33,7 +34,16 @@ pnpm db:generate   # genera una migración a partir de cambios en db/schema
 pnpm db:migrate    # aplica migraciones pendientes contra DATABASE_URL
 pnpm db:seed       # VACÍA todas las tablas y carga datos de prueba
 pnpm db:particiones  # crea las particiones mensuales de evento_analitico que falten
+bash scripts/generar-schema-init.sh --probar  # regenera DataBase/init/01-schema.sql (tras cada migracion nueva)
 ```
+
+`scripts/generar-schema-init.sh` crea una base temporal en el MySQL local de
+Docker, le aplica las migraciones con `db:migrate`, vuelca el esquema
+(`mysqldump --no-data`) más las filas de `__drizzle_migrations` en
+`DataBase/init/01-schema.sql` y borra la base temporal; nunca toca la base
+`cotizapp`. Con `--probar` carga el resultado en otra base temporal y corre el
+migrador del deploy y `db:migrate` encima, que no deben aplicar nada.
+`02-seed.sql` no se genera ahí (ver el TODO del script).
 
 **No usar `drizzle-kit push`**: hay DDL que drizzle-kit no conoce y que
 `push` borraría al comparar el schema contra la base — el FULLTEXT de
