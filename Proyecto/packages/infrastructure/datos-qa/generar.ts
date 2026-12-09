@@ -308,12 +308,14 @@ function generar01() {
   const documentos: Fila[] = [];
   let idDoc = 1000;
   NUEVOS.forEach((p, i) => {
-    for (const tipo of ["carpeta_tributaria", "resolucion_sanitaria"] as const) {
+    for (const tipo of ["carpeta_tributaria", "resolucion_sanitaria", "vigencia"] as const) {
       const vence = tipo === "resolucion_sanitaria" ? new Date(Date.UTC(2027, 1 + i * 2, 28)) : null;
       const porVencer = p.id === 1002 && tipo === "resolucion_sanitaria";
       const activo = p.estado === "activa";
+      // vigencia (exigida para aprobar) va en su propio rango de ids para no
+      // mover los ids de los documentos que ya estaban en la base de QA.
       documentos.push({
-        id: idDoc++, proveedor_id: p.id, tipo, url: `https://storage.cotizapp.test/proveedores/${p.id}/${tipo}.pdf`,
+        id: tipo === "vigencia" ? 1100 + i : idDoc++, proveedor_id: p.id, tipo, url: `https://storage.cotizapp.test/proveedores/${p.id}/${tipo}.pdf`,
         vence_en: porVencer ? "2026-12-15" : vence ? fecha(vence) : null,
         estado: porVencer ? "por_vencer" : "al_dia",
         revision_estado: activo ? "aprobado" : "pendiente",
