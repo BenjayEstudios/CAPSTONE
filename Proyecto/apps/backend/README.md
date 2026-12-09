@@ -309,6 +309,7 @@ La pasarela es el puerto `PasarelaPago`; `src/lib/pasarela.ts` arma `WebpayPlus`
 
 ## Panel del proveedor (KAN-101)
 
+- `GET /estadisticas/proveedor?desde&hasta` (`estadisticasProveedor`): vistas y clicks de las ofertas del proveedor por día y por oferta, y `porComuna` (`{ comunaId, comuna, vistas, clicks, cubre }`). Días de Chile (`resolverRangoChile`; los conteos llegan por hora UTC). Relee la organización con `ProveedorRepository.buscarPorId`: si no es proveedor (un comprador), `403 FORBIDDEN`.
 - `GET /estadisticas/proveedor/ventas?desde&hasta` (`ventasProveedor`): totales, semanas (lunes, con ceros) y top de productos, sobre `AnaliticaRepository.ventasPorSemana/ventasPorProducto`. Venta = envío no cancelado de una orden pagada.
 - `GET /alertas/proveedor` (`alertasProveedor`): vigencia de documentos calculada hoy (y los que faltan), stock bajo, por cobrar con la próxima liquidación (martes), envíos por despachar y conteo de ofertas (`AnaliticaRepository.pendientesProveedor`). Umbrales en `UMBRAL_STOCK_BAJO` (20) y `DIAS_POR_VENCER` (45).
 - Ambas usan la organización del token (`ver_ordenes_propias`); las consume el ecommerce y la app móvil.

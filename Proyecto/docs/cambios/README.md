@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Estadísticas del proveedor: `porComuna`, días de Chile y 403 al comprador](2026-12-08-estadisticas-por-comuna-y-dia-de-chile.md) | KAN-88 | KAN-218 |
 | 2026-12-08 | [Correcciones de la API para mobile: orden de `/ordenes`, nombre del proveedor y `/auth/me`](2026-12-08-correcciones-api-para-mobile.md) | KAN-88 | — |
 | 2026-12-08 | [Aprobar un proveedor cierra su caso de moderación](2026-12-08-aprobar-proveedor-cierra-caso.md) | KAN-88 | KAN-217 |
 | 2026-12-08 | [Mobile: diseño Laguna y app lista para la API real, integrados en `main`](2026-12-08-mobile-laguna-y-api-real-integrados.md) | KAN-87 | KAN-201 |

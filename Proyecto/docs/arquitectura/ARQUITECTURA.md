@@ -68,6 +68,12 @@ TypeScript puro.
   Lo que falta falla al arrancar, no a mitad de un request.
 - **Errores**: formato único `{ "error": { "code", "message" } }`, que es lo
   que interpreta `apps/mobile`.
+- **Fechas de negocio en hora de Chile** (`America/Santiago`): las
+  estadísticas de visitas (`/estadisticas/plataforma` y
+  `/estadisticas/proveedor`) agrupan por día de Chile en `application`
+  (`resolverRangoChile`, `diaChileDeHora`), porque las bases no tienen las
+  zonas horarias de MySQL; el repositorio entrega conteos por hora UTC. Las
+  ventas y la demanda del panel del proveedor (`resolverRango`) siguen en UTC.
 
 Endpoints que existen hoy: `GET /health-check`, `GET /categorias`,
 `POST /categorias` (protegido). Lo que los frontends necesitan y todavía no

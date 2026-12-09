@@ -38,7 +38,7 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `PATCH /ordenes/envios/:id/estado` | ✅ | Órdenes vigentes (KAN-136) |
 | `POST /ordenes/envios/:id/calificacion` | ✅ | Mis pedidos (KAN-132, KAN-99) |
 | `GET /estadisticas/proveedor/ventas` | ✅ | Estadísticas de venta (KAN-133, KAN-101) |
-| `GET /estadisticas/proveedor` | ✅ + campo ⏳ | Visitas y conversión (KAN-134) |
+| `GET /estadisticas/proveedor` | ✅ | Visitas y conversión (KAN-134) |
 | `POST /eventos/lote` | ✅ | Vistas, búsquedas y clicks del comprador (KAN-134) |
 | `GET /calificaciones/recibidas` | ✅ | Calificaciones recibidas (KAN-135, API en KAN-200) |
 | `GET /alertas/proveedor` | ✅ | Alertas (KAN-137, KAN-101) |
@@ -430,7 +430,7 @@ Token proveedor. `?desde&hasta` (default últimos 30 días). Forma de
 }
 ```
 
-**⏳ Campo aditivo `porComuna`** ("clientes potenciales por ubicación"):
+**✅ Campo aditivo `porComuna`** (desde el 2026-12-08, KAN-218) ("clientes potenciales por ubicación"):
 
 ```json
 "porComuna": [{ "comunaId": 20, "comuna": "Ñuñoa", "vistas": 140, "clicks": 31, "cubre": true }]
@@ -440,6 +440,11 @@ Mismas vistas y clicks que `porOferta`, agrupados por
 `evento_analitico.comuna_id` (sin los NULL), ordenado por vistas desc.
 `cubre` = el proveedor tiene `proveedor_cobertura` para esa comuna o su
 región. Sin el campo, la app oculta esa sección.
+
+Los días (`porDia`, `desde`, `hasta` y el "hoy" del rango por defecto) son días
+calendario de Chile (`America/Santiago`), no UTC. `403 FORBIDDEN` si la
+organización del usuario no es proveedor (un comprador también tiene
+`ver_ordenes_propias`).
 
 ## ✅ `POST /eventos/lote` — KAN-134
 
@@ -554,8 +559,9 @@ Pendientes que quedan de esa prueba (el resto ya se resolvió en `main`):
 
 - ✅ `GET /auth/me` no devuelve `organizacion`; la app usa la que guardó al
   hacer login. Desde el 2026-12-08 la devuelve, como el login.
-- `GET /estadisticas/proveedor` responde `200` vacío a un comprador en vez de
-  `403`, y agrupa por día UTC (KAN-218).
+- ✅ `GET /estadisticas/proveedor` responde `200` vacío a un comprador en vez de
+  `403`, y agrupa por día UTC (KAN-218). Resuelto el 2026-12-08: `403` y días
+  de Chile.
 - `cantidad` del carro está en **cajas** y `planificarOrden` multiplica
   `precio_unitario × cantidad`, mientras el mockup del proveedor define
   "precio por unidad" y "unidades por caja". Ver decisión abierta en
