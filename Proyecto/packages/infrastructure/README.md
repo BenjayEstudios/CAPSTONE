@@ -17,6 +17,7 @@ src/
 ├── repositories/           # implementaciones concretas (Drizzle) de las
 │                            interfaces de @cotizapp/domain/repositories
 test/                         # tests de integración (vitest) contra el seed local
+scripts/fotos-off/            # fotos de productos desde Open Food Facts (pnpm fotos:off, KAN-222)
 docs/                         # CONSULTAS_ANALITICA.md (planes con EXPLAIN) + volumen.sql
 drizzle.config.ts            # config de drizzle-kit (schema, migraciones, dialecto mysql)
 migrations/                   # migraciones SQL generadas por drizzle-kit
@@ -33,7 +34,14 @@ pnpm db:generate   # genera una migración a partir de cambios en db/schema
 pnpm db:migrate    # aplica migraciones pendientes contra DATABASE_URL
 pnpm db:seed       # VACÍA todas las tablas y carga datos de prueba
 pnpm db:particiones  # crea las particiones mensuales de evento_analitico que falten
+pnpm fotos:off     # fotos de productos desde Open Food Facts (por defecto --prueba)
 ```
+
+`fotos:off` (KAN-222) no toca la base directamente: habla con la API
+(login de admin) y con Open Food Facts. Uso, revisión de fotos y licencia en
+[docs/desarrollo/FOTOS-DE-PRODUCTOS.md](../../docs/desarrollo/FOTOS-DE-PRODUCTOS.md).
+Sus tests (`scripts/fotos-off/fotos-off.test.ts`) simulan `fetch`: no usan
+red ni MySQL.
 
 **No usar `drizzle-kit push`**: hay DDL que drizzle-kit no conoce y que
 `push` borraría al comparar el schema contra la base — el FULLTEXT de

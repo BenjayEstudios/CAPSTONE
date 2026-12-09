@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Fotos de productos desde Open Food Facts (`fotos:off`)](2026-12-08-fotos-de-productos-desde-open-food-facts.md) | KAN-88 | KAN-222 |
 | 2026-12-08 | [Cabeceras de seguridad en la API (`@fastify/helmet`)](2026-12-08-cabeceras-de-seguridad-en-la-api.md) | KAN-88 | KAN-224 |
 | 2026-12-08 | [Mobile: diseño Laguna y app lista para la API real, integrados en `main`](2026-12-08-mobile-laguna-y-api-real-integrados.md) | KAN-87 | KAN-201 |
 | 2026-12-08 | [Modelo de negocio, carta Gantt y alcance para la presentación final](2026-12-08-modelo-de-negocio-y-planificacion-fase-3.md) | KAN-202, KAN-203 | KAN-204, KAN-206, KAN-207, KAN-219 |
