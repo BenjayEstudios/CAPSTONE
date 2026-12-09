@@ -76,6 +76,9 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
     expect(kpis.vistas + kpis.clicks + kpis.busquedas).toBe(esperado!.eventos);
     expect(kpis.busquedasSinResultados).toBe(Number(esperado!.sinResultados));
     expect(kpis.tasaConversion).toBeCloseTo(kpis.conversiones / kpis.clicks, 4);
+    // KAN-220: embudo completo, todas las tasas sobre los mismos conteos.
+    expect(kpis.tasaClick).toBeCloseTo(kpis.clicks / kpis.vistas, 4);
+    expect(kpis.tasaVistaConversion).toBeCloseTo(kpis.conversiones / kpis.vistas, 4);
   });
 
   it("los limites del rango se comparan en UTC, igual que como se guardan las fechas", async () => {
@@ -127,7 +130,9 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
   it("un rango sin datos devuelve ceros y tasas null", async () => {
     // Lunes a lunes: exactamente una semana.
     const vacio = { desde: new Date("2025-01-06T00:00:00Z"), hasta: new Date("2025-01-13T00:00:00Z") };
-    expect(await repo().kpisPlataforma(vacio)).toMatchObject({ ordenes: 0, gmv: 0, ticketPromedio: null, tasaConversion: null });
+    expect(await repo().kpisPlataforma(vacio)).toMatchObject({
+      ordenes: 0, gmv: 0, ticketPromedio: null, tasaClick: null, tasaConversion: null, tasaVistaConversion: null
+    });
     expect(await repo().ventasPorSemana(LOS_ANDES, vacio)).toEqual([
       { semana: "2025-01-06", envios: 0, ventas: 0, despacho: 0, comision: 0, neto: 0 }
     ]);

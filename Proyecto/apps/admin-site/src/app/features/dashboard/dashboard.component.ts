@@ -1,20 +1,21 @@
 import { Component, DestroyRef, computed, inject, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
-import { EstadisticasPlataforma, KpiDashboard, ResumenDashboard } from "../../core/models/dashboard.models";
+import { EstadisticasPlataforma, KpiDashboard, KpisDashboard, ResumenDashboard } from "../../core/models/dashboard.models";
 import { SessionState } from "../../core/state/session.state";
+import { BusquedasSinResultadoComponent } from "./busquedas-sin-resultado.component";
 import { DashboardCatalogoComponent } from "./dashboard-catalogo.component";
 import { DashboardService } from "./dashboard.service";
 import {
-  claseVariacion, etiquetaDia, etiquetaMes, etiquetaSemana, formatoClp, formatoConversion, geometriaDias,
-  geometriaGrafico, mensajeErrorDashboard, mensajeErrorTrafico, mesLocalActual, rangoDelMes, textoVariacion, vistaDashboard
+  claseVariacion, etiquetaDia, etiquetaMes, etiquetaSemana, formatoClp, formatoConversion, formatoTasa, geometriaDias,
+  geometriaGrafico, mensajeErrorDashboard, mensajeErrorKpis, mensajeErrorTrafico, mesLocalActual, rangoDelMes, textoVariacion, vistaDashboard
 } from "./dashboard.util";
 import { SaludCatalogoComponent } from "./salud-catalogo.component";
 
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [RouterLink, SaludCatalogoComponent, DashboardCatalogoComponent],
+  imports: [RouterLink, SaludCatalogoComponent, DashboardCatalogoComponent, BusquedasSinResultadoComponent],
   templateUrl: "./dashboard.component.html",
   styleUrl: "./dashboard.component.css"
 })
@@ -24,8 +25,10 @@ export class DashboardComponent {
   private readonly destroyRef = inject(DestroyRef);
   private solicitud = 0;
   private solicitudTrafico = 0;
+  private solicitudKpis = 0;
 
   readonly conversion = formatoConversion;
+  readonly tasa = formatoTasa;
   readonly dia = etiquetaDia;
   readonly clp = formatoClp;
   readonly variacion = textoVariacion;
@@ -56,6 +59,11 @@ export class DashboardComponent {
   });
   readonly maxVistasProducto = computed(() => Math.max(1, ...(this.trafico()?.productosMasVistos ?? []).map((p) => p.vistas)));
   readonly maxBusquedasTermino = computed(() => Math.max(1, ...(this.trafico()?.terminosMasBuscados ?? []).map((t) => t.busquedas)));
+
+  // Conversion real y busquedas sin resultado (KAN-220): tambien aparte del resumen.
+  readonly kpis = signal<KpisDashboard | null>(null);
+  readonly cargandoKpis = signal(false);
+  readonly errorKpis = signal<string | null>(null);
 
   readonly grafico = computed(() => geometriaGrafico(this.resumen()?.semanas ?? []));
   readonly sinActividad = computed(() => {
@@ -88,6 +96,7 @@ export class DashboardComponent {
         this.resumen.set(r);
         this.cargando.set(false);
         this.cargarTrafico(r.mes);
+        this.cargarKpis(r.mes);
       },
       error: (e) => {
         if (id !== this.solicitud) return;
@@ -113,6 +122,25 @@ export class DashboardComponent {
         this.trafico.set(null);
         this.errorTrafico.set(mensajeErrorTrafico(e));
         this.cargandoTrafico.set(false);
+      }
+    });
+  }
+
+  cargarKpis(mes: string = this.resumen()?.mes ?? this.mes() ?? mesLocalActual()) {
+    const id = ++this.solicitudKpis;
+    this.cargandoKpis.set(true);
+    this.errorKpis.set(null);
+    this.svc.kpis(mes).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (k) => {
+        if (id !== this.solicitudKpis) return;
+        this.kpis.set(k);
+        this.cargandoKpis.set(false);
+      },
+      error: (e) => {
+        if (id !== this.solicitudKpis) return;
+        this.kpis.set(null);
+        this.errorKpis.set(mensajeErrorKpis(e));
+        this.cargandoKpis.set(false);
       }
     });
   }

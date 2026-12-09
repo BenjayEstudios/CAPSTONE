@@ -154,6 +154,14 @@ export function mesLocalActual(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
+export function mensajeErrorKpis(err: unknown): string {
+  const e = err as HttpErrorResponse;
+  const msg = e?.error?.error?.message as string | undefined;
+  if (e?.status === 403) return "No tienes permiso para ver los indicadores de conversión.";
+  if (e?.status === 0) return "No hay conexión con el servidor.";
+  return msg ?? "No se pudieron cargar los indicadores de conversión.";
+}
+
 export function mensajeErrorTrafico(err: unknown): string {
   const e = err as HttpErrorResponse;
   const msg = e?.error?.error?.message as string | undefined;

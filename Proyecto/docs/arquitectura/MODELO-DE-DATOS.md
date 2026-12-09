@@ -110,6 +110,15 @@ conexión dentro de una transacción). Para los `SELECT` escritos con
   fechado por `orden.creada_en`.
 - Embudo: vistas de la ficha (compartida) → clicks y conversiones en la
   oferta de ese proveedor.
+- Conversión (KAN-220): un `click_oferta` con `convirtio = 1`. La ingesta
+  pública siempre lo guarda en 0; lo pone en 1 el backend cuando se aprueba
+  el pago de una orden (`marcarConversionesDeOrden`, llamado desde
+  `DrizzleOrdenRepository.registrarResultadoPago`): el último clic de cada
+  oferta comprada, de la misma persona (su `usuario_id`, o una sesión anónima
+  en la que después entró a su cuenta), entre 7 días antes de crear la orden y
+  el pago. `kpisPlataforma` y `embudoPorProducto` cuentan esas marcas;
+  `GET /dashboard/kpis` y `GET /dashboard/catalogo` exponen los KPIs y las
+  búsquedas sin resultado.
 
 SQL escrito a mano y revisado con `EXPLAIN ANALYZE` sobre datos de volumen
 (40 mil órdenes, 800 mil eventos). De ahí salieron los índices compuestos de

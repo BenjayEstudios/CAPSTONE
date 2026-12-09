@@ -19,6 +19,7 @@ import type {
   ResultadoPagoOrden
 } from "@cotizapp/domain";
 import type { DbClient } from "../db/client.js";
+import { marcarConversionesDeOrden } from "./conversiones.js";
 import { auditoriaLog } from "../db/schema/auditoria-log.schema.js";
 import { calificacion } from "../db/schema/calificacion.schema.js";
 import { comuna } from "../db/schema/comuna.schema.js";
@@ -301,7 +302,7 @@ export class DrizzleOrdenRepository implements OrdenRepository {
   }
 
   async registrarResultadoPago(ordenId: number, r: ResultadoPagoOrden, auditoria: RegistroAuditoria) {
-    return this.db.transaction(async (tx) => {
+    const aplicado = await this.db.transaction(async (tx) => {
       const [o] = await tx.select().from(orden).where(eq(orden.id, ordenId)).for("update");
       if (!o || o.estado !== "pendiente_pago") return false;
       await tx
@@ -315,6 +316,10 @@ export class DrizzleOrdenRepository implements OrdenRepository {
       await tx.insert(auditoriaLog).values(auditoria);
       return true;
     });
+    // KAN-220: marca los clics que terminaron en esta compra. Es analitica:
+    // va despues del pago confirmado y un fallo no lo revierte.
+    if (aplicado && r.aprobado) await marcarConversionesDeOrden(this.db, ordenId).catch(() => 0);
+    return aplicado;
   }
 
   async buscarEnvio(id: number) {

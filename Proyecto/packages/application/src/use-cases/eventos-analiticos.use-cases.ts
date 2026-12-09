@@ -28,7 +28,11 @@ function aNuevo(d: EventoEntradaDto, usuarioId: number | null): NuevoEventoAnali
     ofertaId: d.tipo_evento === "click_oferta" ? d.oferta_id : null,
     comunaId: d.comuna_id ?? null,
     origen: d.tipo_evento === "vista_producto" ? (d.origen ?? null) : null,
-    convirtio: d.tipo_evento === "click_oferta" ? (d.convirtio ?? null) : null,
+    // KAN-220: un clic entra siempre sin convertir. La conversion la marca el
+    // backend al aprobarse el pago de una orden con esa oferta (ver
+    // marcarConversionesDeOrden en infrastructure); el valor que mande el
+    // cliente se ignora porque la ingesta es publica y se podria falsear.
+    convirtio: d.tipo_evento === "click_oferta" ? false : null,
     termino: d.tipo_evento === "busqueda" ? d.termino : null,
     resultados: d.tipo_evento === "busqueda" ? (d.resultados ?? null) : null
   };

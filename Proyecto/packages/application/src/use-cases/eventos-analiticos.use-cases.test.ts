@@ -33,7 +33,8 @@ describe("registrarEvento", () => {
     await reg({ tipo_evento: "click_oferta", sesion_id: ses, producto_id: 3, oferta_id: 5, convirtio: true });
     await reg({ tipo_evento: "busqueda", sesion_id: ses, termino: "  Harina   TRIGO ", resultados: 4 });
     expect(guardados[0]).toMatchObject({ tipoEvento: "vista_producto", usuarioId: 7, productoId: 3, origen: "catalogo", ofertaId: null });
-    expect(guardados[1]).toMatchObject({ ofertaId: 5, convirtio: true, usuarioId: null });
+    // KAN-220: el convirtio del cliente se ignora; lo marca el backend al pagarse una orden.
+    expect(guardados[1]).toMatchObject({ ofertaId: 5, convirtio: false, usuarioId: null });
     expect(guardados[2]).toMatchObject({ termino: "harina trigo", resultados: 4, productoId: null });
   });
   it("rechaza invalidos: campos extra, tipo, largo, faltantes", async () => {

@@ -206,3 +206,47 @@ export function dashboardCatalogo(deps: { dashboardRepository: DashboardReposito
     return { mes, saludCatalogo: salud, busquedas: busquedasSinResultado(resumen.busquedas, resumen.sinResultados, terminos) };
   };
 }
+
+/**
+ * GET /dashboard/kpis (KAN-220): KPIs de la plataforma del mes
+ * (AnaliticaRepository.kpisPlataforma), con el embudo vista -> clic ->
+ * conversion y las busquedas sin resultado (terminosSinResultados), que
+ * estaban programados sin ruta. Una conversion es un clic en una oferta que
+ * termino en la compra pagada de esa oferta (convirtio = 1, lo marca el
+ * backend al aprobarse el pago). Las ordenes pagadas del mes van al lado para
+ * contrastar: no toda compra viene de un clic registrado.
+ */
+export function kpisDashboard(deps: { analiticaRepository: AnaliticaRepository; ahora?: () => Date }) {
+  return async (query: unknown) => {
+    const { mes: pedido } = validar(dashboardQuerySchema, query);
+    const mes = pedido ?? mesActual(deps.ahora?.());
+    const r = rangoDeMes(mes);
+    const rango = { desde: r.desde, hasta: r.hastaExclusivo };
+    const [k, terminos] = await Promise.all([
+      deps.analiticaRepository.kpisPlataforma(rango),
+      deps.analiticaRepository.terminosSinResultados(rango, TOP_TERMINOS_SIN_RESULTADO)
+    ]);
+    return {
+      mes,
+      ventas: {
+        ordenesPagadas: k.ordenes,
+        gmv: k.gmv,
+        ticketPromedio: k.ticketPromedio,
+        comisiones: k.comisiones,
+        proveedoresConVentas: k.proveedoresConVentas,
+        clientesConCompras: k.clientesConCompras
+      },
+      embudo: {
+        vistas: k.vistas,
+        clicks: k.clicks,
+        conversiones: k.conversiones,
+        tasaClick: k.tasaClick,
+        tasaConversion: k.tasaConversion,
+        tasaVistaConversion: k.tasaVistaConversion,
+        /** Ordenes pagadas / vistas: la tasa clasica de ecommerce, para validar contra el embudo. */
+        tasaVistaOrden: tasaEntre(k.ordenes, k.vistas)
+      },
+      busquedas: busquedasSinResultado(k.busquedas, k.busquedasSinResultados, terminos)
+    };
+  };
+}

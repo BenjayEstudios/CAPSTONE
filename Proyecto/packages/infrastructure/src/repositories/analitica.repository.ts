@@ -283,7 +283,9 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
 
     const ordenes = n(ventas?.ordenes);
     const gmv = n(ventas?.gmv);
+    const vistas = n(eventos?.vistas);
     const clicks = n(eventos?.clicks);
+    // Conversiones reales (KAN-220): clics marcados al pagarse la orden.
     const conversiones = n(eventos?.conversiones);
     return {
       ordenes,
@@ -292,10 +294,12 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
       comisiones: n(ventas?.comisiones),
       proveedoresConVentas: n(ventas?.proveedores),
       clientesConCompras: n(ventas?.clientes),
-      vistas: n(eventos?.vistas),
+      vistas,
       clicks,
       conversiones,
+      tasaClick: tasa(clicks, vistas),
       tasaConversion: tasa(conversiones, clicks),
+      tasaVistaConversion: tasa(conversiones, vistas),
       busquedas: n(eventos?.busquedas),
       busquedasSinResultados: n(eventos?.sinResultados)
     };

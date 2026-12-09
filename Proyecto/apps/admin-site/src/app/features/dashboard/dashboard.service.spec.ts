@@ -36,6 +36,12 @@ describe("DashboardService", () => {
     svc.catalogo("2026-10").subscribe();
     http.expectOne(`${base}/dashboard/catalogo?mes=2026-10`).flush({});
   });
+  it("pide los KPIs de conversion con y sin mes (KAN-220)", () => {
+    svc.kpis().subscribe();
+    http.expectOne(`${base}/dashboard/kpis`).flush({});
+    svc.kpis("2026-10").subscribe();
+    http.expectOne(`${base}/dashboard/kpis?mes=2026-10`).flush({});
+  });
   it("pide el trafico del rango", () => {
     svc.trafico("2026-03-01", "2026-03-31").subscribe();
     const req = http.expectOne(`${base}/estadisticas/plataforma?desde=2026-03-01&hasta=2026-03-31`);

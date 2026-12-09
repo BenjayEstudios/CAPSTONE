@@ -84,10 +84,19 @@ export interface KpisPlataforma {
   comisiones: number;
   proveedoresConVentas: number;
   clientesConCompras: number;
+  // Embudo vista -> clic -> conversion, por fecha del evento. Una conversion
+  // es un click_oferta marcado convirtio = 1: la persona compro esa oferta
+  // en una orden que se pago (lo marca el backend al aprobarse el pago,
+  // KAN-220). Tasas en [0, 1], null si el denominador es 0.
   vistas: number;
   clicks: number;
   conversiones: number;
+  /** clicks / vistas. */
+  tasaClick: number | null;
+  /** conversiones / clicks. */
   tasaConversion: number | null;
+  /** conversiones / vistas: de cada vista de producto, cuantas terminan en compra. */
+  tasaVistaConversion: number | null;
   busquedas: number;
   busquedasSinResultados: number;
 }

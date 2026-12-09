@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnaliticaRepository, DashboardRepository, ProductoSalud, RangoFechasAnalitica } from "@cotizapp/domain";
 import {
-  dashboardCatalogo, detectarDuplicadas, mesActual, mesAnteriorDe, rangoDeMes, resumenDashboard, semanasDelMes, tasaEntre, variacionPct
+  dashboardCatalogo, detectarDuplicadas, kpisDashboard, mesActual, mesAnteriorDe, rangoDeMes, resumenDashboard, semanasDelMes, tasaEntre, variacionPct
 } from "./dashboard.use-cases.js";
 
 const p = (id: number, nombre: string, ean: string | null = null, formato: string | null = "1 kg"): ProductoSalud => ({ id, nombre, ean, formato });
@@ -143,5 +143,38 @@ describe("dashboardCatalogo (KAN-223)", () => {
   it("tasaEntre redondea a 4 decimales y devuelve null con total 0", () => {
     expect(tasaEntre(1, 3)).toBe(0.3333);
     expect(tasaEntre(5, 0)).toBeNull();
+  });
+});
+
+describe("kpisDashboard (KAN-220)", () => {
+  const kpis = {
+    ordenes: 4, gmv: 400000, ticketPromedio: 100000, comisiones: 32000, proveedoresConVentas: 2, clientesConCompras: 3,
+    vistas: 200, clicks: 40, conversiones: 5, tasaClick: 0.2, tasaConversion: 0.125, tasaVistaConversion: 0.025,
+    busquedas: 50, busquedasSinResultados: 10
+  };
+  it("expone kpisPlataforma y los terminos sin resultado del mes, con el embudo de conversion real", async () => {
+    const rangos: RangoFechasAnalitica[] = [];
+    const analiticaRepository = {
+      kpisPlataforma: async (r: RangoFechasAnalitica) => (rangos.push(r), kpis),
+      terminosSinResultados: async (r: RangoFechasAnalitica, limite?: number) => (rangos.push(r), limite === 10 ? [{ termino: "levadura", veces: 6 }] : [])
+    } as unknown as AnaliticaRepository;
+    const res = await kpisDashboard({ analiticaRepository })({ mes: "2026-10" });
+    expect(res.mes).toBe("2026-10");
+    expect(res.embudo).toEqual({
+      vistas: 200, clicks: 40, conversiones: 5, tasaClick: 0.2, tasaConversion: 0.125, tasaVistaConversion: 0.025, tasaVistaOrden: 0.02
+    });
+    expect(res.ventas).toMatchObject({ ordenesPagadas: 4, gmv: 400000, ticketPromedio: 100000 });
+    expect(res.busquedas).toEqual({ total: 50, sinResultados: 10, tasaSinResultados: 0.2, terminos: [{ termino: "levadura", veces: 6 }] });
+    expect(rangos.every((r) => r.desde.toISOString() === "2026-10-01T00:00:00.000Z" && r.hasta.toISOString() === "2026-11-01T00:00:00.000Z")).toBe(true);
+  });
+  it("sin vistas la tasa contra ordenes es null; mes invalido -> 400", async () => {
+    const analiticaRepository = {
+      kpisPlataforma: async () => ({ ...kpis, vistas: 0 }),
+      terminosSinResultados: async () => []
+    } as unknown as AnaliticaRepository;
+    const deps = { analiticaRepository, ahora: () => new Date("2026-12-08T12:00:00Z") };
+    expect((await kpisDashboard(deps)({})).embudo.tasaVistaOrden).toBeNull();
+    expect((await kpisDashboard(deps)({})).mes).toBe("2026-12");
+    await expect(kpisDashboard(deps)({ mes: "2026-00" })).rejects.toMatchObject({ statusCode: 400 });
   });
 });

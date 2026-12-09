@@ -70,6 +70,7 @@ proveedor en revisión → matriz de permisos y 2FA") y la tecnología emergente
 
 | Ticket | Historia | Estado |
 |---|---|---|
+| KAN-220 | KPIs de plataforma y búsquedas sin resultado con ruta y en el dashboard; conversión real (la marca el backend al pagarse la orden) | ✅ [entrada](../cambios/2026-12-08-conversion-real-en-kpis.md) |
 | KAN-223 | Rol `admin_general` en todo el código y dashboard del editor de catálogo | ✅ [entrada](../cambios/2026-12-08-rol-admin-general-y-dashboard-del-editor.md) |
 
 ## Pendiente transversal

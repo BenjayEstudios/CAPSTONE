@@ -34,6 +34,13 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
       return { busquedas: 20, sinResultados: 5 };
     }
     async terminosSinResultados() { return [{ termino: "levadura", veces: 3 }]; }
+    async kpisPlataforma() {
+      return {
+        ordenes: 2, gmv: 200000, ticketPromedio: 100000, comisiones: 16000, proveedoresConVentas: 1, clientesConCompras: 2,
+        vistas: 100, clicks: 20, conversiones: 4, tasaClick: 0.2, tasaConversion: 0.2, tasaVistaConversion: 0.04,
+        busquedas: 20, busquedasSinResultados: 5
+      };
+    }
   }
 }));
 
@@ -89,5 +96,24 @@ describe("GET /dashboard/catalogo (KAN-223)", () => {
   });
   it("mes invalido -> 400", async () => {
     expect((await app.inject({ method: "GET", url: "/dashboard/catalogo?mes=2026-1", headers: bearer("2") })).statusCode).toBe(400);
+  });
+});
+
+describe("GET /dashboard/kpis (KAN-220)", () => {
+  it("401 sin token y 403 para el editor de catalogo (sin ordenes)", async () => {
+    expect((await app.inject({ method: "GET", url: "/dashboard/kpis" })).statusCode).toBe(401);
+    expect((await app.inject({ method: "GET", url: "/dashboard/kpis", headers: bearer("2") })).statusCode).toBe(403);
+  });
+  it("embudo con conversion real, ventas y busquedas sin resultado del mes", async () => {
+    const r = await app.inject({ method: "GET", url: "/dashboard/kpis?mes=2026-10", headers: bearer("1") });
+    expect(r.statusCode).toBe(200);
+    const b = r.json();
+    expect(b.mes).toBe("2026-10");
+    expect(b.embudo).toEqual({ vistas: 100, clicks: 20, conversiones: 4, tasaClick: 0.2, tasaConversion: 0.2, tasaVistaConversion: 0.04, tasaVistaOrden: 0.02 });
+    expect(b.ventas.ordenesPagadas).toBe(2);
+    expect(b.busquedas).toEqual({ total: 20, sinResultados: 5, tasaSinResultados: 0.25, terminos: [{ termino: "levadura", veces: 3 }] });
+  });
+  it("mes invalido -> 400", async () => {
+    expect((await app.inject({ method: "GET", url: "/dashboard/kpis?mes=x", headers: bearer("1") })).statusCode).toBe(400);
   });
 });

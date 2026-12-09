@@ -153,6 +153,44 @@
       }
     </section>
 
+    <section class="panel" aria-labelledby="t-conversion" [class.cargando]="cargandoKpis()">
+      <h3 id="t-conversion">Embudo de conversión</h3>
+      @if (errorKpis()) {
+        <p class="mensaje" role="alert">
+          {{ errorKpis() }} <button type="button" class="btn btn-secondary" (click)="cargarKpis()">Reintentar</button>
+        </p>
+      } @else if (!kpis()) {
+        <p class="estado" role="status">Cargando indicadores…</p>
+      } @else {
+        @let k = kpis()!;
+        <p class="nota">
+          Vista de producto → clic en una oferta → compra. Una compra cuenta cuando la persona que hizo clic pagó esa oferta.
+        </p>
+        <section class="kpis kpis-chicos" aria-label="Embudo de conversión">
+          <article class="kpi"><h3>Vistas de producto</h3><p class="valor">{{ k.embudo.vistas.toLocaleString("es-CL") }}</p></article>
+          <article class="kpi">
+            <h3>Clics en ofertas</h3><p class="valor">{{ k.embudo.clicks.toLocaleString("es-CL") }}</p>
+            <p class="var igual"><span class="previo">{{ tasa(k.embudo.tasaClick) }} de las vistas</span></p>
+          </article>
+          <article class="kpi">
+            <h3>Compras tras un clic</h3><p class="valor">{{ k.embudo.conversiones.toLocaleString("es-CL") }}</p>
+            <p class="var igual"><span class="previo">{{ tasa(k.embudo.tasaConversion) }} de los clics</span></p>
+          </article>
+          <article class="kpi kpi-destacado">
+            <h3>Conversión vista → compra</h3><p class="valor">{{ tasa(k.embudo.tasaVistaConversion) }}</p>
+          </article>
+        </section>
+        <p class="nota">
+          Órdenes pagadas en {{ etiquetaMes(k.mes) }}: {{ k.ventas.ordenesPagadas.toLocaleString("es-CL") }}
+          ({{ tasa(k.embudo.tasaVistaOrden) }} de las vistas) · ticket promedio {{ k.ventas.ticketPromedio === null ? "—" : clp(k.ventas.ticketPromedio) }}.
+        </p>
+      }
+    </section>
+
+    @if (kpis(); as k) {
+      <app-busquedas-sin-resultado [busquedas]="k.busquedas" />
+    }
+
     <div class="dos-col">
       <section class="panel" aria-labelledby="t-prov">
         <h3 id="t-prov">Proveedores por volumen</h3>

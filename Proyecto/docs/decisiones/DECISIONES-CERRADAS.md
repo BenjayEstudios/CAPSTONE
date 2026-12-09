@@ -165,6 +165,23 @@ El contrato sugería registrar la visita en `GET /catalogo/productos/:id`, pero
 las apps ya la mandan por `POST /eventos/lote`: registrarla en los dos lados
 la contaría doble en la analítica del proveedor.
 
+### La conversión la marca el backend al pagarse la orden (KAN-220)
+
+Cerrada el 2026-12-08. El ecommerce mandaba siempre `convirtio: false` y la
+ingesta de eventos es pública, así que el campo no medía nada (en el seed y en
+QA tenía valores sintéticos). Ahora la ingesta ignora lo que mande el cliente y,
+al aprobarse un pago, el backend marca como convertido **el último clic** de
+cada oferta comprada, hecho por **la misma persona** (su usuario, o una sesión
+anónima en la que luego entró a su cuenta), en los **7 días** anteriores a
+crear la orden y hasta el pago.
+
+**Por qué:** solo el backend sabe que hubo compra, y no se puede confiar en un
+dato que cualquiera puede mandar. Último clic y una sola marca por oferta
+evitan contar tres conversiones por una compra. Siete días cubren el "lo vi,
+lo comparé y compré después" sin atribuir compras de semanas más tarde. Las
+compras sin clic registrado (otra pestaña, la app) no se inventan: el
+dashboard muestra al lado las órdenes pagadas del mes para contrastar.
+
 ### Precio sobre el tope: no se publica; como borrador, con caso de moderación
 
 Una oferta **publicada** no puede tener precio sobre

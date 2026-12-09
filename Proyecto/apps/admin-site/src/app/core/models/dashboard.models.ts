@@ -76,3 +76,29 @@ export interface ResumenDashboard {
   proveedoresPorVolumen: ProveedorVolumen[];
   saludCatalogo: SaludCatalogo;
 }
+
+// GET /dashboard/kpis (KAN-220). Una conversion es un clic en una oferta que
+// termino en la compra pagada de esa oferta (lo marca el backend al pagarse).
+// Tasas en [0, 1]; null si el denominador es 0.
+export interface KpisDashboard {
+  mes: string;
+  ventas: {
+    ordenesPagadas: number;
+    gmv: number;
+    ticketPromedio: number | null;
+    comisiones: number;
+    proveedoresConVentas: number;
+    clientesConCompras: number;
+  };
+  embudo: {
+    vistas: number;
+    clicks: number;
+    conversiones: number;
+    tasaClick: number | null;
+    tasaConversion: number | null;
+    tasaVistaConversion: number | null;
+    /** Ordenes pagadas / vistas, para contrastar con el embudo. */
+    tasaVistaOrden: number | null;
+  };
+  busquedas: BusquedasSinResultado;
+}
