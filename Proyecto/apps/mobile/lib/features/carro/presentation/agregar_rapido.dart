@@ -24,9 +24,19 @@ Future<void> agregarMasBarato(BuildContext context, WidgetRef ref, ProductoResum
     final oferta = ficha.ofertas.first;
     ref.read(analiticaProvider).clickOferta(producto.id, oferta.id);
     await ref.read(carroProvider.notifier).agregar(oferta);
+    // persist: false: con una acción, Flutter deja el aviso fijo hasta cerrarlo,
+    // y quedaba tapando el carro y el botón "Ir a pagar".
     avisar(SnackBar(
       content: Text('${producto.nombre} de ${oferta.proveedor.nombre} al carro'),
-      action: SnackBarAction(label: 'Ver carro', onPressed: () => router.go(Rutas.compradorCarro)),
+      persist: false,
+      duration: const Duration(seconds: 3),
+      action: SnackBarAction(
+        label: 'Ver carro',
+        onPressed: () {
+          mensajero.hideCurrentSnackBar();
+          router.go(Rutas.compradorCarro);
+        },
+      ),
     ));
   } on Failure catch (f) {
     avisar(SnackBar(content: Text(f.message)));
