@@ -10,7 +10,7 @@ feedback de la evaluación de Fase 2 ("explicar claramente cómo gana dinero").
 | [COMO-GANA-DINERO.md](COMO-GANA-DINERO.md) | Fuentes de ingreso con su mecánica, quién paga, cuánto y cuándo; una orden paso a paso; referencias citadas; riesgos (KAN-204). |
 | [LOGISTICA-BLUE-EXPRESS.md](LOGISTICA-BLUE-EXPRESS.md) | Qué ofrece Blue Express, qué decidió el equipo y cómo entra en el modelo y en KAN-215. |
 | [PREDICCION-PRECIOS-KIOSCO.md](PREDICCION-PRECIOS-KIOSCO.md) | Qué se predice, con qué datos y método, cómo se muestra, quién paga y cuánto suma (KAN-206). |
-| [PROYECCION-DE-GANANCIAS.md](PROYECCION-DE-GANANCIAS.md) | Proyección a 36 meses en tres escenarios: punto de equilibrio, inversión máxima y sensibilidad, con el CSV, el gráfico y el modelo en Python (KAN-205). **Supuestos propuestos, por validar.** |
+| [PROYECCION-DE-GANANCIAS.md](PROYECCION-DE-GANANCIAS.md) | Proyección a 36 meses en tres escenarios: punto de equilibrio, inversión máxima y sensibilidad, con un Excel editable con fórmulas, el CSV, el gráfico y el modelo en Python (KAN-205). **Supuestos propuestos, por validar.** |
 | [PRESENTACION-NEGOCIO.md](PRESENTACION-NEGOCIO.md) | Las 4 diapositivas del bloque de negocio para el 12-12, con qué decir y su duración, y el banco de 11 preguntas probables con respuestas cortas. |
 | [ACTA-REUNION-2026-12-07.md](ACTA-REUNION-2026-12-07.md) | Lo que se decidió en la reunión de modelo de negocio, con su motivo y lo que quedó abierto. Sirve de evidencia. |
 | [AGENDA-REUNION-2026-12-07.md](AGENDA-REUNION-2026-12-07.md) | La pauta de esa reunión: datos de partida y opciones evaluadas por tema. |

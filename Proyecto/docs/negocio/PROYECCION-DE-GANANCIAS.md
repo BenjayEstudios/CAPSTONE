@@ -34,9 +34,18 @@ marketing ($500 mil al mes) y un servidor más grande desde el mes 13.
 Además, sus muchos proveedores nuevos pasan sus primeros 6 meses sin pagar
 comisión.
 
-Montos netos de IVA y antes de impuesto a la renta. El detalle mes a mes de
-los tres escenarios está en [PROYECCION-DE-GANANCIAS.csv](PROYECCION-DE-GANANCIAS.csv)
-(separador `;`, se abre directo en Excel).
+Montos netos de IVA y antes de impuesto a la renta.
+
+**Para revisarla y cambiar supuestos:**
+[PROYECCION-DE-GANANCIAS.xlsx](PROYECCION-DE-GANANCIAS.xlsx). Tiene tres
+hojas:
+
+- **Supuestos:** celdas azules editables y dos interruptores.
+- **Mes a mes:** 36 meses × 3 escenarios, todo con fórmulas.
+- **Resumen:** estas cifras y el gráfico del acumulado.
+
+Se recalcula solo al cambiar un valor. El detalle mes a mes también está en
+[PROYECCION-DE-GANANCIAS.csv](PROYECCION-DE-GANANCIAS.csv), sin fórmulas.
 
 ## Supuestos
 
@@ -97,14 +106,25 @@ Cada mes:
 ingreso. El de Webpay se trata como crédito fiscal recuperable ⚠ (confirmar
 con un contador).
 
-El cálculo es el mismo en dos lugares:
+El cálculo es el mismo en tres lugares:
 
 - [`proyeccion_modelo.py`](proyeccion_modelo.py), que genera el CSV y el
   resumen;
-- el artifact "Supuestos de la proyección", que lo muestra interactivo para
-  que el equipo mueva los valores.
+- el Excel, que se genera con
+  [`proyeccion_excel.py`](proyeccion_excel.py) a partir de los mismos
+  supuestos;
+- el artifact "Supuestos de la proyección", que lo muestra interactivo.
 
 [`proyeccion_grafico.py`](proyeccion_grafico.py) dibuja el gráfico.
+
+**Verificación:** las 1.317 fórmulas del Excel se evaluaron fuera de Excel y
+dan lo mismo que el modelo. También se probó cambiar supuestos (sueldos,
+interruptores, ticket, frecuencia), y el Excel reaccionó igual que el modelo
+en los tres escenarios.
+
+**Si el equipo cambia supuestos en el Excel,** hay que llevarlos a `SUP` en
+`proyeccion_modelo.py` para regenerar el CSV y el gráfico de la
+presentación.
 
 ## Qué falta validar
 

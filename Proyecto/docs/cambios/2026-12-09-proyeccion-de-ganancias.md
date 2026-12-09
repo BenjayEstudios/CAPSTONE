@@ -35,6 +35,16 @@ trae por defecto, marcados como "por validar" en todas partes.
 - **Optimista:** la recupera en el mes 16.
 - **Sin sueldos:** la inversión baja a $4,3 M.
 
+**Excel (agregado el mismo día):** `PROYECCION-DE-GANANCIAS.xlsx`, para que
+el equipo revise y cambie supuestos sin el artifact. Tiene tres hojas
+(Supuestos editables, Mes a mes con fórmulas y Resumen con gráfico). Lo
+genera `proyeccion_excel.py`, que escribe el XML del formato a mano porque el
+equipo no tiene `openpyxl`.
+
+Las 1.317 fórmulas se evaluaron fuera de Excel y dan lo mismo que el modelo.
+Cambiando supuestos, el Excel reacciona igual que el modelo. Usa `MINIFS`, que
+pide Excel 2019 o 365, o LibreOffice.
+
 ## Por qué
 
 - El feedback de Fase 2 pidió explicar cómo y cuándo gana dinero Cotizapp.
@@ -50,7 +60,7 @@ CSV, el gráfico y la viñeta de la diapositiva 6.
 
 ## Archivos
 
-- `Proyecto/docs/negocio/PROYECCION-DE-GANANCIAS.md`, `.csv`,
+- `Proyecto/docs/negocio/PROYECCION-DE-GANANCIAS.md`, `.xlsx`, `.csv`, `proyeccion_excel.py`,
   `proyeccion-de-ganancias.png`, `proyeccion_modelo.py` y
   `proyeccion_grafico.py` (nuevos)
 - `Proyecto/docs/negocio/PRESENTACION-NEGOCIO.md` y `README.md`
