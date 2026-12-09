@@ -8,13 +8,14 @@
   "scripts": {
     "dev": "tsc -b --watch --preserveWatchOutput",
     "build": "tsc -b",
-    "check-types": "tsc --noEmit && tsc --noEmit -p test",
+    "check-types": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p scripts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed/run.ts",
     "db:seed:admin": "tsx src/seed/seed.ts",
     "db:particiones": "tsx src/db/particiones/run.ts",
     "datos-qa:generar": "tsx datos-qa/generar.ts",
+    "fotos:off": "tsx scripts/fotos-off/run.ts",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {

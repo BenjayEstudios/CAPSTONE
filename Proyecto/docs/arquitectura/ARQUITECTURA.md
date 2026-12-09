@@ -63,6 +63,12 @@ TypeScript puro.
   global con lista de excepciones. Ni `domain` ni `application` conocen el
   JWT. Detalle en el
   [README](../../README.md#autenticación-y-autorización-en-las-rutas).
+  Cabeceras de seguridad HTTP (CSP de API, HSTS con https, `nosniff`, ...) con
+  `@fastify/helmet` desde `src/plugins/seguridad.ts` (KAN-224); Nginx no
+  agrega las suyas en `/api/`.
+- **Logs**: `src/lib/logger.ts`. En producción (`NODE_ENV=production`) una
+  línea JSON por evento y por request a nivel `LOG_LEVEL` (default `info`);
+  en desarrollo y tests, el formato legible y sin log de requests (KAN-163).
 - **Configuración**: `src/config/env.ts` valida todo con Zod al arrancar
   (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS` como lista separada por coma).
   Lo que falta falla al arrancar, no a mitad de un request.
@@ -200,7 +206,10 @@ Un solo droplet de Digital Ocean, todo en contenedores
 - **mysql** 8.4 con volumen `cotizapp-mysql-data`; no publica puertos.
 
 Solo Nginx expone puertos. Toda la config productiva va en un único
-`infra/.env`. El desarrollo usa `docker-compose.yml` (raíz de `Proyecto/`) con
+`infra/.env`. Operación del droplet en `infra/deploy/` (scripts, sin agentes
+extra): `respaldar.sh`/`restaurar.sh` (KAN-160), `endurecer.sh` (ufw,
+fail2ban, SSH solo con llave, unattended-upgrades; KAN-162), `vigilar.sh` por
+cron (KAN-163) y logs de los contenedores en `json-file` con tope. El desarrollo usa `docker-compose.yml` (raíz de `Proyecto/`) con
 bind mounts y hot-reload, y la base compartida de desarrollo está en Aiven.
 CI con GitHub Actions (`ci.yml`); el deploy (`deploy-dev.yml`) existe pero
 está apagado. Detalle y comandos en [infra/README.md](../../infra/README.md).

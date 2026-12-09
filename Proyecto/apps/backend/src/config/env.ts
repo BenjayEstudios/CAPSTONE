@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NIVELES_LOG } from "../lib/logger.js";
 
 const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
@@ -24,6 +25,9 @@ const envSchema = z.object({
   // (X-Forwarded-For) y no la del proxy; sin eso el rate limit cuenta a todos como uno solo.
   // Solo activarlo si el backend NO es alcanzable directo desde internet (el header se puede falsificar).
   FASTIFY_TRUST_PROXY: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // Cabeceras de seguridad HTTP con @fastify/helmet (KAN-224, src/plugins/seguridad.ts).
+  // Activadas por defecto; "false" solo para depurar en local.
+  SECURITY_HEADERS: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
   // Correo transaccional. "consola" (default, dev) no envia nada; "smtp" usa nodemailer.
   MAIL_DRIVER: z.enum(["consola", "smtp"]).default("consola"),
   // Solo consola: directorio donde se escribe el cuerpo de cada correo (vacio = no escribir).
@@ -64,6 +68,10 @@ const envSchema = z.object({
   // Crear el envio en el courier al pasar un envio a "despachado".
   COURIER_CREAR_AL_DESPACHAR: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
   NODE_ENV: z.string().optional(),
+  // Logs (KAN-163, lib/logger.ts). LOG_FORMAT vacio = json con
+  // NODE_ENV=production y pretty en el resto. LOG_LEVEL aplica al formato json.
+  LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
+  LOG_LEVEL: z.enum(NIVELES_LOG).default("info"),
   WEBPAY_CODIGO_COMERCIO: z.string().min(1).optional(),
   WEBPAY_API_KEY: z.string().min(1).optional()
 }).superRefine((v, ctx) => {

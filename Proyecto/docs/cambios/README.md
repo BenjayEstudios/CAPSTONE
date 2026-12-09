@@ -10,6 +10,11 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Monitoreo y logs](2026-12-08-monitoreo-y-logs.md) | KAN-88 | KAN-163 |
+| 2026-12-08 | [Hardening del droplet](2026-12-08-hardening-del-droplet.md) | KAN-88 | KAN-162 |
+| 2026-12-08 | [Respaldos de MySQL y de los archivos subidos](2026-12-08-respaldos-de-mysql-y-archivos.md) | KAN-88 | KAN-160 |
+| 2026-12-08 | [Fotos de productos desde Open Food Facts (`fotos:off`)](2026-12-08-fotos-de-productos-desde-open-food-facts.md) | KAN-88 | KAN-222 |
+| 2026-12-08 | [Cabeceras de seguridad en la API (`@fastify/helmet`)](2026-12-08-cabeceras-de-seguridad-en-la-api.md) | KAN-88 | KAN-224 |
 | 2026-12-08 | [Estado real de la épica KAN-86 (página administradora)](2026-12-08-estado-real-de-la-epica-kan-86.md) | KAN-86 | KAN-211 |
 | 2026-12-08 | [Esquema de arranque de Docker regenerado desde las migraciones](2026-12-08-esquema-de-arranque-de-docker.md) | KAN-88 | KAN-225 |
 | 2026-12-08 | [Matriz de objetivos y evidencias, y guía de la demo del 12-12](2026-12-08-matriz-de-evidencias-y-guia-de-la-demo.md) | — | KAN-208, KAN-225 |

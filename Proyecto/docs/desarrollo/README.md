@@ -9,6 +9,7 @@ cuentas de prueba, datos sembrados, comandos que se usan poco y se olvidan.
 | [OPERAR-LA-BASE.md](OPERAR-LA-BASE.md) | Migraciones, seed, particiones mensuales, tests de repositorios y lo que no hay que hacer |
 | [DEMO-12-12.md](DEMO-12-12.md) | Demo de la presentación final (KAN-225): recorrido por rol con las cuentas, datos que deben existir en QA, checklist previo y plan B local con Docker (y qué no funciona tal como está) |
 | [METABASE.md](METABASE.md) | BI con Metabase (KAN-221): levantarlo en local con el perfil `bi`, usuario MySQL de solo lectura y el SQL de los tableros (ventas por semana, embudo, búsquedas sin resultado, demanda por comuna) |
+| [FOTOS-DE-PRODUCTOS.md](FOTOS-DE-PRODUCTOS.md) | Script `fotos:off`: fotos de productos sin imagen desde Open Food Facts, revisión humana, subida por la API y licencia CC BY-SA |
 | [ATAJOS-DE-TERMINAL.md](ATAJOS-DE-TERMINAL.md) | Funciones de bash para levantar el emulador, correr la app mobile y el backend (`mobile-demo`, `backend-cotizapp`, ...) |
 | [postman/](postman/README.md) | Colección de Postman con todos los endpoints del backend, login automático y tokens de comprador/proveedor para dev |
 | [crud/](crud/README.md) | Guía para hacer un CRUD de punta a punta (tabla → domain → application → infrastructure → ruta Fastify → Angular), con `categoria` de ejemplo y las trampas actuales |
