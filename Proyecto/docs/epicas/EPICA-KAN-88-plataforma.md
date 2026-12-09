@@ -83,6 +83,14 @@ proveedor en revisión → matriz de permisos y 2FA") y la tecnología emergente
 
 ## Pendiente transversal
 
+- **KAN-226, vencer órdenes impagas y devolver su stock (después del
+  12-12).**
+  - **Problema:** el stock se descuenta al confirmar la orden, antes de
+    pagar. Si el pago se rechaza o se abandona, la orden queda en
+    `pendiente_pago` para poder reintentar, y su stock queda reservado para
+    siempre.
+  - **Propuesta:** estado "cancelada" (migración 0005) y un job que venza las
+    órdenes impagas pasadas N horas y devuelva el stock.
 - Commitear lo de KAN-140, KAN-142, KAN-143, el catálogo mobile y los tests/lint de
   Angular, que están en el working tree de `dev-smy`.
 - Traer `main` a `dev-smy` (trae el compose secuencial de Sebastián).

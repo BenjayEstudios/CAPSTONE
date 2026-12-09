@@ -45,6 +45,11 @@ stock se descuenta al confirmar la orden, antes de pagar
 (`carro.repository.ts`), y **no se devuelve si el pago se rechaza**. La
 respuesta lo dice tal cual, como mejora pendiente.
 
+Devolverlo al primer rechazo no sirve: la orden queda en `pendiente_pago` a
+propósito, para poder reintentar el pago. La corrección correcta es vencer
+las órdenes impagas pasadas N horas, y necesita un estado de orden nuevo
+(migración). Quedó como **KAN-226**, para después del 12-12.
+
 Solo queda una marca `[!]`: las sesiones con usuarios piloto (pregunta 28).
 
 **Documentos:** se actualizaron `COMO-GANA-DINERO.md` (referencias y orden
