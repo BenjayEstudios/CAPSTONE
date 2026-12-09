@@ -33,8 +33,9 @@ Sesion sesionDesdeJson(Map<String, dynamic> json) {
   );
 }
 
-// GET /auth/me devuelve el usuario plano, sin token ni organización:
-// {id, nombre, email, organizacionId, rol, permisos}. Se refrescan nombre,
+// GET /auth/me devuelve el usuario sin token: {id, nombre, email,
+// organizacionId, rol, permisos} y, desde el 2026-12-08, también
+// organizacion {id, nombre, tipo} como el login (acá aún no se usa). Se refrescan nombre,
 // email y rol sobre la sesión guardada; si la organización no es la misma,
 // la sesión guardada ya no corresponde.
 Sesion sesionActualizada(Sesion guardada, Map<String, dynamic> yo) {
