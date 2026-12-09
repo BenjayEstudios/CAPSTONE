@@ -93,6 +93,9 @@ describe("guards", () => {
     session.iniciar("t", usuario("admin_general", { ver_auditoria: "total", crear_usuario: "ninguno" }));
     expect(await run(permisoGuard("ver_auditoria"))).toBeTrue();
     const res = (await run(permisoGuard("crear_usuario"))) as UrlTree;
-    expect(router.serializeUrl(res)).toBe("/dashboard");
+    // Vuelve al inicio avisando que seccion se intento abrir.
+    expect(router.serializeUrl(res)).toBe("/dashboard?sinPermiso=ordenes");
+    const conDetalle = (await run(permisoGuard("crear_usuario"), "/usuarios/7?x=1")) as UrlTree;
+    expect(router.serializeUrl(conDetalle)).toBe("/dashboard?sinPermiso=usuarios");
   });
 });

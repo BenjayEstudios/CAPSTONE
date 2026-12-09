@@ -50,6 +50,18 @@ describe("CatalogoService", () => {
     expect(r.map((x) => x.etiqueta)).toEqual(["Alimentos", "Alimentos > Lácteos"]);
   });
 
+  it("normaliza a string los ids numericos que manda el backend (la ficha compara strings)", () => {
+    const base = { slug: "", orden: 0, estado: "activa" };
+    const crudas = [
+      { ...base, id: 14, padreId: 6, nombre: "Harinas" },
+      { ...base, id: 6, padreId: null, nombre: "Panadería y pastelería" }
+    ] as unknown as Parameters<typeof etiquetasCategorias>[0];
+    expect(etiquetasCategorias(crudas)).toEqual([
+      { id: "6", etiqueta: "Panadería y pastelería" },
+      { id: "14", etiqueta: "Panadería y pastelería > Harinas" }
+    ]);
+  });
+
   it("crea, actualiza, sube archivo y reemplaza imagenes", () => {
     svc.crear({ nombre: "A", sku: "A1", categoriaId: 1, unidad: "kg" }).subscribe();
     const post = http.expectOne(`${environment.apiUrl}/productos`);
