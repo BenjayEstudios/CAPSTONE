@@ -1,7 +1,7 @@
 import { DatePipe } from "@angular/common";
 import { Component, computed, inject, signal } from "@angular/core";
 import { ReembolsoItem, ResumenReembolsos } from "../../core/models/reembolsos.models";
-import { formatoClp } from "../ordenes/ordenes.util";
+import { formatoClp, textoEstadoOrdenPago } from "../ordenes/ordenes.util";
 import { ReembolsosService } from "./reembolsos.service";
 import { ModoReembolso, mensajeErrorReembolsos, textoDevolucion, validarReembolso } from "./reembolsos.util";
 
@@ -16,6 +16,7 @@ export class ReembolsosComponent {
   private readonly svc = inject(ReembolsosService);
   readonly clp = formatoClp;
   readonly textoDevolucion = textoDevolucion;
+  readonly textoEstado = textoEstadoOrdenPago;
 
   readonly codigo = signal("");
   readonly cargando = signal(false);

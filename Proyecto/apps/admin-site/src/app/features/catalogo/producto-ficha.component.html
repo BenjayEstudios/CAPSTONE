@@ -91,7 +91,11 @@
     } @else {
       <p class="ayuda">JPG o PNG, mínimo 1200 px de ancho, máximo 5 MB. Una debe ser la principal.</p>
       @if (errorImagenes()) { <p class="mensaje" role="alert">{{ errorImagenes() }}</p> }
-      <input type="file" accept="image/jpeg,image/png" multiple [disabled]="subiendo() || imagenes().length >= maxImagenes" (change)="onArchivos($event)" aria-label="Agregar imágenes" />
+      <div class="selector-archivo">
+        <label class="btn btn-secondary" for="imagenes-producto" [class.deshabilitado]="subiendo() || imagenes().length >= maxImagenes">Agregar imágenes</label>
+        <span class="nombre-archivo">{{ nombresImagenes() || "Ningún archivo elegido" }}</span>
+        <input id="imagenes-producto" class="archivo-oculto" type="file" accept="image/jpeg,image/png" multiple [disabled]="subiendo() || imagenes().length >= maxImagenes" (change)="onArchivos($event)" />
+      </div>
       @if (subiendo()) { <p role="status">Subiendo…</p> }
       <ul class="miniaturas">
         @for (img of imagenes(); track img.url; let i = $index) {

@@ -26,15 +26,19 @@
     </button>
 
     <div class="field grow">
-      <label for="archivo">Planilla (.xlsx)</label>
-      <input
-        #entrada
-        id="archivo"
-        class="input"
-        type="file"
-        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        (change)="onArchivo(entrada)"
-      />
+      <span>Planilla (.xlsx)</span>
+      <div class="selector-archivo">
+        <label class="btn btn-secondary" for="archivo">Elegir planilla</label>
+        <span class="nombre-archivo">{{ archivo()?.name ?? "Ningún archivo elegido" }}</span>
+        <input
+          #entrada
+          id="archivo"
+          class="archivo-oculto"
+          type="file"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          (change)="onArchivo(entrada)"
+        />
+      </div>
     </div>
 
     <button type="button" class="btn btn-primary" [disabled]="!archivo() || trabajando() !== null" (click)="validar()">

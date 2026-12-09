@@ -26,7 +26,7 @@
     <h3>{{ r.orden.codigo }}</h3>
     <dl class="datos">
       <dt>Cliente</dt><dd>{{ r.orden.cliente }} <small>{{ r.orden.organizacion }}</small></dd>
-      <dt>Estado</dt><dd>{{ r.orden.estado }} · pago {{ r.orden.estadoPago }}</dd>
+      <dt>Estado</dt><dd>{{ textoEstado(r.orden.estado, r.orden.estadoPago) }}</dd>
       <dt>Total pagado</dt><dd>{{ clp(r.orden.total) }}</dd>
       <dt>Reembolsado</dt><dd>{{ clp(r.reembolsado) }}</dd>
       <dt>Saldo reembolsable</dt><dd><strong>{{ clp(r.saldo) }}</strong></dd>

@@ -25,6 +25,20 @@ export const ETIQUETA_MEDIO_PAGO: Record<MedioPago, string> = {
   linea_credito: "Línea de crédito"
 };
 
+/** estado_pago de la orden (autorizado = pago iniciado, aun sin confirmar). */
+export const ETIQUETA_ESTADO_PAGO: Record<string, string> = {
+  autorizado: "Pago pendiente",
+  pagado: "Pagado",
+  fallido: "Pago fallido",
+  reembolsado: "Reembolsado"
+};
+
+/** "En preparación · Pagado": estado de la orden y de su pago con las etiquetas del admin. */
+export function textoEstadoOrdenPago(estado: string, estadoPago: string): string {
+  const orden = ETIQUETA_ESTADO_ORDEN[estado as OrdenEstado] ?? estado;
+  return `${orden} · ${ETIQUETA_ESTADO_PAGO[estadoPago] ?? estadoPago}`;
+}
+
 export const ETIQUETA_ESTADO_SII: Record<EstadoSii, string> = {
   pendiente: "Pendiente",
   enviado: "Enviado",
