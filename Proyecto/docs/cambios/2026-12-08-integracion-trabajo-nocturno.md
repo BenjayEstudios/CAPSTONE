@@ -90,6 +90,61 @@ En `Proyecto/`, después del último merge:
 `cotizapp_integrada` se creó con root en la MySQL local de Docker
 (`db:migrate`, `db:particiones` y `db:seed`). La base `cotizapp` no se tocó.
 
+## Segunda integración: correcciones del recorrido (2026-12-09)
+
+Sobre `0bfcd99`, con `--no-ff`:
+
+| Merge | Rama | Qué trae |
+|---|---|---|
+| `19aba74` | `fix-web` (10 commits) | Seed con documento de vigencia y documentos aprobados (y `02-seed.sql` regenerado); estado de la orden (`despachada` solo con todos los envíos fuera); días de Chile en ventas, demanda y dashboards; seguimiento en el panel web del proveedor; carro; `pasarela` de la orden y `envios[].courier`; correcciones del ecommerce. [Entrada](2026-12-09-correcciones-del-recorrido-web.md) |
+| `12ec4dd` | `fix-app` (7 commits) | Admin-site (categoría en la ficha, aviso sin permiso, contraste de KPIs, fechas es-CL, selectores de mes propios) y mobile (medios de pago como la web, "Ahorras $X", Mis pedidos al volver del pago). [Entrada](2026-12-09-correcciones-del-recorrido-app.md) |
+
+**Conflictos:**
+
+- `docs/cambios/README.md`: las dos filas del 2026-12-09.
+- `apps/mobile/API_CONTRACT.md`: quedó la versión de `fix-web`, con
+  `pasarela` ✅, `envios[].courier`, el criterio para pedir el seguimiento,
+  el estado de la orden, el medio de pago y las guías por emisor. Se descartó
+  el "⏳ pasarela" de `fix-app`.
+- `fix-web` no tocó `apps/admin-site`. En el dashboard del admin conviven los
+  meses en hora de Chile del backend (`dashboard.use-cases.ts`, `fix-web`) y
+  los selectores de mes propios del admin-site (`app-selector-mes`,
+  `fix-app`): se mezclaron sin conflicto.
+
+**Ajustes de mobile** (`fcbffce`, "Integración: …"):
+
+- `fake_backend.dart`: `estadoOrdenDesdeEnvios` con la regla nueva del
+  backend: `despachada` solo si todos los envíos activos salieron; con uno
+  pendiente, `en_preparacion`. El detalle del fake manda `envios[].courier`
+  (los despachos despachados o entregados) y la orden manda `pasarela`
+  (`webpay` si se pagó con tarjeta).
+- `EnvioOrden` parsea `envios[].courier`. `SeguimientoCourier`, que usan el
+  comprador y el distribuidor, pide `GET /ordenes/envios/:id/seguimiento`
+  solo si `courier` no es `null`, o si la API no manda el campo.
+- `etiquetaMedioPago`: el parseo de `pasarela` ya coincidía con el backend
+  (`webpay | paypal | simulada | null`). Sin `pasarela` ahora dice "Tarjeta
+  de crédito o débito", como la web y el contrato; antes asumía Webpay.
+- Tests nuevos en `test/features/ordenes/integracion_envios_test.dart`.
+
+**Esquema y seed de arranque:** `fix-web` ya traía `02-seed.sql`
+regenerado con su seed. `generar-schema-init.sh --probar` lo confirma:
+5 migraciones aplicadas y 0 pendientes, 9 usuarios, 11 órdenes y 2.002
+eventos. La nueva corrida solo cambiaba hashes bcrypt y fechas
+`CURRENT_TIMESTAMP`, así que se dejó el archivo commiteado.
+
+**Verificación**, con `cotizapp_integrada` re-sembrada (`db:migrate`,
+`db:particiones` y `db:seed`):
+
+| Paso | Resultado |
+|---|---|
+| `pnpm check-types` | 9/9 |
+| `pnpm lint` | 5/5 |
+| `pnpm build` | 6/6 |
+| `pnpm test` | domain 7, application 388, infrastructure 151, backend 171, ecommerce 149, admin-site 168 |
+| `flutter analyze` | sin issues |
+| `flutter test` | 157 |
+| `drizzle-kit generate` | sin cambios de esquema |
+
 ## Archivos
 
 Los de las ramas integradas, más `docs/cambios/README.md`,
