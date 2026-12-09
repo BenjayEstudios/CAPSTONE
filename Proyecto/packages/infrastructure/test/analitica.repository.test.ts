@@ -93,6 +93,20 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
     expect(veces).toEqual([...veces].sort((a, b) => b - a));
   });
 
+  it("resumenBusquedas (KAN-223): busquedas del rango y las sin resultado, que suman lo mismo que los terminos", async () => {
+    const resumen = await repo().resumenBusquedas(RANGO);
+    const [esperado] = await consultar<{ busquedas: number; sinResultados: string }>(
+      db(),
+      sql`SELECT COUNT(*) AS busquedas, SUM(resultados = 0) AS sinResultados FROM evento_analitico WHERE tipo_evento = 'busqueda'`
+    );
+    expect(resumen).toEqual({ busquedas: esperado!.busquedas, sinResultados: Number(esperado!.sinResultados) });
+    expect(resumen.sinResultados).toBeGreaterThan(0);
+    const terminos = await repo().terminosSinResultados(RANGO, 100);
+    expect(terminos.reduce((t, x) => t + x.veces, 0)).toBe(resumen.sinResultados);
+    const vacio = { desde: new Date("2025-01-06T00:00:00Z"), hasta: new Date("2025-01-13T00:00:00Z") };
+    expect(await repo().resumenBusquedas(vacio)).toEqual({ busquedas: 0, sinResultados: 0 });
+  });
+
   it("las subconsultas del embudo y los terminos usan los indices compuestos y podan particiones", async () => {
     type Plan = { key: string; partitions: string; Extra: string | null };
     const plan = async (q: ReturnType<typeof sql>) => (await consultar<Plan>(db(), sql`EXPLAIN ${q}`))[0]!;

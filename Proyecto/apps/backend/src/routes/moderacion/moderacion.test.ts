@@ -30,7 +30,7 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
     async buscarPorId(id: number) { return casos.find((c) => c.id === id) ?? null; }
     async historial() { return []; }
     async resolverEntidad() { return { entidad: "organizacion", id: 9, etiqueta: "Prov" }; }
-    async usuariosInternos() { return [{ id: 1, nombre: "Admin", rol: "administrador" }]; }
+    async usuariosInternos() { return [{ id: 1, nombre: "Admin", rol: "admin_general" }]; }
     async cambiar(id: number, c: any, a: any) {
       const x = casos.find((k) => k.id === id);
       if (x.estado !== "abierto") return null;
@@ -41,7 +41,7 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
   }
 }));
 
-const bearer = (sub: string) => ({ authorization: `Bearer ${jwt.sign({ sub, organizacionId: 1, rol: "administrador" }, SECRET)}` });
+const bearer = (sub: string) => ({ authorization: `Bearer ${jwt.sign({ sub, organizacionId: 1, rol: "admin_general" }, SECRET)}` });
 
 beforeAll(async () => {
   vi.stubEnv("JWT_SECRET", SECRET);

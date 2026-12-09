@@ -3,7 +3,7 @@ import { RolMatriz } from "../../core/models/roles.models";
 
 export const NIVELES: NivelPermiso[] = ["ninguno", "parcial", "total"];
 export const ETIQUETA_NIVEL: Record<NivelPermiso, string> = { ninguno: "Ninguno", parcial: "Parcial", total: "Total" };
-export const ROL_ADMIN = "administrador";
+export const ROL_ADMIN = "admin_general";
 export const PERMISO_ADMIN = "cambiar_permisos";
 
 /** Edicion pendiente: rolId -> { codigo: nivel } solo de las celdas modificadas. */

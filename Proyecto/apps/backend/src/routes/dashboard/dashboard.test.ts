@@ -8,8 +8,11 @@ let app: FastifyInstance;
 
 const usuarios: Record<number, unknown> = {
   1: { usuario: { id: 1, estado: "activo", organizacionId: 1 }, rol: { permisos: { ver_todas_ordenes: "total" } }, organizacion: { id: 1, tipo: "interna", estado: "activa" } },
-  2: { usuario: { id: 2, estado: "activo", organizacionId: 1 }, rol: { permisos: { crear_producto: "total" } }, organizacion: { id: 1, tipo: "interna", estado: "activa" } }
+  2: { usuario: { id: 2, estado: "activo", organizacionId: 1 }, rol: { permisos: { crear_producto: "total" } }, organizacion: { id: 1, tipo: "interna", estado: "activa" } },
+  // soporte: ve ordenes, no el catalogo
+  3: { usuario: { id: 3, estado: "activo", organizacionId: 1 }, rol: { permisos: { ver_todas_ordenes: "total", crear_producto: "ninguno" } }, organizacion: { id: 1, tipo: "interna", estado: "activa" } }
 };
+const rangosAnalitica: Array<{ desde: Date; hasta: Date }> = [];
 vi.mock("@cotizapp/infrastructure", async (orig) => ({
   ...(await orig<typeof import("@cotizapp/infrastructure")>()),
   DrizzleUsuarioRepository: class {
@@ -24,6 +27,13 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
     async productosSinImagen() { return { total: 0, items: [] }; }
     async productosSinOfertas() { return { total: 0, items: [] }; }
     async productosParaDuplicados() { return []; }
+  },
+  DrizzleAnaliticaRepository: class {
+    async resumenBusquedas(r: { desde: Date; hasta: Date }) {
+      rangosAnalitica.push(r);
+      return { busquedas: 20, sinResultados: 5 };
+    }
+    async terminosSinResultados() { return [{ termino: "levadura", veces: 3 }]; }
   }
 }));
 
@@ -57,5 +67,27 @@ describe("GET /dashboard/resumen", () => {
     expect((await app.inject({ method: "GET", url: "/dashboard/resumen?mes=2026-13", headers: bearer("1") })).statusCode).toBe(400);
     const r = await app.inject({ method: "GET", url: "/dashboard/resumen", headers: bearer("1") });
     expect(r.json().mes).toMatch(/^\d{4}-\d{2}$/);
+  });
+});
+
+describe("GET /dashboard/catalogo (KAN-223)", () => {
+  it("401 sin token; 403 sin permiso de catalogo (soporte)", async () => {
+    expect((await app.inject({ method: "GET", url: "/dashboard/catalogo" })).statusCode).toBe(401);
+    expect((await app.inject({ method: "GET", url: "/dashboard/catalogo", headers: bearer("3") })).statusCode).toBe(403);
+  });
+  it("el editor de catalogo (crear_producto, sin ordenes) ve salud y busquedas sin resultado", async () => {
+    const r = await app.inject({ method: "GET", url: "/dashboard/catalogo?mes=2026-10", headers: bearer("2") });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({
+      mes: "2026-10",
+      saludCatalogo: { sinImagen: 0, sinOfertas: 0, duplicadas: 0, detalle: [] },
+      busquedas: { total: 20, sinResultados: 5, tasaSinResultados: 0.25, terminos: [{ termino: "levadura", veces: 3 }] }
+    });
+    expect(rangosAnalitica.at(-1)).toEqual({ desde: new Date("2026-10-01T00:00:00Z"), hasta: new Date("2026-11-01T00:00:00Z") });
+    // y sigue sin poder ver el resumen con ordenes
+    expect((await app.inject({ method: "GET", url: "/dashboard/resumen", headers: bearer("2") })).statusCode).toBe(403);
+  });
+  it("mes invalido -> 400", async () => {
+    expect((await app.inject({ method: "GET", url: "/dashboard/catalogo?mes=2026-1", headers: bearer("2") })).statusCode).toBe(400);
   });
 });

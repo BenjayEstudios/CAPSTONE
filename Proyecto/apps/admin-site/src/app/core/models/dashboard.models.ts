@@ -40,6 +40,29 @@ export interface EstadisticasPlataforma {
   terminosMasBuscados: Array<{ termino: string; busquedas: number }>;
 }
 
+export interface SaludCatalogo {
+  sinImagen: number;
+  sinOfertas: number;
+  duplicadas: number;
+  detalle: DetalleSalud[];
+}
+
+// Busquedas del mes en la tienda y las que no devolvieron resultados (KAN-223).
+export interface BusquedasSinResultado {
+  total: number;
+  sinResultados: number;
+  /** sinResultados / total, entre 0 y 1; null si no hubo busquedas. */
+  tasaSinResultados: number | null;
+  terminos: Array<{ termino: string; veces: number }>;
+}
+
+// GET /dashboard/catalogo (KAN-223): dashboard del editor de catalogo, sin ordenes.
+export interface DashboardCatalogo {
+  mes: string;
+  saludCatalogo: SaludCatalogo;
+  busquedas: BusquedasSinResultado;
+}
+
 export interface ResumenDashboard {
   mes: string;
   mesAnterior: string;
@@ -51,5 +74,5 @@ export interface ResumenDashboard {
   };
   semanas: SemanaDashboard[];
   proveedoresPorVolumen: ProveedorVolumen[];
-  saludCatalogo: { sinImagen: number; sinOfertas: number; duplicadas: number; detalle: DetalleSalud[] };
+  saludCatalogo: SaludCatalogo;
 }

@@ -103,7 +103,7 @@ Apply by adding to a route's `preHandler: [...]` array — never a global hook w
 
 ### Reference implementation: `categoria`
 
-`categoria` (GET/POST `/categorias`, create protected by `requireAuth` + `requireRol("administrador")`) is a complete, working example of all 4 layers wired together — use it as the template for any new entity (`producto`, `oferta`, `carro`, ...). Files, in the order they should be written:
+`categoria` (GET/POST `/categorias`, create protected by `requireAuth` + `requirePermiso("crear_producto")`) is a complete, working example of all 4 layers wired together — use it as the template for any new entity (`producto`, `oferta`, `carro`, ...). Files, in the order they should be written:
 
 1. `packages/domain/src/entities/categoria.entity.ts` — pure type
 2. `packages/domain/src/dtos/categoria.dto.ts` — Zod schema shared between route and use case

@@ -283,6 +283,11 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Semanas lunes a domingo recortadas al mes. Variacion % vs mes anterior (null si el anterior fue 0).
 - Catalogo: sin imagen / sin ofertas publicadas (productos publicados); duplicada = mismo EAN o mismo nombre normalizado + formato (no archivados). Detalle maximo 20.
 
+`GET /dashboard/catalogo?mes=YYYY-MM` (KAN-223): dashboard del editor de catalogo, **sin ordenes ni montos**. Pide lo mismo que leer el catalogo de administracion (`REQUISITOS_LECTURA_CATALOGO`: `crear_producto`, o `cargar_imagenes` en total): lo ven `editor_catalogo` y `admin_general`; soporte no.
+
+- `saludCatalogo`: el mismo bloque que en `/dashboard/resumen` (estado actual, no depende del mes).
+- `busquedas`: `{ total, sinResultados, tasaSinResultados, terminos }` del mes. `total` = eventos `busqueda`; `sinResultados` = los con `resultados = 0`; `tasaSinResultados` en [0, 1] (null sin busquedas); `terminos` = top 10 de terminos sin resultado (`LOWER(TRIM(termino))`).
+
 ## Documentos tributarios simulados (KAN-153) y reembolsos (KAN-120)
 
 **Simulacion**: no hay integracion real con el SII (fuera del MVP). Los DTE se "aceptan" al emitirse (`estado_sii = aceptado`, `track_id_sii = SIM-<tipo>-<folio>`), y el PDF

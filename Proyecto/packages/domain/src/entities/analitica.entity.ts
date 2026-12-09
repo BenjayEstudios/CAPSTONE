@@ -98,6 +98,13 @@ export interface TerminoSinResultados {
   veces: number;
 }
 
+// Busquedas del rango y cuantas no devolvieron resultados (dashboard del
+// editor de catalogo, KAN-223). Solo eventos, sin ordenes.
+export interface ResumenBusquedas {
+  busquedas: number;
+  sinResultados: number;
+}
+
 // Oferta publicada con pocas cajas (bloque "Requiere atencion", KAN-101/137).
 export interface StockBajo {
   ofertaId: number;

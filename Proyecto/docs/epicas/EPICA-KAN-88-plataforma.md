@@ -62,6 +62,16 @@ El orden de la tabla es el orden acordado en
 | KAN-164 | Pruebas end-to-end del flujo de compra | ✅ [entrada](../cambios/2026-11-20-pruebas-e2e-flujo-de-compra.md) |
 | KAN-165 | Pruebas de usabilidad con usuarios piloto | 🔄 Guion, formulario y plantilla listos ([entrada](../cambios/2026-11-20-material-pruebas-de-usabilidad.md)); faltan las sesiones y el informe |
 
+## Fase 3: roles, analítica y BI para la presentación del 12-12
+
+Lo que refuerza la demo del administrador ("dashboard con KPIs → aprobar
+proveedor en revisión → matriz de permisos y 2FA") y la tecnología emergente
+(análisis descriptivo y BI, [decisión abierta 14](../decisiones/DECISIONES-ABIERTAS.md#14-tecnología-emergente-que-pide-la-rúbrica)).
+
+| Ticket | Historia | Estado |
+|---|---|---|
+| KAN-223 | Rol `admin_general` en todo el código y dashboard del editor de catálogo | ✅ [entrada](../cambios/2026-12-08-rol-admin-general-y-dashboard-del-editor.md) |
+
 ## Pendiente transversal
 
 - Commitear lo de KAN-140, KAN-142, KAN-143, el catálogo mobile y los tests/lint de

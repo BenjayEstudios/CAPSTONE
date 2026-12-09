@@ -12,7 +12,7 @@ QA (droplet, ver [OPERAR-LA-BASE.md](OPERAR-LA-BASE.md#base-de-qa-droplet-de-dig
 | Correo | Rol | Organización | Para qué sirve |
 |---|---|---|---|
 | admin@cotizapp.test | admin_general | Cotizapp | Panel de administración. Mobile lo rechaza (rol interno). |
-| catalogo@cotizapp.test | editor_catalogo | Cotizapp | Catálogo maestro (admin-site, cuando exista). |
+| catalogo@cotizapp.test | editor_catalogo | Cotizapp | Catálogo maestro y categorías en el admin-site. Su dashboard es el de catálogo (salud del catálogo y búsquedas sin resultado), sin órdenes (KAN-223). |
 | soporte@cotizapp.test | soporte | Cotizapp | Moderación y soporte (admin-site, cuando exista). |
 | ventas@losandes.test | proveedor | Los Andes Food Service | Distribuidor principal de la demo (mejor calificado, 4,67). |
 | pedidos@vallecentral.test | proveedor | Valle Central Mayorista | Distribuidor con peor calificación (3,80), para contrastar en el comparador. |
@@ -20,6 +20,11 @@ QA (droplet, ver [OPERAR-LA-BASE.md](OPERAR-LA-BASE.md#base-de-qa-droplet-de-dig
 | contacto@laspalmas.test | proveedor (invitado) | Las Palmas | Cuenta **en revisión**: prueba el rechazo de cuentas no activas. |
 | compras@elfogon.test | comprador | Restaurante El Fogón | Comprador principal de la demo. |
 | compras@dulcehogar.test | comprador | Pastelería Dulce Hogar | Segundo comprador. |
+
+El rol administrador se llama `admin_general` en todos los seeds (KAN-223):
+este (`db:seed`, el principal), el de arranque del MySQL de Docker
+(`DataBase/init/02-seed.sql`, solo con volumen vacío y con otras cuentas) y el
+que crea solo un administrador para una base sin demo (`db:seed:admin`).
 
 En mobile con `USE_FAKES=true`, el login muestra dos tarjetas de acceso
 rápido: **Comprador · El Fogón** y **Distribuidor · Los Andes**.

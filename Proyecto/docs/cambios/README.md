@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Rol `admin_general` en todo el código y dashboard del editor de catálogo](2026-12-08-rol-admin-general-y-dashboard-del-editor.md) | KAN-88 | KAN-223 |
 | 2026-12-08 | [Mobile: diseño Laguna y app lista para la API real, integrados en `main`](2026-12-08-mobile-laguna-y-api-real-integrados.md) | KAN-87 | KAN-201 |
 | 2026-12-08 | [Modelo de negocio, carta Gantt y alcance para la presentación final](2026-12-08-modelo-de-negocio-y-planificacion-fase-3.md) | KAN-202, KAN-203 | KAN-204, KAN-206, KAN-207, KAN-219 |
 | 2026-11-21 | [Mobile: prueba contra la API de QA](2026-11-21-mobile-prueba-con-la-api-productiva.md) | KAN-87 | KAN-201 |

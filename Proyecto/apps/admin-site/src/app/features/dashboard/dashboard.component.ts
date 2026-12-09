@@ -3,16 +3,18 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
 import { EstadisticasPlataforma, KpiDashboard, ResumenDashboard } from "../../core/models/dashboard.models";
 import { SessionState } from "../../core/state/session.state";
+import { DashboardCatalogoComponent } from "./dashboard-catalogo.component";
 import { DashboardService } from "./dashboard.service";
 import {
-  ETIQUETA_PROBLEMA, claseVariacion, etiquetaDia, etiquetaMes, etiquetaSemana, formatoClp, formatoConversion, geometriaDias,
-  geometriaGrafico, mensajeErrorDashboard, mensajeErrorTrafico, mesLocalActual, rangoDelMes, textoVariacion
+  claseVariacion, etiquetaDia, etiquetaMes, etiquetaSemana, formatoClp, formatoConversion, geometriaDias,
+  geometriaGrafico, mensajeErrorDashboard, mensajeErrorTrafico, mesLocalActual, rangoDelMes, textoVariacion, vistaDashboard
 } from "./dashboard.util";
+import { SaludCatalogoComponent } from "./salud-catalogo.component";
 
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, SaludCatalogoComponent, DashboardCatalogoComponent],
   templateUrl: "./dashboard.component.html",
   styleUrl: "./dashboard.component.css"
 })
@@ -28,12 +30,13 @@ export class DashboardComponent {
   readonly clp = formatoClp;
   readonly variacion = textoVariacion;
   readonly claseVar = claseVariacion;
-  readonly etiquetaProblema = ETIQUETA_PROBLEMA;
   readonly etiquetaSemana = etiquetaSemana;
   readonly etiquetaMes = etiquetaMes;
   readonly mesMax = mesLocalActual();
 
-  readonly puedeVer = computed(() => this.session.tienePermiso("ver_todas_ordenes"));
+  /** Plataforma (ordenes), catalogo (editor, sin ordenes) o bienvenida, segun los permisos (KAN-223). */
+  readonly vista = computed(() => vistaDashboard(this.session.usuario()?.permisos));
+  readonly puedeVer = computed(() => this.vista() === "plataforma");
   readonly nombre = computed(() => this.session.usuario()?.nombre ?? "");
   readonly resumen = signal<ResumenDashboard | null>(null);
   readonly cargando = signal(false);
@@ -69,10 +72,6 @@ export class DashboardComponent {
       t("comision", "Comisión", k.comision, true),
       t("proveedores", "Proveedores activos", k.proveedoresActivos, false)
     ];
-  });
-  readonly totalSalud = computed(() => {
-    const s = this.resumen()?.saludCatalogo;
-    return s ? s.sinImagen + s.sinOfertas + s.duplicadas : 0;
   });
 
   constructor() {

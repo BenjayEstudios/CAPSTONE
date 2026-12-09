@@ -53,7 +53,8 @@ export function leerAuthOpcional(request: FastifyRequest): AuthClaims | undefine
 }
 
 // Guard de rol, para componer con requireAuth cuando la ruta ademas
-// necesita un rol especifico (ej. solo "administrador"). requireAuth
+// necesita un rol especifico (ej. solo "admin_general"). Hoy ninguna ruta lo
+// usa: las rutas piden permisos de la matriz con requirePermiso. requireAuth
 // resuelve "¿estas logueado?"; requireRol resuelve "¿tenes permiso?".
 export function requireRol(...rolesPermitidos: string[]) {
   return async (request: FastifyRequest, reply: FastifyReply) => {

@@ -120,7 +120,7 @@ describe("login", () => {
   });
 
   it("interno con 2FA activo y sin deps de MFA -> nunca emite token", async () => {
-    const { repo } = usuarios([ctx({ rol: "administrador", usuario: { mfaEstado: "activo" }, organizacion: { tipo: "interna" } })]);
+    const { repo } = usuarios([ctx({ rol: "admin_general", usuario: { mfaEstado: "activo" }, organizacion: { tipo: "interna" } })]);
     await expect(login({ usuarioRepository: repo, firmarToken })({ email: "compras@elfogon.test", clave: CLAVE }))
       .rejects.toMatchObject({ statusCode: 403, code: "MFA_NO_IMPLEMENTADO" });
   });

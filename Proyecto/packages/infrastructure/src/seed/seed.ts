@@ -5,6 +5,11 @@ import { organizacion } from "../db/schema/organizacion.schema.js";
 import { rol } from "../db/schema/rol.schema.js";
 import { usuario } from "../db/schema/usuario.schema.js";
 
+// `pnpm db:seed:admin`: crea SOLO la organizacion interna, el rol
+// admin_general y un usuario administrador, sin borrar nada. Es para una base
+// sin datos de demo (produccion). Para desarrollo y QA el seed principal es
+// `pnpm db:seed` (src/db/seed/), que vacia las tablas y carga la demo.
+
 // Catalogo de codigos de permiso (nota de la tabla rol en DataBase/dbDiagram.sql).
 const CODIGOS_PERMISO = [
   "crear_producto",
@@ -21,6 +26,8 @@ const CODIGOS_PERMISO = [
 ] as const;
 
 const RUT_INTERNA = "00000000-0";
+const ROL_ADMIN = "admin_general";
+const ROL_ADMIN_ANTIGUO = "administrador";
 
 async function main() {
   const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
@@ -51,13 +58,24 @@ async function main() {
       console.log("Organizacion interna ya existia");
     }
 
-    let [rolAdmin] = await db.select().from(rol).where(eq(rol.codigo, "administrador")).limit(1);
-    if (!rolAdmin) {
+    // El rol administrador se llama admin_general, igual que en el seed de
+    // demo (src/db/seed) y en DataBase/init/02-seed.sql (KAN-223). Una base
+    // creada con una version anterior de este script tiene el rol con codigo
+    // "administrador": se renombra en vez de crear un segundo rol.
+    let [rolAdmin] = await db.select().from(rol).where(eq(rol.codigo, ROL_ADMIN)).limit(1);
+    const [rolAntiguo] = rolAdmin ? [] : await db.select().from(rol).where(eq(rol.codigo, ROL_ADMIN_ANTIGUO)).limit(1);
+    if (rolAdmin) {
+      console.log(`Rol ${ROL_ADMIN} ya existia`);
+    } else if (rolAntiguo) {
+      await db.update(rol).set({ codigo: ROL_ADMIN }).where(eq(rol.id, rolAntiguo.id));
+      [rolAdmin] = await db.select().from(rol).where(eq(rol.id, rolAntiguo.id));
+      console.log(`Rol ${ROL_ADMIN_ANTIGUO} renombrado a ${ROL_ADMIN}`);
+    } else {
       const permisos = Object.fromEntries(CODIGOS_PERMISO.map((c) => [c, "total"]));
       const [{ id }] = await db
         .insert(rol)
         .values({
-          codigo: "administrador",
+          codigo: ROL_ADMIN,
           nombre: "Administrador general",
           descripcion: "Acceso total al sitio administrativo",
           esSistema: 1,
@@ -65,9 +83,7 @@ async function main() {
         })
         .$returningId();
       [rolAdmin] = await db.select().from(rol).where(eq(rol.id, id));
-      console.log("Rol administrador creado");
-    } else {
-      console.log("Rol administrador ya existia");
+      console.log(`Rol ${ROL_ADMIN} creado`);
     }
 
     const [existente] = await db.select({ id: usuario.id }).from(usuario).where(eq(usuario.email, email)).limit(1);

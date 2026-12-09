@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from "@angular/common/http";
+import { Permisos } from "../../core/models/auth.models";
 import { ProblemaCatalogo, SemanaDashboard } from "../../core/models/dashboard.models";
 
 export { formatoClp } from "../ordenes/ordenes.util";
@@ -88,6 +89,26 @@ export function rangoDelMes(mes: string, hoy: Date = new Date()): { desde: strin
   const esActual = hoy.getFullYear() === a && hoy.getMonth() + 1 === m;
   const dia = esActual ? Math.min(hoy.getDate(), ultimo) : ultimo;
   return { desde: `${a}-${pad(m)}-01`, hasta: `${a}-${pad(m)}-${pad(dia)}` };
+}
+
+/** Tasa en [0, 1] o null: "12,3 %" / "—" (sin datos para calcularla). */
+export function formatoTasa(t: number | null): string {
+  return t === null ? "—" : formatoConversion(t);
+}
+
+/**
+ * Que dashboard ve cada rol (KAN-223), segun la matriz de permisos:
+ * - "plataforma": quien ve todas las ordenes (admin_general, soporte);
+ * - "catalogo": quien gestiona el catalogo sin ver ordenes (editor_catalogo):
+ *   crear_producto, o cargar_imagenes en total, como pide GET /dashboard/catalogo;
+ * - "bienvenida": el resto.
+ */
+export type VistaDashboard = "plataforma" | "catalogo" | "bienvenida";
+export function vistaDashboard(permisos: Permisos | null | undefined): VistaDashboard {
+  const nivel = (c: string) => permisos?.[c] ?? "ninguno";
+  if (nivel("ver_todas_ordenes") !== "ninguno") return "plataforma";
+  if (nivel("crear_producto") !== "ninguno" || nivel("cargar_imagenes") === "total") return "catalogo";
+  return "bienvenida";
 }
 
 /** 0.1234 -> "12,3 %". */

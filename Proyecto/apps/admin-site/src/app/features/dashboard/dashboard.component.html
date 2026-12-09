@@ -8,7 +8,9 @@
   }
 </header>
 
-@if (!puedeVer()) {
+@if (vista() === "catalogo") {
+  <app-dashboard-catalogo />
+} @else if (!puedeVer()) {
   <section class="bienvenida" aria-label="Bienvenida">
     <h3>Bienvenido{{ nombre() ? ", " + nombre() : "" }}</h3>
     <p>Usa el menú lateral para acceder a los módulos disponibles para tu cuenta.</p>
@@ -172,29 +174,7 @@
         }
       </section>
 
-      <section class="panel" aria-labelledby="t-salud">
-        <h3 id="t-salud">Salud del catálogo</h3>
-        <ul class="contadores">
-          <li><strong>{{ r.saludCatalogo.sinImagen }}</strong> sin imagen</li>
-          <li><strong>{{ r.saludCatalogo.sinOfertas }}</strong> sin ofertas</li>
-          <li><strong>{{ r.saludCatalogo.duplicadas }}</strong> posibles duplicadas</li>
-        </ul>
-        @if (r.saludCatalogo.detalle.length === 0) {
-          <p class="estado">Sin problemas detectados en el catálogo.</p>
-        } @else {
-          <ul class="detalle">
-            @for (d of r.saludCatalogo.detalle; track d.productoId + d.problema) {
-              <li>
-                <a [routerLink]="['/catalogo-maestro', d.productoId]">{{ d.producto }}</a>
-                <span class="badge">{{ etiquetaProblema[d.problema] }}</span>
-              </li>
-            }
-          </ul>
-          @if (totalSalud() > r.saludCatalogo.detalle.length) {
-            <p class="nota">Se muestran las primeras {{ r.saludCatalogo.detalle.length }} fichas afectadas.</p>
-          }
-        }
-      </section>
+      <app-salud-catalogo [salud]="r.saludCatalogo" />
     </div>
   </div>
 }

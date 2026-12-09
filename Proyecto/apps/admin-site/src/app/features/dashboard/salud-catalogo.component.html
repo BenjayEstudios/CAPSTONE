@@ -1,0 +1,24 @@
+<section class="panel" aria-labelledby="t-salud">
+  <h3 id="t-salud">Salud del catálogo</h3>
+  @let s = salud();
+  <ul class="contadores">
+    <li><strong>{{ s.sinImagen }}</strong> sin imagen</li>
+    <li><strong>{{ s.sinOfertas }}</strong> sin ofertas</li>
+    <li><strong>{{ s.duplicadas }}</strong> posibles duplicadas</li>
+  </ul>
+  @if (s.detalle.length === 0) {
+    <p class="estado">Sin problemas detectados en el catálogo.</p>
+  } @else {
+    <ul class="detalle">
+      @for (d of s.detalle; track d.productoId + d.problema) {
+        <li>
+          <a [routerLink]="['/catalogo-maestro', d.productoId]">{{ d.producto }}</a>
+          <span class="badge">{{ etiquetaProblema[d.problema] }}</span>
+        </li>
+      }
+    </ul>
+    @if (total() > s.detalle.length) {
+      <p class="nota">Se muestran las primeras {{ s.detalle.length }} fichas afectadas.</p>
+    }
+  }
+</section>

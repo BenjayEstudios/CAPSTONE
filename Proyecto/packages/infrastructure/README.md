@@ -163,11 +163,15 @@ diciendo por qué. `check-types` también revisa `test/` (`test/tsconfig.json`).
 Depende de `@cotizapp/domain` (implementa sus interfaces). `domain` nunca
 depende de este paquete.
 
-## Seed (`db:seed`)
+## Seed del administrador (`db:seed:admin`)
 
-Crea, de forma idempotente, la organizacion `interna`, el rol `administrador`
-(`es_sistema=1`, todos los permisos del catalogo en nivel `total`) y un usuario
-administrador. Las credenciales NO viven en el repo; se pasan por entorno:
+`src/seed/seed.ts` no es el seed de demo (ese es `db:seed`, en `src/db/seed/`).
+Crea, de forma idempotente y **sin borrar nada**, la organizacion `interna`, el
+rol `admin_general` (`es_sistema=1`, todos los permisos del catalogo en nivel
+`total`) y un usuario administrador; sirve para una base sin datos de demo. Si
+encuentra el rol con el codigo antiguo `administrador` (versiones anteriores
+del script), lo renombra a `admin_general` (KAN-223). Las credenciales NO viven
+en el repo; se pasan por entorno:
 
 | Variable | Obligatoria | Descripcion |
 | --- | --- | --- |
@@ -180,5 +184,5 @@ Si falta alguna obligatoria el script termina con codigo 1 sin crear nada.
 Si el usuario ya existe no se modifica. Ejemplo (desde `packages/infrastructure`):
 
 ```bash
-SEED_ADMIN_EMAIL=admin@ejemplo.cl SEED_ADMIN_PASSWORD='<clave>' pnpm db:seed
+SEED_ADMIN_EMAIL=admin@ejemplo.cl SEED_ADMIN_PASSWORD='<clave>' pnpm db:seed:admin
 ```

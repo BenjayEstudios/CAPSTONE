@@ -3,8 +3,9 @@ import { crearCategoria } from "@cotizapp/application";
 import { DrizzleCategoriaRepository } from "@cotizapp/infrastructure";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 
-// Ruta protegida: requiere estar logueado y tener rol "administrador"
-// (ver apps/backend/src/plugins/auth.ts). La validacion (Zod) y las reglas
+// Ruta protegida: requiere estar logueado y el permiso crear_producto en la
+// matriz rol.permisos (requirePermiso, ver apps/backend/src/plugins/auth.ts;
+// lo tienen admin_general y editor_catalogo). La validacion (Zod) y las reglas
 // (slug unico, arbol de 2 niveles) viven en el caso de uso.
 export const createCategoriaRoute: RouteOptions = {
   method: "POST",

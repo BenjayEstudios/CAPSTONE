@@ -3,6 +3,7 @@ import type {
   AnaliticaRepository,
   EmbudoProducto,
   PotencialesComuna,
+  ResumenBusquedas,
   StockDelMes,
   KpisPlataforma,
   RangoFechasAnalitica,
@@ -298,6 +299,21 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
       busquedas: n(eventos?.busquedas),
       busquedasSinResultados: n(eventos?.sinResultados)
     };
+  }
+
+  // Dashboard del editor de catalogo (KAN-223). Mismo acceso que
+  // terminosSinResultados: indice de tipo_evento y solo las particiones del
+  // rango.
+  async resumenBusquedas(rango: RangoFechasAnalitica): Promise<ResumenBusquedas> {
+    const [fila] = await consultar<{ busquedas: number; sinResultados: string | null }>(
+      this.db,
+      sql`
+        SELECT COUNT(*) AS busquedas, SUM(resultados = 0) AS sinResultados
+        FROM evento_analitico
+        WHERE tipo_evento = 'busqueda'
+          AND creado_en >= ${utc(rango.desde)} AND creado_en < ${utc(rango.hasta)}`
+    );
+    return { busquedas: n(fila?.busquedas), sinResultados: n(fila?.sinResultados) };
   }
 
   // Plan: range scan en ix_evento_analitico_tipo_evento (tipo_evento,
