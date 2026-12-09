@@ -39,6 +39,7 @@ Hoy existen `GET /health-check` y `GET/POST /categorias`, más los
 | KAN-200 | Calificaciones recibidas del proveedor (`GET /calificaciones/recibidas`) | Sebastián | ✅ [entrada](../cambios/2026-11-21-calificaciones-recibidas-devolucion-paypal-y-datos-de-prueba.md) |
 | KAN-169 | Decidir Fastify vs Express | Sebastián | ✅ Se queda en Fastify ([decisiones cerradas](../decisiones/DECISIONES-CERRADAS.md)) |
 | KAN-212 | Precio por mayor: el precio de la oferta es el precio por caja | Samuel | ✅ [entrada](../cambios/2026-12-08-precio-por-caja.md) |
+| KAN-213 | Alerta al proveedor cuando su precio supera al más barato | Samuel | ✅ [entrada](../cambios/2026-12-08-alerta-precio-sobre-competencia.md) |
 
 ## Infraestructura — Samuel Alarcón
 

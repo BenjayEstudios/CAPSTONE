@@ -4,7 +4,7 @@ import type {
   OfertaProveedorDto,
   ProductoDisponibleDto,
   CambioOfertaDto,
-  ComparacionOfertaDto
+  ComparacionOfertaBase
 } from "../dtos/oferta.dto.js";
 import type { ProductoEstado } from "../entities/producto.entity.js";
 
@@ -66,5 +66,5 @@ export interface OfertaRepository {
   /** Ultimos cambios de precio y stock de la oferta (oferta_precio_historial), del mas nuevo al mas viejo. */
   historial(ofertaId: number, limite: number): Promise<CambioOfertaDto[]>;
   /** Posicion de cada oferta publicada del proveedor frente a las visibles del mismo producto (KAN-104). */
-  comparacion(proveedorId: number): Promise<ComparacionOfertaDto[]>;
+  comparacion(proveedorId: number): Promise<ComparacionOfertaBase[]>;
 }

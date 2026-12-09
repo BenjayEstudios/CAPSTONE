@@ -490,6 +490,26 @@ Se cerró el 2026-12-07 en la misma reunión. Responde al feedback de Fase 2:
   distorsiones.
 - La alerta se apoya en "cómo se compara tu precio", que ya existe.
 
+**Qué se hizo (KAN-213, 2026-12-08,
+[entrada](../cambios/2026-12-08-alerta-precio-sobre-competencia.md)):**
+
+- Se compara **por unidad** (precio de la caja / unidades por caja), igual
+  que el comparador desde KAN-212. Dos proveedores pueden vender cajas de
+  distinto tamaño, y comparar cajas avisaría (o callaría) por el tamaño y no
+  por el precio. El umbral también es por unidad: el mayor entre $1.000 y
+  5 % del precio por unidad más barato. Con eso, el fijo manda bajo $20.000
+  por unidad y el relativo sobre eso.
+- Hay alerta si la diferencia **supera** el umbral. En el borde (igual) no
+  hay, y tampoco sin competencia o siendo el más barato.
+- El umbral está en `UMBRAL_ALERTA_PRECIO_CLP` y `UMBRAL_ALERTA_PRECIO_PCT`
+  (`packages/application/src/use-cases/alerta-precio.ts`). Se puede cambiar
+  sin tocar código con `ALERTA_PRECIO_UMBRAL_CLP` y `ALERTA_PRECIO_UMBRAL_PCT`
+  en el backend.
+- Aparece en `GET /alertas/proveedor` (`preciosSobreCompetencia`), en
+  `GET /ofertas/comparacion` (`alerta`), en "Requiere atención" y en "Cómo se
+  compara tu precio" del ecommerce, y en la pestaña Alertas de mobile. No
+  revela qué proveedor es el más barato, igual que la comparación.
+
 ### Alcance para la presentación del 12-12 (2026-12-08)
 
 - **Plan premium del proveedor: solo modelo de negocio.** No se implementa

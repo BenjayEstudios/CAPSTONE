@@ -1,10 +1,12 @@
 import {
   TIPOS_DOCUMENTO_REQUERIDOS,
   type AnaliticaRepository,
+  type OfertaRepository,
   type ProveedorDocumentoTipo,
   type ProveedorRepository
 } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
+import { alertasPrecioCompetencia, UMBRAL_ALERTA_PRECIO, type UmbralAlertaPrecio } from "./alerta-precio.js";
 import { resolverRango } from "./eventos-analiticos.use-cases.js";
 
 // Panel del proveedor (KAN-101) y lo que la app movil pide en KAN-133/137:
@@ -125,14 +127,24 @@ export function proximoMartes(hoy: string): string {
  * GET /alertas/proveedor: documentos (vigencia calculada hoy, y los
  * obligatorios que faltan), ofertas con stock bajo, lo por cobrar y los
  * envios por despachar. `ofertas` (publicadas y borradores) es aditivo.
+ * `preciosSobreCompetencia` (aditivo, KAN-213): ofertas cuyo precio por
+ * unidad supera al mas barato por mas del umbral. Sale de la misma consulta
+ * agregada de "como se compara tu precio" (OfertaRepository.comparacion).
  */
-export function alertasProveedor(deps: { analiticaRepository: AnaliticaRepository; proveedorRepository: ProveedorRepository; ahora?: () => Date }) {
+export function alertasProveedor(deps: {
+  analiticaRepository: AnaliticaRepository;
+  proveedorRepository: ProveedorRepository;
+  ofertaRepository: Pick<OfertaRepository, "comparacion">;
+  umbralAlertaPrecio?: UmbralAlertaPrecio;
+  ahora?: () => Date;
+}) {
   return async (proveedorId: number) => {
     exigirProveedor(proveedorId);
     const hoy = (deps.ahora?.() ?? new Date()).toISOString().slice(0, 10);
-    const [documentos, p] = await Promise.all([
+    const [documentos, p, comparacion] = await Promise.all([
       deps.proveedorRepository.listarDocumentos(proveedorId),
-      deps.analiticaRepository.pendientesProveedor(proveedorId, UMBRAL_STOCK_BAJO)
+      deps.analiticaRepository.pendientesProveedor(proveedorId, UMBRAL_STOCK_BAJO),
+      deps.ofertaRepository.comparacion(proveedorId)
     ]);
     const vistos = new Set<ProveedorDocumentoTipo>(documentos.map((d) => d.tipo));
     return {
@@ -150,7 +162,8 @@ export function alertasProveedor(deps: { analiticaRepository: AnaliticaRepositor
         proximaLiquidacion: proximoMartes(hoy)
       },
       enviosPorDespachar: p.enviosPorDespachar,
-      ofertas: { publicadas: p.ofertasPublicadas, borradores: p.ofertasBorrador }
+      ofertas: { publicadas: p.ofertasPublicadas, borradores: p.ofertasBorrador },
+      preciosSobreCompetencia: alertasPrecioCompetencia(comparacion, deps.umbralAlertaPrecio ?? UMBRAL_ALERTA_PRECIO)
     };
   };
 }

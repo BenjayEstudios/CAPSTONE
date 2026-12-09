@@ -4,7 +4,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { environment } from "../../../environments/environment";
 import { OfertaProveedor } from "../../core/proveedor/ofertas-proveedor.service";
-import { estadoVisible, MisProductosComponent, textoCambio, textoDiferencia, textoPosicion } from "./productos.component";
+import { estadoVisible, MisProductosComponent, textoAlertaPrecio, textoCambio, textoDiferencia, textoPosicion } from "./productos.component";
 
 const API = environment.apiUrl;
 const oferta = (id: number, nombre: string, extra: Partial<OfertaProveedor> = {}): OfertaProveedor => ({
@@ -27,7 +27,10 @@ const COMPARACION = [
   { ofertaId: 5, productoId: 3, producto: "Arroz grado 1 grano largo", formato: "Saco 5 kg", miPrecio: 28760, posicion: 2, total: 2, precioMasBajo: 27960, diferencia: 800,
     unidadesPorCaja: 4, miPrecioPorUnidad: 7190, precioMasBajoPorUnidad: 6990, diferenciaPorUnidad: 200 },
   { ofertaId: 34, productoId: 17, producto: "Guantes de nitrilo", formato: "Caja 100 un", miPrecio: 75900, posicion: 1, total: 1, precioMasBajo: 75900, diferencia: 0,
-    unidadesPorCaja: 10, miPrecioPorUnidad: 7590, precioMasBajoPorUnidad: 7590, diferenciaPorUnidad: 0 }
+    unidadesPorCaja: 10, miPrecioPorUnidad: 7590, precioMasBajoPorUnidad: 7590, diferenciaPorUnidad: 0 },
+  // KAN-213: sobre el umbral, con su alerta.
+  { ofertaId: 10, productoId: 5, producto: "Harina sin polvos de hornear", formato: "Saco 25 kg", miPrecio: 22490, posicion: 2, total: 2, precioMasBajo: 20990, diferencia: 1500,
+    unidadesPorCaja: 1, miPrecioPorUnidad: 22490, precioMasBajoPorUnidad: 20990, diferenciaPorUnidad: 1500, alerta: { umbral: 1049, diferenciaPct: 7.1 } }
 ];
 
 describe("Mis productos publicados (KAN-103)", () => {
@@ -167,7 +170,7 @@ describe("Mis productos publicados (KAN-103)", () => {
   it("como se compara tu precio (KAN-104): posicion, diferencia con el mas bajo y el precio mas bajo", async () => {
     const f = await montar();
     const filasRanking = Array.from((f.nativeElement as HTMLElement).querySelectorAll(".ranking li")).map((li) => li.textContent!.replace(/\s+/g, " ").trim());
-    expect(filasRanking).toHaveSize(3);
+    expect(filasRanking).toHaveSize(4);
     expect(filasRanking[0]).toContain("1.º de 2");
     expect(filasRanking[0]).toContain("eres el más bajo");
     expect(filasRanking[1]).toContain("2.º de 2");
@@ -175,6 +178,15 @@ describe("Mis productos publicados (KAN-103)", () => {
     expect(filasRanking[1]).toContain("el más bajo publica $6.990 c/u; tu caja a ese precio: $27.960");
     expect(filasRanking[2]).toContain("eres el único que lo publica");
     expect(filasRanking[2]).not.toContain("el más bajo publica");
+    expect(filasRanking[1]).not.toContain("Supera al más barato");
+    expect(filasRanking[3]).toContain("Supera al más barato por $1.500 por unidad (7,1 %), sobre el umbral de $1.049.");
+    expect(filasRanking[3]).toContain("Tu oferta se sigue mostrando");
+  });
+
+  it("KAN-213: texto de la alerta de precio; sin alerta no hay texto", () => {
+    expect(textoAlertaPrecio({ alerta: null, diferenciaPorUnidad: 200 })).toBeNull();
+    expect(textoAlertaPrecio({ diferenciaPorUnidad: 200 })).toBeNull();
+    expect(textoAlertaPrecio({ alerta: { umbral: 1000, diferenciaPct: 40.6 }, diferenciaPorUnidad: 1010 })).toContain("$1.010 por unidad (40,6 %), sobre el umbral de $1.000");
   });
 
   it("textos de posicion", () => {

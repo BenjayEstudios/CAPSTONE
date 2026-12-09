@@ -20,6 +20,10 @@ const envSchema = z.object({
   // Ingesta publica POST /eventos: solicitudes maximas por IP en la ventana (leido en routes/eventos).
   EVENTOS_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
   EVENTOS_RATE_LIMIT_WINDOW_SEC: z.coerce.number().int().positive().default(60),
+  // KAN-213: alerta al proveedor cuando su precio por unidad supera al mas barato por
+  // mas del mayor entre estos CLP y este % del mas barato (leido en lib/umbral-alerta-precio.ts).
+  ALERTA_PRECIO_UMBRAL_CLP: z.coerce.number().min(0).default(1000),
+  ALERTA_PRECIO_UMBRAL_PCT: z.coerce.number().min(0).default(5),
   // Detras de Nginx/balanceador: "true" hace que request.ip sea la IP real del cliente
   // (X-Forwarded-For) y no la del proxy; sin eso el rate limit cuenta a todos como uno solo.
   // Solo activarlo si el backend NO es alcanzable directo desde internet (el header se puede falsificar).

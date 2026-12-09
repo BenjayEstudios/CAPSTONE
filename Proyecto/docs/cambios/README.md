@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Alerta al proveedor cuando su precio supera al más barato](2026-12-08-alerta-precio-sobre-competencia.md) | KAN-88 | KAN-213 |
 | 2026-12-08 | [Precio por mayor: el precio de la oferta es el precio por caja](2026-12-08-precio-por-caja.md) | KAN-88 | KAN-212 |
 | 2026-12-08 | [Mobile: diseño Laguna y app lista para la API real, integrados en `main`](2026-12-08-mobile-laguna-y-api-real-integrados.md) | KAN-87 | KAN-201 |
 | 2026-12-08 | [Modelo de negocio, carta Gantt y alcance para la presentación final](2026-12-08-modelo-de-negocio-y-planificacion-fase-3.md) | KAN-202, KAN-203 | KAN-204, KAN-206, KAN-207, KAN-219 |

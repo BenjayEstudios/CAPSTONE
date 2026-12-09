@@ -41,6 +41,15 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
       return ofertas.get(id);
     }
     async eliminar(id: number) { ofertas.delete(id); }
+    async comparacion() {
+      // Harina: mi saco a $22.490 contra $20.990 (alerta, KAN-213). Aceite: soy el mas barato.
+      return [
+        { ofertaId: 10, productoId: 5, producto: "Harina", formato: "Saco 25 kg", miPrecio: 22490, posicion: 2, total: 2, precioMasBajo: 20990, diferencia: 1500,
+          unidadesPorCaja: 1, miPrecioPorUnidad: 22490, precioMasBajoPorUnidad: 20990, diferenciaPorUnidad: 1500 },
+        { ofertaId: 1, productoId: 1, producto: "Aceite", formato: "Bidon 5 L", miPrecio: 49960, posicion: 1, total: 2, precioMasBajo: 49960, diferencia: 0,
+          unidadesPorCaja: 4, miPrecioPorUnidad: 12490, precioMasBajoPorUnidad: 12490, diferenciaPorUnidad: 0 }
+      ];
+    }
   },
   DrizzleModeracionRepository: class {}
 }));
@@ -99,6 +108,15 @@ describe("rutas de ofertas", () => {
     expect(bajo.statusCode).toBe(201);
     expect(bajo.json().revisionPrecio).toBeNull();
     ofertas.delete(50);
+  });
+
+  it("KAN-213: /ofertas/comparacion marca la alerta de precio sobre la competencia", async () => {
+    const r = await app.inject({ method: "GET", url: "/ofertas/comparacion", headers: PROVEEDOR });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().items.map((c: { ofertaId: number; alerta: unknown }) => [c.ofertaId, c.alerta])).toEqual([
+      [10, { umbral: 1049, diferenciaPct: 7.1 }],
+      [1, null]
+    ]);
   });
 
   it("borrador se elimina con 204; id invalido 400", async () => {

@@ -43,6 +43,15 @@ precio de la oferta es el de la caja (KAN-212): la caja de Valle Central es
 más barata, pero el bidón de Los Andes sale $400 menos, y por eso gana en el
 comparador.
 
+Alerta de precio sobre la competencia (KAN-213): entra como **Los Andes**
+(`ventas@losandes.test`). Su **Harina sin polvos de hornear** está a $22.490
+el saco contra $20.990 de Valle Central: $1.500 (7,1 %) más, sobre el umbral
+de $1.049 (el mayor entre $1.000 y 5 % del más barato). Aparece en "Requiere
+atención" del panel del ecommerce, en "Cómo se compara tu precio" y en la
+pestaña Alertas de mobile. Su **Posta negra** ($12.490 contra $11.490 de
+FrigoSur) queda justo en el borde ($1.000 = umbral) y no avisa. Valle Central
+y FrigoSur no tienen alertas.
+
 ## Rearmarlas
 
 ```bash

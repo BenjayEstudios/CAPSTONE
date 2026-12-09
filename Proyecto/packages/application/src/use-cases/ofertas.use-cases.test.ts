@@ -260,7 +260,7 @@ describe("compararMisPrecios (KAN-104)", () => {
     const publicada = (await crearOferta(m.deps)(USUARIO, base)).oferta;
     await crearOferta(m.deps)(USUARIO, { ...base, productoId: 11, estado: "borrador" });
     const { items } = await compararMisPrecios(m.deps)(USUARIO);
-    expect(items).toEqual([expect.objectContaining({ ofertaId: publicada.id, miPrecio: 5290 })]);
+    expect(items).toEqual([expect.objectContaining({ ofertaId: publicada.id, miPrecio: 5290, alerta: null })]);
   });
 
   it("solo un proveedor tiene comparacion", async () => {

@@ -47,6 +47,15 @@ List<Alerta> alertasDe(AlertasProveedor a) {
           titulo: '${d.nombre} por vencer',
           detalle: 'Vence el ${formatearFecha(d.venceEn!)} (en ${d.diasParaVencer} días).',
         ),
+    for (final p in a.preciosSobreCompetencia)
+      Alerta(
+        severidad: Severidad.advertencia,
+        titulo: 'Tu precio está sobre la competencia: ${p.producto}',
+        detalle: 'Tu precio por unidad es ${formatearClp(p.miPrecioPorUnidad)} y el más barato publica '
+            '${formatearClp(p.precioMasBajoPorUnidad)}: ${formatearClp(p.diferenciaPorUnidad)} más '
+            '(${formatearPorcentajeAlerta(p.diferenciaPct)}), sobre el umbral de ${formatearClp(p.umbral)}. '
+            'Tu oferta se sigue mostrando en el comparador.',
+      ),
     for (final s in a.stockBajo)
       Alerta(
         severidad: Severidad.advertencia,
@@ -64,6 +73,12 @@ List<Alerta> alertasDe(AlertasProveedor a) {
   ];
   lista.sort((x, y) => x.severidad.index.compareTo(y.severidad.index));
   return lista;
+}
+
+// 7.1 -> "7,1 %"; 12.0 -> "12 %".
+String formatearPorcentajeAlerta(double pct) {
+  final texto = pct == pct.roundToDouble() ? pct.toStringAsFixed(0) : pct.toStringAsFixed(1);
+  return '${texto.replaceAll('.', ',')} %';
 }
 
 // Para el badge de la pestaña.

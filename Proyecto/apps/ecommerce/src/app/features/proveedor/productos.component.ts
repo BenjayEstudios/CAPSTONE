@@ -34,6 +34,17 @@ export function textoPosicion(c: Pick<ComparacionOferta, "posicion" | "total">):
   return `${c.posicion}.º de ${c.total}`;
 }
 
+const PCT = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+
+/**
+ * KAN-213: aviso cuando el precio por unidad supera al mas barato por mas del
+ * umbral. La oferta se sigue mostrando en el comparador.
+ */
+export function textoAlertaPrecio(c: Pick<ComparacionOferta, "alerta" | "diferenciaPorUnidad">): string | null {
+  if (!c.alerta) return null;
+  return `Supera al más barato por ${formatearClp(c.diferenciaPorUnidad)} por unidad (${PCT.format(c.alerta.diferenciaPct)} %), sobre el umbral de ${formatearClp(c.alerta.umbral)}. Tu oferta se sigue mostrando, pero puede quedar atrás.`;
+}
+
 /** "eres el más bajo", "eres el único" o "+$400 por unidad sobre el más bajo" (se compara por unidad, KAN-212). */
 export function textoDiferencia(c: Pick<ComparacionOferta, "total" | "diferenciaPorUnidad" | "posicion">): string {
   if (c.total === 1) return "eres el único que lo publica";
@@ -101,6 +112,7 @@ export class MisProductosComponent {
   readonly textoCambio = textoCambio;
   readonly textoPosicion = textoPosicion;
   readonly textoDiferencia = textoDiferencia;
+  readonly textoAlertaPrecio = textoAlertaPrecio;
   readonly fecha = (iso: string) => FECHA.format(new Date(iso));
 
   readonly filtros: Array<{ estado: EstadoOferta | null; etiqueta: string }> = [

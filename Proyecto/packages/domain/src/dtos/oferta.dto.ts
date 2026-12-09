@@ -134,6 +134,40 @@ export interface ComparacionOfertaDto {
   miPrecioPorUnidad: number;
   precioMasBajoPorUnidad: number;
   diferenciaPorUnidad: number;
+  /**
+   * Aditivo (KAN-213): si mi precio por unidad supera al mas barato por mas
+   * del umbral (el mayor entre $1.000 y 5 % del mas barato), el umbral
+   * aplicado y la diferencia en %. null si no hay alerta.
+   */
+  alerta: { umbral: number; diferenciaPct: number } | null;
+}
+
+/** La comparacion tal como sale del repositorio: la alerta la calcula el caso de uso. */
+export type ComparacionOfertaBase = Omit<ComparacionOfertaDto, "alerta">;
+
+/**
+ * Alerta de GET /alertas/proveedor (KAN-213): una oferta publicada mia cuyo
+ * precio por unidad supera al mas barato del mismo producto por mas del
+ * umbral. No dice que proveedor es el mas barato. La oferta se sigue
+ * mostrando en el comparador: solo se avisa.
+ */
+export interface AlertaPrecioCompetenciaDto {
+  ofertaId: number;
+  productoId: number;
+  producto: string;
+  formato: string | null;
+  unidadesPorCaja: number;
+  /** Precio de mi caja. */
+  miPrecio: number;
+  miPrecioPorUnidad: number;
+  precioMasBajoPorUnidad: number;
+  diferenciaPorUnidad: number;
+  /** diferenciaPorUnidad / precioMasBajoPorUnidad, en %, con un decimal. */
+  diferenciaPct: number;
+  /** Umbral por unidad que se aplico. */
+  umbral: number;
+  posicion: number;
+  total: number;
 }
 
 /** Una fila de oferta_precio_historial (GET /ofertas/:id/historial, KAN-103). */

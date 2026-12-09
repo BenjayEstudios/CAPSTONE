@@ -17,6 +17,7 @@ import {
 } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
 import { validar } from "../validacion.js";
+import { evaluarAlertaPrecio, UMBRAL_ALERTA_PRECIO, type UmbralAlertaPrecio } from "./alerta-precio.js";
 import { abrirCasoModeracion } from "./moderacion.use-cases.js";
 
 // Ofertas del proveedor (KAN-146). Todas las operaciones son sobre las
@@ -248,10 +249,13 @@ export function actualizarOferta(deps: DepsOfertas) {
 // GET /ofertas/comparacion (KAN-104): por cada oferta publicada mia, su
 // posicion entre las del mismo producto, el precio mas bajo y la diferencia.
 // Se compara por precio por unidad (KAN-212): las cajas pueden ser de distinto tamano.
-export function compararMisPrecios(deps: DepsOfertas) {
+// Cada fila trae `alerta` si supera al mas barato por mas del umbral (KAN-213).
+export function compararMisPrecios(deps: DepsOfertas & { umbralAlertaPrecio?: UmbralAlertaPrecio }) {
   return async (usuarioId: number) => {
     const ctx = await proveedorDeSesion(deps, usuarioId);
-    return { items: await deps.ofertaRepository.comparacion(ctx.organizacion.id) };
+    const filas = await deps.ofertaRepository.comparacion(ctx.organizacion.id);
+    const u = deps.umbralAlertaPrecio ?? UMBRAL_ALERTA_PRECIO;
+    return { items: filas.map((c) => ({ ...c, alerta: evaluarAlertaPrecio(c, u) })) };
   };
 }
 

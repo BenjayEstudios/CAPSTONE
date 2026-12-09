@@ -10,7 +10,7 @@ import type {
   ProductoDisponibleDto,
   ProductoParaOfertar,
   CambioOfertaDto,
-  ComparacionOfertaDto
+  ComparacionOfertaBase
 } from "@cotizapp/domain";
 import { consultar, type DbClient } from "../db/client.js";
 import { oferta } from "../db/schema/oferta.schema.js";
@@ -181,7 +181,7 @@ export class DrizzleOfertaRepository implements OfertaRepository {
   // proveedores activos, la misma regla que el catalogo). Se compara el precio
   // por unidad (caja / unidades por caja, NULL o 0 = 1), no el de la caja:
   // dos proveedores pueden vender cajas de distinto tamano (KAN-212).
-  async comparacion(proveedorId: number): Promise<ComparacionOfertaDto[]> {
+  async comparacion(proveedorId: number): Promise<ComparacionOfertaBase[]> {
     const unidadesMia = sql`GREATEST(COALESCE(mia.unidades_por_caja, 1), 1)`;
     const unidadesOtra = sql`GREATEST(COALESCE(o.unidades_por_caja, 1), 1)`;
     const filas = await consultar<{
