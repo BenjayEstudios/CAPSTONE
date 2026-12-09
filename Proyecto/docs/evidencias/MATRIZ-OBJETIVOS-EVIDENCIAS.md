@@ -29,16 +29,18 @@ Estado: ✅ completo · 🔄 parcial · ⏳ pendiente.
 
 ## Tests y CI (evidencia transversal)
 
-Conteo de la rama `noche-admin` al 2026-12-08, con `pnpm test` en verde:
+Conteo de la rama `noche-integrada` al 2026-12-08 (trabajo nocturno ya
+integrado), con `pnpm test`, `flutter test` y `flutter analyze` en verde:
 
 | Paquete | Archivos de prueba | Tests | Qué prueba |
 |---|---|---|---|
-| `packages/application` | 29 | 339 | Casos de uso con dobles (reglas de negocio) |
-| `packages/infrastructure` | 16 | 108 | Repositorios contra MySQL con el seed, `EXPLAIN`, particiones. En CI se saltan porque no hay MySQL |
-| `apps/backend` | 23 | 130 | Rutas Fastify: permisos (401/403), validación y respuestas |
-| `apps/ecommerce` | 24 | 130 | Karma + Jasmine |
-| `apps/admin-site` | 22 | 156 | Karma + Jasmine |
-| `apps/mobile` | 23 | ~121 | `flutter test` (conteo de `test`/`testWidgets` en el código; no se corrió en esta revisión) |
+| `packages/domain` | 2 | 7 | Validaciones del dominio |
+| `packages/application` | 32 | 383 | Casos de uso con dobles (reglas de negocio) |
+| `packages/infrastructure` | 25 | 147 | Repositorios contra MySQL con el seed, `EXPLAIN`, particiones, `fotos:off`. En CI se saltan los de MySQL porque no hay base |
+| `apps/backend` | 31 | 171 | Rutas Fastify: permisos (401/403), validación y respuestas |
+| `apps/ecommerce` | 26 | 144 | Karma + Jasmine |
+| `apps/admin-site` | 22 | 157 | Karma + Jasmine |
+| `apps/mobile` | 28 | 148 | `flutter test` |
 
 - **CI:** `.github/workflows/ci.yml` (raíz del repo) en cada pull request:
   `check-types`, `lint`, `test` y `build` con Turborepo; **E2E con Newman**
