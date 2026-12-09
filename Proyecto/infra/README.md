@@ -40,6 +40,8 @@ internet.
 | `docker-compose.prod.yml` | Stack de producción: `nginx`, `backend`, `mysql` y `certbot` (renueva el certificado HTTPS). Las imágenes son `ghcr.io/benjayestudios/cotizapp-{nginx,backend}:${IMAGE_TAG}`; conserva `build:` para construirlas en local. |
 | `deploy/desplegar.sh` | Deploy en el droplet: pull de GHCR → migraciones → `up` sin build → health-check. Lo llama `deploy-dev.yml`; sirve a mano y en local. |
 | `deploy/certificado.sh` | Emite el certificado de Let's Encrypt (una vez, en el droplet; `--prueba` ensaya contra el staging). Ver [deploy/README.md](deploy/README.md#activar-https-kan-159). |
+| `deploy/respaldar.sh`, `deploy/restaurar.sh` | Respaldo diario de MySQL y de los volúmenes (KAN-160) y su restauración o simulacro. Ver [deploy/README.md](deploy/README.md#respaldos-kan-160). |
+| `deploy/crontab.ejemplo` | Crontab del usuario `deploy` con las tareas programadas del droplet. |
 | `deploy/cloud-init.yml` | Prepara un droplet nuevo en su primer arranque. Guía para crearlo y costos: [deploy/README.md](deploy/README.md). |
 | `oracle/` | QA adicional en Oracle Cloud Always Free (VM ARM, US$0): cloud-init y guía. Lo despliega `deploy-oracle.yml` con imágenes `-arm64`. Ver [oracle/README.md](oracle/README.md). |
 | `.env.example` | Variables de producción (dominio, passwords, JWT). Se copia a `infra/.env` en el droplet. |
@@ -167,7 +169,8 @@ Por qué:
 - **Latencia y disponibilidad**: sin salto de red a otro proveedor/región, y
   sin depender de los límites del plan gratuito de Aiven.
 - **Respaldos bajo nuestro control** (KAN-160): `mysqldump` programado +
-  copia fuera del droplet, con restauración que podemos probar end-to-end.
+  copia fuera del droplet, con restauración que podemos probar end-to-end
+  (`deploy/respaldar.sh` y `deploy/restaurar.sh --prueba`).
 - **Costo cero** adicional.
 
 Costo de esta decisión: la operación (backups, upgrades) es nuestra. Si en
@@ -426,7 +429,7 @@ sudo chown -R "$(id -u):$(id -g)" Proyecto/   # desde la raíz del repo
 
 Epic KAN-88 (Plataforma), en este orden:
 
-- KAN-160 — Respaldos automáticos de MySQL y del volumen `cotizapp-uploads`.
+- KAN-160 — Respaldos: scripts listos ([deploy/README.md](deploy/README.md#respaldos-kan-160)); falta activar el cron en el droplet y elegir el destino de la copia fuera (decisión abierta 6).
 - KAN-159 — HTTPS con Let's Encrypt: código listo (dominio DuckDNS); falta activarlo en el droplet, ver [deploy/README.md](deploy/README.md#activar-https-kan-159).
 - KAN-162 — Hardening del droplet.
 - KAN-163 — Monitoreo y logs.

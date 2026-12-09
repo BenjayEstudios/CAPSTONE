@@ -4,6 +4,9 @@
 |---|---|
 | [`cloud-init.yml`](cloud-init.yml) | Prepara un droplet nuevo en su primer arranque (Docker, usuario `deploy`, firewall, swap, clon del repo, `infra/.env` con secretos generados ahí). |
 | [`certificado.sh`](certificado.sh) | Emite el certificado HTTPS de Let's Encrypt (una vez). Ver [Activar HTTPS](#activar-https-kan-159). |
+| [`respaldar.sh`](respaldar.sh) | Respaldo de MySQL y de los volúmenes, con rotación y copia fuera del droplet opcional. Ver [Respaldos](#respaldos-kan-160). |
+| [`restaurar.sh`](restaurar.sh) | Simulacro de restauración (`--prueba`) o restauración real (`--si`) de un respaldo. |
+| [`crontab.ejemplo`](crontab.ejemplo) | Crontab del usuario `deploy` con las tareas programadas. |
 | [`desplegar.sh`](desplegar.sh) | El deploy en sí: pull de GHCR → migraciones → `up` sin build → health-check. Lo llama `deploy-dev.yml` por SSH; ver [../README.md](../README.md#deploy-devyml--imágenes-en-ghcr-y-deploy-al-droplet). |
 
 ## Costo (precios de Digital Ocean, noviembre 2026)
@@ -14,7 +17,7 @@
 | Droplet Basic 2 GB / 1 vCPU / 50 GB | US$12/mes | Si con 1 GB MySQL se queda corto (se cambia de tamaño sin recrear el droplet). |
 | Droplet Basic 512 MB (US$4) | — | No sirve: MySQL 8.4 solo ya usa casi toda la RAM. |
 | IVA (Chile, servicios digitales extranjeros) | +19 % | Lo cobra DO o el banco; además, la tarjeta puede cobrar comisión por compra en dólares. |
-| Backups semanales de DO (opcional) | +20 % del droplet | Se decide en KAN-160. |
+| Backups semanales de DO (opcional) | +20 % del droplet | Opción de copia fuera del droplet, ver [Respaldos](#respaldos-kan-160) (decisión abierta 6). |
 | GHCR, GitHub Actions | US$0 | Repo público: minutos de Actions y paquetes públicos gratis. |
 | Dominio | US$0 por ahora | nip.io sobre la IP. Un dominio propio (KAN-159) se paga aparte por año (`.cl` en NIC Chile o `.com`), salvo que alguien del equipo tenga el GitHub Student Pack, que trae uno gratis por un año. |
 
@@ -151,6 +154,80 @@ recarga cada 12 h. Los deploys siguientes validan el health-check por HTTPS.
 Volver a HTTP: `PUBLIC_SCHEME=http` y `up -d`.
 
 La app móvil apunta a `API_URL=https://cotizapp.duckdns.org/api`.
+
+## Respaldos (KAN-160)
+
+`respaldar.sh` (como `deploy`, desde cron) hace en `~/respaldos/AAAA-MM-DD_HHMMSS/`:
+
+- `cotizapp.sql.gz`: `mysqldump --single-transaction` dentro del contenedor
+  de MySQL (consistente y sin bloquear la app; la clave de root no sale del
+  contenedor). Incluye `__drizzle_migrations`.
+- `cotizapp-uploads.tar.gz` y `cotizapp-letsencrypt.tar.gz`: un tar por
+  volumen, hecho con la imagen `mysql:8.4` que ya está en el droplet (no
+  descarga nada).
+- `manifiesto.txt` y `SHA256SUMS`.
+
+Verifica que el dump esté completo (termina en `-- Dump completed`) y tenga
+tablas, y que los tar sean válidos; si algo falla, sale con error y **no
+rota**. Si sale bien, borra los respaldos de más de `RESPALDO_DIAS` días
+(default 7). Archivos con permisos 600: el dump tiene hashes de claves y
+datos personales. Variables (`RESPALDO_*`, en `infra/.env` o en el entorno):
+ver el encabezado del script y `.env.example`.
+
+**Activar en el droplet** (como `deploy`):
+
+```bash
+cd /opt/cotizapp/Proyecto/infra
+./deploy/respaldar.sh --sin-copia               # primer respaldo a mano
+./deploy/restaurar.sh <AAAA-MM-DD_HHMMSS> --prueba   # simulacro: restaura en una base y volúmenes temporales y los borra
+mkdir -p ~/logs && crontab deploy/crontab.ejemplo    # diario a las 03:30 UTC (ojo: reemplaza el crontab)
+```
+
+**Restaurar de verdad** (reemplaza la base y los archivos):
+
+```bash
+docker compose -f docker-compose.prod.yml stop nginx backend
+./deploy/restaurar.sh <AAAA-MM-DD_HHMMSS> --si      # o --solo-base / --solo-archivos
+docker compose -f docker-compose.prod.yml up -d --no-build
+```
+
+Desde un droplet nuevo: cloud-init, copiar la carpeta del respaldo a
+`~/respaldos/`, `docker compose -f docker-compose.prod.yml up -d --wait mysql`,
+`restaurar.sh ... --si` y después el deploy normal. `--base otra_base`
+restaura en otra base para mirar un respaldo viejo sin tocar la real.
+
+Probado en local (2026-12-08) contra el MySQL de Docker de desarrollo, con un
+volumen de prueba: respaldo, simulacro, restauración real en una base y un
+volumen temporales (con particiones y dueños de archivos), rotación, `rsync`
+a una carpeta, y los errores (volumen inexistente, SHA256 alterado, copia sin
+destino).
+
+### Copia fuera del droplet (decisión abierta 6)
+
+Un respaldo que vive solo en el droplet no sirve si se pierde el droplet.
+`respaldar.sh` deja lista la copia, **apagada** mientras `RESPALDO_COPIA`
+esté vacía. El destino lo decide el equipo
+([decisión abierta 6](../../docs/decisiones/DECISIONES-ABIERTAS.md#6-destino-de-los-respaldos)).
+Opciones (precios aproximados a diciembre de 2026, verificarlos al elegir; el
+respaldo de QA pesa menos de 1 MB comprimido):
+
+| Destino | `RESPALDO_COPIA` | Costo | Ojo |
+|---|---|---|---|
+| DO Spaces (bucket S3) | `rclone` | US$5/mes (250 GB) | Mismo proveedor que el droplet; si se cae la cuenta, se pierden los dos. |
+| Backblaze B2 o Cloudflare R2 (S3) | `rclone` | Gratis hasta 10 GB | Otro proveedor. Piden cuenta (R2, además, tarjeta). |
+| Google Drive de una cuenta del equipo | `rclone` | Gratis (15 GB) | Token OAuth de una persona en el droplet. |
+| Máquina del equipo o un segundo servidor | `rsync` / `scp` | US$0 | Tiene que estar encendida y alcanzable por SSH; llave dedicada sin passphrase para `deploy`. |
+| Backups semanales de DO | — | +20 % del droplet (US$1,20/mes) | Imagen del disco entero, semanal; no reemplaza el dump (no es consistente para MySQL), es una red extra. |
+
+Con un proveedor externo conviene cifrar (un remoto `crypt` de rclone sobre
+el bucket): el dump tiene datos personales. Para activar, por ejemplo con
+rclone: `sudo apt install rclone`, `rclone config` como `deploy` (crea el
+remoto y guarda sus credenciales en `~/.config/rclone/`), y en `infra/.env`
+`RESPALDO_COPIA=rclone`, `RESPALDO_DESTINO=<remoto>:<bucket>/qa` y
+`RESPALDO_DIAS_COPIA=30`. rclone borra en el destino lo que tenga más de esos
+días: que la ruta sea solo para esto. Con `rsync`/`scp` la retención del
+destino la maneja esa máquina. Si la copia falla, el respaldo local queda y
+el script sale con código 3 (queda en `~/logs/respaldar.log`).
 
 ## Droplet actual
 

@@ -27,6 +27,13 @@ Ya está decidido que son `mysqldump` programados con copia fuera del
 droplet. Falta el destino (Spaces, otro proveedor, máquina del equipo), la
 retención y probar una restauración end-to-end.
 
+Desde 2026-12-08 (KAN-160) están `infra/deploy/respaldar.sh` (copia fuera
+lista para `rclone`, `rsync` o `scp`, apagada) y `restaurar.sh --prueba`
+(simulacro de restauración). Opciones con su costo:
+[infra/deploy/README.md](../../infra/deploy/README.md#copia-fuera-del-droplet-decisión-abierta-6).
+Retención local por defecto: 7 días. Falta que el equipo elija el destino y
+la retención allá, y correr el simulacro en el droplet.
+
 ## 8. Automatizar `db:particiones`
 
 **Aplica en:** KAN-143 / KAN-163
