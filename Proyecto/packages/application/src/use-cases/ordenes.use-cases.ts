@@ -65,6 +65,8 @@ function presentar(a: AlcanceOrdenes, oc: OrdenCompleta, conLineas: boolean) {
     actualizadoEn: e.actualizadoEn,
     // Aditivo (KAN-96): en el detalle, el punto de retiro de los envios con retiro (null en despacho).
     ...(conLineas ? { lineas: e.lineas, puntoRetiro: e.puntoRetiro ?? null } : {}),
+    // Aditivo (KAN-215): en el detalle, el envio del courier (codigo de seguimiento) o null.
+    ...(conLineas ? { courier: e.courier ?? null } : {}),
     // Aditivo (KAN-99): la calificacion del comprador, solo para el cliente y en el detalle.
     ...(conLineas && a.tipo === "cliente" ? { calificacion: e.calificacion ?? null } : {})
   }));
@@ -78,6 +80,8 @@ function presentar(a: AlcanceOrdenes, oc: OrdenCompleta, conLineas: boolean) {
     pagadoEn: orden.pagadoEn,
     requiereFactura: orden.requiereFactura,
     medioPago: orden.medioPago,
+    // Aditivo (2026-12-09): pasarela del pago con tarjeta ("webpay" | "paypal" | "simulada") o null.
+    pasarela: oc.pasarela ?? null,
     comuna: oc.direccionEntrega?.comunaNombre ?? null,
     cliente: a.tipo === "cliente" ? undefined : { nombre: oc.clienteNombre, organizacion: oc.organizacionNombre },
     subtotal: propio ? propio.subtotal : orden.subtotal,

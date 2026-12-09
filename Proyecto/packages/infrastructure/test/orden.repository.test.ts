@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { DrizzleOrdenRepository } from "../src/repositories/orden.repository.js";
 import { consultar } from "../src/db/client.js";
+import { auditoriaLog } from "../src/db/schema/auditoria-log.schema.js";
 import { describeDb } from "./db.js";
 
 // Listado de ordenes (GET /ordenes) contra el seed. Cada test corre en una
@@ -53,5 +54,35 @@ describeDb("Ordenes: orden del listado y nombre del proveedor", (db) => {
     expect(items.find((o) => o.orden.id === Number(ordenId))!.envios.find((e) => e.proveedorId === Number(proveedorId))!.proveedorNombre).toBe(org!.fantasia);
     await db().execute(sql`UPDATE organizacion SET nombre_fantasia = NULL WHERE id = ${proveedorId}`);
     expect((await envioDe()).proveedorNombre).toBe(org!.razon);
+  });
+  it("detalle (KAN-215): el envio creado en el courier sale en envios[].courier; sin courier, null; el listado no lo trae", async () => {
+    const repo = new DrizzleOrdenRepository(db());
+    const [{ ordenId, envioId }] = await consultar<{ ordenId: number; envioId: number }>(
+      db(),
+      sql`SELECT orden_id AS ordenId, MIN(id) AS envioId FROM orden_envio WHERE modalidad = 'despacho' GROUP BY orden_id ORDER BY orden_id LIMIT 1`
+    );
+    const antes = await repo.buscarPorId(Number(ordenId), { tipo: "todas" });
+    expect(antes!.envios.every((e) => e.courier === null)).toBe(true);
+    await db().insert(auditoriaLog).values({
+      usuarioId: null, entidad: "orden_envio", entidadId: Number(envioId), accion: "editar", datosAntes: null,
+      datosDespues: { operacion: "crear_envio_courier", courier: "SIMULADO", codigoSeguimiento: "SIM-X-ABCDEF", idExterno: "SIM-X-ABCDEF", etiquetaUrl: null }
+    });
+    const oc = await repo.buscarPorId(Number(ordenId), { tipo: "todas" });
+    expect(oc!.envios.find((e) => e.id === Number(envioId))!.courier).toEqual({ courier: "SIMULADO", codigoSeguimiento: "SIM-X-ABCDEF" });
+    const { items } = await repo.listar({ alcance: { tipo: "todas" }, pagina: 1, tamano: 100 });
+    expect(items.find((o) => o.orden.id === Number(ordenId))!.envios.every((e) => e.courier === undefined)).toBe(true);
+  });
+  it("pasarela de la orden: simulada en el seed con tarjeta, null con transferencia, y la registrada al pagar gana", async () => {
+    const repo = new DrizzleOrdenRepository(db());
+    const { items } = await repo.listar({ alcance: { tipo: "todas" }, pagina: 1, tamano: 100 });
+    const tarjeta = items.find((o) => o.orden.medioPago === "tarjeta")!;
+    const transferencia = items.find((o) => o.orden.medioPago === "transferencia")!;
+    expect(tarjeta.pasarela).toBe("simulada");
+    expect(transferencia.pasarela).toBeNull();
+    await db().insert(auditoriaLog).values({
+      usuarioId: null, entidad: "orden", entidadId: tarjeta.orden.id, accion: "editar", datosAntes: null,
+      datosDespues: { operacion: "pago_aprobado", pasarela: "paypal" }
+    });
+    expect((await repo.buscarPorId(tarjeta.orden.id, { tipo: "todas" }))!.pasarela).toBe("paypal");
   });
 });

@@ -3,9 +3,14 @@ import { EnvioOrden } from "../../core/models/checkout.models";
 import { ETIQUETAS_COURIER, SeguimientoEnvio } from "../../core/models/seguimiento.models";
 import { SeguimientoService } from "../../core/pedidos/seguimiento.service";
 
-/** Solo los envios de despacho ya despachados o entregados pueden ir por courier. */
-export const aplicaSeguimiento = (e: Pick<EnvioOrden, "modalidad" | "estado">) =>
-  e.modalidad === "despacho" && (e.estado === "despachado" || e.estado === "entregado");
+/**
+ * Solo se consulta el seguimiento de un envio de despacho ya despachado o
+ * entregado que se creo en el courier. Con `courier: null` (el detalle dice que
+ * no fue por courier) no se pide nada: antes cada envio sin courier dejaba un
+ * 404 en la consola. Sin el campo (backend anterior) se consulta igual.
+ */
+export const aplicaSeguimiento = (e: Pick<EnvioOrden, "modalidad" | "estado" | "courier">) =>
+  e.modalidad === "despacho" && (e.estado === "despachado" || e.estado === "entregado") && e.courier !== null;
 
 // Codigo y estado del courier de un envio (KAN-215). No muestra nada si el
 // envio no fue por courier o si falla la consulta (no es critico).
