@@ -7,6 +7,7 @@
 | [`respaldar.sh`](respaldar.sh) | Respaldo de MySQL y de los volúmenes, con rotación y copia fuera del droplet opcional. Ver [Respaldos](#respaldos-kan-160). |
 | [`restaurar.sh`](restaurar.sh) | Simulacro de restauración (`--prueba`) o restauración real (`--si`) de un respaldo. |
 | [`crontab.ejemplo`](crontab.ejemplo) | Crontab del usuario `deploy` con las tareas programadas. |
+| [`endurecer.sh`](endurecer.sh) | Hardening idempotente del droplet: ufw, fail2ban, SSH solo con llave y sin root, unattended-upgrades, tope de logs de Docker. Ver [Hardening](#hardening-kan-162). |
 | [`desplegar.sh`](desplegar.sh) | El deploy en sí: pull de GHCR → migraciones → `up` sin build → health-check. Lo llama `deploy-dev.yml` por SSH; ver [../README.md](../README.md#deploy-devyml--imágenes-en-ghcr-y-deploy-al-droplet). |
 
 ## Costo (precios de Digital Ocean, noviembre 2026)
@@ -42,23 +43,26 @@ la cuenta. El crédito de DO del GitHub Student Pack ya no está disponible.
      Sudamérica).
    - Imagen: **Ubuntu 24.04 (LTS) x64**.
    - Tamaño: Basic → Regular → US$6 (1 GB). Sin backups de DO por ahora.
-   - Autenticación: **SSH Key**, con tu llave personal (para entrar como
-     `root` a administrar). No usar password.
+   - Autenticación: **SSH Key**, con tu llave personal (para administrar;
+     `endurecer.sh` la copia al usuario `admin` y prohíbe el login de
+     `root`). No usar password.
    - *Advanced options → Add Initialization scripts*: pegar
      [`cloud-init.yml`](cloud-init.yml) completo, con `CLAVE_PUBLICA_DEPLOY`
      reemplazado por la línea del paso 1.
    - Hostname: `cotizapp-dev`.
 
-3. **Esperar ~3 minutos** y revisar como root:
+3. **Esperar ~3 minutos** y revisar como `admin` (el hardening del final
+   del cloud-init deja a `root` sin login por SSH; mientras corre, todavía se
+   puede entrar como `root`):
 
    ```bash
-   ssh root@<ip>
-   cloud-init status --wait                 # status: done
-   cat /var/log/cotizapp-preparacion.log    # termina en "compose config OK" y "Listo"
+   ssh admin@<ip>
+   sudo cloud-init status --wait                 # status: done
+   sudo cat /var/log/cotizapp-preparacion.log    # "compose config OK", el hardening y "Listo"
    ```
 
 4. **Fingerprint del servidor** (para `DEPLOY_KNOWN_HOSTS`, sin aceptar a
-   ciegas). En el droplet, desde la sesión de root o desde la consola web de
+   ciegas). En el droplet, desde la sesión de `admin` o desde la consola web de
    DO (*Access → Launch Droplet Console*):
 
    ```bash
@@ -106,6 +110,9 @@ actual).
   dedicada y solo la usa el workflow).
 - `ssh_pwauth: false`: nadie entra por SSH con password.
 - Firewall `ufw`: 22, 80 y 443. MySQL no publica puertos.
+- Al final, [`endurecer.sh`](endurecer.sh) (ver [Hardening](#hardening-kan-162)):
+  usuario `admin` con sudo y las llaves de root, `root` sin login por SSH,
+  fail2ban, unattended-upgrades y tope de logs de Docker.
 - 2 GB de swap en `/swapfile`.
 - `/opt/cotizapp`: clon del repo, del usuario `deploy`.
 - `Proyecto/infra/.env` (600, de `deploy`): `APP_DOMAIN=<ip>.nip.io`,
@@ -154,6 +161,47 @@ recarga cada 12 h. Los deploys siguientes validan el health-check por HTTPS.
 Volver a HTTP: `PUBLIC_SCHEME=http` y `up -d`.
 
 La app móvil apunta a `API_URL=https://cotizapp.duckdns.org/api`.
+
+## Hardening (KAN-162)
+
+[`endurecer.sh`](endurecer.sh), como root. Idempotente: la segunda vez no
+cambia nada; solo escribe un archivo si su contenido es distinto.
+
+| Qué | Cómo |
+|---|---|
+| Firewall | `ufw`: entrante denegado salvo 22, 80 y 443. Avisa de otras reglas (no las borra). |
+| Docker y el firewall | Docker publica puertos con sus propias reglas de iptables, **por encima de ufw**. En `docker-compose.prod.yml` solo `nginx` publica (80/443); `mysql`, `backend` y `certbot` no tienen `ports:` (revisado 2026-12-08). El script avisa si algún contenedor publica otro puerto. |
+| fail2ban | Jail `sshd` leyendo journald: 5 intentos fallidos en 10 min → 1 h de bloqueo. |
+| SSH | `sshd_config.d/00-cotizapp.conf`: sin password ni teclado interactivo, `PermitRootLogin no`, sin X11. Validado con `sshd -t` antes de recargar (si no valida, vuelve atrás). |
+| Usuario `admin` | Con sudo sin password (no tiene password: solo llave) y las llaves de root. Si no tiene llaves, root queda en `prohibit-password` para no dejar a nadie afuera. `--admin otro` cambia el nombre; `--mantener-root` deja root con llave. |
+| Actualizaciones | `unattended-upgrades` diario, solo seguridad de Ubuntu (Docker no se actualiza solo). Sin reinicio automático salvo `--reinicio-automatico HH:MM` (UTC); `vigilar.sh` avisa si hace falta reiniciar. |
+| Logs | `/etc/docker/daemon.json` con `json-file` 10 MB × 3 (si el archivo no existe; si existe sin tope, avisa) y logrotate de `~deploy/logs/*.log`. |
+
+**Aplicarlo en el droplet actual** (no lo aplica el deploy; root por SSH o
+consola web de DO):
+
+```bash
+ssh root@<ip>
+cd /opt/cotizapp && git log -1 --oneline       # el clon debe traer infra/deploy/endurecer.sh
+bash /opt/cotizapp/Proyecto/infra/deploy/endurecer.sh
+# SIN cerrar esa sesión, en OTRA terminal:
+ssh admin@<ip> sudo -v && echo OK
+ssh -i ~/.ssh/cotizapp_deploy deploy@<ip> docker ps    # el deploy sigue entrando
+# Cuando convenga (unos segundos sin servicio; los contenedores vuelven solos):
+sudo systemctl restart docker
+sudo fail2ban-client status sshd
+sudo ufw status verbose
+```
+
+Si algo sale mal con SSH, la consola web de DO (*Access → Launch Droplet
+Console*) entra igual. Una capa extra opcional y gratis: un *Cloud Firewall*
+de DO con 22/80/443, que filtra antes de llegar al droplet (y a Docker).
+
+Probado (2026-12-08) en un contenedor `ubuntu:24.04` sin red, con `ufw`,
+`systemctl`, `sshd`, `fail2ban-client` y `apt-get` simulados: dos corridas
+seguidas (la segunda no escribe nada), el caso sin llaves
+(`prohibit-password`) y `--reinicio-automatico`. Sin probar en un droplet
+real.
 
 ## Respaldos (KAN-160)
 
@@ -248,3 +296,7 @@ el script sale con código 3 (queda en `~/logs/respaldar.log`).
   `deploy` con dominios nip.io y secretos de 64 hex, y `docker compose config`
   pasa.
 - Sin probar en un droplet real.
+
+2026-12-08 (KAN-162): con el hardening agregado, `cloud-init schema -c
+cloud-init.yml` sigue válido y el archivo sigue siendo solo ASCII
+(`LC_ALL=C grep -nP '[^\x00-\x7F]' cloud-init.yml` no encuentra nada).

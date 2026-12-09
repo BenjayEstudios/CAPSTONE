@@ -31,7 +31,9 @@ definido como código en esta carpeta.
 ```
 
 Solo nginx publica puertos. MySQL y el backend no son accesibles desde
-internet.
+internet. Ojo: Docker abre los puertos publicados por encima de `ufw`, así que
+un `ports:` nuevo en el compose quedaría expuesto aunque el firewall no lo
+permita (`deploy/endurecer.sh` lo avisa).
 
 ## Archivos
 
@@ -40,6 +42,7 @@ internet.
 | `docker-compose.prod.yml` | Stack de producción: `nginx`, `backend`, `mysql` y `certbot` (renueva el certificado HTTPS). Las imágenes son `ghcr.io/benjayestudios/cotizapp-{nginx,backend}:${IMAGE_TAG}`; conserva `build:` para construirlas en local. |
 | `deploy/desplegar.sh` | Deploy en el droplet: pull de GHCR → migraciones → `up` sin build → health-check. Lo llama `deploy-dev.yml`; sirve a mano y en local. |
 | `deploy/certificado.sh` | Emite el certificado de Let's Encrypt (una vez, en el droplet; `--prueba` ensaya contra el staging). Ver [deploy/README.md](deploy/README.md#activar-https-kan-159). |
+| `deploy/endurecer.sh` | Hardening idempotente del droplet (KAN-162): ufw, fail2ban, SSH sin password ni root, unattended-upgrades, tope de logs de Docker. Lo corre el cloud-init; en el droplet actual, a mano. Ver [deploy/README.md](deploy/README.md#hardening-kan-162). |
 | `deploy/respaldar.sh`, `deploy/restaurar.sh` | Respaldo diario de MySQL y de los volúmenes (KAN-160) y su restauración o simulacro. Ver [deploy/README.md](deploy/README.md#respaldos-kan-160). |
 | `deploy/crontab.ejemplo` | Crontab del usuario `deploy` con las tareas programadas del droplet. |
 | `deploy/cloud-init.yml` | Prepara un droplet nuevo en su primer arranque. Guía para crearlo y costos: [deploy/README.md](deploy/README.md). |
@@ -431,5 +434,5 @@ Epic KAN-88 (Plataforma), en este orden:
 
 - KAN-160 — Respaldos: scripts listos ([deploy/README.md](deploy/README.md#respaldos-kan-160)); falta activar el cron en el droplet y elegir el destino de la copia fuera (decisión abierta 6).
 - KAN-159 — HTTPS con Let's Encrypt: código listo (dominio DuckDNS); falta activarlo en el droplet, ver [deploy/README.md](deploy/README.md#activar-https-kan-159).
-- KAN-162 — Hardening del droplet.
+- KAN-162 — Hardening: `deploy/endurecer.sh` listo; falta correrlo en el droplet actual ([deploy/README.md](deploy/README.md#hardening-kan-162)).
 - KAN-163 — Monitoreo y logs.

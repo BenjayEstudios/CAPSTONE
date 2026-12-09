@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Hardening del droplet](2026-12-08-hardening-del-droplet.md) | KAN-88 | KAN-162 |
 | 2026-12-08 | [Respaldos de MySQL y de los archivos subidos](2026-12-08-respaldos-de-mysql-y-archivos.md) | KAN-88 | KAN-160 |
 | 2026-12-08 | [Fotos de productos desde Open Food Facts (`fotos:off`)](2026-12-08-fotos-de-productos-desde-open-food-facts.md) | KAN-88 | KAN-222 |
 | 2026-12-08 | [Cabeceras de seguridad en la API (`@fastify/helmet`)](2026-12-08-cabeceras-de-seguridad-en-la-api.md) | KAN-88 | KAN-224 |
