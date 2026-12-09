@@ -267,7 +267,8 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
       this.db,
       sql`
         SELECT COUNT(*) AS ordenes,
-               SUM(o.total) AS gmv,
+               -- GMV neto de reembolsos parciales (notas de credito), igual que el monto transado del dashboard.
+               SUM(o.total - COALESCE((SELECT SUM(d.total) FROM documento_tributario d WHERE d.orden_id = o.id AND d.tipo_dte = 61), 0)) AS gmv,
                SUM(o.comision_total) AS comisiones,
                COUNT(DISTINCT o.organizacion_id) AS clientes,
                (SELECT COUNT(DISTINCT oe.proveedor_id)

@@ -7,12 +7,16 @@ import { ordenLinea } from "../db/schema/orden-linea.schema.js";
 import { organizacion } from "../db/schema/organizacion.schema.js";
 import { oferta } from "../db/schema/oferta.schema.js";
 import { producto } from "../db/schema/producto.schema.js";
+import { fechaChileDe } from "./analitica.repository.js";
 
 // Solo lectura. Orden contada: estado_pago = 'pagado' y estado <> 'reembolsada';
 // se filtra por creada_en. Envios contados: estado <> 'cancelado'.
 const contada = (r: RangoMes) =>
   and(eq(orden.estadoPago, "pagado"), ne(orden.estado, "reembolsada"), gte(orden.creadaEn, r.desde), lt(orden.creadaEn, r.hastaExclusivo));
 const num = (v: unknown) => Number(v ?? 0);
+// Monto de la orden descontando sus reembolsos parciales (notas de credito, DTE 61). Las
+// reembolsadas enteras ya quedan fuera por `contada`.
+const montoNeto = sql<string>`${orden.total} - COALESCE((SELECT SUM(d.total) FROM documento_tributario d WHERE d.orden_id = ${orden.id} AND d.tipo_dte = 61), 0)`;
 
 const sinImagenSql = sql`(${producto.imagenes} IS NULL OR JSON_LENGTH(${producto.imagenes}) = 0)`;
 const aSalud = (r: { id: number; nombre: string; ean: string | null; formato: string | null }): ProductoSalud => ({
@@ -27,7 +31,7 @@ export class DrizzleDashboardRepository implements DashboardRepository {
 
   async totalesMes(r: RangoMes) {
     const [o] = await this.db
-      .select({ ordenes: count(), monto: sql<string>`COALESCE(SUM(${orden.total}), 0)` })
+      .select({ ordenes: count(), monto: sql<string>`COALESCE(SUM(${montoNeto}), 0)` })
       .from(orden)
       .where(contada(r));
     const [e] = await this.db
@@ -42,15 +46,20 @@ export class DrizzleDashboardRepository implements DashboardRepository {
     return { ordenes: num(o?.ordenes), monto: num(o?.monto), comision: num(e?.comision), proveedoresActivos: num(e?.proveedores) };
   }
 
+  // Por dia de Chile: el SQL agrupa por hora UTC y cada hora se pasa a su dia de Chile (KAN-218).
   async montoPorDia(r: RangoMes) {
-    const dia = sql<string>`DATE_FORMAT(${orden.creadaEn}, '%Y-%m-%d')`;
+    const hora = sql<string>`DATE_FORMAT(${orden.creadaEn}, '%Y-%m-%dT%H')`;
     const rows = await this.db
-      .select({ fecha: dia, monto: sql<string>`SUM(${orden.total})` })
+      .select({ hora, monto: sql<string>`SUM(${montoNeto})` })
       .from(orden)
       .where(contada(r))
-      .groupBy(dia)
-      .orderBy(asc(dia));
-    return rows.map((x) => ({ fecha: x.fecha, monto: num(x.monto) }));
+      .groupBy(hora);
+    const porDia = new Map<string, number>();
+    for (const x of rows) {
+      const fecha = fechaChileDe(new Date(`${x.hora}:00:00.000Z`));
+      porDia.set(fecha, (porDia.get(fecha) ?? 0) + num(x.monto));
+    }
+    return [...porDia.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([fecha, monto]) => ({ fecha, monto }));
   }
 
   async proveedoresPorVolumen(r: RangoMes, limite: number) {

@@ -312,7 +312,7 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 
 `GET /dashboard/resumen?mes=YYYY-MM` (permiso `ver_todas_ordenes`, solo lectura; mes por defecto = actual en America/Santiago).
 
-- Orden contada: `estado_pago = pagado` y `estado <> reembolsada`, asignada al mes por `creada_en`. Monto transado = suma de `orden.total`.
+- Orden contada: `estado_pago = pagado` y `estado <> reembolsada`, asignada al mes (de Chile) por `creada_en`. Monto transado = suma de `orden.total` menos sus reembolsos parciales (notas de crédito, DTE 61), desde el 2026-12-09; el GMV de `/dashboard/kpis` usa el mismo neto. Meses y días en hora de Chile.
 - Comision = suma de `comision_monto` de envios no cancelados de ordenes contadas.
 - Proveedores activos = proveedores `activa` con al menos un envio no cancelado en el mes.
 - Proveedores por volumen (top 10): monto = suma de `subtotal` de sus envios; SKU = productos distintos vendidos.
