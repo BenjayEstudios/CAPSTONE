@@ -2,7 +2,7 @@
   <p class="sub">Catálogo maestro: fichas por completar y lo que los compradores buscan sin encontrar.</p>
   <div class="field">
     <label for="dc-mes">Mes de las búsquedas</label>
-    <input id="dc-mes" class="input" type="month" [max]="mesMax" [value]="datos()?.mes ?? mesMax" (change)="onMes($any($event.target).value)" />
+    <app-selector-mes idCampo="dc-mes" [max]="mesMax" [valor]="datos()?.mes ?? mesMax" (cambio)="onMes($event)" />
   </div>
 </header>
 

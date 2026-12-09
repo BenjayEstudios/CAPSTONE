@@ -12,13 +12,14 @@ import { LiquidacionesService } from "./liquidaciones.service";
 import {
   ETIQUETA_ESTADO, clp, fechaCorta, hoyYmd, mensajeErrorLiquidaciones, semanaAnteriorYmd, validarFechaPago, validarRango
 } from "./liquidaciones.util";
+import { CampoFechaComponent } from "../../shared/ui/campo-fecha.component";
 
 const TAMANO = 20;
 
 @Component({
   selector: "app-liquidaciones-lista",
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, CampoFechaComponent],
   templateUrl: "./liquidaciones-lista.component.html",
   styleUrl: "./liquidaciones-lista.component.css"
 })
