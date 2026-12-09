@@ -80,12 +80,12 @@ comisión.
 
 ## Diapositiva 4: Cuándo ganamos dinero (≈ 50 s)
 
-**Título:** ⬜ pendiente. Se completa con los supuestos validados de KAN-205,
-por ejemplo: "Punto de equilibrio en el mes N en el escenario base".
+**Título (propuesta, KAN-205):** "Escenario base: cubrimos los costos del
+mes en el mes 15 y recuperamos la inversión en el mes 26".
 
-**Figura:** el gráfico del resultado acumulado a 36 meses, con los tres
-escenarios y el punto de equilibrio marcado. Es el mismo del artifact
-"Supuestos de la proyección".
+**Figura:** [proyeccion-de-ganancias.png](proyeccion-de-ganancias.png). Es
+el resultado acumulado a 36 meses, con los tres escenarios, la inversión
+máxima y el mes en que se recupera.
 
 **Qué decir:**
 
@@ -94,8 +94,16 @@ escenarios y el punto de equilibrio marcado. Es el mismo del artifact
 - La inversión máxima y el mes en que se recupera.
 - Los supuestos son explícitos y están en el repo.
 
-**Cifras ⬜:** se llenan cuando el equipo guarde los supuestos. No usar los
-valores propuestos como si estuvieran decididos.
+**Cifras:** están en [PROYECCION-DE-GANANCIAS.md](PROYECCION-DE-GANANCIAS.md).
+
+- **Escenario base:** inversión máxima de unos $20 M y resultado acumulado de
+  +$59 M al mes 36.
+- **Pesimista:** no recupera la inversión en 36 meses.
+- **Optimista:** la recupera en el mes 16.
+
+Son **supuestos propuestos**. Si el equipo no los valida antes del sábado,
+presentarlos como "escenario de trabajo", nunca como decididos. Lo que más
+mueve el resultado son los sueldos: sin ellos, la inversión baja a $4,3 M.
 
 ## Banco de preguntas de la comisión
 
@@ -111,7 +119,7 @@ valores propuestos como si estuvieran decididos.
 | 8 | ¿Por qué no integraron Blue Express de verdad? | Su API es privada, requiere contrato y no tiene ambiente de pruebas. Además no lleva refrigerados ni pallets. Dejamos la integración preparada sobre Envíame, un agregador que sí tiene API abierta e incluye a Blue Express, lista para conectar con credenciales. |
 | 9 | ¿Por qué precio por caja? | El mayorista vende por caja. Mostramos además el precio por unidad para comparar formatos distintos. Corregimos el error que nos marcaron: antes una caja se cobraba como una unidad. |
 | 10 | ¿Por qué alerta y no excluir al proveedor caro? | Excluirlo reduce la oferta justo cuando el marketplace la necesita. Le avisamos cuando queda sobre el mayor entre $1.000 y 5 % del más barato. El umbral combina fijo y relativo, porque $1.000 en un producto de $2.490 es un 40 %. |
-| 11 | ¿Cuándo son rentables? | ⬜ Pendiente de KAN-205: punto de equilibrio e inversión máxima del escenario base. |
+| 11 | ¿Cuándo son rentables? | En el escenario base, el mes cubre sus costos desde el mes 15 y la inversión, unos $20 M sobre todo en sueldos, se recupera en el mes 26. En el pesimista no se recupera en 36 meses; por eso lo crítico es captar proveedores al principio. Son supuestos explícitos y están en el repo (KAN-205). |
 
 ## Ensayo
 
