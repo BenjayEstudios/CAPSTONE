@@ -9,7 +9,7 @@ describe("pasarelaDeOrden", () => {
     expect(pasarelaDeOrden(tarjeta("SIM-CM-1"), "paypal")).toBe("paypal");
     expect(pasarelaDeOrden(tarjeta(null), "webpay")).toBe("webpay");
     // Un nombre que no es una pasarela real (la de los tests) no cuenta.
-    expect(pasarelaDeOrden(tarjeta("SIM-CM-1"), "memoria")).toBe("simulada");
+    expect(pasarelaDeOrden(tarjeta("SIM-CM-1"), "memoria")).toBeNull();
   });
 
   it("si no hay registro, la deduce de la referencia", () => {
@@ -17,6 +17,9 @@ describe("pasarelaDeOrden", () => {
     expect(pasarelaDeOrden(tarjeta("5O190127TN364715T"), null)).toBe("paypal");
     expect(pasarelaDeOrden(tarjeta("sim-0b6c9a52-8a4e-4f4b-9d55-6f1c2c3a1b2c"), null)).toBe("simulada");
     expect(pasarelaDeOrden(tarjeta("otra-cosa"), null)).toBeNull();
+    // Referencias de datos antiguos (seed anterior al 2026-12-09, datos-qa): no se sabe con que se pago.
+    expect(pasarelaDeOrden(tarjeta("SIM-CM-10009"), null)).toBeNull();
+    expect(pasarelaDeOrden(tarjeta("sim-123"), null)).toBeNull();
     expect(pasarelaDeOrden(tarjeta(null), null)).toBeNull();
   });
 

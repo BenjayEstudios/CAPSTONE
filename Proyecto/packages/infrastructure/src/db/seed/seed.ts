@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "../schema/index.js";
@@ -552,7 +553,10 @@ async function seedOrdenes(db: Db) {
       estado: o.estado,
       medioPago: o.medioPago,
       estadoPago: "pagado",
-      referenciaPasarela: `SIM-${o.codigo}`,
+      // Pagos con tarjeta: un token con la forma de Webpay Plus (64 hex, determinista por folio),
+      // asi la orden sale como "Tarjeta (Webpay)". Transferencia y linea de credito no pasan
+      // por la pasarela: su referencia es solo un comprobante simulado.
+      referenciaPasarela: o.medioPago === "tarjeta" ? createHash("sha256").update(`webpay-${o.codigo}`).digest("hex") : `SIM-${o.codigo}`,
       creadaEn: o.creadaEn,
       pagadoEn: new Date(o.creadaEn.getTime() + 2 * 60 * 1000)
     });

@@ -469,8 +469,11 @@ figuraba `despachada`.
   2026-12-09, aditivo): `"webpay" | "paypal" | "simulada"` o `null`. Es la
   pasarela con la que se pagó o se inició el pago: la registrada al confirmar o
   anular y, si no hay, la que se deduce de `referenciaPasarela` (token de 64 hex
-  = Webpay, id de 17 caracteres = PayPal, `SIM-…` = simulada). `null` si el
-  medio no es tarjeta (transferencia, línea de crédito) o no hay pago.
+  = Webpay, id de 17 caracteres = PayPal, `sim-<uuid>` = simulada). `null` si el
+  medio no es tarjeta (transferencia, línea de crédito), si no hay pago o si la
+  referencia no se reconoce (ej. `SIM-CM-10009` de datos antiguos): **nunca** se
+  usa la pasarela configurada hoy como respaldo. Las órdenes con tarjeta del
+  seed tienen un token con forma de Webpay y salen como "Tarjeta (Webpay)".
 
 **Medio de pago** (mismo criterio en el ecommerce y la app): con
 `medioPago = "tarjeta"`, según `pasarela`: **"Tarjeta (Webpay)"**,

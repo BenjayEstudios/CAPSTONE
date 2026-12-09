@@ -72,17 +72,22 @@ describeDb("Ordenes: orden del listado y nombre del proveedor", (db) => {
     const { items } = await repo.listar({ alcance: { tipo: "todas" }, pagina: 1, tamano: 100 });
     expect(items.find((o) => o.orden.id === Number(ordenId))!.envios.every((e) => e.courier === undefined)).toBe(true);
   });
-  it("pasarela de la orden: simulada en el seed con tarjeta, null con transferencia, y la registrada al pagar gana", async () => {
+  it("pasarela de la orden: webpay en el seed con tarjeta (token de 64 hex), null con transferencia, y la registrada al pagar gana", async () => {
     const repo = new DrizzleOrdenRepository(db());
     const { items } = await repo.listar({ alcance: { tipo: "todas" }, pagina: 1, tamano: 100 });
     const tarjeta = items.find((o) => o.orden.medioPago === "tarjeta")!;
     const transferencia = items.find((o) => o.orden.medioPago === "transferencia")!;
-    expect(tarjeta.pasarela).toBe("simulada");
+    expect(tarjeta.pasarela).toBe("webpay");
+    expect(tarjeta.orden.referenciaPasarela).toMatch(/^[0-9a-f]{64}$/);
     expect(transferencia.pasarela).toBeNull();
     await db().insert(auditoriaLog).values({
       usuarioId: null, entidad: "orden", entidadId: tarjeta.orden.id, accion: "editar", datosAntes: null,
       datosDespues: { operacion: "pago_aprobado", pasarela: "paypal" }
     });
     expect((await repo.buscarPorId(tarjeta.orden.id, { tipo: "todas" }))!.pasarela).toBe("paypal");
+    // Una referencia que no se reconoce no cae en ninguna pasarela (nunca la configurada hoy).
+    const otra = items.find((o) => o.orden.medioPago === "tarjeta" && o.orden.id !== tarjeta.orden.id)!;
+    await db().execute(sql`UPDATE orden SET referencia_pasarela = 'SIM-CM-10009' WHERE id = ${otra.orden.id}`);
+    expect((await repo.buscarPorId(otra.orden.id, { tipo: "todas" }))!.pasarela).toBeNull();
   });
 });

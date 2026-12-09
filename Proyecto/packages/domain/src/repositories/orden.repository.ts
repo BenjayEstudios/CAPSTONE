@@ -49,8 +49,12 @@ export type PasarelaOrden = (typeof PASARELAS_ORDEN)[number];
  * prueba)"). Primero la que quedo registrada al confirmar o anular
  * (auditoria_log, datosDespues.pasarela); si no hay, se deduce de la forma de
  * referencia_pasarela: token de 64 hex = Webpay, id de 17 caracteres = PayPal,
- * "sim-"/"SIM-" = simulada. null si el medio no es tarjeta (transferencia,
- * linea de credito) o no hay pago.
+ * "sim-<uuid>" = la pasarela simulada (PasarelaSimulada). null si el medio no
+ * es tarjeta (transferencia, linea de credito), si no hay pago o si la
+ * referencia no se reconoce (ej. "SIM-CM-10009" de datos antiguos). Nunca se
+ * usa la pasarela configurada hoy como respaldo: una orden vieja no se pago
+ * necesariamente con ella, y los clientes ya muestran "Tarjeta de credito o
+ * debito" cuando no hay dato.
  */
 export function pasarelaDeOrden(
   orden: Pick<Orden, "medioPago" | "referenciaPasarela">,
@@ -60,7 +64,7 @@ export function pasarelaDeOrden(
   if (registrada && (PASARELAS_ORDEN as readonly string[]).includes(registrada)) return registrada as PasarelaOrden;
   const ref = orden.referenciaPasarela;
   if (!ref) return null;
-  if (/^sim-/i.test(ref)) return "simulada";
+  if (/^sim-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(ref)) return "simulada";
   if (/^[0-9a-f]{64}$/i.test(ref)) return "webpay";
   if (/^[0-9A-Z]{17}$/.test(ref)) return "paypal";
   return null;
