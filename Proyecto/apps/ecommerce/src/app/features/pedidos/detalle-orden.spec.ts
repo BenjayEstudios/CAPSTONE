@@ -55,7 +55,8 @@ describe("Detalle consolidado de la orden (KAN-96)", () => {
     expect(despacho).toContain("Entregado");
     expect(despacho).toContain("Aceite vegetal");
     expect(despacho).toContain("Total de este distribuidor$118.570");
-    expect(despacho).toContain("Guía de despacho N.º 1007 (PDF)");
+    // El folio es por emisor: la guia lleva el nombre del distribuidor.
+    expect(despacho).toContain("Guía de despacho N.º 1007 de Comercial Valle Central SpA (PDF)");
     expect(retiro).toContain("Retiro en Planta Renca");
     expect(retiro).toContain("Av. Jorge Hirmas 2440, Renca · Lun a Vie 07:30-16:00");
     expect(retiro).toContain("Listo para retirar a más tardar el");

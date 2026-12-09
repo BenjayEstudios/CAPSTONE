@@ -289,7 +289,11 @@ describe("maquina de estados del envio", () => {
   it("estado de la orden segun envios", () => {
     expect(estadoOrdenDesdeEnvios(["por_despachar", "por_despachar"])).toBe("pagada");
     expect(estadoOrdenDesdeEnvios(["en_preparacion", "por_despachar"])).toBe("en_preparacion");
-    expect(estadoOrdenDesdeEnvios(["despachado", "por_despachar"])).toBe("despachada");
+    // Con un envio pendiente la orden no esta despachada: sigue en preparacion.
+    expect(estadoOrdenDesdeEnvios(["despachado", "por_despachar"])).toBe("en_preparacion");
+    expect(estadoOrdenDesdeEnvios(["entregado", "en_preparacion"])).toBe("en_preparacion");
+    expect(estadoOrdenDesdeEnvios(["despachado", "listo_retiro"])).toBe("despachada");
+    expect(estadoOrdenDesdeEnvios(["entregado", "despachado", "cancelado"])).toBe("despachada");
     expect(estadoOrdenDesdeEnvios(["entregado", "cancelado"])).toBe("entregada");
     expect(estadoOrdenDesdeEnvios(["cancelado"])).toBeNull();
   });

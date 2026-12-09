@@ -232,12 +232,19 @@ export function listarClientes(deps: Deps) {
 }
 
 // Estado de la orden derivado de sus envios no cancelados. null = sin envios activos (no se toca).
+// La orden avanza al ritmo del envio mas atrasado:
+//  - entregada: todos entregados;
+//  - despachada: todos salieron (despachado, listo para retiro o entregado);
+//  - en_preparacion: alguno ya avanzo pero otro sigue por despachar o en preparacion
+//    (antes quedaba "despachada" con un envio pendiente, y el comprador lo veia en camino);
+//  - pagada: ninguno avanzo.
+const SALIO: readonly OrdenEnvioEstado[] = ["despachado", "listo_retiro", "entregado"];
 export function estadoOrdenDesdeEnvios(estados: OrdenEnvioEstado[]): OrdenEstado | null {
   const activos = estados.filter((e) => e !== "cancelado");
   if (activos.length === 0) return null;
   if (activos.every((e) => e === "entregado")) return "entregada";
-  if (activos.some((e) => e === "despachado" || e === "listo_retiro" || e === "entregado")) return "despachada";
-  if (activos.some((e) => e === "en_preparacion")) return "en_preparacion";
+  if (activos.every((e) => SALIO.includes(e))) return "despachada";
+  if (activos.some((e) => e !== "por_despachar")) return "en_preparacion";
   return "pagada";
 }
 

@@ -83,6 +83,11 @@ export class DetalleOrdenComponent {
     return this.orden().estadoPago === "pagado" ? pasosEnvio(e) : [];
   }
 
+  /**
+   * Guias del envio. El folio es correlativo por emisor (cada distribuidor
+   * emite las suyas, como en el SII), asi que dos distribuidores pueden tener
+   * la misma "N.º 1007": por eso la guia se nombra con su distribuidor.
+   */
   guiasDe(e: EnvioOrden): DocumentoTributario[] {
     return this.documentos().filter((d) => d.ordenEnvioId === e.id);
   }
