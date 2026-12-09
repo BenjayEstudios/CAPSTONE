@@ -45,7 +45,9 @@ class _RepoPago implements OrdenesRepository {
 // Correcciones del recorrido del 08-12-2026 (docs/cambios/2026-12-09-correcciones-del-recorrido-app.md).
 void main() {
   test('el medio de pago de una orden se nombra como en la web', () {
-    expect(etiquetaMedioPago(MedioPago.tarjeta), 'Tarjeta (Webpay)');
+    // Sin `pasarela`, como la web: "Tarjeta de crédito o débito".
+    expect(etiquetaMedioPago(MedioPago.tarjeta), 'Tarjeta de crédito o débito');
+    expect(etiquetaMedioPago(MedioPago.tarjeta, pasarela: 'simulada'), 'Tarjeta (pago de prueba)');
     expect(etiquetaMedioPago(MedioPago.tarjeta, pasarela: 'webpay'), 'Tarjeta (Webpay)');
     expect(etiquetaMedioPago(MedioPago.tarjeta, pasarela: 'paypal'), 'Tarjeta (PayPal)');
     expect(etiquetaMedioPago(MedioPago.transferencia), 'Transferencia bancaria');

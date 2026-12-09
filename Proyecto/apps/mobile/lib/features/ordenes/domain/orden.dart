@@ -69,8 +69,9 @@ enum MedioPago {
 }
 
 /// Nombre del medio de pago de una orden, el mismo que muestra la web: la
-/// tarjeta se nombra por la pasarela que cobró ("Tarjeta (Webpay)"). Si la
-/// API no manda `pasarela`, se asume Webpay.
+/// tarjeta se nombra por la pasarela que cobró ("Tarjeta (Webpay)"). Sin
+/// `pasarela` (null o backend anterior), "Tarjeta de crédito o débito", como
+/// la web y API_CONTRACT.md.
 String etiquetaMedioPago(MedioPago? medio, {String? pasarela}) {
   switch (medio) {
     case null:
@@ -78,8 +79,9 @@ String etiquetaMedioPago(MedioPago? medio, {String? pasarela}) {
     case MedioPago.tarjeta:
       return switch (pasarela) {
         'paypal' => 'Tarjeta (PayPal)',
+        'webpay' => 'Tarjeta (Webpay)',
         'simulada' => 'Tarjeta (pago de prueba)',
-        _ => 'Tarjeta (Webpay)',
+        _ => 'Tarjeta de crédito o débito',
       };
     case MedioPago.transferencia:
       return 'Transferencia bancaria';
@@ -140,6 +142,8 @@ class EnvioOrden {
     this.puntoRetiro,
     this.calificacion,
     this.calificacionConocida = false,
+    this.codigoSeguimiento,
+    this.courierConocido = false,
   });
 
   final int id;
@@ -160,6 +164,11 @@ class EnvioOrden {
   // El campo calificacion es aditivo (API_CONTRACT.md): si la API todavía no
   // lo manda, no se sabe si ya se calificó y el botón igual se ofrece.
   final bool calificacionConocida;
+  // envios[].courier (KAN-215): código del courier si el envío se creó en él
+  // al despacharlo. courierConocido = la API mandó el campo; si no lo manda
+  // (backend anterior), se pide el seguimiento igual y un 404 es "sin courier".
+  final String? codigoSeguimiento;
+  final bool courierConocido;
 
   int get unidades => lineas.fold(0, (s, l) => s + l.cantidad);
   bool get calificable => estado == EstadoEnvio.entregado && calificacion == null;

@@ -81,6 +81,7 @@ Orden ordenDesdeJson(Map<String, dynamic> j) {
 EnvioOrden _envioDesdeJson(Map<String, dynamic> j) {
   final punto = j['puntoRetiro'] as Map<String, dynamic>?;
   final calificacion = j['calificacion'] as Map<String, dynamic>?;
+  final courier = j['courier'] as Map<String, dynamic>?;
   return EnvioOrden(
     id: j['id'] as int,
     proveedorId: j['proveedorId'] as int,
@@ -116,5 +117,7 @@ EnvioOrden _envioDesdeJson(Map<String, dynamic> j) {
         ? null
         : CalificacionEnvio(puntaje: calificacion['puntaje'] as int, comentario: calificacion['comentario'] as String?),
     calificacionConocida: j.containsKey('calificacion'),
+    codigoSeguimiento: courier?['codigoSeguimiento'] as String?,
+    courierConocido: j.containsKey('courier'),
   );
 }

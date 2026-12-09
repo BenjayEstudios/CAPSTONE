@@ -690,6 +690,12 @@ class FakeBackend {
           if (conLineas) 'lineas': [for (final l in e.lineas) l.toJson()],
           if (conLineas) 'puntoRetiro': _puntoRetiroJson(e.puntoRetiroId),
           if (conLineas && esCliente) 'calificacion': _calificacionJson(e.id),
+          // envios[].courier (KAN-215), solo en el detalle como el backend: el
+          // courier simulado tiene todo despacho ya despachado o entregado.
+          if (conLineas)
+            'courier': e.modalidad == 'despacho' && (e.estado == 'despachado' || e.estado == 'entregado')
+                ? {'courier': 'SIMULADO', 'codigoSeguimiento': codigoSeguimientoFake(e.id)}
+                : null,
         },
     ];
     final propio = a.tipo == 'proveedor' ? visibles.first : null;
@@ -702,6 +708,8 @@ class FakeBackend {
       'pagadoEn': o.pagadoEn == null ? null : iso(o.pagadoEn!),
       'requiereFactura': o.requiereFactura,
       'medioPago': o.medioPago,
+      // El fake simula Webpay: una orden con tarjeta se nombra "Tarjeta (Webpay)".
+      'pasarela': o.medioPago == 'tarjeta' ? 'webpay' : null,
       'comuna': dir == null ? null : seedComuna(dir.comunaId).nombre,
       if (!esCliente)
         'cliente': {
@@ -796,12 +804,17 @@ class FakeBackend {
         _ => [],
       };
 
+  // Misma regla que estadoOrdenDesdeEnvios() de ordenes.use-cases.ts (desde el
+  // 2026-12-09): "despachada" solo cuando TODOS los envios activos salieron
+  // (despachado, listo para retiro o entregado); con uno pendiente y otro ya
+  // despachado, la orden sigue "en_preparacion".
+  static const _salio = ['despachado', 'listo_retiro', 'entregado'];
   static String? estadoOrdenDesdeEnvios(List<String> estados) {
     final activos = estados.where((e) => e != 'cancelado').toList();
     if (activos.isEmpty) return null;
     if (activos.every((e) => e == 'entregado')) return 'entregada';
-    if (activos.any((e) => e == 'despachado' || e == 'listo_retiro' || e == 'entregado')) return 'despachada';
-    if (activos.any((e) => e == 'en_preparacion')) return 'en_preparacion';
+    if (activos.every(_salio.contains)) return 'despachada';
+    if (activos.any((e) => e != 'por_despachar')) return 'en_preparacion';
     return 'pagada';
   }
 

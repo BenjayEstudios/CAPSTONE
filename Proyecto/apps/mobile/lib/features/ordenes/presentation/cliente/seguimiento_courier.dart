@@ -14,9 +14,14 @@ class SeguimientoCourier extends ConsumerWidget {
 
   final EnvioOrden envio;
 
-  // Solo los envíos de despacho ya despachados (o entregados) pueden tener uno.
+  // Solo los envíos de despacho ya despachados (o entregados) pueden tener uno,
+  // y solo si la API dice que tienen courier (envios[].courier no es null): así
+  // no se pide GET /ordenes/envios/:id/seguimiento para recibir un 404 por cada
+  // envío sin courier. Sin el campo (backend anterior), se pide igual.
   static bool aplica(EnvioOrden envio) =>
-      !envio.esRetiro && (envio.estado == EstadoEnvio.despachado || envio.estado == EstadoEnvio.entregado);
+      !envio.esRetiro &&
+      (envio.estado == EstadoEnvio.despachado || envio.estado == EstadoEnvio.entregado) &&
+      (!envio.courierConocido || envio.codigoSeguimiento != null);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
