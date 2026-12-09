@@ -24,6 +24,9 @@ const envSchema = z.object({
   // (X-Forwarded-For) y no la del proxy; sin eso el rate limit cuenta a todos como uno solo.
   // Solo activarlo si el backend NO es alcanzable directo desde internet (el header se puede falsificar).
   FASTIFY_TRUST_PROXY: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // Cabeceras de seguridad HTTP con @fastify/helmet (KAN-224, src/plugins/seguridad.ts).
+  // Activadas por defecto; "false" solo para depurar en local.
+  SECURITY_HEADERS: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
   // Correo transaccional. "consola" (default, dev) no envia nada; "smtp" usa nodemailer.
   MAIL_DRIVER: z.enum(["consola", "smtp"]).default("consola"),
   // Solo consola: directorio donde se escribe el cuerpo de cada correo (vacio = no escribir).

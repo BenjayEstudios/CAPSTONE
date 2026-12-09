@@ -12,12 +12,15 @@ import { crearServicioCorreo } from "../lib/mail.js";
 import { crearPasarelaPago } from "../lib/pasarela.js";
 import { logger } from "../lib/logger.js";
 import { registerRoutes } from "../routes/index.js";
+import { registrarCabecerasSeguridad } from "../plugins/seguridad.js";
 
 export async function buildApp(env: Env) {
   // trustProxy: tras Nginx, request.ip (rate limit) debe ser la IP del cliente.
   const app = Fastify({ logger: false, trustProxy: env.FASTIFY_TRUST_PROXY });
 
   await app.register(cors, { origin: env.CORS_ORIGIN });
+  // Cabeceras de seguridad (KAN-224): antes de las rutas y del static de /uploads.
+  await registrarCabecerasSeguridad(app, env);
 
   // Composition root: se arman los adaptadores de infraestructura y se
   // conectan a los casos de uso de @cotizapp/application. Sin service-locator:

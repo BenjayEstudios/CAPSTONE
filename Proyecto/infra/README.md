@@ -143,6 +143,16 @@ backend rechaza con 413, y Nginx corta el body en `UPLOADS_MAX_MB + 1` MB
 paso a `https` (KAN-159) rompe las URL ya guardadas. Al activar HTTPS en QA
 (2026-11-21) ningún producto tenía imágenes, así que no se rompió nada.
 
+### Cabeceras de seguridad: en el backend, no en Nginx (KAN-224)
+
+Las cabeceras de seguridad de la API (CSP, HSTS, `nosniff`,
+`X-Frame-Options`, ...) las pone el backend con `@fastify/helmet`
+(`apps/backend/src/plugins/seguridad.ts`), así que valen igual en local y
+detrás de Nginx. Nginx no agrega ninguna en `/api/` para no duplicarlas; solo
+pone las suyas en `/uploads/`, que no pasa por el backend. HSTS sale del
+backend solo con `PUBLIC_SCHEME=https`, y como es por host, también cubre a
+la SPA del mismo dominio. Detalle: [apps/backend/README.md](../apps/backend/README.md#cabeceras-de-seguridad-kan-224).
+
 ### Base de datos de producción: MySQL del compose, no Aiven
 
 Producción usa el **MySQL 8.4 del propio compose**, en el mismo droplet. La

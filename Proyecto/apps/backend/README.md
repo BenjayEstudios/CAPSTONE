@@ -78,6 +78,7 @@ Variables de entorno:
 | Variable | Default | Descripcion |
 | --- | --- | --- |
 | `CORS_ORIGIN` | `http://localhost:4200,http://localhost:4300` | Origenes permitidos por CORS; admite una lista separada por comas (se toleran espacios). |
+| `SECURITY_HEADERS` | `true` | Cabeceras de seguridad con `@fastify/helmet` (ver "Cabeceras de seguridad"). `false` solo para depurar. |
 | `STORAGE_DRIVER` | `local` | Adaptador de `AlmacenArchivos`. Hoy solo `local`. |
 | `UPLOADS_DIR` | `./uploads` | Directorio de archivos (docker-compose: `/data/uploads`, volumen `backend-uploads`). |
 | `UPLOADS_MAX_MB` | `5` | Tamano maximo por archivo. |
@@ -90,6 +91,28 @@ Extension a DigitalOcean Spaces (no implementado): crear `AlmacenSpaces`
 (S3-compatible) en `packages/infrastructure` que implemente `AlmacenArchivos`
 (`packages/domain/src/services`), agregar `spaces` a `STORAGE_DRIVER` y un
 `case` en `src/lib/storage.ts`.
+
+## Cabeceras de seguridad (KAN-224)
+
+`src/plugins/seguridad.ts` registra `@fastify/helmet` en `buildApp`, antes de
+las rutas y del static de `/uploads`, asi que aplica a todas las respuestas
+(404 incluidos). Nginx no agrega cabeceras de seguridad en `/api/`, solo en
+`/uploads/` (que en produccion sirve el mismo Nginx), asi que no se duplican.
+
+| Cabecera | Valor | Por que |
+| --- | --- | --- |
+| `Content-Security-Policy` | `default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` | La API responde JSON y redirecciones (los retornos de pago son `303` al ecommerce): nada se carga ni se enmarca desde ella. Una ruta que sirva HTML declara su propia politica con `helmet: { contentSecurityPolicy: ... }` en sus `RouteOptions`. |
+| `Cross-Origin-Resource-Policy` | `cross-origin` | Los frontends cargan `/uploads/...` desde otro origen en dev. La API no usa cookies, asi que no protege nada en el JSON. |
+| `Strict-Transport-Security` | `max-age=15552000` | Solo si `PUBLIC_BASE_URL` es `https` (en prod lo arma `PUBLIC_SCHEME`). Sin `includeSubDomains` ni `preload`, para poder volver a HTTP en QA. |
+| `X-Frame-Options` | `DENY` | Navegadores sin `frame-ancestors`. |
+| `Referrer-Policy` | `no-referrer` | |
+| `X-Content-Type-Options` | `nosniff` | |
+| `Cross-Origin-Opener-Policy` | `same-origin` | |
+
+Ademas quedan las de helmet por defecto (`Origin-Agent-Cluster`,
+`X-DNS-Prefetch-Control`, `X-Download-Options`,
+`X-Permitted-Cross-Domain-Policies`, `X-XSS-Protection: 0`). Tests en
+`src/plugins/seguridad.test.ts`.
 
 ## Moderacion y auditoria automatica
 
