@@ -36,7 +36,7 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `POST /ordenes/:id/pago` | ✅ Webpay y PayPal, con vuelta a la app | Checkout y pago (KAN-131, KAN-95, KAN-148) |
 | `GET /ordenes` · `GET /ordenes/:id` | ✅ + campos ⏳ | Mis pedidos (KAN-132), órdenes vigentes (KAN-136) |
 | `PATCH /ordenes/envios/:id/estado` | ✅ | Órdenes vigentes (KAN-136); con `envioCourier` al despachar (KAN-215) |
-| `GET /ordenes/envios/:id/seguimiento` | ✅ (app aún no lo usa) | Seguimiento del courier (KAN-215) |
+| `GET /ordenes/envios/:id/seguimiento` | ✅ | Seguimiento del courier en el detalle del pedido (KAN-215) |
 | `GET /despachos/cotizar` | ✅ (app aún no lo usa) | Cotización referencial del courier (KAN-215) |
 | `POST /ordenes/envios/:id/calificacion` | ✅ | Mis pedidos (KAN-132, KAN-99) |
 | `GET /estadisticas/proveedor/ventas` | ✅ | Estadísticas de venta (KAN-133, KAN-101) |
@@ -128,8 +128,9 @@ refresca `nombre`, `email` y `rol`; sin red → sigue con lo guardado.
 Response `200`: el mismo `usuario` del login (`UsuarioSesionConOrgDto`), sin token:
 `{ "id": 8, "nombre": "...", "email": "...", "organizacionId": 6, "rol": "comprador", "permisos": {}, "organizacion": { "id": 6, "nombre": "El Fogón", "tipo": "cliente" } }`.
 Si `id` u `organizacionId` no calzan con la sesión guardada, se descarta.
-`organizacion` existe desde el 2026-12-08 (aditivo); la app todavía usa la que
-guardó al hacer login.
+`organizacion` existe desde el 2026-12-08 (aditivo): la app refresca con ella
+el nombre de la organización guardada; si el `id` no calza o el `tipo` ya no da
+el mismo perfil, descarta la sesión. Sin el campo, usa la guardada.
 
 ## ✅ `GET /catalogo/productos` — KAN-127, KAN-128 (implementado en KAN-145)
 
@@ -428,7 +429,8 @@ Aditivo (KAN-215, desde el 2026-12-08): al pasar un envío de despacho a
 `despachado`, el backend lo crea en el courier y la respuesta suma
 `"envioCourier": { "integracion": "simulado", "courier": "SIMULADO", "codigoSeguimiento": "SIM-…", "etiquetaUrl": null }`
 (`null` si el courier falló: el estado cambia igual). Las demás transiciones
-responden como antes, sin el campo.
+responden como antes, sin el campo. La app muestra el código en el aviso al
+despachar y en el detalle de la orden del distribuidor.
 
 ## ✅ `GET /ordenes/envios/:id/seguimiento` — KAN-215
 

@@ -35,12 +35,27 @@ Sesion sesionDesdeJson(Map<String, dynamic> json) {
 
 // GET /auth/me devuelve el usuario sin token: {id, nombre, email,
 // organizacionId, rol, permisos} y, desde el 2026-12-08, también
-// organizacion {id, nombre, tipo} como el login (acá aún no se usa). Se refrescan nombre,
-// email y rol sobre la sesión guardada; si la organización no es la misma,
-// la sesión guardada ya no corresponde.
+// organizacion {id, nombre, tipo} como el login. Se refrescan nombre, email,
+// rol y el nombre de la organización sobre la sesión guardada. Si la
+// organización no es la misma, o su tipo ya no da el mismo perfil, la sesión
+// guardada ya no corresponde. Sin `organizacion` (backend anterior), se
+// mantiene la guardada.
 Sesion sesionActualizada(Sesion guardada, Map<String, dynamic> yo) {
   if (yo['id'] != guardada.usuario.id || yo['organizacionId'] != guardada.usuario.organizacion.id) {
     throw const UnauthorizedFailure('La sesión guardada no corresponde a este usuario.');
+  }
+  var organizacion = guardada.usuario.organizacion;
+  final org = yo['organizacion'];
+  if (org is Map) {
+    final tipo = org['tipo'] as String?;
+    if (org['id'] != organizacion.id || tipo == null || Perfil.desdeOrganizacion(tipo) != guardada.perfil) {
+      throw const UnauthorizedFailure('La sesión guardada no corresponde a este usuario.');
+    }
+    organizacion = OrganizacionSesion(
+      id: organizacion.id,
+      nombre: org['nombre'] as String? ?? organizacion.nombre,
+      tipo: tipo,
+    );
   }
   return Sesion(
     token: guardada.token,
@@ -50,7 +65,7 @@ Sesion sesionActualizada(Sesion guardada, Map<String, dynamic> yo) {
       nombre: yo['nombre'] as String,
       email: yo['email'] as String,
       rol: yo['rol'] as String,
-      organizacion: guardada.usuario.organizacion,
+      organizacion: organizacion,
     ),
   );
 }

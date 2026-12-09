@@ -40,7 +40,7 @@ La app sirve a los dos perfiles del marketplace (epic KAN-87):
 | `catalogo` — inicio, categorías, búsqueda, filtros, ficha con comparador | comprador | KAN-127/128/129 | ✅ `/categorias` · ⏳ `/catalogo/productos` |
 | `carro` — carro multiproveedor | comprador | KAN-130 | ✅ `GET/PUT /carro` |
 | `checkout` — checkout, pasarela y resultado del pago | comprador | KAN-131 | ✅ `/carro/confirmar`, opciones de entrega, comunas, `/ordenes/:id/pago` (Webpay por `/pagos/webpay/ir`, PayPal directo) |
-| `ordenes` — mis pedidos (`presentation/cliente`) y órdenes vigentes (`presentation/proveedor`) | ambos | KAN-132, KAN-136 | ✅ `/ordenes`, `PATCH .../estado` · ⏳ calificar envío |
+| `ordenes` — mis pedidos (`presentation/cliente`) y órdenes vigentes (`presentation/proveedor`) | ambos | KAN-132, KAN-136, KAN-215 | ✅ `/ordenes`, `PATCH .../estado` (con `envioCourier`), `/ordenes/envios/:id/seguimiento` · ⏳ calificar envío |
 | `estadisticas` — ventas, visitas y conversión (pestaña Resumen) | proveedor | KAN-133/134 | ✅ `/estadisticas/proveedor` · ⏳ `.../ventas` |
 | `calificaciones` — reseñas recibidas | proveedor | KAN-135 | ⏳ `/calificaciones/recibidas` |
 | `alertas` — requiere atención y por cobrar | proveedor | KAN-137 | ⏳ `/alertas/proveedor` |

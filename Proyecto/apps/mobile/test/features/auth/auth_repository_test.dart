@@ -131,6 +131,30 @@ void main() {
       expect(repo.validar(guardada), throwsA(isA<UnauthorizedFailure>()));
     });
 
+    test('con organizacion (desde el 2026-12-08): refresca su nombre; otro tipo de perfil invalida la sesión',
+        () async {
+      Map<String, dynamic> yo(Map<String, dynamic> org) => {
+            'id': 8,
+            'nombre': 'Compras',
+            'email': 'compras@elfogon.test',
+            'organizacionId': 6,
+            'rol': 'comprador',
+            'permisos': {},
+            'organizacion': org
+          };
+      final (repo, _) = await conApi((200, yo({'id': 6, 'nombre': 'El Fogón Ñuñoa', 'tipo': 'cliente'})));
+      final guardada = (await repo.sesionGuardada())!;
+      final validada = (await repo.validar(guardada))!;
+      expect(validada.usuario.organizacion.nombre, 'El Fogón Ñuñoa');
+      expect(validada.usuario.organizacion.tipo, 'cliente');
+      expect((await repo.sesionGuardada())!.usuario.organizacion.nombre, 'El Fogón Ñuñoa');
+
+      final (otroTipo, _) = await conApi((200, yo({'id': 6, 'nombre': 'El Fogón', 'tipo': 'proveedor'})));
+      expect(otroTipo.validar((await otroTipo.sesionGuardada())!), throwsA(isA<UnauthorizedFailure>()));
+      final (otraOrg, _) = await conApi((200, yo({'id': 7, 'nombre': 'Otra', 'tipo': 'cliente'})));
+      expect(otraOrg.validar((await otraOrg.sesionGuardada())!), throwsA(isA<UnauthorizedFailure>()));
+    });
+
     test('otro usuario u otra organización: la sesión guardada no corresponde', () async {
       final (repo, _) = await conApi(
           (200, {'id': 8, 'nombre': 'x', 'email': 'x', 'organizacionId': 99, 'rol': 'comprador', 'permisos': {}}));

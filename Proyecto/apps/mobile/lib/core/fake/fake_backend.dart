@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../error/failure.dart';
 import 'eventos_sinteticos.dart';
+import 'fake_courier.dart';
 import 'seed.dart';
 import 'seed_operacion.dart';
 
@@ -824,7 +825,14 @@ class FakeBackend {
       ..estado = nuevo
       ..actualizadoEn = ahora().toUtc();
     orden.estado = estadoOrdenDesdeEnvios(orden.envios.map((e) => e.estado).toList()) ?? orden.estado;
-    return {'id': envio.id, 'ordenId': orden.id, 'estado': envio.estado, 'ordenEstado': orden.estado};
+    return {
+      'id': envio.id,
+      'ordenId': orden.id,
+      'estado': envio.estado,
+      'ordenEstado': orden.estado,
+      // KAN-215: al despachar, el backend crea el envío en el courier (fake_courier.dart).
+      if (nuevo == 'despachado' && envio.modalidad == 'despacho') 'envioCourier': envioCourierFake(envio.id),
+    };
   }
 
   // ------------------------------------------------------- calificaciones
