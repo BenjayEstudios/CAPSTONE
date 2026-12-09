@@ -1,4 +1,12 @@
-import type { PagoIniciado, PasarelaPago, SolicitudPago, TipoTarjeta, TransaccionPago } from "@cotizapp/domain";
+import type {
+  DevolucionPasarela,
+  PagoIniciado,
+  PasarelaPago,
+  SolicitudDevolucionPasarela,
+  SolicitudPago,
+  TipoTarjeta,
+  TransaccionPago
+} from "@cotizapp/domain";
 
 // Adaptador de PasarelaPago para Webpay Plus de Transbank (API REST v1.2).
 // https://www.transbankdevelopers.cl/referencia/webpay
@@ -7,6 +15,9 @@ import type { PagoIniciado, PasarelaPago, SolicitudPago, TipoTarjeta, Transaccio
 // token_ws a esa url; Transbank devuelve al comprador a urlRetorno con
 // token_ws (o TBK_TOKEN si anulo) y confirmar = PUT /transactions/{token}
 // (commit). Aprobado = status AUTHORIZED y response_code 0.
+// Devolucion (reembolso, KAN-148) = POST /transactions/{token}/refunds con
+// { amount }: Transbank reversa (REVERSED, mismo dia y monto total) o anula
+// (NULLIFIED, con response_code 0 si se aprobo).
 
 export const WEBPAY_URL_INTEGRACION = "https://webpay3gint.transbank.cl";
 export const WEBPAY_URL_PRODUCCION = "https://webpay3g.transbank.cl";
@@ -26,6 +37,14 @@ export interface OpcionesWebpay {
   timeoutMs?: number;
   /** Para tests. */
   fetch?: typeof fetch;
+}
+
+interface RespuestaDevolucion {
+  type?: string;
+  authorization_code?: string;
+  response_code?: number;
+  nullified_amount?: number;
+  balance?: number;
 }
 
 interface RespuestaCommit {
@@ -100,6 +119,21 @@ export class WebpayPlus implements PasarelaPago {
     });
     if (/^https:\/\//.test(r.url)) this.formulario = r.url;
     return { token: r.token, url: r.url };
+  }
+
+  /**
+   * Devuelve `monto` (CLP) de la transaccion `referencia` (el token cobrado).
+   * Lanza si Transbank responde un error HTTP (ej. 422 si el monto excede lo
+   * cobrado) o una anulacion no aprobada (response_code distinto de 0).
+   */
+  async devolver(s: SolicitudDevolucionPasarela): Promise<DevolucionPasarela> {
+    const r = await this.llamar<RespuestaDevolucion>("POST", `${RUTA}/${encodeURIComponent(s.referencia)}/refunds`, { amount: s.monto });
+    const tipo = (r.type ?? "").toUpperCase();
+    if (tipo === "REVERSED") return { referencia: r.authorization_code ?? null, tipo };
+    if (tipo === "NULLIFIED" && (r.response_code === undefined || r.response_code === 0)) {
+      return { referencia: r.authorization_code ?? null, tipo };
+    }
+    throw new ErrorWebpay(502, `la devolucion quedo en ${tipo || "un estado desconocido"} (response_code ${r.response_code ?? "?"})`);
   }
 
   async confirmar(token: string): Promise<TransaccionPago> {

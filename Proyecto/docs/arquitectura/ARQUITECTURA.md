@@ -163,8 +163,12 @@ Desde la app mobile (2026-12-08) el flujo es el mismo, con dos diferencias:
 Ambiente por `WEBPAY_ENTORNO` (`integracion` usa las credenciales públicas
 de prueba) o `PAYPAL_ENTORNO` (`sandbox`). El reparto (split) entre distribuidores es simulado en la base
 propia — no hay split nativo de la pasarela — y se refleja en `liquidacion`.
-La devolución por pasarela de un reembolso queda como punto de extensión
-(`devolverDinero` en `reembolsos.use-cases.ts`, KAN-148).
+Un reembolso devuelve el dinero por la pasarela activa
+(`PasarelaPago.devolver`: Webpay anula o reversa, PayPal devuelve la captura)
+después de confirmar la nota de crédito y el estado de la orden; si la
+pasarela falla, el reembolso queda y la devolución se marca `error` para
+hacerla a mano. El resultado se guarda en `auditoria_log`
+(`devolucion_pasarela`) y el admin-site lo muestra en el historial (KAN-148).
 
 ## Infraestructura
 

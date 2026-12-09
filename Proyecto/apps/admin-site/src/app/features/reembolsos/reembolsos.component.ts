@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { ReembolsoItem, ResumenReembolsos } from "../../core/models/reembolsos.models";
 import { formatoClp } from "../ordenes/ordenes.util";
 import { ReembolsosService } from "./reembolsos.service";
-import { ModoReembolso, mensajeErrorReembolsos, validarReembolso } from "./reembolsos.util";
+import { ModoReembolso, mensajeErrorReembolsos, textoDevolucion, validarReembolso } from "./reembolsos.util";
 
 @Component({
   selector: "app-reembolsos",
@@ -15,6 +15,7 @@ import { ModoReembolso, mensajeErrorReembolsos, validarReembolso } from "./reemb
 export class ReembolsosComponent {
   private readonly svc = inject(ReembolsosService);
   readonly clp = formatoClp;
+  readonly textoDevolucion = textoDevolucion;
 
   readonly codigo = signal("");
   readonly cargando = signal(false);
@@ -83,7 +84,11 @@ export class ReembolsosComponent {
       next: (res) => {
         this.enviando.set(false);
         this.resumen.set(res);
-        this.exito.set(`Reembolso registrado: nota de crédito N° ${res.notaCredito.folio} por ${formatoClp(res.notaCredito.total)}.`);
+        const item = res.items.find((i) => i.id === res.notaCredito.id);
+        const devolucion = textoDevolucion(item?.devolucion ?? { resultado: res.devolucionPasarela, referencia: null, error: null });
+        this.exito.set(
+          `Reembolso registrado: nota de crédito N° ${res.notaCredito.folio} por ${formatoClp(res.notaCredito.total)}. Devolución: ${devolucion}.`
+        );
         this.reiniciarFormulario();
       },
       error: (e) => {

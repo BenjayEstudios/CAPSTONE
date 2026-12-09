@@ -21,6 +21,16 @@ describe("PasarelaSimulada", () => {
     expect(p.urlFormulario("sim-otro")).toBeNull();
   });
 
+  it("devolver (KAN-148): aprueba la de un token propio como anulacion; uno ajeno lanza", async () => {
+    const p = new PasarelaSimulada();
+    const { token } = await p.iniciar(solicitud);
+    expect(await p.devolver({ referencia: token, monto: 1000, ordenCompra: "CM-90020" })).toEqual({
+      referencia: expect.stringMatching(/^SIM-DEV-[0-9a-f]{8}$/),
+      tipo: "NULLIFIED"
+    });
+    await expect(p.devolver({ referencia: "01ab", monto: 1000, ordenCompra: "CM-1" })).rejects.toThrow(/no es de esta pasarela/);
+  });
+
   it("un token que no inicio (o de antes de reiniciar) se rechaza", async () => {
     expect(await new PasarelaSimulada().confirmar("tok-inventado")).toMatchObject({ aprobado: false, codigoRespuesta: -1 });
   });

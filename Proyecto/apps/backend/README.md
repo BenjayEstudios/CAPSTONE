@@ -296,7 +296,7 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Reembolsos (`emitir_reembolso`; escribir exige nivel total, leer cualquiera): `POST /ordenes/:id/reembolsos {monto?, motivo}` (sin monto = total del saldo), `GET /ordenes/:id/reembolsos`, `GET /reembolsos/buscar?codigo=CM-xxxx`.
   Cada reembolso emite una nota de credito (61) y registra `auditoria_log` (accion `reembolsar`, antes/despues, motivo) en la misma transaccion. 409 `ORDEN_NO_PAGADA` / `MONTO_EXCEDE_SALDO`.
   Sin tabla de reembolsos: el acumulado es la suma de las notas de credito. Parcial: `estado_pago` sigue `pagado` (el enum no tiene "parcial"); al cubrir el total: `estado_pago = reembolsado` y `orden.estado = reembolsada`.
-- Punto de extension para devolver el dinero por pasarela (KAN-148): dependencia opcional `devolverDinero` de `crearReembolso` (se invoca tras confirmar la transaccion; resultado en `devolucionPasarela`).
+- Devolucion del dinero por la pasarela (KAN-148): `crearReembolso` recibe `devolverDinero`, que la ruta arma con `PasarelaPago.devolver` de la pasarela activa (Webpay: `POST .../v1.2/transactions/{token}/refunds` con `{ amount }`, `REVERSED` o `NULLIFIED`; PayPal: refund de la captura; la simulada aprueba). Se llama DESPUES de confirmar la nota de credito y el estado: si la pasarela falla, el reembolso queda registrado y la devolucion queda `error` para hacerla a mano. El resultado (`ok`/`error`, pasarela, token de la orden, referencia de la devolucion, tipo y error) se guarda en `auditoria_log` (`accion = editar`, `operacion = devolucion_pasarela`) y sale en `devolucionPasarela` y en `items[].devolucion` (`no_integrada` si no se intento).
 
 ## Checkout y pago con Webpay (KAN-95)
 
