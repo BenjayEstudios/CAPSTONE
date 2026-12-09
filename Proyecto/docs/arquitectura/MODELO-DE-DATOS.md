@@ -111,7 +111,10 @@ conexión dentro de una transacción). Para los `SELECT` escritos con
 `embudoPorProducto` para el panel proveedor; `kpisPlataforma` y
 `terminosSinResultados` para el admin. Reglas comunes:
 
-- Rangos `[desde, hasta)` en UTC, semanas lunes-domingo UTC. Un `Date`
+- Rangos `[desde, hasta)` como instantes (la aplicación los arma desde la
+  medianoche de Chile); las semanas de `ventasPorSemana` son lunes-domingo en
+  hora de Chile (el SQL agrupa por hora UTC y el repositorio pasa cada hora a
+  su día de Chile, desde el 2026-12-09). Un `Date`
   pasado en `` sql`...` `` lo formatea mysql2 en hora local; el repositorio lo
   pasa como texto UTC, que es como Drizzle guarda los `datetime`.
 - Venta = envío no cancelado de una orden con `estado_pago = 'pagado'`,

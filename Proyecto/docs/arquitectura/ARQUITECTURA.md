@@ -78,8 +78,11 @@ TypeScript puro.
   estadísticas de visitas (`/estadisticas/plataforma` y
   `/estadisticas/proveedor`) agrupan por día de Chile en `application`
   (`resolverRangoChile`, `diaChileDeHora`), porque las bases no tienen las
-  zonas horarias de MySQL; el repositorio entrega conteos por hora UTC. Las
-  ventas y la demanda del panel del proveedor (`resolverRango`) siguen en UTC.
+  zonas horarias de MySQL; el repositorio entrega conteos por hora UTC. Desde
+  el 2026-12-09 también las ventas por semana y la demanda del panel del
+  proveedor (`/estadisticas/proveedor/ventas`, `/proveedor/demanda`), y el
+  panel web calcula "hoy" como el día de Chile (`shared/hora-chile.ts`): la web
+  y la app muestran las mismas cifras.
 
 Endpoints que existen hoy: `GET /health-check`, `GET /categorias`,
 `POST /categorias` (protegido). Lo que los frontends necesitan y todavía no

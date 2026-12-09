@@ -405,7 +405,7 @@ Table oferta {
   unidades_por_caja smallint [note: 'unsigned']
   cajas_disponibles "int unsigned"
   cajas_iniciales   "int unsigned"
-  minimo_compra     smallint [note: 'unsigned, en unidades']
+  minimo_compra     smallint [note: 'unsigned, en cajas (KAN-212)']
   plazo_horas       smallint
   modalidad_entrega oferta_modalidad_entrega [not null]
   notas_cliente     varchar(240)

@@ -26,9 +26,22 @@ describe("ventasProveedor (KAN-101)", () => {
     expect(r.totales).toEqual({ envios: 3, ventas: 8000, despacho: 3000, comision: 300, neto: 10700 });
     expect(r.semanas).toHaveLength(3);
     expect(r.productos[0]!.nombre).toBe("Aceite");
-    // El rango llega como [desde, hasta + 1 dia).
-    expect(llamadas[0]).toEqual(["semana", 2, { desde: new Date("2026-11-01T00:00:00Z"), hasta: new Date("2026-11-21T00:00:00Z") }]);
+    // El rango llega como [desde, hasta + 1 dia) en hora de Chile (noviembre: UTC-3, KAN-218).
+    expect(llamadas[0]).toEqual(["semana", 2, { desde: new Date("2026-11-01T03:00:00Z"), hasta: new Date("2026-11-21T03:00:00Z") }]);
     expect(llamadas[1]).toEqual(["producto", 2, 10]);
+  });
+
+  it("hoy es el dia de Chile: una compra de las 23:33 del 8 de diciembre cuenta en diciembre hasta el 8 (KAN-218)", async () => {
+    const rangos: Array<{ desde: Date; hasta: Date }> = [];
+    const analiticaRepository = {
+      ventasPorSemana: async (_id: number, r: { desde: Date; hasta: Date }) => (rangos.push(r), []),
+      ventasPorProducto: async () => []
+    } as unknown as AnaliticaRepository;
+    // 02:33 UTC del 9 de diciembre = 23:33 del 8 en Chile (verano, UTC-3).
+    const r = await ventasProveedor({ analiticaRepository, ahora: () => new Date("2026-12-09T02:33:00Z") })({ desde: "2026-12-01" }, 2);
+    expect(r.hasta).toBe("2026-12-08");
+    expect(rangos[0]).toEqual({ desde: new Date("2026-12-01T03:00:00Z"), hasta: new Date("2026-12-09T03:00:00Z") });
+    expect(new Date("2026-12-09T02:33:00Z") < rangos[0]!.hasta).toBe(true);
   });
 
   it("sin organizacion proveedora: 403", async () => {
@@ -124,8 +137,8 @@ describe("demandaProveedor (KAN-107)", () => {
     } as unknown as AnaliticaRepository;
     const r = await demandaProveedor({ analiticaRepository, ahora: () => new Date("2026-11-20T15:00:00Z") })({}, 2);
     expect(r).toMatchObject({ desde: "2026-10-22", hasta: "2026-11-20", inicioMes: "2026-11-01" });
-    expect(llamadas[0]).toEqual(["embudo", 2, { desde: new Date("2026-10-22T00:00:00Z"), hasta: new Date("2026-11-21T00:00:00Z") }]);
-    expect(llamadas[1]).toEqual(["stock", 2, "2026-11-01T00:00:00.000Z"]);
+    expect(llamadas[0]).toEqual(["embudo", 2, { desde: new Date("2026-10-22T03:00:00Z"), hasta: new Date("2026-11-21T03:00:00Z") }]);
+    expect(llamadas[1]).toEqual(["stock", 2, "2026-11-01T03:00:00.000Z"]);
     expect(r.productos.map((p) => [p.producto, p.conversion, p.cajasVendidas])).toEqual([["Leche", 20, 40], ["Arroz", 25, 12], ["Huevos", 100, 0]]);
     expect(r.restantes.map((s) => [s.producto, s.porcentaje])).toEqual([["Leche", 10], ["Arroz", 25], ["Huevos", null]]);
     expect(r.potenciales.map((p) => p.comuna)).toEqual(["Concepción", "Ñuñoa"]);

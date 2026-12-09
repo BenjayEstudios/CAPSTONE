@@ -149,7 +149,20 @@ export async function seed(db: Db) {
     cuentaBancaria: `00-${String(id).padStart(3, "0")}-48213-0${id}`
   });
 
-  await db.insert(schema.organizacion).values([
+  // Alta de cada organizacion: antes de sus primeras ordenes (septiembre),
+  // para que "Proveedor desde" y la fecha de alta no digan el dia del seed.
+  // Las Palmas pidio el alta hace poco y sigue en revision.
+  const ALTA: Record<number, Date> = {
+    [ORG.cotizapp]: new Date("2026-08-01T09:00:00"),
+    [ORG.losAndes]: new Date("2026-08-12T10:30:00"),
+    [ORG.valleCentral]: new Date("2026-08-19T11:15:00"),
+    [ORG.frigoSur]: new Date("2026-08-26T09:45:00"),
+    [ORG.lasPalmas]: new Date("2026-11-28T16:20:00"),
+    [ORG.elFogon]: new Date("2026-08-28T12:00:00"),
+    [ORG.dulceHogar]: new Date("2026-09-02T15:30:00")
+  };
+  const conAlta = <T extends { id: number }>(o: T) => ({ ...o, creadaEn: ALTA[o.id] });
+  await db.insert(schema.organizacion).values(([
     { id: ORG.cotizapp, tipo: "interna", razonSocial: "Cotizapp SpA", rut: RUT[ORG.cotizapp], nombreFantasia: "Cotizapp", giro: "Plataforma de comercio electrónico", emailContacto: "contacto@cotizapp.test", telefono: "+56 2 2900 1000", direccionId: 1, estado: "activa" },
     { id: ORG.losAndes, tipo: "proveedor", razonSocial: "Distribuidora Los Andes Ltda.", rut: RUT[ORG.losAndes], nombreFantasia: "Los Andes Food Service", giro: "Distribución mayorista de alimentos", emailContacto: "ventas@losandes.test", telefono: "+56 2 2600 4100", direccionId: 2, estado: "activa", ...datosProveedor(ORG.losAndes, "14:00:00", true, "96.50", "Banco de Chile") },
     { id: ORG.valleCentral, tipo: "proveedor", razonSocial: "Comercial Valle Central SpA", rut: RUT[ORG.valleCentral], nombreFantasia: "Valle Central Mayorista", giro: "Venta al por mayor de abarrotes", emailContacto: "pedidos@vallecentral.test", telefono: "+56 2 2745 3300", direccionId: 3, estado: "activa", ...datosProveedor(ORG.valleCentral, "12:00:00", false, "91.20", "Banco Santander") },
@@ -157,7 +170,7 @@ export async function seed(db: Db) {
     { id: ORG.lasPalmas, tipo: "proveedor", razonSocial: "Agrícola Las Palmas Ltda.", rut: RUT[ORG.lasPalmas], nombreFantasia: "Las Palmas", giro: "Producción y venta de frutas y hortalizas", emailContacto: "contacto@laspalmas.test", telefono: "+56 9 8765 4321", direccionId: 5, estado: "en_revision", ...datosProveedor(ORG.lasPalmas, "11:00:00", false, "0.00", "Banco BCI") },
     { id: ORG.elFogon, tipo: "cliente", razonSocial: "Restaurante El Fogón Ltda.", rut: RUT[ORG.elFogon], nombreFantasia: "El Fogón", giro: "Restaurante", emailContacto: "compras@elfogon.test", telefono: "+56 2 2274 5566", direccionId: 6, estado: "activa" },
     { id: ORG.dulceHogar, tipo: "cliente", razonSocial: "Pastelería Dulce Hogar SpA", rut: RUT[ORG.dulceHogar], nombreFantasia: "Dulce Hogar", giro: "Elaboración de productos de pastelería", emailContacto: "compras@dulcehogar.test", telefono: "+56 2 2228 9900", direccionId: 7, estado: "activa" }
-  ]);
+  ] as const).map(conAlta));
 
   await db.insert(schema.rol).values(roles);
 
@@ -198,14 +211,21 @@ export async function seed(db: Db) {
     { proveedorId: ORG.lasPalmas, regionCodigo: "13", comunaId: comunaId("13106"), costoDespacho: 3490, plazoHoras: 48 }
   ]);
 
+  // Los tres documentos que exige la aprobacion (TIPOS_DOCUMENTO_REQUERIDOS):
+  // carpeta tributaria, resolucion sanitaria y certificado de vigencia. Los
+  // de un proveedor activo estan revisados y aprobados (asi su "Cuenta
+  // verificada" calza con sus documentos); los de Las Palmas, en revision,
+  // quedan pendientes para mostrar la aprobacion en la demo.
   const documentosDe = (proveedorId: ProveedorId, venceSanitaria: string, revisado: boolean) =>
-    (["carpeta_tributaria", "resolucion_sanitaria"] as const).map((tipo) => ({
+    (["carpeta_tributaria", "resolucion_sanitaria", "vigencia"] as const).map((tipo) => ({
       proveedorId,
       tipo,
       url: `https://storage.cotizapp.test/proveedores/${proveedorId}/${tipo}.pdf`,
       venceEn: tipo === "resolucion_sanitaria" ? venceSanitaria : null,
       estado: tipo === "resolucion_sanitaria" && new Date(venceSanitaria) < new Date("2026-12-31") ? ("por_vencer" as const) : ("al_dia" as const),
-      revisadoPor: revisado ? USR.soporte : null
+      revisionEstado: revisado ? ("aprobado" as const) : ("pendiente" as const),
+      revisadoPor: revisado ? USR.soporte : null,
+      revisadoEn: revisado ? new Date("2026-08-30T10:00:00") : null
     }));
   await db
     .insert(schema.proveedorDocumento)

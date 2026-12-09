@@ -452,6 +452,36 @@ nadie; mientras no estén, la app los trata como desconocidos):
   o `null` (despacho). Solo en el detalle, desde KAN-96.
 - ✅ `envios[].calificacion` (solo para el cliente, desde KAN-99): `{ "puntaje": 4, "comentario": "...", "creadaEn": "..." }`
   o `null`. Sin el campo, la app ofrece calificar y espera un `409 YA_CALIFICADO`.
+- ✅ `envios[].courier` (desde el 2026-12-09, KAN-215): `{ "courier": "SIMULADO", "codigoSeguimiento": "SIM-…" }`
+  si el envío se creó en el courier al despacharlo, o `null`. Solo en el detalle.
+  **Criterio para pedir el seguimiento:** pedir `GET /ordenes/envios/:id/seguimiento`
+  solo si `courier` no es `null` (y el envío está despachado o entregado). Así
+  no hay `404 SIN_ENVIO_COURIER` por cada envío sin courier (el ecommerce ya
+  lo hace). Sin el campo (backend anterior), pedirlo y tratar el 404 como
+  "sin courier".
+
+**Estado de la orden** (desde el 2026-12-09): `despachada` solo cuando todos sus
+envíos activos salieron (despachado, listo para retiro o entregado). Con un
+envío pendiente y otro ya despachado, la orden queda `en_preparacion`; antes
+figuraba `despachada`.
+
+- ✅ **`pasarela`** en cada orden de `GET /ordenes` y `GET /ordenes/:id` (desde el
+  2026-12-09, aditivo): `"webpay" | "paypal" | "simulada"` o `null`. Es la
+  pasarela con la que se pagó o se inició el pago: la registrada al confirmar o
+  anular y, si no hay, la que se deduce de `referenciaPasarela` (token de 64 hex
+  = Webpay, id de 17 caracteres = PayPal, `SIM-…` = simulada). `null` si el
+  medio no es tarjeta (transferencia, línea de crédito) o no hay pago.
+
+**Medio de pago** (mismo criterio en el ecommerce y la app): con
+`medioPago = "tarjeta"`, según `pasarela`: **"Tarjeta (Webpay)"**,
+**"Tarjeta (PayPal)"** o **"Tarjeta (pago de prueba)"**; sin `pasarela`,
+**"Tarjeta de crédito o débito"**. `transferencia` = "Transferencia
+bancaria"; `linea_credito` = "Línea de crédito Cotizapp".
+
+**Guías de despacho:** el folio es correlativo **por emisor** (cada
+distribuidor emite las suyas, como en el SII), así que dos distribuidores de la
+misma orden pueden tener la misma "N.º 1007". Mostrar la guía con el nombre de
+su distribuidor.
 
 ## ✅ `PATCH /ordenes/envios/:id/estado` — KAN-136
 
@@ -482,7 +512,9 @@ en el courier (hoy el simulado; Envíame cuando haya contrato):
 
 `estado`: `creado | retirado | en_transito | en_reparto | entregado | incidencia | desconocido`.
 Errores: `404 ENVIO_NO_ENCONTRADO`, `404 SIN_ENVIO_COURIER` (no se despachó
-por courier). Si el courier no responde, `estado: "desconocido"`.
+por courier). Si el courier no responde, `estado: "desconocido"`. Para no
+pedirlo en vano, mirar antes `envios[].courier` del detalle de la orden (ver
+`GET /ordenes/:id`).
 
 ## ✅ `GET /despachos/cotizar` — KAN-215
 

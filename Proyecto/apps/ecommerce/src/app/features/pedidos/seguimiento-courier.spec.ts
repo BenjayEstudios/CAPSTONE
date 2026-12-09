@@ -30,6 +30,9 @@ describe("Seguimiento del courier (KAN-215)", () => {
     expect(aplicaSeguimiento({ modalidad: "despacho", estado: "entregado" })).toBeTrue();
     expect(aplicaSeguimiento({ modalidad: "despacho", estado: "en_preparacion" })).toBeFalse();
     expect(aplicaSeguimiento({ modalidad: "retiro", estado: "entregado" })).toBeFalse();
+    // El detalle dice que no fue por courier: no se consulta (sin 404 en la consola).
+    expect(aplicaSeguimiento({ modalidad: "despacho", estado: "entregado", courier: null })).toBeFalse();
+    expect(aplicaSeguimiento({ modalidad: "despacho", estado: "despachado", courier: { courier: "SIMULADO", codigoSeguimiento: "SIM-1" } })).toBeTrue();
   });
 
   it("muestra el estado y el codigo de seguimiento del courier", async () => {

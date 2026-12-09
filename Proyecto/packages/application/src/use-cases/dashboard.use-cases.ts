@@ -8,19 +8,22 @@ import {
   type TerminoSinResultados
 } from "@cotizapp/domain";
 import { validar } from "../validacion.js";
+import { fechaChile, inicioDiaChile, sumarDias } from "./liquidaciones.use-cases.js";
 
 // KAN-113. Definiciones (documentadas en apps/backend/README.md):
 // - Orden contada: estado_pago = 'pagado' y estado <> 'reembolsada' (pendientes, fallidas y reembolsadas no cuentan).
-//   Se asigna al mes por creada_en. "Monto transado" = suma de orden.total de ordenes contadas.
+//   Se asigna al mes por creada_en. "Monto transado" = suma de orden.total de ordenes contadas,
+//   descontando sus reembolsos parciales (notas de credito, DTE 61) desde el 2026-12-09: la orden
+//   reembolsada entera ya no cuenta, y una parcial cuenta por lo que no se devolvio.
 // - Comision = suma de comision_monto de envios no cancelados de ordenes contadas.
 // - Proveedores activos = proveedores en estado 'activa' con al menos un envio no cancelado en el mes.
-// - Las fechas de BD se agrupan por calendario tal cual estan almacenadas; el "mes actual" se resuelve en America/Santiago.
+// - Meses y dias en hora de Chile (America/Santiago, KAN-218): el rango del mes va de la medianoche
+//   de Chile del dia 1 a la del mes siguiente, y el monto por dia se agrupa por dia de Chile.
 
 export const TOP_PROVEEDORES = 10;
 export const MAX_DETALLE_SALUD = 20;
 export const TOP_TERMINOS_SIN_RESULTADO = 10;
 const ZONA = "America/Santiago";
-const DIA_MS = 86_400_000;
 
 export interface Kpi {
   valor: number;
@@ -40,11 +43,12 @@ export function mesActual(ahora: Date = new Date()): string {
   return `${p.find((x) => x.type === "year")!.value}-${p.find((x) => x.type === "month")!.value}`;
 }
 
-const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
+/** Mes "AAAA-MM" en hora de Chile: de la medianoche de Chile del dia 1 a la del dia 1 siguiente. */
 export function rangoDeMes(mes: string): RangoMes {
   const [a, m] = mes.split("-").map(Number) as [number, number];
-  return { desde: new Date(Date.UTC(a, m - 1, 1)), hastaExclusivo: new Date(Date.UTC(a, m, 1)) };
+  const siguiente = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 7);
+  return { desde: inicioDiaChile(`${mes}-01`), hastaExclusivo: inicioDiaChile(`${siguiente}-01`) };
 }
 export function mesAnteriorDe(mes: string): string {
   const [a, m] = mes.split("-").map(Number) as [number, number];
@@ -62,9 +66,10 @@ export function semanasDelMes(r: RangoMes, porDia: MontoDia[]): Semana[] {
   const montos = new Map(porDia.map((d) => [d.fecha, d.monto]));
   const semanas: Semana[] = [];
   let actual: Semana | null = null;
-  for (let t = r.desde.getTime(); t < r.hastaExclusivo.getTime(); t += DIA_MS) {
-    const f = iso(t);
-    if (!actual || new Date(t).getUTCDay() === 1) {
+  // Dias calendario de Chile del rango (los instantes del rango son medianoches de Chile).
+  const ultimo = fechaChile(new Date(r.hastaExclusivo.getTime() - 1));
+  for (let f = fechaChile(r.desde); f <= ultimo; f = sumarDias(f, 1)) {
+    if (!actual || new Date(`${f}T00:00:00Z`).getUTCDay() === 1) {
       actual = { inicio: f, fin: f, monto: 0 };
       semanas.push(actual);
     }

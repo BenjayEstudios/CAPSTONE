@@ -312,7 +312,7 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 
 `GET /dashboard/resumen?mes=YYYY-MM` (permiso `ver_todas_ordenes`, solo lectura; mes por defecto = actual en America/Santiago).
 
-- Orden contada: `estado_pago = pagado` y `estado <> reembolsada`, asignada al mes por `creada_en`. Monto transado = suma de `orden.total`.
+- Orden contada: `estado_pago = pagado` y `estado <> reembolsada`, asignada al mes (de Chile) por `creada_en`. Monto transado = suma de `orden.total` menos sus reembolsos parciales (notas de crédito, DTE 61), desde el 2026-12-09; el GMV de `/dashboard/kpis` usa el mismo neto. Meses y días en hora de Chile.
 - Comision = suma de `comision_monto` de envios no cancelados de ordenes contadas.
 - Proveedores activos = proveedores `activa` con al menos un envio no cancelado en el mes.
 - Proveedores por volumen (top 10): monto = suma de `subtotal` de sus envios; SKU = productos distintos vendidos.
@@ -374,7 +374,7 @@ Sin migración: el envío del courier se guarda en `auditoria_log` (`entidad = o
 ## Panel del proveedor (KAN-101)
 
 - `GET /estadisticas/proveedor?desde&hasta` (`estadisticasProveedor`): vistas y clicks de las ofertas del proveedor por día y por oferta, y `porComuna` (`{ comunaId, comuna, vistas, clicks, cubre }`). Días de Chile (`resolverRangoChile`; los conteos llegan por hora UTC). Relee la organización con `ProveedorRepository.buscarPorId`: si no es proveedor (un comprador), `403 FORBIDDEN`.
-- `GET /estadisticas/proveedor/ventas?desde&hasta` (`ventasProveedor`): totales, semanas (lunes, con ceros) y top de productos, sobre `AnaliticaRepository.ventasPorSemana/ventasPorProducto`. Venta = envío no cancelado de una orden pagada.
+- `GET /estadisticas/proveedor/ventas?desde&hasta` (`ventasProveedor`): totales, semanas (lunes, con ceros) y top de productos, sobre `AnaliticaRepository.ventasPorSemana/ventasPorProducto`. Días y semanas en hora de Chile (`resolverRangoChile`, KAN-218), igual que `/proveedor/demanda`. Venta = envío no cancelado de una orden pagada.
 - `GET /alertas/proveedor` (`alertasProveedor`): vigencia de documentos calculada hoy (y los que faltan), stock bajo, por cobrar con la próxima liquidación (martes), envíos por despachar y conteo de ofertas (`AnaliticaRepository.pendientesProveedor`). Umbrales en `UMBRAL_STOCK_BAJO` (20) y `DIAS_POR_VENCER` (45). Desde KAN-213 agrega `preciosSobreCompetencia`: mis ofertas publicadas cuyo precio por unidad supera al más barato del mismo producto por más del umbral (el mayor entre `ALERTA_PRECIO_UMBRAL_CLP`, default $1.000, y `ALERTA_PRECIO_UMBRAL_PCT`, default 5 %, del más barato), con producto, mi precio por unidad, el más barato por unidad, la diferencia en $ y %, el umbral, posición y total. No dice qué proveedor es el más barato. Sale de la misma consulta que `GET /ofertas/comparacion` (`OfertaRepository.comparacion`), que también marca cada fila con `alerta: { umbral, diferenciaPct } | null`. La regla está en `packages/application/src/use-cases/alerta-precio.ts`.
 - Ambas usan la organización del token (`ver_ordenes_propias`); las consume el ecommerce y la app móvil.
 

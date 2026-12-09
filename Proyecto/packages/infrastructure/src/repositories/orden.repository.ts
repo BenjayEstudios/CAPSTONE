@@ -18,6 +18,7 @@ import type {
   RegistroAuditoria,
   ResultadoPagoOrden
 } from "@cotizapp/domain";
+import { pasarelaDeOrden } from "@cotizapp/domain";
 import type { DbClient } from "../db/client.js";
 import { marcarConversionesDeOrden } from "./conversiones.js";
 import { auditoriaLog } from "../db/schema/auditoria-log.schema.js";
@@ -79,6 +80,24 @@ export class DrizzleOrdenRepository implements OrdenRepository {
           .from(calificacion)
           .where(inArray(calificacion.ordenEnvioId, envios.map((x) => x.e.id)))
       : [];
+    // Envios creados en el courier (KAN-215): se guardan en auditoria_log
+    // (operacion crear_envio_courier, ver DrizzleDespachoRepository). Solo en el detalle.
+    const enviosCourier = conLineas && envios.length
+      ? await db
+          .select({ entidadId: auditoriaLog.entidadId, datos: auditoriaLog.datosDespues })
+          .from(auditoriaLog)
+          .where(and(eq(auditoriaLog.entidad, "orden_envio"), eq(auditoriaLog.accion, "editar"), inArray(auditoriaLog.entidadId, envios.map((x) => x.e.id))))
+          .orderBy(desc(auditoriaLog.id))
+      : [];
+    const courierDe = (envioId: number) => {
+      for (const a of enviosCourier) {
+        const d = (a.datos ?? {}) as { operacion?: unknown; courier?: unknown; codigoSeguimiento?: unknown };
+        if (Number(a.entidadId) === envioId && d.operacion === "crear_envio_courier" && typeof d.codigoSeguimiento === "string") {
+          return { courier: typeof d.courier === "string" ? d.courier : "", codigoSeguimiento: d.codigoSeguimiento };
+        }
+      }
+      return null;
+    };
     const calificacionDe = (envioId: number) => {
       const c = calificaciones.find((x) => x.ordenEnvioId === envioId);
       return c ? { puntaje: c.puntaje, comentario: c.comentario, creadaEn: c.creadaEn } : null;
@@ -98,18 +117,33 @@ export class DrizzleOrdenRepository implements OrdenRepository {
           .where(inArray(direccion.id, dirIds))
       : [];
 
+    // Pasarela registrada al confirmar o anular el pago (la ultima), para pasarelaDeOrden.
+    const pagos = await db
+      .select({ ordenId: auditoriaLog.entidadId, datos: auditoriaLog.datosDespues })
+      .from(auditoriaLog)
+      .where(and(eq(auditoriaLog.entidad, "orden"), eq(auditoriaLog.accion, "editar"), inArray(auditoriaLog.entidadId, ids)))
+      .orderBy(desc(auditoriaLog.id));
+    const pasarelaRegistrada = (ordenId: number): string | null => {
+      for (const p of pagos) {
+        const d = (p.datos ?? {}) as { pasarela?: unknown };
+        if (Number(p.ordenId) === ordenId && typeof d.pasarela === "string") return d.pasarela;
+      }
+      return null;
+    };
+
     return ordenes.map((o): OrdenCompleta => {
       const cli = clientes.find((c) => c.ordenId === o.id);
       const dir = direcciones.find((d) => d.id === o.direccionEntregaId);
       return {
         orden: toOrden(o),
+        pasarela: pasarelaDeOrden(o, pasarelaRegistrada(o.id)),
         envios: envios
           .filter((x) => x.e.ordenId === o.id)
           .map((x): EnvioConLineas => ({
             ...toEnvio(x.e),
             proveedorNombre: x.proveedorNombre,
             lineas: lineas.filter((l) => l.ordenEnvioId === x.e.id).map(toLinea),
-            ...(conLineas ? { puntoRetiro: puntoDe(x.e.puntoRetiroId), calificacion: calificacionDe(x.e.id) } : {})
+            ...(conLineas ? { puntoRetiro: puntoDe(x.e.puntoRetiroId), calificacion: calificacionDe(x.e.id), courier: courierDe(x.e.id) } : {})
           })),
         clienteNombre: cli?.clienteNombre ?? "",
         organizacionNombre: cli?.organizacionNombre ?? "",

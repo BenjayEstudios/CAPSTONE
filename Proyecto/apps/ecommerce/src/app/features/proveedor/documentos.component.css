@@ -29,3 +29,6 @@ li > .mensaje { margin: 12px 0 0; }
   .lado { align-items: flex-start; flex-direction: row; }
   .subida { grid-template-columns: 1fr; }
 }
+.archivo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nombre-archivo, .fecha-elegida { font-size: 13px; color: var(--color-text-soft); }
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-09 | [Correcciones del recorrido del sistema: web, backend y seed](2026-12-09-correcciones-del-recorrido-web.md) | KAN-85, KAN-88 | KAN-212, KAN-215, KAN-218, KAN-120, KAN-113 |
 | 2026-12-08 | [Integración del trabajo nocturno en `noche-integrada`](2026-12-08-integracion-trabajo-nocturno.md) | KAN-85 a KAN-88 | KAN-148, 160, 162, 163, 208, 211, 212, 213, 215, 217, 218, 220 a 225 |
 | 2026-12-08 | [Alerta al proveedor cuando su precio supera al más barato](2026-12-08-alerta-precio-sobre-competencia.md) | KAN-88 | KAN-213 |
 | 2026-12-08 | [Monitoreo y logs](2026-12-08-monitoreo-y-logs.md) | KAN-88 | KAN-163 |

@@ -15,7 +15,7 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
   it("ventasPorSemana: una fila por semana del rango, con los montos de las ordenes del seed", async () => {
     const semanas = await repo().ventasPorSemana(LOS_ANDES, RANGO);
     // Calculado a mano desde seedOrdenes: subtotal de los envios de Los
-    // Andes por semana (lunes UTC) de orden.creada_en; la del 21-sep no tuvo.
+    // Andes por semana (lunes, hora de Chile, KAN-218) de orden.creada_en; la del 21-sep no tuvo.
     // Precio por caja x cajas (KAN-212): p. ej. CM-10003 = 113.880 + 25.900 +
     // 2 x 13.080 = 165.940, con despacho gratis por pasar los $150.000.
     expect(semanas.map((s) => [s.semana, s.envios, s.ventas, s.despacho])).toEqual([
@@ -140,14 +140,28 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
   });
 
   it("un rango sin datos devuelve ceros y tasas null", async () => {
-    // Lunes a lunes: exactamente una semana.
-    const vacio = { desde: new Date("2025-01-06T00:00:00Z"), hasta: new Date("2025-01-13T00:00:00Z") };
+    // Lunes a lunes en hora de Chile (enero: UTC-3): exactamente una semana.
+    const vacio = { desde: new Date("2025-01-06T03:00:00Z"), hasta: new Date("2025-01-13T03:00:00Z") };
     expect(await repo().kpisPlataforma(vacio)).toMatchObject({
       ordenes: 0, gmv: 0, ticketPromedio: null, tasaClick: null, tasaConversion: null, tasaVistaConversion: null
     });
     expect(await repo().ventasPorSemana(LOS_ANDES, vacio)).toEqual([
       { semana: "2025-01-06", envios: 0, ventas: 0, despacho: 0, comision: 0, neto: 0 }
     ]);
+  });
+
+  it("ventasPorSemana agrupa por semana de Chile: una venta del domingo 23:30 de Chile cae en esa semana, no en la siguiente", async () => {
+    // Domingo 2026-10-25 23:30 en Chile (UTC-3) = lunes 2026-10-26 02:30 UTC.
+    const [{ id }] = await consultar<{ id: number }>(
+      db(),
+      sql`SELECT o.id FROM orden o JOIN orden_envio e ON e.orden_id = o.id WHERE e.proveedor_id = ${LOS_ANDES} AND o.estado_pago = 'pagado' AND e.estado <> 'cancelado' ORDER BY o.id LIMIT 1`
+    );
+    await db().update(orden).set({ creadaEn: new Date("2026-10-26T02:30:00Z") }).where(eq(orden.id, Number(id)));
+    const rango = { desde: new Date("2026-10-19T03:00:00Z"), hasta: new Date("2026-11-02T03:00:00Z") };
+    const semanas = await repo().ventasPorSemana(LOS_ANDES, rango);
+    expect(semanas.map((s) => s.semana)).toEqual(["2026-10-19", "2026-10-26"]);
+    expect(semanas[0]!.envios).toBeGreaterThan(0);
+    expect(semanas[1]!.envios).toBe(0);
   });
 
   it("embudoPorProducto (KAN-107): las cajas vendidas por producto suman lo mismo que ventasPorProducto", async () => {

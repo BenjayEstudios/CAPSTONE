@@ -3,7 +3,7 @@
   <dl>
     <div><dt>Folio</dt><dd class="folio">{{ o.codigo }}</dd></div>
     <div><dt>{{ o.pagadoEn ? "Pagada el" : "Creada el" }}</dt><dd>{{ fecha(o.pagadoEn ?? o.creadaEn) }}</dd></div>
-    <div><dt>Medio de pago</dt><dd>{{ medio(o.medioPago) }}</dd></div>
+    <div><dt>Medio de pago</dt><dd>{{ medio(o) }}</dd></div>
     <div><dt>{{ o.estadoPago === "pagado" ? "Total pagado" : "Total" }}</dt><dd class="total">{{ clp(o.total) }}</dd></div>
   </dl>
 
@@ -88,7 +88,7 @@
       @for (g of guiasDe(e); track g.id) {
         <p class="guia">
           <button type="button" class="btn-link" [disabled]="descargando() !== null" (click)="abrirPdf(g)">
-            {{ descargando() === g.id ? "Abriendo…" : nombreDocumento(g) + " (PDF)" }}
+            {{ descargando() === g.id ? "Abriendo…" : nombreDocumento(g) + " de " + e.proveedorNombre + " (PDF)" }}
           </button>
         </p>
       }

@@ -27,6 +27,9 @@ describe("Perfil de empresa (KAN-108)", () => {
     f.detectChanges();
     ctrl.expectOne(`${API}/proveedor/perfil`).flush(perfil);
     ctrl.expectOne(`${API}/comunas`).flush(COMUNAS);
+    // Documentos exigidos, para la insignia de verificacion.
+    const docs = ["carpeta_tributaria", "resolucion_sanitaria", "vigencia"].map((tipo) => ({ tipo, venceEn: null, revision: "aprobado", estado: "al_dia", diasParaVencer: null }));
+    ctrl.match(`${API}/alertas/proveedor`).forEach((r) => r.flush({ documentos: docs, stockBajo: [], porCobrar: {}, enviosPorDespachar: 0, ofertas: {} }));
     await f.whenStable();
     f.detectChanges();
     await f.whenStable();
@@ -45,7 +48,7 @@ describe("Perfil de empresa (KAN-108)", () => {
     expect(texto(el.querySelector(".equipo")!)).toContain("Ventas Los Andes · ventas@losandes.test");
     expect(Array.from(el.querySelectorAll(".regiones .tag")).map(texto)).toEqual(["Valparaíso", "Metropolitana de Santiago"]);
     const cuenta = texto(el.querySelector(".cuenta")!);
-    expect(cuenta).toContain("Verificada");
+    expect(cuenta).toContain("Cuenta verificada");
     expect(cuenta).toContain("marzo de 2024");
     expect(cuenta).toContain("96,5 %");
     expect(cuenta).toContain("8 %");

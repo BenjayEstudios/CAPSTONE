@@ -37,6 +37,16 @@ describe("fechas", () => {
   });
 });
 
+describe("rangoDeMes (KAN-218)", () => {
+  it("va de la medianoche de Chile del dia 1 a la del mes siguiente, con horario de verano e invierno", () => {
+    expect(rangoDeMes("2026-12")).toEqual({ desde: new Date("2026-12-01T03:00:00Z"), hastaExclusivo: new Date("2027-01-01T03:00:00Z") });
+    expect(rangoDeMes("2026-07")).toEqual({ desde: new Date("2026-07-01T04:00:00Z"), hastaExclusivo: new Date("2026-08-01T04:00:00Z") });
+    // Una compra de las 23:33 del 30 de noviembre en Chile (02:33 UTC del 1 de diciembre) es de noviembre.
+    const compra = new Date("2026-12-01T02:33:00Z");
+    expect(compra < rangoDeMes("2026-12").desde && compra >= rangoDeMes("2026-11").desde).toBe(true);
+  });
+});
+
 describe("semanasDelMes", () => {
   it("marzo 2026 (empieza domingo): semanas recortadas lunes-domingo", () => {
     const s = semanasDelMes(rangoDeMes("2026-03"), [{ fecha: "2026-03-01", monto: 5 }, { fecha: "2026-03-02", monto: 7 }, { fecha: "2026-03-31", monto: 9 }]);
@@ -126,7 +136,8 @@ describe("dashboardCatalogo (KAN-223)", () => {
       tasaSinResultados: 0.1,
       terminos: [{ termino: "levadura", veces: 3 }, { termino: "mantequilla", veces: 1 }]
     });
-    const rango = { desde: new Date("2026-10-01T00:00:00Z"), hasta: new Date("2026-11-01T00:00:00Z") };
+    // Mes en hora de Chile (octubre: UTC-3, KAN-218).
+    const rango = { desde: new Date("2026-10-01T03:00:00Z"), hasta: new Date("2026-11-01T03:00:00Z") };
     expect(llamadas).toEqual([["resumen", rango], ["terminos", rango, 10]]);
     expect(res).not.toHaveProperty("kpis");
   });
@@ -165,7 +176,7 @@ describe("kpisDashboard (KAN-220)", () => {
     });
     expect(res.ventas).toMatchObject({ ordenesPagadas: 4, gmv: 400000, ticketPromedio: 100000 });
     expect(res.busquedas).toEqual({ total: 50, sinResultados: 10, tasaSinResultados: 0.2, terminos: [{ termino: "levadura", veces: 6 }] });
-    expect(rangos.every((r) => r.desde.toISOString() === "2026-10-01T00:00:00.000Z" && r.hasta.toISOString() === "2026-11-01T00:00:00.000Z")).toBe(true);
+    expect(rangos.every((r) => r.desde.toISOString() === "2026-10-01T03:00:00.000Z" && r.hasta.toISOString() === "2026-11-01T03:00:00.000Z")).toBe(true);
   });
   it("sin vistas la tasa contra ordenes es null; mes invalido -> 400", async () => {
     const analiticaRepository = {

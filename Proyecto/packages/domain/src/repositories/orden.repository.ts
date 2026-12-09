@@ -23,6 +23,12 @@ export interface EnvioConLineas extends OrdenEnvio {
   puntoRetiro?: PuntoRetiroInfo | null;
   /** Solo en el detalle: la calificacion que el comprador dejo al envio (KAN-99). */
   calificacion?: { puntaje: number; comentario: string | null; creadaEn: Date } | null;
+  /**
+   * Solo en el detalle: el envio creado en el courier al despacharlo (KAN-215),
+   * o null si no se despacho por courier. Asi el cliente sabe si tiene sentido
+   * pedir GET /ordenes/envios/:id/seguimiento.
+   */
+  courier?: { courier: string; codigoSeguimiento: string } | null;
 }
 
 export interface DireccionEntregaInfo {
@@ -34,8 +40,36 @@ export interface DireccionEntregaInfo {
   regionNombre: string;
 }
 
+export const PASARELAS_ORDEN = ["webpay", "paypal", "simulada"] as const;
+export type PasarelaOrden = (typeof PASARELAS_ORDEN)[number];
+
+/**
+ * Pasarela con la que se pago o se inicio el pago de la orden (para nombrar el
+ * medio de pago: "Tarjeta (Webpay)", "Tarjeta (PayPal)", "Tarjeta (pago de
+ * prueba)"). Primero la que quedo registrada al confirmar o anular
+ * (auditoria_log, datosDespues.pasarela); si no hay, se deduce de la forma de
+ * referencia_pasarela: token de 64 hex = Webpay, id de 17 caracteres = PayPal,
+ * "sim-"/"SIM-" = simulada. null si el medio no es tarjeta (transferencia,
+ * linea de credito) o no hay pago.
+ */
+export function pasarelaDeOrden(
+  orden: Pick<Orden, "medioPago" | "referenciaPasarela">,
+  registrada: string | null
+): PasarelaOrden | null {
+  if (orden.medioPago !== null && orden.medioPago !== "tarjeta") return null;
+  if (registrada && (PASARELAS_ORDEN as readonly string[]).includes(registrada)) return registrada as PasarelaOrden;
+  const ref = orden.referenciaPasarela;
+  if (!ref) return null;
+  if (/^sim-/i.test(ref)) return "simulada";
+  if (/^[0-9a-f]{64}$/i.test(ref)) return "webpay";
+  if (/^[0-9A-Z]{17}$/.test(ref)) return "paypal";
+  return null;
+}
+
 export interface OrdenCompleta {
   orden: Orden;
+  /** Ver pasarelaDeOrden. */
+  pasarela: PasarelaOrden | null;
   /** Solo los envios dentro del alcance (proveedor: los suyos). */
   envios: EnvioConLineas[];
   clienteNombre: string;
