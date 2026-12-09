@@ -44,8 +44,10 @@ export class DrizzleOrdenRepository implements OrdenRepository {
     const ids = ordenes.map((o) => o.id);
     const filtroEnvio = [inArray(ordenEnvio.ordenId, ids)];
     if (alcance.tipo === "proveedor") filtroEnvio.push(eq(ordenEnvio.proveedorId, alcance.proveedorId));
+    // Nombre visible del proveedor: el de fantasia, o la razon social si no
+    // tiene (igual que el catalogo).
     const envios = await db
-      .select({ e: ordenEnvio, proveedorNombre: organizacion.razonSocial })
+      .select({ e: ordenEnvio, proveedorNombre: sql<string>`COALESCE(${organizacion.nombreFantasia}, ${organizacion.razonSocial})` })
       .from(ordenEnvio)
       .innerJoin(organizacion, eq(organizacion.id, ordenEnvio.proveedorId))
       .where(and(...filtroEnvio))
@@ -130,6 +132,8 @@ export class DrizzleOrdenRepository implements OrdenRepository {
     const where = condiciones.length ? and(...condiciones) : undefined;
 
     const porProveedor = a.tipo === "proveedor";
+    // Mas recientes primero; id desempata las creadas en el mismo segundo.
+    const masRecientes = [desc(orden.creadaEn), desc(orden.id)];
     const [{ total }] = porProveedor
       ? await this.db.select({ total: count() }).from(orden).innerJoin(ordenEnvio, eq(ordenEnvio.ordenId, orden.id)).where(where)
       : await this.db.select({ total: count() }).from(orden).where(where);
@@ -139,14 +143,14 @@ export class DrizzleOrdenRepository implements OrdenRepository {
           .from(orden)
           .innerJoin(ordenEnvio, eq(ordenEnvio.ordenId, orden.id))
           .where(where)
-          .orderBy(desc(orden.id))
+          .orderBy(...masRecientes)
           .limit(f.tamano)
           .offset((f.pagina - 1) * f.tamano)
       : await this.db
           .select({ o: orden })
           .from(orden)
           .where(where)
-          .orderBy(desc(orden.id))
+          .orderBy(...masRecientes)
           .limit(f.tamano)
           .offset((f.pagina - 1) * f.tamano);
     return { items: await this.completar(this.db, filas.map((x) => x.o), a, false), total };
