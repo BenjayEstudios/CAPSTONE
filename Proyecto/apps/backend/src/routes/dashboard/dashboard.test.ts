@@ -90,7 +90,8 @@ describe("GET /dashboard/catalogo (KAN-223)", () => {
       saludCatalogo: { sinImagen: 0, sinOfertas: 0, duplicadas: 0, detalle: [] },
       busquedas: { total: 20, sinResultados: 5, tasaSinResultados: 0.25, terminos: [{ termino: "levadura", veces: 3 }] }
     });
-    expect(rangosAnalitica.at(-1)).toEqual({ desde: new Date("2026-10-01T00:00:00Z"), hasta: new Date("2026-11-01T00:00:00Z") });
+    // Mes en hora de Chile (octubre: UTC-3).
+    expect(rangosAnalitica.at(-1)).toEqual({ desde: new Date("2026-10-01T03:00:00Z"), hasta: new Date("2026-11-01T03:00:00Z") });
     // y sigue sin poder ver el resumen con ordenes
     expect((await app.inject({ method: "GET", url: "/dashboard/resumen", headers: bearer("2") })).statusCode).toBe(403);
   });
