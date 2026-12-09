@@ -104,9 +104,8 @@ Catálogo maestro, categorías y usuarios (y más de lo comprometido).
 | Dashboard por rol, proveedores (aprobación), moderación, órdenes, reembolsos, liquidaciones, auditoría | `features/{dashboard,proveedores,moderacion,ordenes,reembolsos,liquidaciones,auditoria}`; [dashboard del editor y rol `admin_general`](../cambios/2026-12-08-rol-admin-general-y-dashboard-del-editor.md), [KPIs y conversión real](../cambios/2026-12-08-conversion-real-en-kpis.md) |
 | En producción | [admin-site en producción](../cambios/2026-11-18-admin-site-en-produccion.md), [rediseño Laguna](../cambios/2026-11-21-integracion-rediseno-laguna-admin-site.md) |
 
-**Ojo:** [EPICA-KAN-86](../epicas/EPICA-KAN-86-admin-site.md) todavía dice
-"Pendiente": está desactualizada. Hay que cerrar sus tickets en Jira y en el
-archivo.
+Estado por ticket, con la carpeta y el commit de cada uno:
+[EPICA-KAN-86](../epicas/EPICA-KAN-86-admin-site.md) (15 tickets ✅).
 
 ## 4. Carro multiproveedor, pago único y reparto simulado ✅
 

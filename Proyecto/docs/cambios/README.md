@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-08 | [Estado real de la épica KAN-86 (página administradora)](2026-12-08-estado-real-de-la-epica-kan-86.md) | KAN-86 | KAN-211 |
 | 2026-12-08 | [Esquema de arranque de Docker regenerado desde las migraciones](2026-12-08-esquema-de-arranque-de-docker.md) | KAN-88 | KAN-225 |
 | 2026-12-08 | [Matriz de objetivos y evidencias, y guía de la demo del 12-12](2026-12-08-matriz-de-evidencias-y-guia-de-la-demo.md) | — | KAN-208, KAN-225 |
 | 2026-12-08 | [Índices compuestos de `evento_analitico` y `orden` (migración 0004)](2026-12-08-indices-evento-analitico.md) | KAN-88 | — (índices de KAN-143) |

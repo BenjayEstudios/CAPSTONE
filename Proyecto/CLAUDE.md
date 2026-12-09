@@ -69,7 +69,7 @@ packages/application     use cases; dependencies passed in via parameter/constru
 packages/infrastructure  Drizzle schema + repository implementations (the only layer that knows about MySQL)
 apps/backend             Fastify HTTP interface; routes are the composition root that wires a concrete repository + calls a use case
 apps/ecommerce           Angular — single app serving both customers/SMEs and distributors (role-based routing/guards, shared session)
-apps/admin-site          Angular 18 — internal site administration, separate deploy from ecommerce; features/ already has moderacion, usuarios, ordenes, liquidaciones, reembolsos, dashboard, roles, auditoria, catalogo, categorias, proveedores (`features/README.md` is stale — it still says none are implemented; lazy routes, shell + login with 2FA step)
+apps/admin-site          Angular 18 — internal site administration, separate deploy from ecommerce; features/ already has moderacion, usuarios, ordenes, liquidaciones, reembolsos, dashboard, roles, auditoria, catalogo, categorias, proveedores (`features/README.md` maps each folder to its ticket; lazy routes, shell + login with 2FA step; `en-construccion` is no longer routed)
 apps/mobile              Flutter — distributor-only (stats, visits, ratings); standard Flutter Clean Architecture (lib/features/<feature>/{data,domain,presentation}), Riverpod for DI/state
 ```
 
