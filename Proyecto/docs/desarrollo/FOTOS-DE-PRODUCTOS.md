@@ -69,7 +69,8 @@ admin-site.
    vuelve a validar el tipo real y el ancho.
 5. `--aplicar` vuelve a leer el producto antes de subir: si ya tiene foto (la
    subió alguien entretanto o se corrió dos veces) no la toca. La foto queda
-   como principal, con el nombre del producto como texto alternativo.
+   como principal, con el nombre del producto como texto alternativo y su
+   **atribución** (ver Licencia).
 
 ## El CSV de revisión
 
@@ -99,15 +100,39 @@ En OFF los datos son ODbL y las **imágenes son CC BY-SA 3.0**
 - **Compartir igual**: si alguien edita la foto (recorte, retoque), la
   versión editada sigue siendo CC BY-SA. El script no la modifica.
 
-**Dónde tiene que verse la atribución**: en la ficha del producto del
-ecommerce (y donde la app muestre la foto en grande), debajo de la imagen.
-Hoy **no se muestra**: la imagen guardada en `producto.imagenes` no tiene un
-campo para eso, y el registro vive solo en `aplicadas.csv`. Pendiente
-(KAN-85, catálogo): agregar `atribucion` opcional a la imagen del producto
-(`imagenProductoInputSchema` y `ProductoImagen` en `packages/domain`) para que
-`--aplicar` la guarde, y mostrarla en la ficha; o, como mínimo, una página de
-créditos que liste `aplicadas.csv`. **Hasta que la atribución se vea, no
-aplicar fotos de OFF en un ambiente abierto al público.**
+**Dónde se ve la atribución** (desde el 2026-12-08):
+
+- **Se guarda con la foto.** `--aplicar` manda en `PUT /productos/:id/imagenes`
+  el campo `atribucion`:
+
+  ```json
+  { "fuente": "Open Food Facts", "autor": "<usuario>", "licencia": "CC BY-SA 3.0",
+    "licenciaUrl": "https://creativecommons.org/...", "urlFuente": "https://world.openfoodfacts.org/product/<ean>" }
+  ```
+
+  Queda dentro del JSON `producto.imagenes`, sin migración. El dominio lo
+  valida (`atribucionImagenSchema`, URL solo http/https). Si un PUT llega sin
+  ese campo (el admin-site lo hace al reordenar o editar el texto
+  alternativo), la atribución que ya tenía esa misma URL se conserva.
+  `atribucion: null` la quita.
+- **Sale en la ficha pública.** `GET /catalogo/productos/:id` la devuelve
+  como `imagenAtribucion` de la imagen principal; es `null` si la foto es
+  propia.
+- **Ecommerce:** un texto chico bajo la foto de la ficha, "Foto: Open Food
+  Facts (autor) · CC BY-SA 3.0", con enlace a la página del producto en OFF
+  y a la licencia (`shared/atribucion-imagen`).
+- **App móvil:** lo mismo, discreto bajo la foto de la ficha. Al tocarlo
+  abre la página de origen en el navegador (`AtribucionFoto`).
+
+Las tarjetas del listado muestran la foto en miniatura sin atribución. La
+ficha, donde la foto se ve en grande, sí la lleva. Si el equipo quiere
+también en las tarjetas, `imagenAtribucion` habría que agregarlo al listado
+del catálogo.
+
+`aplicadas.csv` sigue siendo el registro local de lo subido. Con esto ya se
+pueden aplicar fotos de OFF en QA. Las fotos subidas **antes** de este
+cambio no tienen atribución: hay que volver a registrarlas (por ejemplo,
+borrar la foto en el admin-site y repetir `--aplicar` con el mismo CSV).
 
 ## Uso respetuoso de OFF
 

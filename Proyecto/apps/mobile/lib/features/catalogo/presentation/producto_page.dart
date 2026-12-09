@@ -13,6 +13,7 @@ import '../domain/categoria.dart';
 import '../domain/producto.dart';
 import '../../carro/presentation/carro_providers.dart';
 import 'catalogo_providers.dart';
+import 'widgets/atribucion_foto.dart';
 import 'widgets/calificacion_view.dart';
 import 'widgets/visual_categoria.dart';
 
@@ -71,6 +72,7 @@ class _ProductoPageState extends ConsumerState<ProductoPage> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
         Center(child: ImagenProducto(raizId: raiz, imagenUrl: p.imagenUrl, tamano: 140, radio: 28)),
+        if (p.imagenUrl != null) AtribucionFoto(atribucion: p.atribucionImagen),
         const SizedBox(height: 16),
         Text(
           [if (p.categoria.padreNombre != null) p.categoria.padreNombre!, p.categoria.nombre].join(' › '),

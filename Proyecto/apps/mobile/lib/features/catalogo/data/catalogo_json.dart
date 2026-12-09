@@ -55,6 +55,7 @@ ProductoDetalle productoDetalleDesdeJson(Map<String, dynamic> j) {
     ),
     precioReferencia: j['precioReferencia'] as int?,
     ofertas: [for (final o in j['ofertas'] as List) _ofertaDesdeJson(Map<String, dynamic>.from(o as Map))],
+    atribucionImagen: AtribucionImagen.desdeJson(j['imagenAtribucion']),
   );
 }
 

@@ -1,4 +1,6 @@
 import '../../../core/format/precio_caja.dart';
+import 'atribucion_imagen.dart';
+export 'atribucion_imagen.dart';
 
 // Unidad de medida del contenido (enum unidad de la tabla producto): permite
 // comparar precio por kg / L / unidad entre formatos distintos.
@@ -175,6 +177,7 @@ class ProductoDetalle {
     required this.categoria,
     required this.precioReferencia,
     required this.ofertas,
+    this.atribucionImagen,
   });
 
   final int id;
@@ -189,6 +192,8 @@ class ProductoDetalle {
   final CategoriaProducto categoria;
   final int? precioReferencia;
   final List<OfertaProducto> ofertas;
+  // Origen y licencia de la foto si no es propia (KAN-222).
+  final AtribucionImagen? atribucionImagen;
 
   // Precio por unidad más bajo y más alto entre las ofertas (no por caja:
   // dos proveedores pueden vender cajas de distinto tamaño).

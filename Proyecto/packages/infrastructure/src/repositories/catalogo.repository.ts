@@ -10,6 +10,7 @@ import type {
   ZonaComprador
 } from "@cotizapp/domain";
 import { consultar, type DbClient } from "../db/client.js";
+import { atribucionImagenPrincipal } from "./atribucion-imagen.js";
 
 // Implementacion MySQL del catalogo publico (KAN-145). SQL escrito a mano:
 // agrega por producto sobre las ofertas visibles y usa el FULLTEXT
@@ -203,6 +204,7 @@ export class DrizzleCatalogoRepository implements CatalogoRepository {
       unidad: p.unidad as ProductoUnidad,
       categoriaId: Number(p.categoria_id),
       imagenUrl: imagenPrincipal(p.imagenes),
+      imagenAtribucion: atribucionImagenPrincipal(p.imagenes),
       descripcion: (p.descripcion as string | null) ?? null,
       precioReferencia: num(p.precio_referencia),
       categoria: {

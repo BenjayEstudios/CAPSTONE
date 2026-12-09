@@ -317,7 +317,7 @@ Table producto {
   descripcion               text
   precio_referencia         "int unsigned"
   tope_sobre_referencia_pct smallint
-  imagenes                  json [note: 'array [{url, texto_alt, orden, es_principal, subida_por, subida_en}]; una sola con es_principal=true validado en aplicación']
+  imagenes                  json [note: 'array [{url, texto_alt, orden, es_principal, subida_por, subida_en}] (+ ancho, alto y atribucion {fuente, autor, licencia, licencia_url, url_fuente} opcionales, KAN-222: fotos ajenas como Open Food Facts, CC BY-SA); una sola con es_principal=true validado en aplicación']
   estado                    producto_estado [not null, default: 'borrador']
   creado_por                bigint [ref: > usuario.id]
   creado_en                 datetime [not null, default: `CURRENT_TIMESTAMP`]

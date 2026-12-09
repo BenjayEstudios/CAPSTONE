@@ -222,6 +222,12 @@ los dos lados lo contaría doble).
   `precioUnitario / unidadesPorCaja / contenido`, por kg, L o unidad; `null`
   si el producto no declara contenido.
 - `minimoCompra`: en cajas (KAN-212).
+- `imagenAtribucion` (agregado en KAN-222, opcional): origen y licencia de la
+  imagen principal cuando no es propia, p. ej. `{ "fuente": "Open Food Facts",
+  "autor": "...", "licencia": "CC BY-SA 3.0", "licenciaUrl": "https://...",
+  "urlFuente": "https://world.openfoodfacts.org/product/<ean>" }` (`autor` y
+  las URL pueden faltar). `null` o ausente si la foto es propia. La app la
+  muestra bajo la foto (`AtribucionFoto`); la licencia CC BY-SA lo exige.
 - `proveedor.costoDespacho`: tarifa de `proveedor_cobertura` para la comuna
   del comprador (con token de comprador; si no, la de su región, y sin sesión
   la RM). `null` si el proveedor no despacha a esa región.

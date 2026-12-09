@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { reemplazarImagenesSchema } from "@cotizapp/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ApiCotizapp } from "./api-cotizapp.js";
 import { ejecutar } from "./cli.js";
@@ -140,6 +141,8 @@ function falsos() {
         const p = productos.find((x) => x.id === Number(m[1]))!;
         if (m[3]) return json({ url: `http://api.test/uploads/productos/${p.id}/uuid.jpg`, ancho: 1500, alto: 1800, clave: "k" }, 201);
         if (m[2]) {
+          // Lo que manda --aplicar tiene que pasar la validacion real del dominio.
+          reemplazarImagenesSchema.parse(cuerpo);
           p.imagenes = (cuerpo as { imagenes: unknown[] }).imagenes;
           return json({ ok: true });
         }
@@ -222,7 +225,23 @@ describe("script fotos:off de punta a punta (fetch simulado)", () => {
     expect(subidas.map((l) => l.url)).toEqual(["http://api.test/productos/1/imagenes/archivo"]);
     expect(subidas[0]!.cuerpo).toBeInstanceOf(FormData);
     expect(llamadas.find((l) => l.metodo === "PUT")?.cuerpo).toEqual({
-      imagenes: [{ url: "http://api.test/uploads/productos/1/uuid.jpg", textoAlt: "Aceite maravilla 1 L", esPrincipal: true, orden: 0, ancho: 1500, alto: 1800 }]
+      imagenes: [
+        {
+          url: "http://api.test/uploads/productos/1/uuid.jpg",
+          textoAlt: "Aceite maravilla 1 L",
+          esPrincipal: true,
+          orden: 0,
+          ancho: 1500,
+          alto: 1800,
+          atribucion: {
+            fuente: "Open Food Facts",
+            autor: "contribuidor-off",
+            licencia: "CC BY-SA 3.0",
+            licenciaUrl: "https://creativecommons.org/licenses/by-sa/3.0/deed.es",
+            urlFuente: "https://world.openfoodfacts.org/product/7801234567890"
+          }
+        }
+      ]
     });
     expect(productos[1]!.imagenes).toEqual([]);
     const aplicadas = leerCsv(readFileSync(path.join(dir, "fotos-off-revision", "aplicadas.csv"), "utf8"));

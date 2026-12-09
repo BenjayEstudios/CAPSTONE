@@ -93,6 +93,15 @@ export interface OfertaFicha {
   };
 }
 
+/** Origen y licencia de una foto ajena (KAN-222), p. ej. Open Food Facts (CC BY-SA). */
+export interface AtribucionImagen {
+  fuente: string;
+  autor?: string | null;
+  licencia: string;
+  licenciaUrl?: string | null;
+  urlFuente?: string | null;
+}
+
 export interface FichaProducto {
   id: number;
   sku: string;
@@ -103,6 +112,8 @@ export interface FichaProducto {
   unidad: Unidad;
   categoriaId: number;
   imagenUrl: string | null;
+  /** Atribucion de la imagen principal; null o ausente si la foto es propia. */
+  imagenAtribucion?: AtribucionImagen | null;
   descripcion: string | null;
   precioReferencia: number | null;
   categoria: { id: number; nombre: string; padre: { id: number; nombre: string } | null };
