@@ -78,6 +78,8 @@ Variables de entorno:
 | Variable | Default | Descripcion |
 | --- | --- | --- |
 | `CORS_ORIGIN` | `http://localhost:4200,http://localhost:4300` | Origenes permitidos por CORS; admite una lista separada por comas (se toleran espacios). |
+| `LOG_FORMAT` | `json` con `NODE_ENV=production`, si no `pretty` | `json`: una línea JSON por evento y log de cada request (pino de Fastify, URL sin query string; `/health-check` solo si falla). `pretty`: el formato legible de siempre, sin log de requests (dev y tests). `src/lib/logger.ts`, KAN-163. |
+| `LOG_LEVEL` | `info` | Nivel del formato `json` (`fatal`…`trace`, `silent`). |
 | `SECURITY_HEADERS` | `true` | Cabeceras de seguridad con `@fastify/helmet` (ver "Cabeceras de seguridad"). `false` solo para depurar. |
 | `STORAGE_DRIVER` | `local` | Adaptador de `AlmacenArchivos`. Hoy solo `local`. |
 | `UPLOADS_DIR` | `./uploads` | Directorio de archivos (docker-compose: `/data/uploads`, volumen `backend-uploads`). |

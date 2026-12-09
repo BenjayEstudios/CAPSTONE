@@ -6,6 +6,7 @@
 | [`certificado.sh`](certificado.sh) | Emite el certificado HTTPS de Let's Encrypt (una vez). Ver [Activar HTTPS](#activar-https-kan-159). |
 | [`respaldar.sh`](respaldar.sh) | Respaldo de MySQL y de los volúmenes, con rotación y copia fuera del droplet opcional. Ver [Respaldos](#respaldos-kan-160). |
 | [`restaurar.sh`](restaurar.sh) | Simulacro de restauración (`--prueba`) o restauración real (`--si`) de un respaldo. |
+| [`vigilar.sh`](vigilar.sh) | Chequeo para cron: health-check, contenedores, disco, RAM, swap, certificado; aviso por webhook opcional. Ver [Monitoreo y logs](#monitoreo-y-logs-kan-163). |
 | [`crontab.ejemplo`](crontab.ejemplo) | Crontab del usuario `deploy` con las tareas programadas. |
 | [`endurecer.sh`](endurecer.sh) | Hardening idempotente del droplet: ufw, fail2ban, SSH solo con llave y sin root, unattended-upgrades, tope de logs de Docker. Ver [Hardening](#hardening-kan-162). |
 | [`desplegar.sh`](desplegar.sh) | El deploy en sí: pull de GHCR → migraciones → `up` sin build → health-check. Lo llama `deploy-dev.yml` por SSH; ver [../README.md](../README.md#deploy-devyml--imágenes-en-ghcr-y-deploy-al-droplet). |
@@ -276,6 +277,73 @@ remoto y guarda sus credenciales en `~/.config/rclone/`), y en `infra/.env`
 días: que la ruta sea solo para esto. Con `rsync`/`scp` la retención del
 destino la maneja esa máquina. Si la copia falla, el respaldo local queda y
 el script sale con código 3 (queda en `~/logs/respaldar.log`).
+
+## Monitoreo y logs (KAN-163)
+
+**Logs**. Cada servicio del compose escribe con `json-file` y tope de
+10 MB × 3 archivos (`x-logging` en `docker-compose.prod.yml`): como mucho
+~120 MB entre los cuatro. El backend loguea en JSON (una línea por evento y
+por request, sin query string, a nivel `LOG_LEVEL`, default `info`; el
+health-check no se loguea salvo que falle):
+
+```bash
+docker compose -f docker-compose.prod.yml logs -f --since 10m backend
+docker compose -f docker-compose.prod.yml logs --no-log-prefix backend | grep '"level":50'   # errores de Fastify
+docker compose -f docker-compose.prod.yml logs --no-log-prefix backend | grep '"statusCode":5'
+```
+
+**`vigilar.sh`** (cron cada 5 min, como `deploy`). Revisa:
+
+- `/api/health-check` por el dominio público;
+- que `nginx`, `backend`, `mysql` y `certbot` estén corriendo y no
+  `unhealthy`;
+- disco (máx. 85 %), RAM disponible (mín. 10 %) y swap (máx. 80 %);
+- días del certificado (mín. 14; certbot renueva a los 30, así que menos
+  es que no está renovando);
+- si Ubuntu pide reiniciar.
+
+Escribe una línea por chequeo en `~/logs/vigilar.log` y sale con 1 si hay
+problemas. Umbrales y opciones: encabezado del script.
+
+El aviso es opcional, **apagado** mientras `VIGILAR_WEBHOOK_URL` esté vacía.
+Avisa solo cuando cambia el estado (aparece un problema o se resuelve) y lo
+repite cada 6 h si sigue. Sirve cualquier webhook que acepte
+`{"text": ...}` o `{"content": ...}`: un canal de Slack, Discord o Google
+Chat del equipo. También ntfy.sh, con `VIGILAR_WEBHOOK_FORMATO=texto`. La URL
+es un secreto: va solo en `infra/.env`.
+
+```bash
+# en infra/.env:  VIGILAR_WEBHOOK_URL=https://discord.com/api/webhooks/...   (crearlo en el canal)
+./deploy/vigilar.sh                      # chequeo a mano
+./deploy/vigilar.sh --probar-aviso       # manda un mensaje de prueba
+mkdir -p ~/logs && crontab deploy/crontab.ejemplo   # respaldo, vigilancia y particiones
+```
+
+**Monitor externo (recomendado)**. `vigilar.sh` corre en el mismo droplet:
+si el droplet se cae entero, no avisa nadie. Un monitor externo gratuito lo
+cubre (no se creó ninguna cuenta). Por ejemplo:
+
+- UptimeRobot (plan gratis: 50 monitores cada 5 min, aviso por correo o
+  app);
+- Better Stack Uptime (gratis: 10 monitores cada 3 min).
+
+En cualquiera de los dos: monitor HTTP(S) a
+`https://cotizapp.duckdns.org/api/health-check` con palabra clave `"ok"`, y
+otro a `https://admin.cotizapp.duckdns.org/`; los dos avisan además si el
+certificado está por vencer. Complemento opcional: Healthchecks.io (gratis
+hasta 20 chequeos) como "latido". Se le agrega un `curl` al final de la línea
+del respaldo en el crontab, y avisa si un día el respaldo **no** corrió.
+
+**Particiones**: `crontab.ejemplo` también corre `db:particiones` el día 1
+de cada mes dentro del backend
+([decisión abierta 8](../../docs/decisiones/DECISIONES-ABIERTAS.md#8-automatizar-dbparticiones)).
+
+Probado en local (2026-12-08) con un health-check, un webhook y un servidor
+TLS falsos (certificado de 5 días):
+
+- los chequeos OK y MAL, el código de salida y el aviso JSON y en texto;
+- que no repite un aviso si el problema sigue igual, que avisa al cambiar,
+  al repetir tras las horas configuradas y al recuperarse.
 
 ## Droplet actual
 

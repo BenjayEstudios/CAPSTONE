@@ -44,6 +44,7 @@ permita (`deploy/endurecer.sh` lo avisa).
 | `deploy/certificado.sh` | Emite el certificado de Let's Encrypt (una vez, en el droplet; `--prueba` ensaya contra el staging). Ver [deploy/README.md](deploy/README.md#activar-https-kan-159). |
 | `deploy/endurecer.sh` | Hardening idempotente del droplet (KAN-162): ufw, fail2ban, SSH sin password ni root, unattended-upgrades, tope de logs de Docker. Lo corre el cloud-init; en el droplet actual, a mano. Ver [deploy/README.md](deploy/README.md#hardening-kan-162). |
 | `deploy/respaldar.sh`, `deploy/restaurar.sh` | Respaldo diario de MySQL y de los volúmenes (KAN-160) y su restauración o simulacro. Ver [deploy/README.md](deploy/README.md#respaldos-kan-160). |
+| `deploy/vigilar.sh` | Vigilancia para cron (KAN-163): health-check, contenedores, disco, RAM, certificado; aviso por webhook opcional. Ver [deploy/README.md](deploy/README.md#monitoreo-y-logs-kan-163). |
 | `deploy/crontab.ejemplo` | Crontab del usuario `deploy` con las tareas programadas del droplet. |
 | `deploy/cloud-init.yml` | Prepara un droplet nuevo en su primer arranque. Guía para crearlo y costos: [deploy/README.md](deploy/README.md). |
 | `oracle/` | QA adicional en Oracle Cloud Always Free (VM ARM, US$0): cloud-init y guía. Lo despliega `deploy-oracle.yml` con imágenes `-arm64`. Ver [oracle/README.md](oracle/README.md). |
@@ -236,7 +237,7 @@ para `ADMIN_DOMAIN` (o un comodín `*.dominio`).
 
 ```bash
 cd /opt/cotizapp/Proyecto/infra
-docker compose -f docker-compose.prod.yml logs -f backend      # logs
+docker compose -f docker-compose.prod.yml logs -f backend      # logs (JSON, con tope de 10 MB x 3)
 docker compose -f docker-compose.prod.yml up -d --no-build     # reiniciar con las imágenes que ya están
 docker compose -f docker-compose.prod.yml exec nginx nginx -t  # validar config de Nginx
 docker compose -f docker-compose.prod.yml exec mysql \
@@ -435,4 +436,4 @@ Epic KAN-88 (Plataforma), en este orden:
 - KAN-160 — Respaldos: scripts listos ([deploy/README.md](deploy/README.md#respaldos-kan-160)); falta activar el cron en el droplet y elegir el destino de la copia fuera (decisión abierta 6).
 - KAN-159 — HTTPS con Let's Encrypt: código listo (dominio DuckDNS); falta activarlo en el droplet, ver [deploy/README.md](deploy/README.md#activar-https-kan-159).
 - KAN-162 — Hardening: `deploy/endurecer.sh` listo; falta correrlo en el droplet actual ([deploy/README.md](deploy/README.md#hardening-kan-162)).
-- KAN-163 — Monitoreo y logs.
+- KAN-163 — Monitoreo y logs: tope de logs en el compose, backend en JSON y `deploy/vigilar.sh` listos; falta instalar el crontab, el webhook y un monitor externo ([deploy/README.md](deploy/README.md#monitoreo-y-logs-kan-163)).

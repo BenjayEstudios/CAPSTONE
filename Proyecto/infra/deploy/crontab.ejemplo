@@ -16,3 +16,13 @@ PATH=/usr/local/bin:/usr/bin:/bin
 # Respaldo diario de MySQL y de los volúmenes (KAN-160): local con rotación
 # (RESPALDO_DIAS) y copia fuera del droplet si RESPALDO_COPIA está configurada.
 30 3 * * * /opt/cotizapp/Proyecto/infra/deploy/respaldar.sh >> "$HOME/logs/respaldar.log" 2>&1
+
+# Vigilancia cada 5 minutos (KAN-163): health-check, contenedores, disco, RAM,
+# swap y certificado. Avisa por webhook solo si VIGILAR_WEBHOOK_URL está en
+# infra/.env, y solo cuando el estado cambia (o cada VIGILAR_REPETIR_HORAS).
+*/5 * * * * /opt/cotizapp/Proyecto/infra/deploy/vigilar.sh >> "$HOME/logs/vigilar.log" 2>&1
+
+# Particiones mensuales de evento_analitico (decisión abierta 8, KAN-143):
+# el día 1 de cada mes, dentro del backend que está corriendo (misma imagen
+# y DATABASE_URL). Idempotente; no borra datos.
+0 4 1 * * cd /opt/cotizapp/Proyecto/infra && docker compose -f docker-compose.prod.yml exec -T backend node packages/infrastructure/dist/db/particiones/run.js >> "$HOME/logs/particiones.log" 2>&1

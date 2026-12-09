@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NIVELES_LOG } from "../lib/logger.js";
 
 const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
@@ -55,6 +56,10 @@ const envSchema = z.object({
   // PayPal no acepta CLP: se cobra en USD con esta tasa (pesos por dolar).
   PAYPAL_CLP_POR_USD: z.coerce.number().positive().default(950),
   NODE_ENV: z.string().optional(),
+  // Logs (KAN-163, lib/logger.ts). LOG_FORMAT vacio = json con
+  // NODE_ENV=production y pretty en el resto. LOG_LEVEL aplica al formato json.
+  LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
+  LOG_LEVEL: z.enum(NIVELES_LOG).default("info"),
   WEBPAY_CODIGO_COMERCIO: z.string().min(1).optional(),
   WEBPAY_API_KEY: z.string().min(1).optional()
 }).superRefine((v, ctx) => {

@@ -45,6 +45,13 @@ particiones (mes actual + 3), pero los deploys no tienen fecha fija: falta la
 corrida mensual garantizada. Opciones: cron en el droplet o job programado en
 GitHub Actions (KAN-163).
 
+Desde 2026-12-08 la opción cron está lista en
+`infra/deploy/crontab.ejemplo` (día 1 de cada mes, con `docker compose exec`
+en el backend que está corriendo; no necesita secretos fuera del droplet,
+a diferencia de un job de Actions que tendría que entrar por SSH). Falta que
+el equipo la acepte e instale el crontab en el droplet; entonces esta
+decisión pasa a cerradas.
+
 ## 13. Umbrales de las alertas del proveedor
 
 **Aplica en:** el endpoint de alertas de KAN-137
