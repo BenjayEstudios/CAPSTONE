@@ -188,6 +188,37 @@ services:
       fix-permissions:
         condition: service_completed_successfully
 
+  # BI con Metabase (KAN-221), OPCIONAL: tiene el perfil "bi", asi que un
+  # `docker compose up` normal no lo arranca. Levantarlo con
+  #   docker compose --profile bi up -d metabase
+  # y abrir http://localhost:3001. Se conecta al servicio mysql (host "mysql",
+  # puerto 3306) con el usuario de SOLO LECTURA de DataBase/bi/. Su
+  # configuracion (preguntas, tableros, usuarios) queda en el volumen
+  # metabase-data. Sin depends_on: con el override local el mysql esta detras
+  # del perfil "local-db". La JVM pide ~1 GB de RAM: corre en local, no en el
+  # droplet de QA. Guia: docs/desarrollo/METABASE.md.
+  metabase:
+    image: metabase/metabase:v0.58.9
+    container_name: cotizapp-metabase
+    profiles: ["bi"]
+    restart: "no"
+    environment:
+      MB_DB_TYPE: h2
+      MB_DB_FILE: /metabase-data/metabase.db
+      MB_SITE_LOCALE: es
+      JAVA_TIMEZONE: America/Santiago
+      JAVA_OPTS: "-Xmx1g"
+    ports:
+      - "3001:3000"
+    volumes:
+      - metabase-data:/metabase-data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 90s
+      retries: 10
+
 volumes:
   cotizapp-mysql-data:
   backend-uploads:
@@ -212,3 +243,4 @@ volumes:
   admin-site-application-node-modules:
   admin-site-infrastructure-node-modules:
   admin-site-shared-config-node-modules:
+  metabase-data:
