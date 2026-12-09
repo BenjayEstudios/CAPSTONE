@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { AlertasProveedor, PanelProveedorService, VentasProveedor } from "../../core/proveedor/panel-proveedor.service";
 import { RELOJ } from "../../core/reloj";
+import { diaChile } from "../../shared/hora-chile";
 import { formatearClp, formatearEntero } from "../../shared/formato";
 import { rangosDashboard, semanaIso, textoVariacion, ticketPromedio, ultimas12 } from "./dashboard.calculo";
 
@@ -82,7 +83,8 @@ export class DashboardProveedorComponent {
   readonly alertas = signal<AlertasProveedor | null>(null);
   readonly estado = signal<"cargando" | "ok" | "error">("cargando");
 
-  readonly rangos = computed(() => rangosDashboard(this.hoy()));
+  // "Hoy" es el dia de Chile, como en el backend y la app (KAN-218).
+  readonly rangos = computed(() => rangosDashboard(diaChile(this.hoy())));
   readonly nombreMes = computed(() => MES.format(fecha(this.rangos().mes.desde)));
   readonly nombreMesAnterior = computed(() => MES.format(fecha(this.rangos().mesAnterior.desde)));
   readonly diaDeHoy = computed(() => DIA_MES.format(fecha(this.rangos().mes.hasta)));

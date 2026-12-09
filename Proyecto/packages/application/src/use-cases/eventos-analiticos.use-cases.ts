@@ -71,8 +71,8 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
  * Resuelve ?desde&hasta (inclusivos, UTC). Por defecto, los ultimos 30 dias. Maximo 366 dias.
- * Las estadisticas de visitas usan resolverRangoChile; esta queda para las ventas y la demanda
- * del panel del proveedor.
+ * Las estadisticas (visitas, ventas y demanda del proveedor) usan resolverRangoChile desde el
+ * 2026-12-09; esta queda para quien necesite el rango en UTC.
  */
 export function resolverRango(query: unknown, ahora: Date = new Date()): { desde: string; hasta: string; rango: RangoFechas; dias: string[] } {
   const q = validar(estadisticasQuerySchema, query);
@@ -95,8 +95,8 @@ export const diaChileDeHora = (hora: string): string => fechaChile(new Date(`${h
  * Como resolverRango, pero en dias calendario de Chile (America/Santiago, con
  * horario de verano): "hoy" es el dia de Chile y `rango` va de la medianoche de
  * Chile de `desde` a la de `hasta + 1`. Lo usan las estadisticas de visitas
- * (plataforma y proveedor). resolverRango sigue en UTC para las ventas y la
- * demanda del panel del proveedor (panel-proveedor.use-cases.ts).
+ * (plataforma y proveedor) y, desde el 2026-12-09, las ventas y la demanda del
+ * panel del proveedor (panel-proveedor.use-cases.ts).
  */
 export function resolverRangoChile(query: unknown, ahora: Date = new Date()): { desde: string; hasta: string; rango: RangoFechas; dias: string[] } {
   const q = validar(estadisticasQuerySchema, query);
