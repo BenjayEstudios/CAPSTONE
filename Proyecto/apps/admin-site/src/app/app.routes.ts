@@ -1,13 +1,10 @@
 import { Routes } from "@angular/router";
 import { sesionInternaGuard, guestGuard, permisoGuard } from "./core/auth/guards";
 import { BRAND } from "./core/config/brand";
-import { MODULOS } from "./core/navigation/modulos.config";
 
 // Cada modulo del sidebar (core/navigation/modulos.config.ts) tiene su ruta
-// lazy. Por ahora todas cargan el placeholder "En construccion"; al
-// implementar un feature, reemplazar su `loadComponent` por un
-// `loadChildren` hacia features/<modulo>/<modulo>.routes.ts.
-const RUTAS_PROPIAS = ["catalogo-maestro", "categorias", "proveedores", "roles-permisos", "auditoria", "moderacion", "usuarios", "ordenes", "liquidaciones", "dashboard", "reembolsos"];
+// lazy hacia features/<modulo>, protegida con permisoGuard. Un modulo nuevo
+// del sidebar necesita su ruta aqui.
 
 export const routes: Routes = [
   {
@@ -86,16 +83,7 @@ export const routes: Routes = [
         title: `Reembolsos · ${BRAND.nombre}`,
         canActivate: [permisoGuard("emitir_reembolso")],
         loadChildren: () => import("./features/reembolsos/reembolsos.routes").then((m) => m.REEMBOLSOS_ROUTES)
-      },
-      // catalogo-maestro y categorias ya tienen rutas reales arriba.
-      ...MODULOS.filter((m) => !RUTAS_PROPIAS.includes(m.path)).map((m) => ({
-        path: m.path,
-        title: `${m.label} · ${BRAND.nombre}`,
-        data: { titulo: m.label },
-        canActivate: m.permiso ? [permisoGuard(m.permiso)] : [],
-        loadComponent: () =>
-          import("./features/en-construccion/en-construccion.component").then((c) => c.EnConstruccionComponent)
-      }))
+      }
     ]
   },
   { path: "**", redirectTo: "" }

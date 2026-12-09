@@ -24,7 +24,13 @@ class ResultadoPagoPage extends ConsumerStatefulWidget {
 }
 
 class _ResultadoPagoPageState extends ConsumerState<ResultadoPagoPage> {
-  late final _ciclo = AppLifecycleListener(onResume: () => ref.invalidate(ordenProvider(widget.ordenId)));
+  // Al volver del navegador se consulta de nuevo la orden y la lista de
+  // pedidos, para que "Mis pedidos" no siga mostrando "Pendiente de pago".
+  late final _ciclo = AppLifecycleListener(
+    onResume: () => ref
+      ..invalidate(ordenProvider(widget.ordenId))
+      ..invalidate(ordenesProvider),
+  );
   bool _reintentando = false;
 
   @override
@@ -47,6 +53,12 @@ class _ResultadoPagoPageState extends ConsumerState<ResultadoPagoPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Cuando la orden pasa a pagada, la lista de pedidos se refresca sola.
+    ref.listen<AsyncValue<Orden>>(ordenProvider(widget.ordenId), (antes, ahora) {
+      final pagadaAhora = ahora.valueOrNull?.pagoPendiente == false;
+      final pagadaAntes = antes?.valueOrNull?.pagoPendiente == false;
+      if (pagadaAhora && !pagadaAntes) ref.invalidate(ordenesProvider);
+    });
     final orden = ref.watch(ordenProvider(widget.ordenId));
     return Scaffold(
       appBar: AppBar(title: const Text('Tu pedido'), automaticallyImplyLeading: false),

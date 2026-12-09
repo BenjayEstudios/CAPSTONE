@@ -92,6 +92,15 @@ Casos extra para mostrar validaciones:
   `<API_URL>/pagos/webpay/ir?token_ws=<token>`, que envía el formulario a Webpay; con PayPal
   (`"GET"`) abre `urlPago`. Al terminar, el backend muestra el resultado y el botón
   **Volver a Cotizapp**, que abre ese mismo enlace profundo (ver `API_CONTRACT.md`).
+- Pago en local con el emulador y la pasarela simulada: el backend redirige a
+  `PUBLIC_BASE_URL` (en local, `http://localhost:8000`), que dentro del
+  emulador no es el computador y la página queda en negro. Mapear el puerto
+  antes de pagar: `adb reverse tcp:8000 tcp:8000`. Con un teléfono real,
+  `PUBLIC_BASE_URL` tiene que ser una dirección que el teléfono alcance.
+- Medios de pago: solo la tarjeta se puede elegir; transferencia y línea de
+  crédito aparecen como "Próximamente", igual que en la web (decisión abierta
+  16). En los pedidos, la tarjeta se nombra por la pasarela: "Tarjeta (Webpay)",
+  o "Tarjeta (PayPal)" si la API manda `pasarela: "paypal"`.
 
 ## Usuarios de prueba
 

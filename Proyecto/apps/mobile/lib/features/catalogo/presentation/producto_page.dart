@@ -401,7 +401,16 @@ class _BotonAgregarState extends ConsumerState<_BotonAgregar> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
           content: Text('Agregado al carro: ${widget.oferta.proveedor.nombre}'),
-          action: SnackBarAction(label: 'Ver carro', onPressed: () => router.go(Rutas.compradorCarro)),
+          // Sin persist: false, el aviso con acción queda fijo y tapa otras pantallas.
+          persist: false,
+          duration: const Duration(seconds: 3),
+          action: SnackBarAction(
+            label: 'Ver carro',
+            onPressed: () {
+              mensajero.hideCurrentSnackBar();
+              router.go(Rutas.compradorCarro);
+            },
+          ),
         ));
     } on Failure catch (f) {
       mensajero

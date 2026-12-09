@@ -23,11 +23,18 @@ export const guestGuard: CanActivateFn = async () => {
   return (await auth.restaurar()) ? router.createUrlTree([RUTA_INICIO]) : true;
 };
 
+/** Query param con la seccion que se intento abrir sin permiso: el shell muestra el aviso. */
+export const PARAM_SIN_PERMISO = "sinPermiso";
+
 // Habilita una ruta segun el permiso asociado al modulo (parcial o total).
+// Sin permiso vuelve al inicio con ?sinPermiso=<seccion>, para que el shell
+// avise en vez de redirigir en silencio.
 export const permisoGuard =
   (permiso: string): CanActivateFn =>
-  () => {
+  (_route, state) => {
     const session = inject(SessionState);
     const router = inject(Router);
-    return session.tienePermiso(permiso) ? true : router.createUrlTree([RUTA_INICIO]);
+    if (session.tienePermiso(permiso)) return true;
+    const seccion = (state?.url ?? "").split(/[/?#]/).filter(Boolean)[0];
+    return router.createUrlTree([RUTA_INICIO], seccion ? { queryParams: { [PARAM_SIN_PERMISO]: seccion } } : {});
   };

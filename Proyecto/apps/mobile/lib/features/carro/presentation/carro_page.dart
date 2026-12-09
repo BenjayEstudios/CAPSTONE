@@ -303,7 +303,7 @@ class _Resumen extends StatelessWidget {
             fila('Productos (${carro.cantidadLineas})', formatearClp(carro.subtotal)),
             fila('Despachos (${carro.grupos.length})', carro.despachos == 0 ? 'Gratis' : formatearClp(carro.despachos)),
             if (carro.ahorro > 0)
-              fila('Ahorro vs. el más caro', '-${formatearClp(carro.ahorro)}', color: AppColors.exito),
+              fila('Frente al más caro', 'Ahorras ${formatearClp(carro.ahorro)}', color: AppColors.exito),
             const Divider(height: 20),
             fila('Total', formatearClp(carro.total), fuerte: true),
             const SizedBox(height: 4),

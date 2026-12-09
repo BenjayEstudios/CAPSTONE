@@ -3,7 +3,7 @@
   @if (puedeVer()) {
     <div class="field">
       <label for="d-mes">Mes</label>
-      <input id="d-mes" class="input" type="month" [max]="mesMax" [value]="resumen()?.mes ?? mesMax" (change)="onMes($any($event.target).value)" />
+      <app-selector-mes idCampo="d-mes" [max]="mesMax" [valor]="resumen()?.mes ?? mesMax" (cambio)="onMes($event)" />
     </div>
   }
 </header>

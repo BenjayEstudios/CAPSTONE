@@ -10,9 +10,13 @@
 .kpi > * { position: relative; z-index: 1; }
 .kpi-destacado { background: var(--tinta); border-color: var(--tinta); color: #fff; }
 .kpi-destacado::after { background: rgba(255, 255, 255, 0.14) !important; opacity: 1 !important; }
-.kpi-destacado h3, .kpi-destacado .var .previo { color: var(--color-menta); }
-.kpi-destacado .var.sube, .kpi-destacado .var.baja { color: var(--color-menta); }
 .kpi h3 { margin: 0; font-size: 13px; font-weight: 700; color: var(--color-text-soft); }
+/* En la tarjeta oscura el titulo va claro: con la misma especificidad que
+   ".kpi h3" y despues de ella, para que no quede texto oscuro sobre fondo
+   oscuro (contraste menta sobre tinta ~ 9:1). */
+.kpi.kpi-destacado h3, .kpi.kpi-destacado .var .previo, .kpi.kpi-destacado p { color: var(--color-menta); }
+.kpi.kpi-destacado .valor { color: #fff; }
+.kpi.kpi-destacado .var.sube, .kpi.kpi-destacado .var.baja { color: var(--color-menta); }
 .kpi .valor { margin: 6px 0 4px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .var { margin: 0; font-size: 13px; font-weight: 600; }
 .var.sube { color: var(--color-ok-800); }

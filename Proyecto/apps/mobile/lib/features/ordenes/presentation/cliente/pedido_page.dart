@@ -81,7 +81,7 @@ class _Encabezado extends ConsumerWidget {
             const SizedBox(height: 8),
             Text(
               [
-                if (orden.medioPago != null) orden.medioPago!.etiqueta,
+                if (orden.medioPago != null) orden.etiquetaPago,
                 if (orden.requiereFactura) 'con factura',
               ].join(' · '),
               style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave),

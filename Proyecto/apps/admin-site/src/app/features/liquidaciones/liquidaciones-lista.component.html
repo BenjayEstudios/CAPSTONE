@@ -11,11 +11,11 @@
     <div class="fila">
       <div class="field">
         <label for="g-desde">Desde</label>
-        <input id="g-desde" type="date" class="input" [value]="genDesde()" (input)="genDesde.set($any($event.target).value)" />
+        <app-campo-fecha idCampo="g-desde" [valor]="genDesde()" (cambio)="genDesde.set($event)" />
       </div>
       <div class="field">
         <label for="g-hasta">Hasta</label>
-        <input id="g-hasta" type="date" class="input" [value]="genHasta()" (input)="genHasta.set($any($event.target).value)" />
+        <app-campo-fecha idCampo="g-hasta" [valor]="genHasta()" (cambio)="genHasta.set($event)" />
       </div>
       <button type="button" class="btn btn-primary" [disabled]="ejecutandoGen()" (click)="ejecutarGenerar()">
         {{ ejecutandoGen() ? "Generando…" : "Generar" }}
@@ -61,11 +61,11 @@
   </div>
   <div class="field">
     <label for="f-desde">Periodo desde</label>
-    <input id="f-desde" type="date" class="input" [value]="desde()" (change)="onDesde($any($event.target).value)" />
+    <app-campo-fecha idCampo="f-desde" [valor]="desde()" (cambio)="onDesde($event)" />
   </div>
   <div class="field">
     <label for="f-hasta">Periodo hasta</label>
-    <input id="f-hasta" type="date" class="input" [value]="hasta()" (change)="onHasta($any($event.target).value)" />
+    <app-campo-fecha idCampo="f-hasta" [valor]="hasta()" (cambio)="onHasta($event)" />
   </div>
 </div>
 
@@ -148,8 +148,7 @@
           } @else {
             <div class="accion">
               <label for="p-fecha">Fecha de pago</label>
-              <input id="p-fecha" type="date" class="input" [value]="fechaPago()" [disabled]="confirmandoPago()"
-                (input)="fechaPago.set($any($event.target).value)" />
+              <app-campo-fecha idCampo="p-fecha" [valor]="fechaPago()" [deshabilitado]="confirmandoPago()" (cambio)="fechaPago.set($event)" />
               @if (errorFecha()) { <p class="mensaje" role="alert">{{ errorFecha() }}</p> }
               @if (!confirmandoPago()) {
                 <div class="botones">

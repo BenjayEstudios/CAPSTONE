@@ -32,11 +32,11 @@
   </div>
   <div class="field">
     <label for="f-desde">Desde</label>
-    <input id="f-desde" class="input" type="date" [value]="desde()" [max]="hasta() || null" (change)="onFiltro('desde', $any($event.target).value)" />
+    <app-campo-fecha idCampo="f-desde" [valor]="desde()" [max]="hasta()" (cambio)="onFiltro('desde', $event)" />
   </div>
   <div class="field">
     <label for="f-hasta">Hasta</label>
-    <input id="f-hasta" class="input" type="date" [value]="hasta()" [min]="desde() || null" (change)="onFiltro('hasta', $any($event.target).value)" />
+    <app-campo-fecha idCampo="f-hasta" [valor]="hasta()" [min]="desde()" (cambio)="onFiltro('hasta', $event)" />
   </div>
   <button type="button" class="btn btn-secondary limpiar" (click)="limpiar()">Limpiar filtros</button>
 </div>

@@ -11,11 +11,12 @@ import {
   geometriaGrafico, mensajeErrorDashboard, mensajeErrorKpis, mensajeErrorTrafico, mesLocalActual, rangoDelMes, textoVariacion, vistaDashboard
 } from "./dashboard.util";
 import { SaludCatalogoComponent } from "./salud-catalogo.component";
+import { SelectorMesComponent } from "../../shared/ui/selector-mes.component";
 
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [RouterLink, SaludCatalogoComponent, DashboardCatalogoComponent, BusquedasSinResultadoComponent],
+  imports: [RouterLink, SaludCatalogoComponent, DashboardCatalogoComponent, BusquedasSinResultadoComponent, SelectorMesComponent],
   templateUrl: "./dashboard.component.html",
   styleUrl: "./dashboard.component.css"
 })
