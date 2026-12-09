@@ -20,10 +20,15 @@ h1 { font-size: clamp(30px, 4vw, 40px); margin: 0 0 6px; }
 .tag { font-size: 12px; font-weight: 600; padding: 2px 8px; background: var(--color-accent-100); color: var(--color-accent-800); white-space: nowrap; border-radius: var(--radius-pill); }
 .subtotal-grupo { margin-left: auto; font-size: 13px; color: var(--color-text-soft); }
 
-/* Cada linea es una grilla; con poco ancho (container query) precio, cantidad y subtotal bajan a una segunda fila. */
+/* Cada linea es una grilla. El precio por caja va bajo el nombre (en su
+   columna, que se lleva el ancho libre): antes tenia columna propia sin
+   saltos de linea y dejaba al nombre en una columna angosta, con el texto
+   montado encima. Con poco ancho (container query) cantidad y subtotal bajan. */
 .grupos { container-type: inline-size; }
-.linea { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto auto auto auto; grid-template-areas: "img prod precio cant sub quitar";
-  gap: 10px 18px; align-items: center; border-top: 1px solid var(--color-divider); padding: 16px 0; }
+.linea { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto auto auto; grid-template-areas: "img prod cant sub quitar" "img precio cant sub quitar";
+  gap: 4px 18px; align-items: center; border-top: 1px solid var(--color-divider); padding: 16px 0; }
+.linea > .producto { align-self: end; }
+.linea > .precio { align-self: start; }
 .linea > .miniatura { grid-area: img; }
 .linea > .producto { grid-area: prod; }
 .linea > .precio { grid-area: precio; }
@@ -31,10 +36,10 @@ h1 { font-size: clamp(30px, 4vw, 40px); margin: 0 0 6px; }
 .linea > .subtotal { grid-area: sub; }
 .linea > .quitar { grid-area: quitar; }
 @container (max-width: 640px) {
-  .linea { grid-template-columns: 78px auto auto minmax(0, 1fr) auto; grid-template-areas: "img prod prod prod quitar" "img precio cant sub sub"; }
+  .linea { grid-template-columns: 78px auto minmax(0, 1fr) auto; grid-template-areas: "img prod prod quitar" "img precio precio precio" "img cant sub sub"; }
 }
 @container (max-width: 400px) {
-  .linea { grid-template-columns: 56px auto minmax(0, 1fr) auto; grid-template-areas: "img prod prod quitar" "precio precio sub sub" "cant cant cant cant"; }
+  .linea { grid-template-columns: 56px auto minmax(0, 1fr) auto; grid-template-areas: "img prod prod quitar" "precio precio precio precio" "cant cant sub sub"; }
   .linea > .miniatura { width: 56px; height: 56px; }
 }
 .atenuada { opacity: .55; }
@@ -46,7 +51,7 @@ a.nombre:hover { text-decoration: underline; }
 .detalle { font-size: 12px; color: var(--color-text-soft); }
 .alerta { font-size: 12.5px; color: var(--color-accent-2-800); }
 .alerta .btn-link { font-size: 12.5px; margin-left: 4px; }
-.precio { font-size: 14px; white-space: nowrap; color: var(--color-text-soft); }
+.precio { font-size: 14px; color: var(--color-text-soft); min-width: 0; overflow-wrap: anywhere; }
 .cantidad { display: flex; align-items: center; gap: 6px; }
 .btn-icono { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; font-size: 18px; line-height: 1; }
 .numero { min-width: 40px; text-align: center; display: flex; flex-direction: column; line-height: 1.1; }
