@@ -25,7 +25,7 @@ void main() {
 
   test('mientras restaura la sesión todo va al splash', () {
     expect(redirigir(cargando, Rutas.splash), isNull);
-    expect(redirigir(cargando, Rutas.comprador), Rutas.splash);
+    expect(redirigir(cargando, Rutas.comprador), Rutas.conDestino(Rutas.splash, Rutas.comprador));
   });
 
   test('sin sesión solo se ven login y conexión', () {
@@ -50,5 +50,37 @@ void main() {
     expect(redirigir(comprador, Rutas.compradorCarro), isNull);
     expect(redirigir(proveedor, Rutas.proveedorAlertas), isNull);
     expect(redirigir(comprador, Rutas.conexion), isNull);
+  });
+
+  group('enlace profundo (vuelta de la pasarela)', () {
+    const pago = '/comprador/pedidos/12/pago';
+
+    test('arranque en frío: el destino pasa por el splash y se retoma con la sesión', () {
+      final splash = redirigir(cargando, pago)!;
+      expect(splash, Rutas.conDestino(Rutas.splash, pago));
+      expect(redirigir(cargando, splash), isNull);
+      expect(redirigir(comprador, splash), pago);
+    });
+
+    test('sin sesión guardada, el destino sigue por el login', () {
+      final login = redirigir(sinSesion, Rutas.conDestino(Rutas.splash, pago))!;
+      expect(login, Rutas.conDestino(Rutas.login, pago));
+      expect(redirigir(sinSesion, login), isNull);
+      expect(redirigir(comprador, login), pago);
+    });
+
+    test('el destino de otro perfil o del login lleva al inicio', () {
+      expect(redirigir(proveedor, Rutas.conDestino(Rutas.splash, pago)), Rutas.proveedor);
+      expect(redirigir(comprador, Rutas.conDestino(Rutas.login, Rutas.login)), Rutas.comprador);
+    });
+
+    test('un logout desde adentro va al login sin destino', () {
+      expect(redirigir(sinSesion, Rutas.compradorCuenta), Rutas.login);
+    });
+
+    test('el enlace de vuelta apunta al resultado de la orden', () {
+      expect(Rutas.enlace(Rutas.resultadoPago(12)), 'cotizapp://app/comprador/pedidos/12/pago');
+      expect(Uri.parse(Rutas.enlace(pago)).path, pago);
+    });
   });
 }

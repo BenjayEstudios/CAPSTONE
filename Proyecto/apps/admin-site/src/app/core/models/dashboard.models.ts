@@ -40,6 +40,29 @@ export interface EstadisticasPlataforma {
   terminosMasBuscados: Array<{ termino: string; busquedas: number }>;
 }
 
+export interface SaludCatalogo {
+  sinImagen: number;
+  sinOfertas: number;
+  duplicadas: number;
+  detalle: DetalleSalud[];
+}
+
+// Busquedas del mes en la tienda y las que no devolvieron resultados (KAN-223).
+export interface BusquedasSinResultado {
+  total: number;
+  sinResultados: number;
+  /** sinResultados / total, entre 0 y 1; null si no hubo busquedas. */
+  tasaSinResultados: number | null;
+  terminos: Array<{ termino: string; veces: number }>;
+}
+
+// GET /dashboard/catalogo (KAN-223): dashboard del editor de catalogo, sin ordenes.
+export interface DashboardCatalogo {
+  mes: string;
+  saludCatalogo: SaludCatalogo;
+  busquedas: BusquedasSinResultado;
+}
+
 export interface ResumenDashboard {
   mes: string;
   mesAnterior: string;
@@ -51,5 +74,31 @@ export interface ResumenDashboard {
   };
   semanas: SemanaDashboard[];
   proveedoresPorVolumen: ProveedorVolumen[];
-  saludCatalogo: { sinImagen: number; sinOfertas: number; duplicadas: number; detalle: DetalleSalud[] };
+  saludCatalogo: SaludCatalogo;
+}
+
+// GET /dashboard/kpis (KAN-220). Una conversion es un clic en una oferta que
+// termino en la compra pagada de esa oferta (lo marca el backend al pagarse).
+// Tasas en [0, 1]; null si el denominador es 0.
+export interface KpisDashboard {
+  mes: string;
+  ventas: {
+    ordenesPagadas: number;
+    gmv: number;
+    ticketPromedio: number | null;
+    comisiones: number;
+    proveedoresConVentas: number;
+    clientesConCompras: number;
+  };
+  embudo: {
+    vistas: number;
+    clicks: number;
+    conversiones: number;
+    tasaClick: number | null;
+    tasaConversion: number | null;
+    tasaVistaConversion: number | null;
+    /** Ordenes pagadas / vistas, para contrastar con el embudo. */
+    tasaVistaOrden: number | null;
+  };
+  busquedas: BusquedasSinResultado;
 }

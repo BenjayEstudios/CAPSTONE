@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AnaliticaRepository, PendientesProveedor, ProveedorDocumento, ProveedorRepository } from "@cotizapp/domain";
+import type { AnaliticaRepository, ComparacionOfertaBase, PendientesProveedor, ProveedorDocumento, ProveedorRepository } from "@cotizapp/domain";
 import {
   alertasProveedor,
   conversionClicks,
@@ -26,9 +26,22 @@ describe("ventasProveedor (KAN-101)", () => {
     expect(r.totales).toEqual({ envios: 3, ventas: 8000, despacho: 3000, comision: 300, neto: 10700 });
     expect(r.semanas).toHaveLength(3);
     expect(r.productos[0]!.nombre).toBe("Aceite");
-    // El rango llega como [desde, hasta + 1 dia).
-    expect(llamadas[0]).toEqual(["semana", 2, { desde: new Date("2026-11-01T00:00:00Z"), hasta: new Date("2026-11-21T00:00:00Z") }]);
+    // El rango llega como [desde, hasta + 1 dia) en hora de Chile (noviembre: UTC-3, KAN-218).
+    expect(llamadas[0]).toEqual(["semana", 2, { desde: new Date("2026-11-01T03:00:00Z"), hasta: new Date("2026-11-21T03:00:00Z") }]);
     expect(llamadas[1]).toEqual(["producto", 2, 10]);
+  });
+
+  it("hoy es el dia de Chile: una compra de las 23:33 del 8 de diciembre cuenta en diciembre hasta el 8 (KAN-218)", async () => {
+    const rangos: Array<{ desde: Date; hasta: Date }> = [];
+    const analiticaRepository = {
+      ventasPorSemana: async (_id: number, r: { desde: Date; hasta: Date }) => (rangos.push(r), []),
+      ventasPorProducto: async () => []
+    } as unknown as AnaliticaRepository;
+    // 02:33 UTC del 9 de diciembre = 23:33 del 8 en Chile (verano, UTC-3).
+    const r = await ventasProveedor({ analiticaRepository, ahora: () => new Date("2026-12-09T02:33:00Z") })({ desde: "2026-12-01" }, 2);
+    expect(r.hasta).toBe("2026-12-08");
+    expect(rangos[0]).toEqual({ desde: new Date("2026-12-01T03:00:00Z"), hasta: new Date("2026-12-09T03:00:00Z") });
+    expect(new Date("2026-12-09T02:33:00Z") < rangos[0]!.hasta).toBe(true);
   });
 
   it("sin organizacion proveedora: 403", async () => {
@@ -44,11 +57,22 @@ describe("alertasProveedor (KAN-101)", () => {
     entregadoSinLiquidar: 10000, liquidacionesPendientes: 97367, enviosPorDespachar: 2, ofertasPublicadas: 13, ofertasBorrador: 1
   };
 
+  // Harina de Los Andes $22.490 contra $20.990 por unidad: supera el umbral de $1.049 (KAN-213).
+  const comparacion: ComparacionOfertaBase[] = [
+    { ofertaId: 10, productoId: 5, producto: "Harina", formato: "Saco 25 kg", miPrecio: 22490, posicion: 2, total: 2, precioMasBajo: 20990, diferencia: 1500,
+      unidadesPorCaja: 1, miPrecioPorUnidad: 22490, precioMasBajoPorUnidad: 20990, diferenciaPorUnidad: 1500 },
+    { ofertaId: 1, productoId: 1, producto: "Aceite", formato: "Bidon 5 L", miPrecio: 49960, posicion: 1, total: 2, precioMasBajo: 49960, diferencia: 0,
+      unidadesPorCaja: 4, miPrecioPorUnidad: 12490, precioMasBajoPorUnidad: 12490, diferenciaPorUnidad: 0 }
+  ];
+  const pedidas: number[] = [];
+  const ofertaRepository = { comparacion: async (id: number) => (pedidas.push(id), comparacion) };
+
   it("documentos con su vigencia de hoy y los que faltan; stock, cobro, envios y ofertas", async () => {
     const umbrales: number[] = [];
     const r = await alertasProveedor({
       analiticaRepository: { pendientesProveedor: async (_id: number, u: number) => (umbrales.push(u), pendientes) } as unknown as AnaliticaRepository,
       proveedorRepository: { listarDocumentos: async () => [doc("carpeta_tributaria", "2026-11-17"), doc("resolucion_sanitaria", "2026-12-20")] } as unknown as ProveedorRepository,
+      ofertaRepository,
       ahora
     })(2);
     expect(umbrales).toEqual([20]);
@@ -61,6 +85,22 @@ describe("alertasProveedor (KAN-101)", () => {
     expect(r.porCobrar).toEqual({ entregadoSinLiquidar: 10000, liquidacionesPendientes: 97367, total: 107367, proximaLiquidacion: "2026-11-24" });
     expect(r.enviosPorDespachar).toBe(2);
     expect(r.ofertas).toEqual({ publicadas: 13, borradores: 1 });
+    // KAN-213: precios sobre la competencia, de la misma consulta de comparacion del proveedor.
+    expect(pedidas).toEqual([2]);
+    expect(r.preciosSobreCompetencia).toEqual([
+      expect.objectContaining({ ofertaId: 10, producto: "Harina", miPrecioPorUnidad: 22490, precioMasBajoPorUnidad: 20990, diferenciaPorUnidad: 1500, diferenciaPct: 7.1, umbral: 1049 })
+    ]);
+  });
+
+  it("KAN-213: el umbral se puede configurar", async () => {
+    const r = await alertasProveedor({
+      analiticaRepository: { pendientesProveedor: async () => pendientes } as unknown as AnaliticaRepository,
+      proveedorRepository: { listarDocumentos: async () => [] } as unknown as ProveedorRepository,
+      ofertaRepository,
+      umbralAlertaPrecio: { clp: 2000, pct: 5 },
+      ahora
+    })(2);
+    expect(r.preciosSobreCompetencia).toEqual([]);
   });
 
   it("vigencia: vencido, por vencer hasta 45 dias, al dia; proximo martes incluye el mismo martes", () => {
@@ -97,8 +137,8 @@ describe("demandaProveedor (KAN-107)", () => {
     } as unknown as AnaliticaRepository;
     const r = await demandaProveedor({ analiticaRepository, ahora: () => new Date("2026-11-20T15:00:00Z") })({}, 2);
     expect(r).toMatchObject({ desde: "2026-10-22", hasta: "2026-11-20", inicioMes: "2026-11-01" });
-    expect(llamadas[0]).toEqual(["embudo", 2, { desde: new Date("2026-10-22T00:00:00Z"), hasta: new Date("2026-11-21T00:00:00Z") }]);
-    expect(llamadas[1]).toEqual(["stock", 2, "2026-11-01T00:00:00.000Z"]);
+    expect(llamadas[0]).toEqual(["embudo", 2, { desde: new Date("2026-10-22T03:00:00Z"), hasta: new Date("2026-11-21T03:00:00Z") }]);
+    expect(llamadas[1]).toEqual(["stock", 2, "2026-11-01T03:00:00.000Z"]);
     expect(r.productos.map((p) => [p.producto, p.conversion, p.cajasVendidas])).toEqual([["Leche", 20, 40], ["Arroz", 25, 12], ["Huevos", 100, 0]]);
     expect(r.restantes.map((s) => [s.producto, s.porcentaje])).toEqual([["Leche", 10], ["Arroz", 25], ["Huevos", null]]);
     expect(r.potenciales.map((p) => p.comuna)).toEqual(["Concepción", "Ñuñoa"]);

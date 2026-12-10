@@ -2,35 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/format/formatos.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/marca.dart';
 import '../../domain/categoria.dart';
 import '../../domain/producto.dart';
 import '../catalogo_providers.dart';
 import 'visual_categoria.dart';
 
-// Fila del listado / búsqueda / destacados: imagen, nombre, formato, precio
-// desde, cuántos proveedores lo venden y cuánto se ahorra eligiendo bien.
+// Fila del listado / búsqueda / destacados (diseño Laguna): imagen, nombre,
+// precio desde y proveedores, la píldora arena con el ahorro y, si se pasa
+// onAgregar, el botón "+" que agrega la oferta más barata al carro.
 class ProductoCard extends ConsumerWidget {
-  const ProductoCard({super.key, required this.producto, required this.onTap});
+  const ProductoCard({super.key, required this.producto, required this.onTap, this.onAgregar});
 
   final ProductoResumen producto;
   final VoidCallback onTap;
+  final VoidCallback? onAgregar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final textTheme = Theme.of(context).textTheme;
     final porUnidad = ref.watch(verPrecioPorUnidadProvider);
     final raiz = ref.watch(categoriasProvider).valueOrNull?.raizDe(producto.categoriaId)?.id;
     final precioUnidad = producto.precioDesdePorUnidad;
+    // Precio por unidad (la caja de cada proveedor puede traer distinto número, KAN-212);
+    // con el toggle, por kg / L.
+    final precio = porUnidad && precioUnidad != null
+        ? formatearPrecioPorUnidad(precioUnidad, producto.unidad.abreviatura)
+        : '${formatearClp(producto.precioPorUnidadDesde)} c/u';
+    final proveedores = producto.cantidadOfertas == 1 ? '1 proveedor' : '${producto.cantidadOfertas} proveedores';
     final detalle = [if (producto.marca != null) producto.marca!, if (producto.formato != null) producto.formato!];
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
-        child: Padding(
+        child: Ink(
+          decoration: decoracionTarjeta(),
           padding: const EdgeInsets.all(12),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ImagenProducto(raizId: raiz, imagenUrl: producto.imagenUrl),
               const SizedBox(width: 12),
@@ -38,53 +47,58 @@ class ProductoCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(producto.nombre,
-                        style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis),
+                    Text(
+                      producto.nombre,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1.25),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     if (detalle.isNotEmpty)
-                      Text(detalle.join(' · '),
-                          style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.end,
-                      spacing: 6,
-                      children: [
-                        Text('desde', style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave)),
-                        Text(
-                          porUnidad && precioUnidad != null
-                              ? formatearPrecioPorUnidad(precioUnidad, producto.unidad.abreviatura)
-                              : formatearClp(producto.precioDesde),
-                          style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _Etiqueta(
-                          icono: Icons.storefront_outlined,
-                          texto:
-                              producto.cantidadOfertas == 1 ? '1 proveedor' : '${producto.cantidadOfertas} proveedores',
-                        ),
-                        if (producto.plazoMinHoras != null)
-                          _Etiqueta(icono: Icons.schedule_rounded, texto: formatearPlazo(producto.plazoMinHoras!)),
-                        if (producto.diferencia > 0)
-                          _Etiqueta(
-                            icono: Icons.trending_down_rounded,
-                            texto: 'Ahorra hasta ${formatearClp(producto.diferencia)}',
-                            destacada: true,
+                      Text(
+                        detalle.join(' · '),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textoSuave),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    const SizedBox(height: 2),
+                    Text.rich(
+                      TextSpan(
+                        text: 'desde ',
+                        children: [
+                          TextSpan(
+                            text: precio,
+                            style:
+                                const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.petroleo),
                           ),
-                      ],
+                          TextSpan(text: ' · $proveedores'),
+                          if (producto.plazoMinHoras != null)
+                            // Espacio duro: que "24 h" no se parta en dos líneas.
+                            TextSpan(text: ' · ${formatearPlazo(producto.plazoMinHoras!).replaceAll(' ', '\u00A0')}'),
+                        ],
+                      ),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textoSuave),
                     ),
+                    if (producto.diferencia > 0) ...[
+                      const SizedBox(height: 6),
+                      _Pildora(texto: 'Ahorras hasta ${formatearClp(producto.diferencia)} c/u'),
+                    ],
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.textoSuave),
+              const SizedBox(width: 8),
+              if (onAgregar != null)
+                IconButton.filled(
+                  onPressed: onAgregar,
+                  tooltip: 'Agregar ${producto.nombre} al carro',
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.turquesa,
+                    foregroundColor: Colors.white,
+                    fixedSize: const Size.square(44),
+                  ),
+                  icon: const Icon(Icons.add_rounded),
+                )
+              else
+                const Icon(Icons.chevron_right_rounded, color: AppColors.textoSuave),
             ],
           ),
         ),
@@ -93,36 +107,20 @@ class ProductoCard extends ConsumerWidget {
   }
 }
 
-class _Etiqueta extends StatelessWidget {
-  const _Etiqueta({required this.icono, required this.texto, this.destacada = false});
+class _Pildora extends StatelessWidget {
+  const _Pildora({required this.texto});
 
-  final IconData icono;
   final String texto;
-  final bool destacada;
 
   @override
   Widget build(BuildContext context) {
-    final color = destacada ? AppColors.verde : AppColors.textoSuave;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: destacada ? AppColors.verde.withValues(alpha: 0.1) : AppColors.superficie,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icono, size: 13, color: color),
-          const SizedBox(width: 4),
-          // Flexible: en pantallas angostas se corta con "…" en vez de desbordar.
-          Flexible(
-            child: Text(
-              texto,
-              style: TextStyle(fontSize: 11.5, color: color, fontWeight: FontWeight.w600),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(color: AppColors.arena, borderRadius: BorderRadius.circular(999)),
+      child: Text(
+        texto,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.petroleo),
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }

@@ -1,5 +1,7 @@
 import {
+  PREFIJO_RETORNO_APP,
   iniciarPagoSchema,
+  irAPagoSchema,
   retornoWebpaySchema,
   type Orden,
   type OrdenRepository,
@@ -20,7 +22,17 @@ interface DepsInicio {
   pasarela: PasarelaPago;
   /** URL publica de nuestro retorno (GET|POST /pagos/webpay/retorno). */
   urlRetorno: string;
+  /**
+   * El mismo retorno marcado como pago desde la app (ej. con ?origen=app). Se
+   * usa si el body trae un urlRetorno que empieza con PREFIJO_RETORNO_APP;
+   * cualquier otro urlRetorno se ignora. Sin el, siempre urlRetorno.
+   */
+  urlRetornoApp?: string;
 }
+
+/** El body pide volver a la app mobile: urlRetorno empieza exactamente con cotizapp://app/. */
+export const esRetornoApp = (urlRetorno: string | undefined): boolean =>
+  typeof urlRetorno === "string" && urlRetorno.startsWith(PREFIJO_RETORNO_APP);
 
 /** sesion_id que viaja por la pasarela y vuelve en el retorno. */
 export const sesionDeOrden = (ordenId: number) => `orden-${ordenId}`;
@@ -54,10 +66,35 @@ export function iniciarPago(deps: DepsInicio) {
       ordenCompra: ordenCompraDe(oc.orden),
       sesionId: sesionDeOrden(oc.orden.id),
       monto: oc.orden.total,
-      urlRetorno: deps.urlRetorno
+      urlRetorno: esRetornoApp(dto.urlRetorno) && deps.urlRetornoApp ? deps.urlRetornoApp : deps.urlRetorno
     });
     await deps.ordenRepository.registrarInicioPago(oc.orden.id, inicio.token);
     return { ordenId: oc.orden.id, codigo: oc.orden.codigo, total: oc.orden.total, pasarela: deps.pasarela.nombre, urlPago: inicio.url, token: inicio.token, metodo: inicio.metodo ?? "POST" };
+  };
+}
+
+/**
+ * GET /pagos/webpay/ir?token_ws=... (mobile): la app no puede hacer el POST
+ * del formulario de Webpay, asi que abre esta URL en el navegador y el
+ * backend arma ese formulario. Devuelve a donde enviar token_ws:
+ * - 400 TOKEN_INVALIDO si el token no tiene el formato seguro (irAPagoSchema);
+ * - 404 PAGO_NO_ENCONTRADO si no es el token vigente de una orden pendiente;
+ * - 409 PAGO_SIN_FORMULARIO si la pasarela no usa formulario (PayPal: GET).
+ */
+export function formularioPago(deps: { ordenRepository: OrdenRepository; pasarela: PasarelaPago }) {
+  return async (input: unknown): Promise<{ accion: string; token: string }> => {
+    const p = irAPagoSchema.safeParse(input ?? {});
+    if (!p.success) throw new ErrorAplicacion(400, "TOKEN_INVALIDO", "El enlace de pago no es valido");
+    const token = p.data.token_ws;
+    const orden = await deps.ordenRepository.buscarPorReferenciaPasarela(token);
+    if (!orden || orden.estado !== "pendiente_pago") {
+      throw new ErrorAplicacion(404, "PAGO_NO_ENCONTRADO", "El pago no existe o ya fue procesado");
+    }
+    const accion = deps.pasarela.urlFormulario?.(token) ?? null;
+    if (!accion || !/^https?:\/\//.test(accion)) {
+      throw new ErrorAplicacion(409, "PAGO_SIN_FORMULARIO", "Esta pasarela no usa formulario de pago");
+    }
+    return { accion, token };
   };
 }
 
@@ -68,6 +105,12 @@ interface DepsRetorno {
   alAprobar?: (ordenId: number) => Promise<unknown>;
   /** Se llama al aprobar (correos, KAN-156). Independiente de alAprobar; un error no revierte el pago. */
   alPagar?: (ordenId: number) => Promise<unknown>;
+  /**
+   * Se llama al aprobar: descuenta la venta del inventario de los proveedores
+   * que lo llevan (KAN-230). Independiente de los anteriores; un error no
+   * revierte el pago ni detiene los avisos.
+   */
+  alDescontarInventario?: (ordenId: number) => Promise<unknown>;
   log?: (mensaje: string, error?: unknown) => void;
 }
 
@@ -134,6 +177,13 @@ export function confirmarRetornoPago(deps: DepsRetorno) {
           await deps.alPagar(orden.id);
         } catch (err) {
           deps.log?.(`Pago aprobado, pero fallo el aviso por correo de la orden ${orden.id}`, err);
+        }
+      }
+      if (aplicado && aprobado && deps.alDescontarInventario) {
+        try {
+          await deps.alDescontarInventario(orden.id);
+        } catch (err) {
+          deps.log?.(`Pago aprobado, pero fallo el descuento del inventario de la orden ${orden.id}`, err);
         }
       }
       return { ordenId: orden.id, resultado: aprobado ? "aprobado" : "rechazado" };

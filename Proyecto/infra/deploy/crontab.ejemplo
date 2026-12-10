@@ -1,0 +1,34 @@
+# Tareas programadas del droplet, para el crontab del usuario deploy (que
+# está en el grupo docker; no hace falta root). Instalar, en el droplet:
+#
+#   mkdir -p ~/logs
+#   crontab -l > /tmp/crontab.actual 2>/dev/null; cat /tmp/crontab.actual   # ver lo que ya hay
+#   crontab /opt/cotizapp/Proyecto/infra/deploy/crontab.ejemplo           # REEMPLAZA el crontab
+#   crontab -l
+#
+# Horas en UTC (el reloj del droplet): 03:30 UTC = 00:30 en Chile (verano).
+# Los logs van a ~/logs/*.log; los rota /etc/logrotate.d/cotizapp
+# (lo instala deploy/endurecer.sh). Guía: infra/deploy/README.md.
+
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# Respaldo diario de MySQL y de los volúmenes (KAN-160): local con rotación
+# (RESPALDO_DIAS) y copia fuera del droplet si RESPALDO_COPIA está configurada.
+30 3 * * * /opt/cotizapp/Proyecto/infra/deploy/respaldar.sh >> "$HOME/logs/respaldar.log" 2>&1
+
+# Vigilancia cada 5 minutos (KAN-163): health-check, contenedores, disco, RAM,
+# swap y certificado. Avisa por webhook solo si VIGILAR_WEBHOOK_URL está en
+# infra/.env, y solo cuando el estado cambia (o cada VIGILAR_REPETIR_HORAS).
+*/5 * * * * /opt/cotizapp/Proyecto/infra/deploy/vigilar.sh >> "$HOME/logs/vigilar.log" 2>&1
+
+# Particiones mensuales de evento_analitico (decisión abierta 8, KAN-143):
+# el día 1 de cada mes, dentro del backend que está corriendo (misma imagen
+# y DATABASE_URL). Idempotente; no borra datos.
+0 4 1 * * cd /opt/cotizapp/Proyecto/infra && docker compose -f docker-compose.prod.yml exec -T backend node packages/infrastructure/dist/db/particiones/run.js >> "$HOME/logs/particiones.log" 2>&1
+
+# Webhooks de aviso de venta a los proveedores (KAN-228): cada minuto, dentro
+# del backend que está corriendo. Envía las entregas cuyo próximo intento
+# venció (backoff exponencial, hasta 10 intentos). Seguro en paralelo con el
+# backend: la toma de cada entrega es un UPDATE condicional.
+* * * * * cd /opt/cotizapp/Proyecto/infra && docker compose -f docker-compose.prod.yml exec -T backend node apps/backend/dist/jobs/webhooks.js >> "$HOME/logs/webhooks.log" 2>&1

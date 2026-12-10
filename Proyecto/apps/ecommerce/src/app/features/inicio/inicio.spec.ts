@@ -22,7 +22,7 @@ const RESUMEN: ResumenCatalogo = {
   ]
 };
 const DIFERENCIAS = {
-  items: [{ id: 21, sku: "HAR-1", nombre: "Harina sin polvos de hornear", marca: null, formato: "Saco 25 kg", contenido: 25, unidad: "kg", categoriaId: 13, imagenUrl: null, precioDesde: 20990, precioHasta: 22490, ofertas: 2, plazoMinHoras: 24 }],
+  items: [{ id: 21, sku: "HAR-1", nombre: "Harina sin polvos de hornear", marca: null, formato: "Saco 25 kg", contenido: 25, unidad: "kg", categoriaId: 13, imagenUrl: null, precioDesde: 20990, precioHasta: 22490, precioPorUnidadDesde: 20990, precioPorUnidadHasta: 22490, ofertas: 2, plazoMinHoras: 24 }],
   total: 1, pagina: 1, porPagina: 5
 };
 
@@ -67,7 +67,7 @@ describe("Inicio (KAN-89)", () => {
     const f = await cargar();
     const li: HTMLElement = f.nativeElement.querySelector(".diferencias li");
     expect(li.querySelector(".monto")?.textContent).toContain("$1.500");
-    expect(li.textContent).toContain("$20.990 a $22.490");
+    expect(li.textContent).toContain("$20.990 a $22.490 por unidad");
     expect(li.querySelector("a")?.getAttribute("href")).toBe("/producto/21");
   });
 

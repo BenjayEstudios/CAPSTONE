@@ -10,10 +10,12 @@ export interface OfertaCarro {
   formato: string | null;
   productoPublicado: boolean;
   ofertaPublicada: boolean;
+  /** Precio de una caja (KAN-212). */
   precioUnitario: number;
   /** null = sin control de stock. */
   cajasDisponibles: number | null;
   unidadesPorCaja: number | null;
+  /** En cajas (KAN-212). */
   minimoCompra: number | null;
   plazoHoras: number | null;
   modalidadEntrega: "despacho" | "retiro" | "ambos";

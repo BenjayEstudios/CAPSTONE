@@ -112,27 +112,32 @@ SeedOrganizacion seedOrganizacion(int id) => seedOrganizaciones.firstWhere((o) =
 
 // --- Catálogo (catalogo.ts) ---
 
-typedef SeedCategoria = ({int id, int? padreId, String nombre, String slug, int orden});
+// estado como la columna categoria.estado: 'activa' u 'oculta'. Catálogo de
+// la demo solo con alimentos (KAN-222): "Aseo y desechables" queda oculta.
+typedef SeedCategoria = ({int id, int? padreId, String nombre, String slug, int orden, String estado});
 
 const seedCategorias = <SeedCategoria>[
-  (id: 1, padreId: null, nombre: 'Abarrotes', slug: 'abarrotes', orden: 1),
-  (id: 2, padreId: null, nombre: 'Lácteos y huevos', slug: 'lacteos-y-huevos', orden: 2),
-  (id: 3, padreId: null, nombre: 'Carnes', slug: 'carnes', orden: 3),
-  (id: 4, padreId: null, nombre: 'Frutas y verduras', slug: 'frutas-y-verduras', orden: 4),
-  (id: 5, padreId: null, nombre: 'Bebidas', slug: 'bebidas', orden: 5),
-  (id: 6, padreId: null, nombre: 'Panadería y pastelería', slug: 'panaderia-y-pasteleria', orden: 6),
-  (id: 7, padreId: null, nombre: 'Aseo y desechables', slug: 'aseo-y-desechables', orden: 7),
-  (id: 8, padreId: 1, nombre: 'Aceites', slug: 'aceites', orden: 1),
-  (id: 9, padreId: 1, nombre: 'Arroz y legumbres', slug: 'arroz-y-legumbres', orden: 2),
-  (id: 10, padreId: 2, nombre: 'Quesos', slug: 'quesos', orden: 1),
-  (id: 11, padreId: 2, nombre: 'Leches y cremas', slug: 'leches-y-cremas', orden: 2),
-  (id: 12, padreId: 3, nombre: 'Vacuno', slug: 'vacuno', orden: 1),
-  (id: 13, padreId: 3, nombre: 'Pollo', slug: 'pollo', orden: 2),
-  (id: 14, padreId: 6, nombre: 'Harinas', slug: 'harinas', orden: 1),
-  (id: 15, padreId: 6, nombre: 'Azúcar y endulzantes', slug: 'azucar-y-endulzantes', orden: 2),
+  (id: 1, padreId: null, nombre: 'Abarrotes', slug: 'abarrotes', orden: 1, estado: 'activa'),
+  (id: 2, padreId: null, nombre: 'Lácteos y huevos', slug: 'lacteos-y-huevos', orden: 2, estado: 'activa'),
+  (id: 3, padreId: null, nombre: 'Carnes', slug: 'carnes', orden: 3, estado: 'activa'),
+  (id: 4, padreId: null, nombre: 'Frutas y verduras', slug: 'frutas-y-verduras', orden: 4, estado: 'activa'),
+  (id: 5, padreId: null, nombre: 'Bebidas', slug: 'bebidas', orden: 5, estado: 'activa'),
+  (id: 6, padreId: null, nombre: 'Panadería y pastelería', slug: 'panaderia-y-pasteleria', orden: 6, estado: 'activa'),
+  (id: 7, padreId: null, nombre: 'Aseo y desechables', slug: 'aseo-y-desechables', orden: 7, estado: 'oculta'),
+  (id: 8, padreId: 1, nombre: 'Aceites', slug: 'aceites', orden: 1, estado: 'activa'),
+  (id: 9, padreId: 1, nombre: 'Arroz y legumbres', slug: 'arroz-y-legumbres', orden: 2, estado: 'activa'),
+  (id: 10, padreId: 2, nombre: 'Quesos', slug: 'quesos', orden: 1, estado: 'activa'),
+  (id: 11, padreId: 2, nombre: 'Leches y cremas', slug: 'leches-y-cremas', orden: 2, estado: 'activa'),
+  (id: 12, padreId: 3, nombre: 'Vacuno', slug: 'vacuno', orden: 1, estado: 'activa'),
+  (id: 13, padreId: 3, nombre: 'Pollo', slug: 'pollo', orden: 2, estado: 'activa'),
+  (id: 14, padreId: 6, nombre: 'Harinas', slug: 'harinas', orden: 1, estado: 'activa'),
+  (id: 15, padreId: 6, nombre: 'Azúcar y endulzantes', slug: 'azucar-y-endulzantes', orden: 2, estado: 'activa'),
 ];
 
-// precioReferencia en CLP por unidad de venta (el "formato").
+// precioReferencia en CLP por unidad de venta (el "formato"). estado como la
+// columna producto.estado (estadoProducto de catalogo.ts): las fichas de
+// categorías que no son alimentos quedan 'archivado' (KAN-222), sin borrarse,
+// porque las órdenes históricas las referencian.
 typedef SeedProducto = ({
   int id,
   int categoriaId,
@@ -143,6 +148,7 @@ typedef SeedProducto = ({
   double contenido,
   String unidad,
   int precioReferencia,
+  String estado,
 });
 
 const seedProductos = <SeedProducto>[
@@ -155,7 +161,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Bidón 5 L',
     contenido: 5,
     unidad: 'L',
-    precioReferencia: 12990
+    precioReferencia: 12990,
+    estado: 'publicado'
   ),
   (
     id: 2,
@@ -166,7 +173,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Botella 1 L',
     contenido: 1,
     unidad: 'L',
-    precioReferencia: 9990
+    precioReferencia: 9990,
+    estado: 'publicado'
   ),
   (
     id: 3,
@@ -177,7 +185,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Saco 5 kg',
     contenido: 5,
     unidad: 'kg',
-    precioReferencia: 7490
+    precioReferencia: 7490,
+    estado: 'publicado'
   ),
   (
     id: 4,
@@ -188,7 +197,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Bolsa 1 kg',
     contenido: 1,
     unidad: 'kg',
-    precioReferencia: 2690
+    precioReferencia: 2690,
+    estado: 'publicado'
   ),
   (
     id: 5,
@@ -199,7 +209,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Saco 25 kg',
     contenido: 25,
     unidad: 'kg',
-    precioReferencia: 21990
+    precioReferencia: 21990,
+    estado: 'publicado'
   ),
   (
     id: 6,
@@ -210,7 +221,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Saco 25 kg',
     contenido: 25,
     unidad: 'kg',
-    precioReferencia: 27990
+    precioReferencia: 27990,
+    estado: 'publicado'
   ),
   (
     id: 7,
@@ -221,7 +233,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Paquete 1 kg',
     contenido: 1,
     unidad: 'kg',
-    precioReferencia: 10990
+    precioReferencia: 10990,
+    estado: 'publicado'
   ),
   (
     id: 8,
@@ -232,7 +245,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Barra 1 kg',
     contenido: 1,
     unidad: 'kg',
-    precioReferencia: 8990
+    precioReferencia: 8990,
+    estado: 'publicado'
   ),
   (
     id: 9,
@@ -243,7 +257,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Caja 1 L',
     contenido: 1,
     unidad: 'L',
-    precioReferencia: 1190
+    precioReferencia: 1190,
+    estado: 'publicado'
   ),
   (
     id: 10,
@@ -254,7 +269,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Caja 1 L',
     contenido: 1,
     unidad: 'L',
-    precioReferencia: 5490
+    precioReferencia: 5490,
+    estado: 'publicado'
   ),
   (
     id: 11,
@@ -265,7 +281,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Bandeja 30 un',
     contenido: 30,
     unidad: 'unidad',
-    precioReferencia: 6990
+    precioReferencia: 6990,
+    estado: 'publicado'
   ),
   (
     id: 12,
@@ -276,7 +293,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Envasado al vacío 1 kg',
     contenido: 1,
     unidad: 'kg',
-    precioReferencia: 11990
+    precioReferencia: 11990,
+    estado: 'publicado'
   ),
   (
     id: 13,
@@ -287,7 +305,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Bolsa 1 kg',
     contenido: 1,
     unidad: 'kg',
-    precioReferencia: 6490
+    precioReferencia: 6490,
+    estado: 'publicado'
   ),
   (
     id: 14,
@@ -298,7 +317,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Granel 1 kg',
     contenido: 1,
     unidad: 'kg',
-    precioReferencia: 4990
+    precioReferencia: 4990,
+    estado: 'publicado'
   ),
   (
     id: 15,
@@ -309,7 +329,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Granel 1 kg',
     contenido: 1,
     unidad: 'kg',
-    precioReferencia: 1490
+    precioReferencia: 1490,
+    estado: 'publicado'
   ),
   (
     id: 16,
@@ -320,7 +341,8 @@ const seedProductos = <SeedProducto>[
     formato: 'Botella desechable 3 L',
     contenido: 3,
     unidad: 'L',
-    precioReferencia: 3290
+    precioReferencia: 3290,
+    estado: 'publicado'
   ),
   (
     id: 17,
@@ -331,9 +353,23 @@ const seedProductos = <SeedProducto>[
     formato: 'Caja 100 un',
     contenido: 100,
     unidad: 'unidad',
-    precioReferencia: 7990
+    precioReferencia: 7990,
+    estado: 'archivado'
   ),
 ];
+
+SeedCategoria seedCategoria(int id) => seedCategorias.firstWhere((c) => c.id == id);
+
+SeedProducto seedProducto(int id) => seedProductos.firstWhere((p) => p.id == id);
+
+// Ficha que el comprador ve en el catálogo, la búsqueda y el detalle, como
+// catalogo.repository.ts: producto 'publicado' en una categoría 'activa'
+// (y su padre, si tiene, también 'activa').
+bool seedProductoVisible(SeedProducto p) {
+  final categoria = seedCategoria(p.categoriaId);
+  final padre = categoria.padreId == null ? null : seedCategoria(categoria.padreId!);
+  return p.estado == 'publicado' && categoria.estado == 'activa' && (padre == null || padre.estado == 'activa');
+}
 
 // Datos comerciales de cada proveedor (PROVEEDOR y organizacion en seed.ts).
 // costoDespachoRM = tarifa de proveedor_cobertura en la RM, donde están los
@@ -411,41 +447,46 @@ typedef SeedOferta = ({
 
 // [productoId, proveedorId, precioUnitario, unidadesPorCaja, estado] en el
 // mismo orden que OFERTAS de seed.ts: el id es la posición + 1.
+// precioUnitario es el precio de UNA CAJA (KAN-212); el precio por unidad es
+// precioUnitario / unidadesPorCaja. Valle Central vende el aceite vegetal en
+// caja de 3 (más barata por caja, más cara por unidad que la de Los Andes).
+// La oferta de un producto archivado queda 'pausada' (KAN-222); en
+// septiembre-octubre seguía publicada (ver eventos_sinteticos.dart).
 const _ofertas = <(int, int, int, int, String)>[
-  (1, 2, 12490, 4, 'publicada'),
-  (1, 3, 12890, 4, 'publicada'),
-  (2, 2, 9490, 12, 'publicada'),
-  (2, 3, 10290, 12, 'publicada'),
-  (3, 2, 7190, 4, 'publicada'),
-  (3, 3, 6990, 4, 'publicada'),
-  (4, 2, 2590, 10, 'publicada'),
-  (4, 3, 2490, 10, 'publicada'),
+  (1, 2, 49960, 4, 'publicada'),
+  (1, 3, 38670, 3, 'publicada'),
+  (2, 2, 113880, 12, 'publicada'),
+  (2, 3, 123480, 12, 'publicada'),
+  (3, 2, 28760, 4, 'publicada'),
+  (3, 3, 27960, 4, 'publicada'),
+  (4, 2, 25900, 10, 'publicada'),
+  (4, 3, 24900, 10, 'publicada'),
   (5, 3, 20990, 1, 'publicada'),
   (5, 2, 22490, 1, 'publicada'),
   (6, 3, 26990, 1, 'publicada'),
   (6, 2, 27490, 1, 'publicada'),
-  (7, 4, 10490, 6, 'publicada'),
-  (7, 2, 11290, 6, 'publicada'),
-  (8, 4, 8590, 6, 'publicada'),
-  (8, 3, 9190, 6, 'publicada'),
-  (9, 2, 1090, 12, 'publicada'),
-  (9, 3, 1150, 12, 'publicada'),
-  (9, 4, 1120, 12, 'publicada'),
-  (10, 3, 5190, 12, 'publicada'),
-  (10, 4, 5390, 12, 'publicada'),
-  (11, 2, 6590, 6, 'publicada'),
-  (11, 3, 6890, 6, 'publicada'),
-  (12, 4, 11490, 10, 'publicada'),
-  (12, 2, 12490, 10, 'publicada'),
-  (13, 4, 5990, 10, 'publicada'),
-  (13, 2, 6290, 10, 'publicada'),
-  (14, 3, 4790, 10, 'publicada'),
-  (14, 5, 7490, 10, 'borrador'),
-  (15, 3, 1390, 18, 'publicada'),
-  (15, 5, 1290, 18, 'borrador'),
-  (16, 2, 3090, 6, 'publicada'),
-  (16, 3, 3190, 6, 'pausada'),
-  (17, 2, 7590, 10, 'publicada'),
+  (7, 4, 62940, 6, 'publicada'),
+  (7, 2, 67740, 6, 'publicada'),
+  (8, 4, 51540, 6, 'publicada'),
+  (8, 3, 55140, 6, 'publicada'),
+  (9, 2, 13080, 12, 'publicada'),
+  (9, 3, 13800, 12, 'publicada'),
+  (9, 4, 13440, 12, 'publicada'),
+  (10, 3, 62280, 12, 'publicada'),
+  (10, 4, 64680, 12, 'publicada'),
+  (11, 2, 39540, 6, 'publicada'),
+  (11, 3, 41340, 6, 'publicada'),
+  (12, 4, 114900, 10, 'publicada'),
+  (12, 2, 124900, 10, 'publicada'),
+  (13, 4, 59900, 10, 'publicada'),
+  (13, 2, 62900, 10, 'publicada'),
+  (14, 3, 47900, 10, 'publicada'),
+  (14, 5, 74900, 10, 'borrador'),
+  (15, 3, 25020, 18, 'publicada'),
+  (15, 5, 23220, 18, 'borrador'),
+  (16, 2, 18540, 6, 'publicada'),
+  (16, 3, 19140, 6, 'pausada'),
+  (17, 2, 75900, 10, 'pausada'), // producto archivado (KAN-222)
 ];
 
 // Mismas fórmulas de stock que seed.ts (cajasIniciales y cajasDisponibles).

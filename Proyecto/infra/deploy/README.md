@@ -4,6 +4,11 @@
 |---|---|
 | [`cloud-init.yml`](cloud-init.yml) | Prepara un droplet nuevo en su primer arranque (Docker, usuario `deploy`, firewall, swap, clon del repo, `infra/.env` con secretos generados ahí). |
 | [`certificado.sh`](certificado.sh) | Emite el certificado HTTPS de Let's Encrypt (una vez). Ver [Activar HTTPS](#activar-https-kan-159). |
+| [`respaldar.sh`](respaldar.sh) | Respaldo de MySQL y de los volúmenes, con rotación y copia fuera del droplet opcional. Ver [Respaldos](#respaldos-kan-160). |
+| [`restaurar.sh`](restaurar.sh) | Simulacro de restauración (`--prueba`) o restauración real (`--si`) de un respaldo. |
+| [`vigilar.sh`](vigilar.sh) | Chequeo para cron: health-check, contenedores, disco, RAM, swap, certificado; aviso por webhook opcional. Ver [Monitoreo y logs](#monitoreo-y-logs-kan-163). |
+| [`crontab.ejemplo`](crontab.ejemplo) | Crontab del usuario `deploy` con las tareas programadas. |
+| [`endurecer.sh`](endurecer.sh) | Hardening idempotente del droplet: ufw, fail2ban, SSH solo con llave y sin root, unattended-upgrades, tope de logs de Docker. Ver [Hardening](#hardening-kan-162). |
 | [`desplegar.sh`](desplegar.sh) | El deploy en sí: pull de GHCR → migraciones → `up` sin build → health-check. Lo llama `deploy-dev.yml` por SSH; ver [../README.md](../README.md#deploy-devyml--imágenes-en-ghcr-y-deploy-al-droplet). |
 
 ## Costo (precios de Digital Ocean, noviembre 2026)
@@ -14,7 +19,7 @@
 | Droplet Basic 2 GB / 1 vCPU / 50 GB | US$12/mes | Si con 1 GB MySQL se queda corto (se cambia de tamaño sin recrear el droplet). |
 | Droplet Basic 512 MB (US$4) | — | No sirve: MySQL 8.4 solo ya usa casi toda la RAM. |
 | IVA (Chile, servicios digitales extranjeros) | +19 % | Lo cobra DO o el banco; además, la tarjeta puede cobrar comisión por compra en dólares. |
-| Backups semanales de DO (opcional) | +20 % del droplet | Se decide en KAN-160. |
+| Backups semanales de DO (opcional) | +20 % del droplet | Opción de copia fuera del droplet, ver [Respaldos](#respaldos-kan-160) (decisión abierta 6). |
 | GHCR, GitHub Actions | US$0 | Repo público: minutos de Actions y paquetes públicos gratis. |
 | Dominio | US$0 por ahora | nip.io sobre la IP. Un dominio propio (KAN-159) se paga aparte por año (`.cl` en NIC Chile o `.com`), salvo que alguien del equipo tenga el GitHub Student Pack, que trae uno gratis por un año. |
 
@@ -39,23 +44,26 @@ la cuenta. El crédito de DO del GitHub Student Pack ya no está disponible.
      Sudamérica).
    - Imagen: **Ubuntu 24.04 (LTS) x64**.
    - Tamaño: Basic → Regular → US$6 (1 GB). Sin backups de DO por ahora.
-   - Autenticación: **SSH Key**, con tu llave personal (para entrar como
-     `root` a administrar). No usar password.
+   - Autenticación: **SSH Key**, con tu llave personal (para administrar;
+     `endurecer.sh` la copia al usuario `admin` y prohíbe el login de
+     `root`). No usar password.
    - *Advanced options → Add Initialization scripts*: pegar
      [`cloud-init.yml`](cloud-init.yml) completo, con `CLAVE_PUBLICA_DEPLOY`
      reemplazado por la línea del paso 1.
    - Hostname: `cotizapp-dev`.
 
-3. **Esperar ~3 minutos** y revisar como root:
+3. **Esperar ~3 minutos** y revisar como `admin` (el hardening del final
+   del cloud-init deja a `root` sin login por SSH; mientras corre, todavía se
+   puede entrar como `root`):
 
    ```bash
-   ssh root@<ip>
-   cloud-init status --wait                 # status: done
-   cat /var/log/cotizapp-preparacion.log    # termina en "compose config OK" y "Listo"
+   ssh admin@<ip>
+   sudo cloud-init status --wait                 # status: done
+   sudo cat /var/log/cotizapp-preparacion.log    # "compose config OK", el hardening y "Listo"
    ```
 
 4. **Fingerprint del servidor** (para `DEPLOY_KNOWN_HOSTS`, sin aceptar a
-   ciegas). En el droplet, desde la sesión de root o desde la consola web de
+   ciegas). En el droplet, desde la sesión de `admin` o desde la consola web de
    DO (*Access → Launch Droplet Console*):
 
    ```bash
@@ -103,6 +111,9 @@ actual).
   dedicada y solo la usa el workflow).
 - `ssh_pwauth: false`: nadie entra por SSH con password.
 - Firewall `ufw`: 22, 80 y 443. MySQL no publica puertos.
+- Al final, [`endurecer.sh`](endurecer.sh) (ver [Hardening](#hardening-kan-162)):
+  usuario `admin` con sudo y las llaves de root, `root` sin login por SSH,
+  fail2ban, unattended-upgrades y tope de logs de Docker.
 - 2 GB de swap en `/swapfile`.
 - `/opt/cotizapp`: clon del repo, del usuario `deploy`.
 - `Proyecto/infra/.env` (600, de `deploy`): `APP_DOMAIN=<ip>.nip.io`,
@@ -152,6 +163,188 @@ Volver a HTTP: `PUBLIC_SCHEME=http` y `up -d`.
 
 La app móvil apunta a `API_URL=https://cotizapp.duckdns.org/api`.
 
+## Hardening (KAN-162)
+
+[`endurecer.sh`](endurecer.sh), como root. Idempotente: la segunda vez no
+cambia nada; solo escribe un archivo si su contenido es distinto.
+
+| Qué | Cómo |
+|---|---|
+| Firewall | `ufw`: entrante denegado salvo 22, 80 y 443. Avisa de otras reglas (no las borra). |
+| Docker y el firewall | Docker publica puertos con sus propias reglas de iptables, **por encima de ufw**. En `docker-compose.prod.yml` solo `nginx` publica (80/443); `mysql`, `backend` y `certbot` no tienen `ports:` (revisado 2026-12-08). El script avisa si algún contenedor publica otro puerto. |
+| fail2ban | Jail `sshd` leyendo journald: 5 intentos fallidos en 10 min → 1 h de bloqueo. |
+| SSH | `sshd_config.d/00-cotizapp.conf`: sin password ni teclado interactivo, `PermitRootLogin no`, sin X11. Validado con `sshd -t` antes de recargar (si no valida, vuelve atrás). |
+| Usuario `admin` | Con sudo sin password (no tiene password: solo llave) y las llaves de root. Si no tiene llaves, root queda en `prohibit-password` para no dejar a nadie afuera. `--admin otro` cambia el nombre; `--mantener-root` deja root con llave. |
+| Actualizaciones | `unattended-upgrades` diario, solo seguridad de Ubuntu (Docker no se actualiza solo). Sin reinicio automático salvo `--reinicio-automatico HH:MM` (UTC); `vigilar.sh` avisa si hace falta reiniciar. |
+| Logs | `/etc/docker/daemon.json` con `json-file` 10 MB × 3 (si el archivo no existe; si existe sin tope, avisa) y logrotate de `~deploy/logs/*.log`. |
+
+**Aplicarlo en el droplet actual** (no lo aplica el deploy; root por SSH o
+consola web de DO):
+
+```bash
+ssh root@<ip>
+cd /opt/cotizapp && git log -1 --oneline       # el clon debe traer infra/deploy/endurecer.sh
+bash /opt/cotizapp/Proyecto/infra/deploy/endurecer.sh
+# SIN cerrar esa sesión, en OTRA terminal:
+ssh admin@<ip> sudo -v && echo OK
+ssh -i ~/.ssh/cotizapp_deploy deploy@<ip> docker ps    # el deploy sigue entrando
+# Cuando convenga (unos segundos sin servicio; los contenedores vuelven solos):
+sudo systemctl restart docker
+sudo fail2ban-client status sshd
+sudo ufw status verbose
+```
+
+Si algo sale mal con SSH, la consola web de DO (*Access → Launch Droplet
+Console*) entra igual. Una capa extra opcional y gratis: un *Cloud Firewall*
+de DO con 22/80/443, que filtra antes de llegar al droplet (y a Docker).
+
+Probado (2026-12-08) en un contenedor `ubuntu:24.04` sin red, con `ufw`,
+`systemctl`, `sshd`, `fail2ban-client` y `apt-get` simulados: dos corridas
+seguidas (la segunda no escribe nada), el caso sin llaves
+(`prohibit-password`) y `--reinicio-automatico`. Sin probar en un droplet
+real.
+
+## Respaldos (KAN-160)
+
+`respaldar.sh` (como `deploy`, desde cron) hace en `~/respaldos/AAAA-MM-DD_HHMMSS/`:
+
+- `cotizapp.sql.gz`: `mysqldump --single-transaction` dentro del contenedor
+  de MySQL (consistente y sin bloquear la app; la clave de root no sale del
+  contenedor). Incluye `__drizzle_migrations`.
+- `cotizapp-uploads.tar.gz` y `cotizapp-letsencrypt.tar.gz`: un tar por
+  volumen, hecho con la imagen `mysql:8.4` que ya está en el droplet (no
+  descarga nada).
+- `manifiesto.txt` y `SHA256SUMS`.
+
+Verifica que el dump esté completo (termina en `-- Dump completed`) y tenga
+tablas, y que los tar sean válidos; si algo falla, sale con error y **no
+rota**. Si sale bien, borra los respaldos de más de `RESPALDO_DIAS` días
+(default 7). Archivos con permisos 600: el dump tiene hashes de claves y
+datos personales. Variables (`RESPALDO_*`, en `infra/.env` o en el entorno):
+ver el encabezado del script y `.env.example`.
+
+**Activar en el droplet** (como `deploy`):
+
+```bash
+cd /opt/cotizapp/Proyecto/infra
+./deploy/respaldar.sh --sin-copia               # primer respaldo a mano
+./deploy/restaurar.sh <AAAA-MM-DD_HHMMSS> --prueba   # simulacro: restaura en una base y volúmenes temporales y los borra
+mkdir -p ~/logs && crontab deploy/crontab.ejemplo    # diario a las 03:30 UTC (ojo: reemplaza el crontab)
+```
+
+**Restaurar de verdad** (reemplaza la base y los archivos):
+
+```bash
+docker compose -f docker-compose.prod.yml stop nginx backend
+./deploy/restaurar.sh <AAAA-MM-DD_HHMMSS> --si      # o --solo-base / --solo-archivos
+docker compose -f docker-compose.prod.yml up -d --no-build
+```
+
+Desde un droplet nuevo: cloud-init, copiar la carpeta del respaldo a
+`~/respaldos/`, `docker compose -f docker-compose.prod.yml up -d --wait mysql`,
+`restaurar.sh ... --si` y después el deploy normal. `--base otra_base`
+restaura en otra base para mirar un respaldo viejo sin tocar la real.
+
+Probado en local (2026-12-08) contra el MySQL de Docker de desarrollo, con un
+volumen de prueba: respaldo, simulacro, restauración real en una base y un
+volumen temporales (con particiones y dueños de archivos), rotación, `rsync`
+a una carpeta, y los errores (volumen inexistente, SHA256 alterado, copia sin
+destino).
+
+### Copia fuera del droplet (decisión abierta 6)
+
+Un respaldo que vive solo en el droplet no sirve si se pierde el droplet.
+`respaldar.sh` deja lista la copia, **apagada** mientras `RESPALDO_COPIA`
+esté vacía. El destino lo decide el equipo
+([decisión abierta 6](../../docs/decisiones/DECISIONES-ABIERTAS.md#6-destino-de-los-respaldos)).
+Opciones (precios aproximados a diciembre de 2026, verificarlos al elegir; el
+respaldo de QA pesa menos de 1 MB comprimido):
+
+| Destino | `RESPALDO_COPIA` | Costo | Ojo |
+|---|---|---|---|
+| DO Spaces (bucket S3) | `rclone` | US$5/mes (250 GB) | Mismo proveedor que el droplet; si se cae la cuenta, se pierden los dos. |
+| Backblaze B2 o Cloudflare R2 (S3) | `rclone` | Gratis hasta 10 GB | Otro proveedor. Piden cuenta (R2, además, tarjeta). |
+| Google Drive de una cuenta del equipo | `rclone` | Gratis (15 GB) | Token OAuth de una persona en el droplet. |
+| Máquina del equipo o un segundo servidor | `rsync` / `scp` | US$0 | Tiene que estar encendida y alcanzable por SSH; llave dedicada sin passphrase para `deploy`. |
+| Backups semanales de DO | — | +20 % del droplet (US$1,20/mes) | Imagen del disco entero, semanal; no reemplaza el dump (no es consistente para MySQL), es una red extra. |
+
+Con un proveedor externo conviene cifrar (un remoto `crypt` de rclone sobre
+el bucket): el dump tiene datos personales. Para activar, por ejemplo con
+rclone: `sudo apt install rclone`, `rclone config` como `deploy` (crea el
+remoto y guarda sus credenciales en `~/.config/rclone/`), y en `infra/.env`
+`RESPALDO_COPIA=rclone`, `RESPALDO_DESTINO=<remoto>:<bucket>/qa` y
+`RESPALDO_DIAS_COPIA=30`. rclone borra en el destino lo que tenga más de esos
+días: que la ruta sea solo para esto. Con `rsync`/`scp` la retención del
+destino la maneja esa máquina. Si la copia falla, el respaldo local queda y
+el script sale con código 3 (queda en `~/logs/respaldar.log`).
+
+## Monitoreo y logs (KAN-163)
+
+**Logs**. Cada servicio del compose escribe con `json-file` y tope de
+10 MB × 3 archivos (`x-logging` en `docker-compose.prod.yml`): como mucho
+~120 MB entre los cuatro. El backend loguea en JSON (una línea por evento y
+por request, sin query string, a nivel `LOG_LEVEL`, default `info`; el
+health-check no se loguea salvo que falle):
+
+```bash
+docker compose -f docker-compose.prod.yml logs -f --since 10m backend
+docker compose -f docker-compose.prod.yml logs --no-log-prefix backend | grep '"level":50'   # errores de Fastify
+docker compose -f docker-compose.prod.yml logs --no-log-prefix backend | grep '"statusCode":5'
+```
+
+**`vigilar.sh`** (cron cada 5 min, como `deploy`). Revisa:
+
+- `/api/health-check` por el dominio público;
+- que `nginx`, `backend`, `mysql` y `certbot` estén corriendo y no
+  `unhealthy`;
+- disco (máx. 85 %), RAM disponible (mín. 10 %) y swap (máx. 80 %);
+- días del certificado (mín. 14; certbot renueva a los 30, así que menos
+  es que no está renovando);
+- si Ubuntu pide reiniciar.
+
+Escribe una línea por chequeo en `~/logs/vigilar.log` y sale con 1 si hay
+problemas. Umbrales y opciones: encabezado del script.
+
+El aviso es opcional, **apagado** mientras `VIGILAR_WEBHOOK_URL` esté vacía.
+Avisa solo cuando cambia el estado (aparece un problema o se resuelve) y lo
+repite cada 6 h si sigue. Sirve cualquier webhook que acepte
+`{"text": ...}` o `{"content": ...}`: un canal de Slack, Discord o Google
+Chat del equipo. También ntfy.sh, con `VIGILAR_WEBHOOK_FORMATO=texto`. La URL
+es un secreto: va solo en `infra/.env`.
+
+```bash
+# en infra/.env:  VIGILAR_WEBHOOK_URL=https://discord.com/api/webhooks/...   (crearlo en el canal)
+./deploy/vigilar.sh                      # chequeo a mano
+./deploy/vigilar.sh --probar-aviso       # manda un mensaje de prueba
+mkdir -p ~/logs && crontab deploy/crontab.ejemplo   # respaldo, vigilancia y particiones
+```
+
+**Monitor externo (recomendado)**. `vigilar.sh` corre en el mismo droplet:
+si el droplet se cae entero, no avisa nadie. Un monitor externo gratuito lo
+cubre (no se creó ninguna cuenta). Por ejemplo:
+
+- UptimeRobot (plan gratis: 50 monitores cada 5 min, aviso por correo o
+  app);
+- Better Stack Uptime (gratis: 10 monitores cada 3 min).
+
+En cualquiera de los dos: monitor HTTP(S) a
+`https://cotizapp.duckdns.org/api/health-check` con palabra clave `"ok"`, y
+otro a `https://admin.cotizapp.duckdns.org/`; los dos avisan además si el
+certificado está por vencer. Complemento opcional: Healthchecks.io (gratis
+hasta 20 chequeos) como "latido". Se le agrega un `curl` al final de la línea
+del respaldo en el crontab, y avisa si un día el respaldo **no** corrió.
+
+**Particiones**: `crontab.ejemplo` también corre `db:particiones` el día 1
+de cada mes dentro del backend
+([decisión abierta 8](../../docs/decisiones/DECISIONES-ABIERTAS.md#8-automatizar-dbparticiones)).
+
+Probado en local (2026-12-08) con un health-check, un webhook y un servidor
+TLS falsos (certificado de 5 días):
+
+- los chequeos OK y MAL, el código de salida y el aviso JSON y en texto;
+- que no repite un aviso si el problema sigue igual, que avisa al cambiar,
+  al repetir tras las horas configuradas y al recuperarse.
+
 ## Droplet actual
 
 | Dato | Valor |
@@ -171,3 +364,7 @@ La app móvil apunta a `API_URL=https://cotizapp.duckdns.org/api`.
   `deploy` con dominios nip.io y secretos de 64 hex, y `docker compose config`
   pasa.
 - Sin probar en un droplet real.
+
+2026-12-08 (KAN-162): con el hardening agregado, `cloud-init schema -c
+cloud-init.yml` sigue válido y el archivo sigue siendo solo ASCII
+(`LC_ALL=C grep -nP '[^\x00-\x7F]' cloud-init.yml` no encuentra nada).

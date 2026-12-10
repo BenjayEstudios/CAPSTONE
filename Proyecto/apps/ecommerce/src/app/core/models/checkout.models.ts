@@ -99,6 +99,11 @@ export interface EnvioOrden {
   puntoRetiro?: { id: number; nombre: string; horario: string | null; direccion: string } | null;
   /** Solo en el detalle del cliente: su calificacion del envio, si ya califico (KAN-99). */
   calificacion?: CalificacionEnvio | null;
+  /**
+   * Solo en el detalle (KAN-215): el envio creado en el courier, o null si no
+   * se despacho por courier. Ausente con un backend anterior.
+   */
+  courier?: { courier: string; codigoSeguimiento: string } | null;
 }
 
 export interface CalificacionEnvio {
@@ -136,6 +141,8 @@ export interface OrdenDetalle {
   estado: "pendiente_pago" | "pagada" | "en_preparacion" | "despachada" | "entregada" | "reembolsada";
   estadoPago: "autorizado" | "pagado" | "fallido" | "reembolsado";
   medioPago: MedioPago | null;
+  /** Pasarela del pago con tarjeta (aditivo, 2026-12-09); null si no aplica, ausente con un backend anterior. */
+  pasarela?: "webpay" | "paypal" | "simulada" | null;
   creadaEn: string;
   pagadoEn: string | null;
   requiereFactura: boolean;

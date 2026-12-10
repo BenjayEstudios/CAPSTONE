@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NIVELES_LOG } from "../lib/logger.js";
 
 const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
@@ -20,10 +21,17 @@ const envSchema = z.object({
   // Ingesta publica POST /eventos: solicitudes maximas por IP en la ventana (leido en routes/eventos).
   EVENTOS_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
   EVENTOS_RATE_LIMIT_WINDOW_SEC: z.coerce.number().int().positive().default(60),
+  // KAN-213: alerta al proveedor cuando su precio por unidad supera al mas barato por
+  // mas del mayor entre estos CLP y este % del mas barato (leido en lib/umbral-alerta-precio.ts).
+  ALERTA_PRECIO_UMBRAL_CLP: z.coerce.number().min(0).default(1000),
+  ALERTA_PRECIO_UMBRAL_PCT: z.coerce.number().min(0).default(5),
   // Detras de Nginx/balanceador: "true" hace que request.ip sea la IP real del cliente
   // (X-Forwarded-For) y no la del proxy; sin eso el rate limit cuenta a todos como uno solo.
   // Solo activarlo si el backend NO es alcanzable directo desde internet (el header se puede falsificar).
   FASTIFY_TRUST_PROXY: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // Cabeceras de seguridad HTTP con @fastify/helmet (KAN-224, src/plugins/seguridad.ts).
+  // Activadas por defecto; "false" solo para depurar en local.
+  SECURITY_HEADERS: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
   // Correo transaccional. "consola" (default, dev) no envia nada; "smtp" usa nodemailer.
   MAIL_DRIVER: z.enum(["consola", "smtp"]).default("consola"),
   // Solo consola: directorio donde se escribe el cuerpo de cada correo (vacio = no escribir).
@@ -51,7 +59,31 @@ const envSchema = z.object({
   PAYPAL_CLIENT_SECRET: z.string().min(1).optional(),
   // PayPal no acepta CLP: se cobra en USD con esta tasa (pesos por dolar).
   PAYPAL_CLP_POR_USD: z.coerce.number().positive().default(950),
+  // Courier (KAN-215): "simulado" (default, la demo) o "enviame" (agregador
+  // que incluye Blue Express). Sin ENVIAME_API_KEY, "enviame" queda apagado y
+  // se usa el simulado (lib/courier.ts).
+  COURIER_DRIVER: z.enum(["simulado", "enviame"]).default("simulado"),
+  ENVIAME_API_KEY: z.string().min(1).optional(),
+  // id_seller de la empresa en Envíame: obligatorio para crear envios.
+  ENVIAME_EMPRESA_ID: z.string().min(1).optional(),
+  ENVIAME_ENTORNO: z.enum(["stage", "produccion"]).default("stage"),
+  // Carrier de Envíame (Blue Express = BLX).
+  ENVIAME_CARRIER: z.string().min(1).default("BLX"),
+  // Crear el envio en el courier al pasar un envio a "despachado".
+  COURIER_CREAR_AL_DESPACHAR: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
+  // API para proveedores (KAN-228). Solicitudes maximas por token en la ventana
+  // (leido en routes/integracion) y timeout de cada envio del webhook.
+  INTEGRACION_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+  INTEGRACION_RATE_LIMIT_WINDOW_SEC: z.coerce.number().int().positive().default(60),
+  WEBHOOK_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+  // Solo desarrollo: acepta webhooks http:// y hacia la red local (un receptor en
+  // el mismo computador). Prohibido en produccion: abriria la puerta a SSRF.
+  WEBHOOK_PERMITIR_RED_LOCAL: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   NODE_ENV: z.string().optional(),
+  // Logs (KAN-163, lib/logger.ts). LOG_FORMAT vacio = json con
+  // NODE_ENV=production y pretty en el resto. LOG_LEVEL aplica al formato json.
+  LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
+  LOG_LEVEL: z.enum(NIVELES_LOG).default("info"),
   WEBPAY_CODIGO_COMERCIO: z.string().min(1).optional(),
   WEBPAY_API_KEY: z.string().min(1).optional()
 }).superRefine((v, ctx) => {
@@ -67,6 +99,9 @@ const envSchema = z.object({
   }
   if (v.PASARELA === "simulada" && (v.WEBPAY_ENTORNO === "produccion" || v.NODE_ENV === "production")) {
     ctx.addIssue({ code: "custom", path: ["PASARELA"], message: "PASARELA=simulada no se permite en produccion" });
+  }
+  if (v.WEBHOOK_PERMITIR_RED_LOCAL && v.NODE_ENV === "production") {
+    ctx.addIssue({ code: "custom", path: ["WEBHOOK_PERMITIR_RED_LOCAL"], message: "WEBHOOK_PERMITIR_RED_LOCAL=true no se permite en produccion" });
   }
   if (v.MAIL_DRIVER === "smtp") {
     for (const k of ["SMTP_HOST", "SMTP_FROM"] as const) {

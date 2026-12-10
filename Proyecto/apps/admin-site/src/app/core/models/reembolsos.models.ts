@@ -1,3 +1,15 @@
+/** Devolucion del dinero por la pasarela (KAN-148). no_integrada = la pasarela activa no devuelve: hay que hacerlo a mano. */
+export interface DevolucionReembolso {
+  resultado: "no_integrada" | "ok" | "error";
+  pasarela: string | null;
+  /** Referencia de la devolucion en la pasarela (Webpay: codigo de autorizacion; PayPal: id del refund). */
+  referencia: string | null;
+  /** Webpay: REVERSED o NULLIFIED; PayPal: estado del refund. */
+  tipo: string | null;
+  error: string | null;
+  creadoEn: string | null;
+}
+
 export interface ReembolsoItem {
   id: number;
   folio: number;
@@ -6,6 +18,8 @@ export interface ReembolsoItem {
   usuarioId: number | null;
   creadoEn: string;
   pdfUrl: string;
+  /** Ausente en respuestas anteriores a KAN-148. */
+  devolucion?: DevolucionReembolso;
 }
 
 export interface ResumenReembolsos {

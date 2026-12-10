@@ -14,6 +14,11 @@
 # mismo (nunca salen del droplet) y dominios <ip>.nip.io hasta tener dominio
 # (KAN-159). NO levanta el stack: eso lo hace el primer deploy del workflow.
 #
+# Al final corre infra/deploy/endurecer.sh (KAN-162): fail2ban, SSH solo con
+# llave y SIN login de root, unattended-upgrades y tope de logs de Docker.
+# Crea el usuario "admin" (sudo) con las llaves que Digital Ocean le puso a
+# root: despues de crear el droplet se entra con  ssh admin@<ip>  (no root).
+#
 # Ver el resultado:  sudo cat /var/log/cotizapp-preparacion.log
 # Detalle: Proyecto/infra/README.md, "Crear el droplet".
 
@@ -34,6 +39,9 @@ packages:
   - curl
   - git
   - ufw
+  - fail2ban
+  - python3-systemd
+  - unattended-upgrades
 
 write_files:
   - path: /root/preparar-cotizapp.sh
@@ -105,6 +113,17 @@ write_files:
 
       sudo -u deploy docker compose -f /opt/cotizapp/Proyecto/infra/docker-compose.prod.yml config --quiet \
         && echo "compose config OK"
+
+      # Hardening (KAN-162). Idempotente; se puede volver a correr a mano.
+      endurecer=/opt/cotizapp/Proyecto/infra/deploy/endurecer.sh
+      if [ -f "$endurecer" ]; then
+        bash "$endurecer" --admin admin
+        # Toma el tope de logs de /etc/docker/daemon.json (todavia no hay
+        # contenedores corriendo, asi que no corta nada).
+        systemctl restart docker
+      else
+        echo "AVISO: el clon no trae infra/deploy/endurecer.sh; correrlo despues como root."
+      fi
       echo "==> Listo $(date -Is)"
 
 runcmd:

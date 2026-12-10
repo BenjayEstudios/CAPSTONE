@@ -9,8 +9,8 @@ import '../data/auth_repository_impl.dart';
 import '../data/sesion_local_datasource.dart';
 import '../domain/auth_repository.dart';
 
-// Composition root de la feature. POST /auth/login todavía no existe en el
-// backend: con USE_FAKES=true se valida contra los usuarios del seed.
+// Composition root de la feature. Con USE_FAKES=true se valida contra los
+// usuarios del seed; con false, contra POST /auth/login.
 final authDatasourceProvider = Provider<AuthDatasource>((ref) {
   if (ref.watch(appConfigProvider).usarFakes) return const AuthFakeDatasource();
   return AuthRemoteDatasource(ref.watch(apiClientProvider));

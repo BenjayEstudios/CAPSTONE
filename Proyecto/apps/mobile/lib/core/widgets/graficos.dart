@@ -10,7 +10,7 @@ import '../theme/app_theme.dart';
 // y el detalle de cada punto al tocarlo. Cada uno tiene su vista de tabla en
 // la pantalla que lo usa.
 
-const _grilla = Color(0x14201E1D);
+const _grilla = Color(0x140E2433); // texto al 8 %
 const _ejeTexto = TextStyle(fontSize: 10.5, color: AppColors.textoSuave);
 
 // Un punto de una serie: etiqueta del eje X, valor y texto del detalle.
@@ -34,9 +34,19 @@ String compacto(num v) {
 
 // Columnas verticales (serie temporal corta, ej. venta semanal).
 class GraficoColumnas extends StatefulWidget {
-  const GraficoColumnas({super.key, required this.puntos, this.alto = 180, this.formatoValor = compacto});
+  const GraficoColumnas({
+    super.key,
+    required this.puntos,
+    this.alto = 180,
+    this.formatoValor = compacto,
+    this.rampa = false,
+  });
 
   final List<PuntoSerie> puntos;
+  // Serie temporal: las barras se oscurecen de las más antiguas a la más
+  // reciente (aqua → turquesa → petróleo), como el diseño Laguna. Es una
+  // sola familia de color, así que sigue siendo una serie.
+  final bool rampa;
   final double alto;
   final String Function(num) formatoValor;
 
@@ -88,6 +98,7 @@ class _GraficoColumnasState extends State<GraficoColumnas> {
                   tocado: _tocado,
                   iMax: iMax,
                   formato: widget.formatoValor,
+                  rampa: widget.rampa,
                 ),
               ),
             );
@@ -106,6 +117,7 @@ class _ColumnasPainter extends CustomPainter {
     required this.tocado,
     required this.iMax,
     required this.formato,
+    required this.rampa,
   });
 
   final List<PuntoSerie> puntos;
@@ -114,6 +126,14 @@ class _ColumnasPainter extends CustomPainter {
   final int? tocado;
   final int iMax;
   final String Function(num) formato;
+  final bool rampa;
+
+  Color _color(int i) {
+    if (!rampa) return AppColors.turquesa;
+    if (i == puntos.length - 1) return AppColors.petroleo;
+    final f = puntos.length <= 1 ? 1.0 : i / (puntos.length - 1);
+    return f < 0.34 ? AppColors.aqua : (f < 0.67 ? AppColors.turquesaClaro : AppColors.turquesa);
+  }
 
   static const _abajo = 18.0; // espacio para las etiquetas del eje X
   static const _arriba = 14.0; // espacio para el rótulo del máximo
@@ -140,12 +160,9 @@ class _ColumnasPainter extends CustomPainter {
       final x = ejeY + banda * i + (banda - grosor) / 2;
       if (p.valor > 0) {
         final rect = Rect.fromLTRB(x, y(p.valor), x + grosor, y(0));
-        final pintura = Paint()
-          ..color = tocado == null || tocado == i ? AppColors.acento : AppColors.acento.withValues(alpha: 0.35);
-        canvas.drawRRect(
-          RRect.fromRectAndCorners(rect, topLeft: const Radius.circular(4), topRight: const Radius.circular(4)),
-          pintura,
-        );
+        final pintura = Paint()..color = tocado == null || tocado == i ? _color(i) : _color(i).withValues(alpha: 0.35);
+        final radio = Radius.circular(rampa ? 7 : 4);
+        canvas.drawRRect(RRect.fromRectAndCorners(rect, topLeft: radio, topRight: radio), pintura);
       }
       if (i % cada == 0 || i == puntos.length - 1) {
         _texto(canvas, p.etiqueta, Offset(ejeY + banda * i - 10, size.height - _abajo + 4), _ejeTexto,
@@ -247,11 +264,11 @@ class _LineaPainter extends CustomPainter {
       ..lineTo(x(puntos.length - 1), y(0))
       ..lineTo(x(0), y(0))
       ..close();
-    canvas.drawPath(area, Paint()..color = AppColors.acento.withValues(alpha: 0.10));
+    canvas.drawPath(area, Paint()..color = AppColors.turquesa.withValues(alpha: 0.10));
     canvas.drawPath(
       linea,
       Paint()
-        ..color = AppColors.acento
+        ..color = AppColors.turquesa
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..strokeJoin = StrokeJoin.round
@@ -266,9 +283,9 @@ class _LineaPainter extends CustomPainter {
     if (tocado != null) {
       final px = x(tocado!);
       final py = y(puntos[tocado!].valor);
-      canvas.drawLine(Offset(px, 4), Offset(px, y(0)), Paint()..color = const Color(0x33201E1D));
+      canvas.drawLine(Offset(px, 4), Offset(px, y(0)), Paint()..color = const Color(0x330E2433));
       canvas.drawCircle(Offset(px, py), 6, Paint()..color = Colors.white); // anillo del color de la superficie
-      canvas.drawCircle(Offset(px, py), 4, Paint()..color = AppColors.acento);
+      canvas.drawCircle(Offset(px, py), 4, Paint()..color = AppColors.turquesa);
     }
   }
 
@@ -311,12 +328,12 @@ class BarrasHorizontales extends StatelessWidget {
                       Container(
                         height: 8,
                         decoration: BoxDecoration(
-                            color: AppColors.acento.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(4)),
+                            color: AppColors.turquesa.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(4)),
                       ),
                       Container(
                         width: w,
                         height: 8,
-                        decoration: BoxDecoration(color: AppColors.acento, borderRadius: BorderRadius.circular(4)),
+                        decoration: BoxDecoration(color: AppColors.turquesa, borderRadius: BorderRadius.circular(4)),
                       ),
                     ],
                   );
@@ -336,31 +353,40 @@ class BarrasHorizontales extends StatelessWidget {
 // Tarjeta de KPI: etiqueta, valor y variación con flecha y signo (no solo
 // color) contra un período nombrado.
 class TarjetaKpi extends StatelessWidget {
-  const TarjetaKpi({super.key, required this.etiqueta, required this.valor, this.variacion, this.contra});
+  const TarjetaKpi({super.key, required this.etiqueta, required this.valor, this.variacion, this.contra, this.fondo});
 
   final String etiqueta;
   final String valor;
   // Fracción (0,12 = +12%). null = sin base para comparar.
   final double? variacion;
   final String? contra;
+  // Sin fondo: tarjeta blanca con borde.
+  final Color? fondo;
 
   @override
   Widget build(BuildContext context) {
     final v = variacion;
     final sube = v != null && v > 0;
-    final color = v == null || v == 0 ? AppColors.textoSuave : (sube ? AppColors.verde : const Color(0xFFB3261E));
-    return Card(
+    final color = v == null || v == 0 ? AppColors.textoSuave : (sube ? AppColors.exito : AppColors.alerta);
+    return Container(
+      decoration: BoxDecoration(
+        color: fondo ?? Colors.white.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(16),
+        border: fondo == null ? Border.all(color: AppColors.borde) : null,
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(etiqueta, style: const TextStyle(color: AppColors.textoSuave, fontSize: 12.5)),
+            Text(etiqueta,
+                style: const TextStyle(color: AppColors.textoSuave, fontSize: 11, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(valor, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+              child: Text(valor,
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.petroleo)),
             ),
             const SizedBox(height: 4),
             Row(
@@ -388,7 +414,8 @@ class TarjetaKpi extends StatelessWidget {
 void _texto(Canvas canvas, String texto, Offset en, TextStyle estilo,
     {required double ancho, TextAlign alinear = TextAlign.left}) {
   final tp = TextPainter(
-    text: TextSpan(text: texto, style: estilo),
+    // Sin familia, el TextPainter usa Roboto: se fuerza la del tema.
+    text: TextSpan(text: texto, style: estilo.copyWith(fontFamily: 'Manrope')),
     textAlign: alinear,
     textDirection: TextDirection.ltr,
     maxLines: 1,

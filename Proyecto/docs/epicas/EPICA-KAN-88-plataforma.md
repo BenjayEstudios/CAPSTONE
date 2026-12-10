@@ -14,12 +14,13 @@ Ocean, pasarela de pago, DTE simulado, analítica y pruebas.
 | KAN-140 | Índices y restricciones especiales | ✅ [entrada](../cambios/2026-10-23-indices-restricciones-y-particiones.md) (sin commitear) |
 | KAN-141 | Datos semilla y de prueba | ✅ [entrada](../cambios/2026-10-23-datos-semilla.md) |
 | KAN-142 | Modelo de calificaciones | ✅ [entrada](../cambios/2026-10-23-calificaciones-de-proveedores.md) (sin commitear) |
-| KAN-143 | Consultas de analítica para los paneles | ✅ [entrada](../cambios/2026-10-23-consultas-de-analitica.md) (sin commitear) |
+| KAN-143 | Consultas de analítica para los paneles | ✅ [entrada](../cambios/2026-10-23-consultas-de-analitica.md); sus índices compuestos, que la consolidación de `0000` había dejado fuera, volvieron en la migración `0004` ([entrada](../cambios/2026-12-08-indices-evento-analitico.md)) |
 
 ## API — Benjamín González / Sebastián Ramírez
 
-Hoy existen `GET /health-check` y `GET/POST /categorias`, más los
-`preHandler` `requireAuth`/`requireRol`. Ningún ticket de API está cerrado.
+Las rutas de cada ticket están en `apps/backend/src/routes/` (índice en el
+[README del backend](../../apps/backend/README.md)). Estado contrastado con
+Jira el 2026-12-10.
 
 | Ticket | Historia | Responsable | Estado |
 |---|---|---|---|
@@ -27,7 +28,7 @@ Hoy existen `GET /health-check` y `GET/POST /categorias`, más los
 | KAN-145 | Catálogo, búsqueda y comparador | Benjamín | ✅ [entrada](../cambios/2026-11-20-catalogo-publico-y-comparador.md) |
 | KAN-146 | Ofertas del proveedor | Benjamín | ✅ [entrada](../cambios/2026-11-20-ofertas-del-proveedor.md) |
 | KAN-147 | Carro y creación de orden con split por proveedor | Sebastián | ✅ |
-| KAN-148 | Pagos: pasarela Webpay/MercadoPago sandbox | Sebastián | 🔄 Webpay Plus integrado en KAN-95 (iniciar, retorno, emisión de documentos; [entrada](../cambios/2026-11-20-ecommerce-checkout-con-webpay.md)). Desde el 2026-11-21 también PayPal sandbox (`PASARELA=paypal`, [entrada](../cambios/2026-11-21-paypal-sandbox-y-vigencia-de-documentos.md)). Pago aprobado, anulado, reintento y **devolución por PayPal en reembolsos** probados en el sandbox. Falta: la vuelta a la app móvil y Webpay en producción |
+| KAN-148 | Pagos: pasarela Webpay/MercadoPago sandbox | Sebastián | 🔄 Webpay Plus integrado en KAN-95 (iniciar, retorno, emisión de documentos; [entrada](../cambios/2026-11-20-ecommerce-checkout-con-webpay.md)). Desde el 2026-11-21 también PayPal sandbox (`PASARELA=paypal`, [entrada](../cambios/2026-11-21-paypal-sandbox-y-vigencia-de-documentos.md)). Pago aprobado, anulado, reintento y **devolución por PayPal en reembolsos** probados en el sandbox. Desde el 2026-12-08, pago desde la app y vuelta a la app ([entrada](../cambios/2026-12-08-pago-webpay-desde-mobile.md)) y **devolución por Webpay en reembolsos**, con el resultado guardado y visible en el admin-site ([entrada](../cambios/2026-12-08-devolucion-por-webpay.md); probada con fetch simulado, falta probarla contra la integración de Transbank). Falta: Webpay en producción |
 | KAN-149 | Órdenes y estados de envío | Sebastián | ✅ |
 | KAN-150 | Proveedores: perfil, cobertura, retiro y documentos | Sebastián | ✅ Admin, perfil, cobertura, retiro y documentos del proveedor, y job `job:vigencia-documentos` ([entrada](../cambios/2026-11-21-paypal-sandbox-y-vigencia-de-documentos.md)). Falta programar el cron en producción |
 | KAN-151 | Usuarios, roles y permisos | Sebastián | ✅ |
@@ -37,7 +38,12 @@ Hoy existen `GET /health-check` y `GET/POST /categorias`, más los
 | KAN-155 | Auditoría y moderación automáticas | Sebastián | ✅ Casos abiertos al registrar proveedor, en precio fuera de rango y en cada reembolso ([entrada](../cambios/2026-11-21-correos-de-compra-y-caso-de-reembolso.md)) |
 | KAN-156 | Correos transaccionales | Sebastián | ✅ Invitación, 2FA, recuperación de clave, confirmación de compra y aviso al proveedor ([entrada](../cambios/2026-11-21-correos-de-compra-y-caso-de-reembolso.md)). Falta SMTP real en el entorno |
 | KAN-200 | Calificaciones recibidas del proveedor (`GET /calificaciones/recibidas`) | Sebastián | ✅ [entrada](../cambios/2026-11-21-calificaciones-recibidas-devolucion-paypal-y-datos-de-prueba.md) |
+| KAN-217 | Aprobar un proveedor cierra su caso de moderación `alta_proveedor` | Samuel | ✅ [entrada](../cambios/2026-12-08-aprobar-proveedor-cierra-caso.md) |
+| KAN-218 | Port pendiente de estadísticas: `porComuna`, días de Chile y 403 al comprador en `/estadisticas/proveedor` | Samuel | ✅ [entrada](../cambios/2026-12-08-estadisticas-por-comuna-y-dia-de-chile.md). Desde el 2026-12-09 también ventas, demanda y dashboards en días de Chile ([entrada](../cambios/2026-12-09-correcciones-del-recorrido-web.md)) |
+| KAN-215 | Courier preparado vía Envíame (Blue Express): cotización, envío y seguimiento | Samuel | ✅ Puerto `ServicioCourier` con adaptador simulado (la demo) y Envíame escrito sin probar contra la red ([entrada](../cambios/2026-12-08-courier-via-enviame.md), [decisión](../negocio/LOGISTICA-BLUE-EXPRESS.md)); el seguimiento se ve en la app y en Mis pedidos del ecommerce ([entrada](../cambios/2026-12-08-seguimiento-de-envios-en-apps.md)). Falta: credenciales de Envíame y probar en stage |
 | KAN-169 | Decidir Fastify vs Express | Sebastián | ✅ Se queda en Fastify ([decisiones cerradas](../decisiones/DECISIONES-CERRADAS.md)) |
+| KAN-212 | Precio por mayor: el precio de la oferta es el precio por caja | Samuel | ✅ [entrada](../cambios/2026-12-08-precio-por-caja.md) |
+| KAN-213 | Alerta al proveedor cuando su precio supera al más barato | Samuel | ✅ [entrada](../cambios/2026-12-08-alerta-precio-sobre-competencia.md) |
 
 ## Infraestructura — Samuel Alarcón
 
@@ -47,10 +53,12 @@ Hoy existen `GET /health-check` y `GET/POST /categorias`, más los
 | KAN-168 | Servir el build de `apps/admin-site` | ✅ [entrada](../cambios/2026-11-18-admin-site-en-produccion.md) |
 | KAN-157 | Almacenamiento de imágenes y documentos | ✅ [entrada](../cambios/2026-11-18-almacenamiento-de-archivos-en-volumen.md) (endpoint de documentos de proveedor queda en KAN-150) |
 | KAN-161 | Pipeline de despliegue (CI/CD) | ✅ [entrada](../cambios/2026-11-19-deploy-con-imagenes-en-ghcr-y-migraciones.md) — desplegando: droplet `cotizapp-dev` (167.71.17.12) y primer deploy OK el 2026-11-20 ([entrada](../cambios/2026-11-20-droplet-de-dev-creado.md)). Alternativa gratis en Oracle Cloud ([entrada](../cambios/2026-11-19-qa-en-oracle-cloud-always-free.md)), apagada hasta `ORACLE_ENABLED` |
-| KAN-160 | Respaldos automáticos de MySQL | ⏳ |
+| KAN-160 | Respaldos automáticos de MySQL | 🔄 Scripts de respaldo y restauración listos y probados en local ([entrada](../cambios/2026-12-08-respaldos-de-mysql-y-archivos.md)); falta activar el cron en el droplet, correr el simulacro allá y elegir el destino de la copia fuera (decisión abierta 6) |
 | KAN-159 | HTTPS con Let's Encrypt | 🔄 Código listo ([entrada](../cambios/2026-11-21-https-con-lets-encrypt.md)); falta el dominio DuckDNS y activarlo en el droplet |
-| KAN-162 | Hardening y control de accesos del droplet | ⏳ |
-| KAN-163 | Monitoreo y logs | ⏳ |
+| KAN-162 | Hardening y control de accesos del droplet | 🔄 `endurecer.sh` y cloud-init listos ([entrada](../cambios/2026-12-08-hardening-del-droplet.md)); falta correrlo en el droplet actual |
+| KAN-163 | Monitoreo y logs | 🔄 Tope de logs en el compose, backend en JSON y `vigilar.sh` listos ([entrada](../cambios/2026-12-08-monitoreo-y-logs.md)); falta instalar el crontab en el droplet, configurar el webhook y un monitor externo |
+| KAN-222 | Fotos de productos desde Open Food Facts | 🔄 Script `fotos:off` y atribución CC BY-SA visible en la ficha del ecommerce y de la app listos ([entrada](../cambios/2026-12-08-fotos-de-productos-desde-open-food-facts.md)); falta correrlo en QA con revisión humana |
+| KAN-224 | Cabeceras de seguridad en la API | ✅ [entrada](../cambios/2026-12-08-cabeceras-de-seguridad-en-la-api.md) — `@fastify/helmet`; se activa con el próximo deploy |
 
 El orden de la tabla es el orden acordado en
 [infra/README.md](../../infra/README.md#pendiente).
@@ -62,10 +70,53 @@ El orden de la tabla es el orden acordado en
 | KAN-164 | Pruebas end-to-end del flujo de compra | ✅ [entrada](../cambios/2026-11-20-pruebas-e2e-flujo-de-compra.md) |
 | KAN-165 | Pruebas de usabilidad con usuarios piloto | 🔄 Guion, formulario y plantilla listos ([entrada](../cambios/2026-11-20-material-pruebas-de-usabilidad.md)); faltan las sesiones y el informe |
 
+## Fase 3: roles, analítica y BI para la presentación del 12-12
+
+Lo que refuerza la demo del administrador ("dashboard con KPIs → aprobar
+proveedor en revisión → matriz de permisos y 2FA") y la tecnología emergente
+(análisis descriptivo y BI, [decisión abierta 14](../decisiones/DECISIONES-ABIERTAS.md#14-tecnología-emergente-que-pide-la-rúbrica)).
+
+| Ticket | Historia | Estado |
+|---|---|---|
+| KAN-220 | KPIs de plataforma y búsquedas sin resultado con ruta y en el dashboard; conversión real (la marca el backend al pagarse la orden) | ✅ [entrada](../cambios/2026-12-08-conversion-real-en-kpis.md) |
+| KAN-221 | Metabase como herramienta de BI: servicio opcional (perfil `bi`), usuario de solo lectura y guía con el SQL de 4 tableros; corre en local | ✅ [entrada](../cambios/2026-12-08-metabase.md), [guía](../desarrollo/METABASE.md) |
+| KAN-223 | Rol `admin_general` en todo el código y dashboard del editor de catálogo | ✅ [entrada](../cambios/2026-12-08-rol-admin-general-y-dashboard-del-editor.md) |
+
+## Incorporación de proveedores (hoja de ruta de KAN-210)
+
+Estrategia en
+[../negocio/INCORPORACION-DE-PROVEEDORES.md](../negocio/INCORPORACION-DE-PROVEEDORES.md).
+Las tres se integraron en la rama `integracion-kan227-230` junto con KAN-229
+(KAN-87).
+
+| Ticket | Historia | Estado |
+|---|---|---|
+| KAN-227 | Importar ofertas desde Excel (precio, mínimo y cupo), con simulación antes de aplicar | ✅ [entrada](../cambios/2026-12-10-importar-ofertas-desde-excel.md) |
+| KAN-228 | API para proveedores con token propio (`/integracion/v1`) y aviso de cada venta por webhook `venta.pagada` | ✅ [entrada](../cambios/2026-12-10-api-para-proveedores-con-token.md), [contrato](../desarrollo/API-PARA-PROVEEDORES.md) — migración `0005`; falta programar `job:webhooks` en el droplet |
+| KAN-230 | Módulo de inventario con lector de códigos de barras (MVP, plan Empresa en vista previa) | ✅ [entrada](../cambios/2026-12-10-modulo-de-inventario.md) — migración `0006`; sin cámara del celular ni cobro por plan |
+
 ## Pendiente transversal
 
+- **KAN-226, vencer órdenes impagas y devolver su stock (después del
+  12-12).**
+  - **Problema:** el stock se descuenta al confirmar la orden, antes de
+    pagar. Si el pago se rechaza o se abandona, la orden queda en
+    `pendiente_pago` para poder reintentar, y su stock queda reservado para
+    siempre.
+  - **Propuesta:** estado "cancelada" (migración nueva: `0005` y `0006` ya
+    son de KAN-228 y KAN-230) y un job que venza las
+    órdenes impagas pasadas N horas y devuelva el stock.
+- **Lo que quedó de la incorporación de proveedores** (KAN-227, KAN-228 y
+  KAN-230 cerrados, ver arriba):
+  - Programar `job:webhooks` cada minuto en el droplet (KAN-228). La línea
+    ya está en `infra/deploy/crontab.ejemplo`; falta instalar el crontab.
+  - Cámara del celular como lector de códigos para el inventario (KAN-230):
+    necesita una dependencia nativa de escaneo en `apps/mobile`.
+  - Cobro por plan (KAN-230): hoy el inventario es una vista previa del plan
+    Empresa, sin gating ni cobro.
 - Commitear lo de KAN-140, KAN-142, KAN-143, el catálogo mobile y los tests/lint de
   Angular, que están en el working tree de `dev-smy`.
 - Traer `main` a `dev-smy` (trae el compose secuencial de Sebastián).
 - Tarea mensual `pnpm db:particiones` en cada base (ver
-  [../desarrollo/OPERAR-LA-BASE.md](../desarrollo/OPERAR-LA-BASE.md)).
+  [../desarrollo/OPERAR-LA-BASE.md](../desarrollo/OPERAR-LA-BASE.md)). En el
+  droplet queda lista en `infra/deploy/crontab.ejemplo` (KAN-163).

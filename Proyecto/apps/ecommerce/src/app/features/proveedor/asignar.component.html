@@ -5,11 +5,11 @@
   @if (creada(); as c) {
     <div class="mensaje ok creada" role="status">
       @if (c.resultado.oferta.estado === "publicada") {
-        <strong>Publicaste {{ c.producto.nombre }} a {{ clp(c.resultado.oferta.precioUnitario) }}.</strong> Ya aparece en el comparador.
+        <strong>Publicaste {{ c.producto.nombre }} a {{ clp(c.resultado.oferta.precioUnitario) }} por caja.</strong> Ya aparece en el comparador.
       } @else {
         <strong>Guardaste {{ c.producto.nombre }} como borrador.</strong> No se muestra a los compradores hasta que lo publiques.
         @if (c.resultado.revisionPrecio; as r) {
-          El precio supera el tope ({{ clp(r.precioMaximo) }}): el equipo de Cotizapp lo revisará.
+          El precio por unidad supera el tope ({{ clp(r.precioMaximo) }} por unidad): el equipo de Cotizapp lo revisará.
         }
       }
       <span class="acciones"><button type="button" class="btn-link" (click)="otra()">Asignar otro producto</button> · <a routerLink="/proveedor/productos">Ver mis productos</a></span>
@@ -29,7 +29,7 @@
             <button type="button" class="resultado" [class.activo]="elegido()?.id === p.id" [attr.aria-pressed]="elegido()?.id === p.id" (click)="elegir(p)">
               <span class="nombre">{{ p.nombre }}</span>
               <span class="meta">{{ p.formato }}@if (p.marca) { · {{ p.marca }} } · SKU {{ p.sku }}</span>
-              @if (p.precioReferencia) { <span class="meta">Referencia {{ clp(p.precioReferencia) }}</span> }
+              @if (p.precioReferencia) { <span class="meta">Referencia {{ clp(p.precioReferencia) }} por unidad</span> }
             </button>
           </li>
         } @empty {
@@ -47,7 +47,7 @@
         <form (ngSubmit)="enviar()" novalidate>
           <div class="campos">
             <label class="field">
-              <span>Precio por unidad (CLP)</span>
+              <span>Precio por caja (CLP)</span>
               <input class="input" type="number" name="precio" min="1" step="1" inputmode="numeric" [ngModel]="precio()" (ngModelChange)="precio.set($event)"
                 [class.invalido]="(intentado() && !precio()) || sobreTope()" />
             </label>
@@ -60,19 +60,20 @@
               <input class="input" type="number" name="cajas" min="0" step="1" inputmode="numeric" [ngModel]="cajas()" (ngModelChange)="cajas.set($event)" [class.invalido]="intentado() && cajas() === null" />
             </label>
             <label class="field">
-              <span>Mínimo de compra (unidades) <small>opcional</small></span>
+              <span>Mínimo de compra (cajas) <small>opcional</small></span>
               <input class="input" type="number" name="minimo" min="1" step="1" inputmode="numeric" [ngModel]="minimo()" (ngModelChange)="minimo.set($event)" />
             </label>
           </div>
 
           @if (tope() !== null) {
             <p class="tope" [class.sobre]="sobreTope()">
-              Tope de publicación: <strong>{{ clp(tope()!) }}</strong> (referencia {{ clp(p.precioReferencia!) }} + {{ p.topeSobreReferenciaPct }} %).
+              Tope de publicación: <strong>{{ clp(tope()!) }} por unidad</strong> ({{ clp(topeCaja()!) }} por caja de {{ porCaja() || 1 }}; referencia {{ clp(p.precioReferencia!) }} por unidad + {{ p.topeSobreReferenciaPct }} %).
               @if (sobreTope()) { Sobre el tope no se puede publicar; puedes guardarlo como borrador y el equipo de Cotizapp lo revisará. }
             </p>
           }
 
           <dl class="calculos">
+            <div><dt>Precio por unidad</dt><dd>{{ precioUnidad() !== null ? clp(precioUnidad()!) + " c/u" : "—" }}</dd></div>
             <div><dt>Stock total</dt><dd>{{ entero(stockTotal()) }} unidades</dd></div>
             <div><dt>Valor del stock</dt><dd>{{ clp(valorStock()) }}</dd></div>
             <div><dt>Precio por {{ p.unidad === "unidad" ? "unidad" : p.unidad }}</dt><dd>{{ porUnidadDeMedida() ?? "—" }}</dd></div>

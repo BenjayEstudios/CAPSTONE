@@ -70,3 +70,18 @@ describe("FASTIFY_TRUST_PROXY", () => {
     expect(() => loadEnv({ ...base, FASTIFY_TRUST_PROXY: "si" })).toThrow();
   });
 });
+
+describe("COURIER_DRIVER (KAN-215)", () => {
+  it("simulado por defecto; enviame sin ENVIAME_API_KEY queda apagado y usa el simulado", async () => {
+    const { crearServicioCourier } = await import("../lib/courier.js");
+    const env = loadEnv(base);
+    expect(env).toMatchObject({ COURIER_DRIVER: "simulado", ENVIAME_ENTORNO: "stage", ENVIAME_CARRIER: "BLX", COURIER_CREAR_AL_DESPACHAR: true });
+    expect(crearServicioCourier(env).nombre).toBe("simulado");
+    const avisos: string[] = [];
+    expect(crearServicioCourier(loadEnv({ ...base, COURIER_DRIVER: "enviame" }), (m) => avisos.push(m)).nombre).toBe("simulado");
+    expect(avisos[0]).toMatch(/apagado/);
+    expect(crearServicioCourier(loadEnv({ ...base, COURIER_DRIVER: "enviame", ENVIAME_API_KEY: "k", ENVIAME_EMPRESA_ID: "1" })).nombre).toBe("enviame");
+    expect(loadEnv({ ...base, COURIER_CREAR_AL_DESPACHAR: "false" }).COURIER_CREAR_AL_DESPACHAR).toBe(false);
+    expect(() => loadEnv({ ...base, COURIER_DRIVER: "bluex" })).toThrow();
+  });
+});

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../theme/app_theme.dart';
 
 // Scaffold con la barra de navegación inferior de cada perfil. Cada pestaña
 // es una rama de StatefulShellRoute y conserva su propio stack.
@@ -19,12 +20,18 @@ class PerfilShell extends StatelessWidget {
         if (!didPop) shell.goBranch(0);
       },
       child: Scaffold(
+        backgroundColor: AppColors.fondo,
         body: shell,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          destinations: destinos,
-          // Tocar la pestaña activa vuelve a su raíz.
-          onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        // Barra petróleo con las esquinas de arriba redondeadas (diseño
+        // Laguna); colores e indicador en navigationBarTheme.
+        bottomNavigationBar: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          child: NavigationBar(
+            selectedIndex: shell.currentIndex,
+            destinations: destinos,
+            // Tocar la pestaña activa vuelve a su raíz.
+            onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+          ),
         ),
       ),
     );

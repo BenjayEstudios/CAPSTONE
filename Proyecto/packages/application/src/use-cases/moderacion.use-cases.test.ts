@@ -32,7 +32,7 @@ function repoEnMemoria(inicial: ModeracionCaso[] = []) {
         asignadoA: null
       })),
     resolverEntidad: async (entidad, id) => (entidad === "organizacion" ? { entidad, id, etiqueta: "Prov SpA" } : null),
-    usuariosInternos: async () => [{ id: 5, nombre: "Ana", rol: "administrador" }],
+    usuariosInternos: async () => [{ id: 5, nombre: "Ana", rol: "admin_general" }],
     crear: async (i, aud) => {
       const c: ModeracionCaso = {
         id: ++seq, tipo: i.tipo, entidad: i.entidad, entidadId: i.entidadId, detalle: i.detalle, estado: "abierto",

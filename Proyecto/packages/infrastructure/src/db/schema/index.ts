@@ -24,3 +24,8 @@ export * from "./orden-linea.schema.js";
 export * from "./documento-tributario.schema.js";
 export * from "./evento-analitico.schema.js";
 export * from "./calificacion.schema.js";
+export * from "./proveedor-api-token.schema.js";
+export * from "./proveedor-webhook.schema.js";
+export * from "./proveedor-webhook-entrega.schema.js";
+export * from "./inventario-stock.schema.js";
+export * from "./inventario-movimiento.schema.js";

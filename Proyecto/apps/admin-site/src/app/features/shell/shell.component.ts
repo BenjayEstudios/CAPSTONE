@@ -1,6 +1,8 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { AuthService } from "../../core/auth/auth.service";
+import { PARAM_SIN_PERMISO } from "../../core/auth/guards";
 import { BRAND } from "../../core/config/brand";
 import { MODULOS } from "../../core/navigation/modulos.config";
 import { SessionState } from "../../core/state/session.state";
@@ -20,8 +22,19 @@ export class ShellComponent {
   private readonly session = inject(SessionState);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly query = toSignal(inject(ActivatedRoute).queryParamMap);
 
   readonly brand = BRAND;
+  /**
+   * Aviso cuando permisoGuard devolvio al inicio por falta de permiso
+   * (?sinPermiso=<seccion>): nombra la seccion en vez de redirigir en silencio.
+   */
+  readonly avisoSinPermiso = computed(() => {
+    const seccion = this.query()?.get(PARAM_SIN_PERMISO);
+    if (!seccion) return null;
+    const nombre = MODULOS.find((m) => m.path === seccion)?.label ?? "esa sección";
+    return `No tienes permiso para entrar a «${nombre}». Te dejamos en el inicio; si lo necesitas, pide acceso a un administrador.`;
+  });
   readonly usuario = this.session.usuario;
   readonly menuAbierto = signal(false);
   /** Inicial del nombre para el avatar del header. */
@@ -35,6 +48,10 @@ export class ShellComponent {
     month: "long",
     year: "numeric"
   });
+
+  cerrarAviso(): void {
+    void this.router.navigate([], { queryParams: { [PARAM_SIN_PERMISO]: null }, queryParamsHandling: "merge", replaceUrl: true });
+  }
 
   cerrarSesion(): void {
     this.auth.logout();

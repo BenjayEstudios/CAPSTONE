@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AnaliticaService } from "../../core/analitica/analitica.service";
 import { CatalogoService } from "../../core/catalogo/catalogo.service";
 import { FiltrosCatalogo, PaginaCatalogo } from "../../core/models/catalogo.models";
-import { formatearClp, plazo, precioPorUnidad } from "../../shared/formato";
+import { formatearClp, plazo, precioPorMedida } from "../../shared/formato";
 
 export const POR_PAGINA_BUSQUEDA = 20;
 const entero = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : undefined);
@@ -55,7 +55,7 @@ export class BusquedaComponent {
 
   readonly clp = formatearClp;
   readonly plazo = plazo;
-  readonly porUnidad = precioPorUnidad;
+  readonly porMedida = precioPorMedida;
   readonly nombreCategoria = (id: number) => this.catalogo.categoriasPorId().get(id)?.nombre ?? "";
 
   constructor() {

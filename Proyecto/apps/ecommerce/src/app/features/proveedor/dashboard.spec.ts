@@ -22,7 +22,12 @@ const ALERTAS: AlertasProveedor = {
   stockBajo: [{ ofertaId: 17, productoId: 9, producto: "Leche entera", cajasDisponibles: 0, cajasIniciales: 39 }],
   porCobrar: { entregadoSinLiquidar: 0, liquidacionesPendientes: 97367, total: 97367, proximaLiquidacion: "2026-11-24" },
   enviosPorDespachar: 2,
-  ofertas: { publicadas: 13, borradores: 1 }
+  ofertas: { publicadas: 13, borradores: 1 },
+  // KAN-213: la harina de Los Andes del seed.
+  preciosSobreCompetencia: [{
+    ofertaId: 10, productoId: 5, producto: "Harina sin polvos de hornear", formato: "Saco 25 kg", unidadesPorCaja: 1, miPrecio: 22490,
+    miPrecioPorUnidad: 22490, precioMasBajoPorUnidad: 20990, diferenciaPorUnidad: 1500, diferenciaPct: 7.1, umbral: 1049, posicion: 2, total: 2
+  }]
 };
 
 describe("Dashboard del proveedor (KAN-101)", () => {
@@ -40,17 +45,22 @@ describe("Dashboard del proveedor (KAN-101)", () => {
     expect(textoVariacion(50, 0, "octubre")).toBe("sin ventas en el mismo tramo de octubre");
   });
 
-  it("Requiere atencion: documentos, stock, envios, borradores y cobro", () => {
+  it("Requiere atencion: documentos, stock, precio sobre la competencia, envios, borradores y cobro", () => {
     const a = armarAlertas(ALERTAS).map((x) => `${x.etiqueta}|${x.tono}|${x.texto}`);
     expect(a).toEqual([
       "Documento|urgente|Carpeta tributaria: venció el 17 de noviembre. Súbela de nuevo para seguir vendiendo.",
       "Documento|aviso|Resolución sanitaria: vence en 30 días (20 de diciembre).",
       "Documento|urgente|Certificado de vigencia: todavía no la subes.",
       "Stock bajo|urgente|Leche entera: sin stock; los compradores ya no pueden pedirlo.",
+      "Precio|aviso|Harina sin polvos de hornear: tu precio por unidad ($22.490) está $1.500 (7,1 %) sobre el más barato ($20.990); el aviso salta sobre $1.049. Tu oferta se sigue mostrando en el comparador.",
       "Órdenes|aviso|2 envíos pagados esperan que lo prepares.",
       "Borrador|info|1 oferta está en borrador, sin publicar.",
       "Cobro|info|$97.367 por cobrar. Próxima liquidación: martes, 24 de noviembre."
     ]);
+  });
+
+  it("KAN-213: sin el campo (backend anterior) no hay aviso de precio", () => {
+    expect(armarAlertas({ ...ALERTAS, preciosSobreCompetencia: undefined }).some((x) => x.etiqueta === "Precio")).toBeFalse();
   });
 
   it("pide el mes, el tramo anterior, 12 semanas y las alertas, y muestra KPIs, grafico y top", async () => {
@@ -87,6 +97,6 @@ describe("Dashboard del proveedor (KAN-101)", () => {
     expect(el.querySelectorAll(".visualmente-oculto tbody tr")).toHaveSize(12);
     expect(texto).toContain("Aceite vegetal maravilla");
     expect(texto).toContain("12 cajas");
-    expect(el.querySelectorAll(".avisos li")).toHaveSize(7);
+    expect(el.querySelectorAll(".avisos li")).toHaveSize(8); // incluye el aviso de precio (KAN-213)
   });
 });

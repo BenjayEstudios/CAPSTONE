@@ -196,7 +196,8 @@ try {
   const p1 = proveedores[1] ?? p0;
   const idxA = ofertas.findIndex((o) => o.proveedorId === p0);
   const idxB = ofertas.findIndex((o) => o.proveedorId === p1);
-  const o1 = await orden(aromos, [[idxA, 6], [idxB, 4]], 0, true);
+  // Cantidades en cajas: el precio de la oferta es el de la caja (KAN-212).
+  const o1 = await orden(aromos, [[idxA, 3], [idxB, 2]], 0, true);
   await pagar(aromos, o1.ordenId, "aprobado");
   const e1 = await envios(o1.ordenId);
   for (const e of e1) await avanzar(e.id, ENTREGA);
@@ -213,7 +214,7 @@ try {
   anota(o2.codigo, "Los Aromos · despachada / en preparacion");
 
   // 3. San Jose: entregada, luego reembolso parcial (abre caso de moderacion).
-  const o3 = await orden(sanJose, [[idxB, 5]], 2);
+  const o3 = await orden(sanJose, [[idxB, 3]], 2);
   await pagar(sanJose, o3.ordenId, "aprobado");
   for (const e of await envios(o3.ordenId)) await avanzar(e.id, ENTREGA);
   await ok(api("POST", `/ordenes/${o3.ordenId}/reembolsos`, { monto: 2000, motivo: "Dos cajas llegaron con el envase danado" }, tAdmin), "reembolso parcial");

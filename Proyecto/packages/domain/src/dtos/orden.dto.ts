@@ -32,8 +32,22 @@ export type CambiarEstadoEnvioDto = z.infer<typeof cambiarEstadoEnvioSchema>;
 // (Webpay: credito, debito y prepago); transferencia y linea de credito
 // responden 409 MEDIO_PAGO_NO_DISPONIBLE (ver DECISIONES-ABIERTAS).
 export const MEDIOS_PAGO = ["tarjeta", "transferencia", "linea_credito"] as const;
-export const iniciarPagoSchema = z.object({ medioPago: z.enum(MEDIOS_PAGO).default("tarjeta") });
+/** urlRetorno que marca un pago iniciado desde la app mobile (enlace profundo). */
+export const PREFIJO_RETORNO_APP = "cotizapp://app/";
+export const iniciarPagoSchema = z.object({
+  medioPago: z.enum(MEDIOS_PAGO).default("tarjeta"),
+  // Solo sirve para saber si el pago viene de la app (empieza con
+  // PREFIJO_RETORNO_APP). El backend nunca redirige a este valor; uno invalido
+  // se ignora en vez de rechazar el pago.
+  urlRetorno: z.string().max(500).optional().catch(undefined)
+});
 export type IniciarPagoDto = z.infer<typeof iniciarPagoSchema>;
+
+// GET /pagos/webpay/ir?token_ws=... (mobile): el token de la transaccion que
+// se reenvia por formulario a Webpay. Solo letras, digitos, "-" y "_": se
+// escribe en HTML (Webpay: 64 hex; la pasarela simulada: sim-<uuid>).
+export const irAPagoSchema = z.object({ token_ws: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) });
+export type IrAPagoDto = z.infer<typeof irAPagoSchema>;
 
 // Lo que la pasarela devuelve al comprador en la URL de retorno (Webpay Plus):
 // token_ws en el flujo normal (aprobado o rechazado); TBK_TOKEN si el

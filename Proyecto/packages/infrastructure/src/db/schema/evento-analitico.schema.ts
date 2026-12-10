@@ -40,12 +40,18 @@ export const eventoAnalitico = mysqlTable(
     detalle: json("detalle"),
     creadoEn: datetime("creado_en").notNull().default(sql`CURRENT_TIMESTAMP`)
   },
+  // Indices compuestos de la analitica (migrations/0004_indices_evento_analitico.sql;
+  // planes en docs/CONSULTAS_ANALITICA.md). Terminan en creado_en para que el
+  // rango de fechas sea un range scan dentro del indice y las consultas del
+  // embudo se respondan solo con el indice. Reemplazan a los simples de
+  // producto_id, oferta_id y tipo_evento, que quedan como prefijo de estos.
+  // oferta_id solo se llena en click_oferta: su indice no necesita tipo_evento.
   (t) => [
     primaryKey({ columns: [t.id, t.creadoEn] }),
-    index("evento_analitico_tipo_evento_idx").on(t.tipoEvento),
+    index("ix_evento_analitico_tipo_evento").on(t.tipoEvento, t.creadoEn),
+    index("ix_evento_analitico_producto_id").on(t.productoId, t.tipoEvento, t.creadoEn),
+    index("ix_evento_analitico_oferta_id").on(t.ofertaId, t.creadoEn, t.convirtio),
     index("evento_analitico_sesion_id_idx").on(t.sesionId),
-    index("evento_analitico_creado_en_idx").on(t.creadoEn),
-    index("evento_analitico_producto_id_idx").on(t.productoId),
-    index("evento_analitico_oferta_id_idx").on(t.ofertaId)
+    index("evento_analitico_creado_en_idx").on(t.creadoEn)
   ]
 );

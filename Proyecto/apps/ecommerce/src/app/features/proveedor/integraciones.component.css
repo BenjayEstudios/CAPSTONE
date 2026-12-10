@@ -1,0 +1,42 @@
+h2 { font-size: clamp(24px, 3vw, 30px); margin: 0; }
+h3 { font-size: 19px; margin: 0 0 4px; }
+.bajada { margin: 6px 0 18px; font-size: 14px; color: var(--color-text-soft); max-width: 78ch; }
+.cargando, .suave, .vacio { color: var(--color-text-soft); }
+.vacio { padding: 8px 0; margin: 0; font-size: 14px; }
+.fuerte { font-weight: 700; margin: 0; }
+
+.bloque { background: var(--color-card); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: 18px 20px; margin-bottom: 18px; max-width: 900px; display: grid; gap: 12px; }
+.ayuda-bloque { margin: 0; font-size: 13.5px; color: var(--color-text-soft); max-width: 80ch; }
+.codigo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: var(--color-surface); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
+
+.fila-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.fila-form .field { flex: 1 1 260px; font-size: 13px; color: var(--color-text-soft); }
+.fila-form .field.url { flex-basis: 380px; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; min-height: 42px; }
+
+.token-nuevo { border: 1px solid var(--color-ok); background: color-mix(in srgb, var(--color-ok) 8%, #fff); border-radius: var(--radius-md); padding: 14px 16px; display: grid; gap: 8px; }
+.advertencia { margin: 0; font-size: 13.5px; color: var(--color-accent-2-800); font-weight: 600; }
+.copiable { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.codigo.secreto { font-size: 13.5px; padding: 6px 10px; background: #fff; border: 1px dashed var(--color-divider); }
+
+.secreto-fila { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; font-size: 14px; }
+.secreto-fila .etiqueta { margin: 0; }
+.acciones-webhook { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+.confirmar { font-size: 13.5px; }
+.btn-link.peligro { color: var(--color-accent-2-800); }
+.titulo-fila { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+
+.mensaje { margin: 0; }
+.tabla-contenedor { overflow-x: auto; border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: #fff; }
+.tabla { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; }
+.tabla > thead th, .tabla > tbody > tr > th, .tabla > tbody > tr > td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--color-divider); vertical-align: middle; }
+.tabla > thead th { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-soft); font-weight: 600; }
+.tabla > tbody > tr > th { font-weight: 600; }
+.tabla tr.revocado { color: var(--color-text-soft); }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.accion { text-align: right !important; white-space: nowrap; }
+.respuesta { font-size: 13px; max-width: 280px; }
+.tag { font-size: 11.5px; font-weight: 600; padding: 2px 8px; white-space: nowrap; border-radius: var(--radius-pill); }
+.tag[data-tono="ok"] { background: var(--color-accent-100); color: var(--color-accent-800); }
+.tag[data-tono="aviso"], .tag[data-tono="alerta"] { background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

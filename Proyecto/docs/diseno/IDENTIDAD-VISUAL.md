@@ -14,7 +14,7 @@ define cada app.
 
 ## Paleta
 
-### Tokens de los mockups (web y mobile)
+### Tokens de los mockups (web)
 
 | Token | Color | Uso |
 |---|---|---|
@@ -25,41 +25,63 @@ define cada app.
 | `--color-process-yellow` | `#EDBB00` | Amarillo: destacados, insignias |
 | magenta | `#D6006C` | Acciones (mockup móvil) |
 
-### Implementación en mobile
+### Mobile: diseño Laguna
+
+Desde el 2026-11-21, mobile usa el diseño **Laguna** (canvas de diseño,
+ronda 2), que se aparta de la paleta CMYK de los mockups: agua (petróleo,
+turquesa, aqua) con un acento cálido arena. Historia del cambio en
+[cambios/2026-11-21-mobile-diseno-laguna](../cambios/2026-11-21-mobile-diseno-laguna.md).
 
 `apps/mobile/lib/core/theme/app_theme.dart`, clase `AppColors`:
 
 | Nombre | Color | Uso |
 |---|---|---|
-| `tinta` | `#1E1B3A` | Fondo de login y splash |
-| `tintaClara` | `#2C2852` | Variación de la tinta |
-| `fondo` | `#F6F5F8` | Fondo de pantallas internas |
-| `superficie` | `#EDEBF2` | Contenedores |
-| `texto` | `#201E1D` | Texto principal (igual al mockup) |
-| `textoSuave` | `#6B6878` | Texto secundario, íconos inactivos |
-| `magenta` | `#D6006C` | **Acción principal** (`primary`), pestaña activa |
-| `acento` | `#0088B0` | Cian (`secondary`) |
-| `amarillo` | `#EDBB00` | `tertiary`, insignias |
-| `verde` | `#2E9D5B` | Estados positivos (ahorro, "Más bajo") |
-| `divisor` | `#201E1D` al 12 % | Bordes y divisores |
+| `petroleo` | `#0B3C5D` | Encabezados, barra inferior, cifras, texto fuerte |
+| `petroleoMedio` | `#0F4C70` | Paso intermedio del degradado |
+| `turquesa` | `#13807B` | **Acción principal** (`primary`), botones, enlaces |
+| `turquesaClaro` | `#1FA6A0` | Ondas, borde del isotipo, rampa de gráficos |
+| `aqua` | `#9BE7DB` | Pestaña activa, chips seleccionados, texto sobre oscuro destacado |
+| `arena` | `#F2E3C6` | Acento cálido: "Ahorras hasta", sol, avatar |
+| `arenaClara` / `arenaOscura` | `#FBF4E6` / `#E8D3A8` | Degradado del sol |
+| `fondo` | `#EAF4F3` | Fondo de pantallas |
+| `superficie` | `#D7ECEA` | Contenedores, KPI secundarios |
+| `borde` | `#C3E1DE` | Borde de tarjetas |
+| `divisor` | `#B9D8D5` | Divisores |
+| `bordeInput` | `#5B7F8A` | Borde de campos de texto |
+| `texto` | `#0E2433` | Texto principal |
+| `textoSuave` | `#3E5A66` | Texto secundario |
+| `textoSobreOscuro` | `#D7ECEA` | Texto sobre el degradado y la barra |
+| `alerta` / `alertaFondo` | `#8A2A1E` / `#F6DCD5` | Errores, "Atrasado" |
+| `aviso` | `#8A5A0B` | Advertencias (diagnóstico de conexión) |
+| `exito` | `#1F7A4D` | Estados positivos |
+| `estrella` | `#B7791F` | Estrellas de calificación |
+| `degradado` | petróleo → petróleoMedio → turquesa | Encabezados, login, splash |
 
-La **tinta** oscura es propia de mobile: da un login y un splash con marca,
-con ondas cian/magenta y el logo. Fondo y superficie se corrieron un poco
-hacia el violeta para que combinen con la tinta.
+Los gráficos usan un solo tono. La serie semanal de ventas va en rampa por
+antigüedad (aqua → turquesa claro → turquesa) con la última barra en
+petróleo.
 
 ## Formas (mobile)
 
-Material 3. Tarjetas blancas sin elevación, con borde `divisor` y radio 16;
-inputs con relleno blanco y radio 14; botones en píldora (52 px de alto el
-principal); chips en píldora; barra inferior blanca con indicador magenta al
-12 %. Títulos en peso 700, subtítulos 600.
+Material 3:
+
+- **Tarjetas**: blancas (o blancas al 78 % sobre el fondo), con borde
+  `borde`, radio 18 y sin elevación.
+- **Controles**: inputs blancos con borde `bordeInput` de 1,5 px (turquesa al
+  enfocar) y radio 16. Botón principal turquesa de 52 px, radio 16.
+- **Encabezados** (`EncabezadoLaguna`): degradado con círculos decorativos y
+  ondas al pie que se funden con el fondo. Llevan el sol arena en el resumen
+  del distribuidor.
+- **Barra inferior**: petróleo con esquinas superiores de radio 22 y la
+  pestaña activa en una píldora aqua.
+- **Texto**: títulos en peso 800, etiquetas en 700.
 
 ## Tipografía
 
-Los mockups usan **Source Serif 4**; la web (ecommerce y admin-site) usa Manrope. Mobile usa por
-ahora la tipografía del sistema (Roboto en Android). Si se quiere alinear,
-empaquetar los `.ttf` en `assets/fonts/` y declararlos en `pubspec.yaml`,
-sin `google_fonts`, para que funcione offline.
+Mobile usa **Manrope** (400–800), empaquetada en
+`apps/mobile/assets/fonts/manrope/` con su licencia OFL y declarada en
+`pubspec.yaml`, sin `google_fonts`, para que funcione offline. Los mockups de
+Fase 1 usaban Source Serif 4.
 
 ## Web: tema Laguna (ecommerce y admin-site)
 
@@ -92,4 +114,7 @@ admin-site, en línea en `app.component.html`.
 ## Marca en Android
 
 Ícono adaptativo y splash nativo con la marca, sin el logo de Flutter ni el
-destello blanco al abrir (`android/app/src/main/res/`).
+destello blanco al abrir (`android/app/src/main/res/`). El ícono es el
+isotipo Laguna (cuadrado petróleo, dos ondas y un sol arena) sobre fondo
+petróleo `#0B3C5D`. Los PNG se generan a partir del mismo trazado que
+`LogoCotizapp` en `lib/core/widgets/marca.dart`.

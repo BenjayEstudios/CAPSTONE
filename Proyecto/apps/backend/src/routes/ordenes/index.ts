@@ -1,7 +1,8 @@
 import type { FastifyRequest, RouteOptions } from "fastify";
 import { idParamSchema } from "@cotizapp/domain";
-import { calificarEnvio, cambiarEstadoEnvio, listarOrdenes, obtenerOrden } from "@cotizapp/application";
-import { DrizzleCalificacionRepository, DrizzleOrdenRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
+import { calificarEnvio, cambiarEstadoEnvioConCourier, listarOrdenes, obtenerOrden, seguimientoEnvio } from "@cotizapp/application";
+import { DrizzleCalificacionRepository, DrizzleDespachoRepository, DrizzleOrdenRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
+import { logger } from "../../lib/logger.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 
 const deps = (request: FastifyRequest) => ({
@@ -27,12 +28,33 @@ export const getOrdenRoute: RouteOptions = {
   handler: async (request) => obtenerOrden(deps(request))(uid(request), idParamSchema.parse(request.params).id)
 };
 
+// Courier (KAN-215): al pasar a "despachado" crea el envio en el courier y
+// responde ademas `envioCourier` (codigo de seguimiento), o null si fallo.
+const depsCourier = (request: FastifyRequest) => ({
+  ...deps(request),
+  despachoRepository: new DrizzleDespachoRepository(request.server.db),
+  courier: request.server.servicioCourier,
+  log: (mensaje: string, error?: unknown) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
+});
+
 export const patchEstadoEnvioRoute: RouteOptions = {
   method: "PATCH",
   url: "/ordenes/envios/:id/estado",
   preHandler,
   handler: async (request) =>
-    cambiarEstadoEnvio(deps(request))(uid(request), idParamSchema.parse(request.params).id, request.body)
+    cambiarEstadoEnvioConCourier({ ...depsCourier(request), crearAlDespachar: request.server.courierCrearAlDespachar })(
+      uid(request),
+      idParamSchema.parse(request.params).id,
+      request.body
+    )
+};
+
+// Seguimiento del envio en el courier (KAN-215): comprador dueno, proveedor del envio o admin.
+export const seguimientoEnvioRoute: RouteOptions = {
+  method: "GET",
+  url: "/ordenes/envios/:id/seguimiento",
+  preHandler,
+  handler: async (request) => seguimientoEnvio(depsCourier(request))(uid(request), idParamSchema.parse(request.params).id)
 };
 
 // El comprador califica al proveedor de un envio entregado, una vez (KAN-99).
@@ -49,4 +71,4 @@ export const calificarEnvioRoute: RouteOptions = {
   }
 };
 
-export const ordenRoutes: RouteOptions[] = [listOrdenesRoute, getOrdenRoute, patchEstadoEnvioRoute, calificarEnvioRoute];
+export const ordenRoutes: RouteOptions[] = [listOrdenesRoute, getOrdenRoute, patchEstadoEnvioRoute, seguimientoEnvioRoute, calificarEnvioRoute];

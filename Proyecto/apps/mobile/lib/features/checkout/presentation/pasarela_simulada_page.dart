@@ -50,7 +50,7 @@ class _PasarelaSimuladaPageState extends ConsumerState<PasarelaSimuladaPage> {
         automaticallyImplyLeading: false,
         title: const Row(
           children: [
-            Icon(Icons.lock_rounded, size: 18, color: AppColors.verde),
+            Icon(Icons.lock_rounded, size: 18, color: AppColors.exito),
             SizedBox(width: 6),
             Text('Pasarela de pago', style: TextStyle(fontSize: 18)),
           ],
@@ -65,7 +65,7 @@ class _PasarelaSimuladaPageState extends ConsumerState<PasarelaSimuladaPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.amarillo.withValues(alpha: 0.25),
+                color: AppColors.arena.withValues(alpha: 0.25),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Text(
@@ -92,7 +92,7 @@ class _PasarelaSimuladaPageState extends ConsumerState<PasarelaSimuladaPage> {
                     const Divider(height: 28),
                     Row(
                       children: [
-                        Icon(_iconoMedio(widget.medio), color: AppColors.acento),
+                        Icon(_iconoMedio(widget.medio), color: AppColors.turquesa),
                         const SizedBox(width: 10),
                         Expanded(child: Text(widget.medio.etiqueta)),
                       ],
@@ -108,7 +108,7 @@ class _PasarelaSimuladaPageState extends ConsumerState<PasarelaSimuladaPage> {
             ),
             const SizedBox(height: 24),
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.verde),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.exito),
               onPressed: _procesando ? null : () => _resolver(aprobado: true),
               icon: _procesando
                   ? const SizedBox.square(

@@ -23,11 +23,10 @@ class VisitasView extends ConsumerStatefulWidget {
 }
 
 class _VisitasViewState extends ConsumerState<VisitasView> {
-  int _dias = 30;
-
   @override
   Widget build(BuildContext context) {
-    final visitas = ref.watch(visitasProvider(_dias));
+    final dias = ref.watch(diasVisitasProvider);
+    final visitas = ref.watch(visitasProvider(dias));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -37,15 +36,15 @@ class _VisitasViewState extends ConsumerState<VisitasView> {
             for (final d in const [30, 90])
               ChoiceChip(
                 label: Text('Últimos $d días'),
-                selected: _dias == d,
-                onSelected: (_) => setState(() => _dias = d),
+                selected: dias == d,
+                onSelected: (_) => ref.read(diasVisitasProvider.notifier).state = d,
               ),
           ],
         ),
         const SizedBox(height: 12),
         AsyncValueView(
           value: visitas,
-          onReintentar: () => ref.invalidate(visitasProvider(_dias)),
+          onReintentar: () => ref.invalidate(visitasProvider(dias)),
           data: (v) => _Contenido(visitas: v),
         ),
       ],

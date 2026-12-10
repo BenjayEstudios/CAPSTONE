@@ -1,11 +1,14 @@
 import {
   TIPOS_DOCUMENTO_REQUERIDOS,
   type AnaliticaRepository,
+  type OfertaRepository,
   type ProveedorDocumentoTipo,
   type ProveedorRepository
 } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
-import { resolverRango } from "./eventos-analiticos.use-cases.js";
+import { alertasPrecioCompetencia, UMBRAL_ALERTA_PRECIO, type UmbralAlertaPrecio } from "./alerta-precio.js";
+import { resolverRangoChile } from "./eventos-analiticos.use-cases.js";
+import { fechaChile, inicioDiaChile } from "./liquidaciones.use-cases.js";
 
 // Panel del proveedor (KAN-101) y lo que la app movil pide en KAN-133/137:
 // ventas por semana y producto, y lo que requiere atencion.
@@ -30,7 +33,8 @@ function exigirProveedor(proveedorId: number) {
 export function ventasProveedor(deps: { analiticaRepository: AnaliticaRepository; ahora?: () => Date }) {
   return async (query: unknown, proveedorId: number) => {
     exigirProveedor(proveedorId);
-    const { desde, hasta, rango } = resolverRango(query, deps.ahora?.());
+    // Dias y semanas en hora de Chile (KAN-218): igual que la app y las visitas.
+    const { desde, hasta, rango } = resolverRangoChile(query, deps.ahora?.());
     const r = { desde: rango.desde, hasta: rango.hastaExclusivo };
     const [semanas, productos] = await Promise.all([
       deps.analiticaRepository.ventasPorSemana(proveedorId, r),
@@ -64,9 +68,11 @@ export function porcentajeRestante(actual: number, inicio: number | null): numbe
 export function demandaProveedor(deps: { analiticaRepository: AnaliticaRepository; ahora?: () => Date }) {
   return async (query: unknown, proveedorId: number) => {
     exigirProveedor(proveedorId);
-    const { desde, hasta, rango } = resolverRango(query, deps.ahora?.());
+    const { desde, hasta, rango } = resolverRangoChile(query, deps.ahora?.());
     const r = { desde: rango.desde, hasta: rango.hastaExclusivo };
-    const inicioMes = new Date(`${iso((deps.ahora ?? (() => new Date()))()).slice(0, 7)}-01T00:00:00.000Z`);
+    // Inicio del mes en curso en hora de Chile.
+    const mesChile = fechaChile((deps.ahora ?? (() => new Date()))()).slice(0, 7);
+    const inicioMes = inicioDiaChile(`${mesChile}-01`);
     const [embudo, stock, potenciales] = await Promise.all([
       deps.analiticaRepository.embudoPorProducto(proveedorId, r),
       deps.analiticaRepository.stockDelMes(proveedorId, inicioMes),
@@ -75,7 +81,7 @@ export function demandaProveedor(deps: { analiticaRepository: AnaliticaRepositor
     return {
       desde,
       hasta,
-      inicioMes: iso(inicioMes),
+      inicioMes: `${mesChile}-01`,
       productos: embudo
         .filter((e) => e.estadoOferta !== "borrador" || e.vistas + e.clicks + e.cajasVendidas > 0)
         .map((e) => ({
@@ -125,14 +131,24 @@ export function proximoMartes(hoy: string): string {
  * GET /alertas/proveedor: documentos (vigencia calculada hoy, y los
  * obligatorios que faltan), ofertas con stock bajo, lo por cobrar y los
  * envios por despachar. `ofertas` (publicadas y borradores) es aditivo.
+ * `preciosSobreCompetencia` (aditivo, KAN-213): ofertas cuyo precio por
+ * unidad supera al mas barato por mas del umbral. Sale de la misma consulta
+ * agregada de "como se compara tu precio" (OfertaRepository.comparacion).
  */
-export function alertasProveedor(deps: { analiticaRepository: AnaliticaRepository; proveedorRepository: ProveedorRepository; ahora?: () => Date }) {
+export function alertasProveedor(deps: {
+  analiticaRepository: AnaliticaRepository;
+  proveedorRepository: ProveedorRepository;
+  ofertaRepository: Pick<OfertaRepository, "comparacion">;
+  umbralAlertaPrecio?: UmbralAlertaPrecio;
+  ahora?: () => Date;
+}) {
   return async (proveedorId: number) => {
     exigirProveedor(proveedorId);
     const hoy = (deps.ahora?.() ?? new Date()).toISOString().slice(0, 10);
-    const [documentos, p] = await Promise.all([
+    const [documentos, p, comparacion] = await Promise.all([
       deps.proveedorRepository.listarDocumentos(proveedorId),
-      deps.analiticaRepository.pendientesProveedor(proveedorId, UMBRAL_STOCK_BAJO)
+      deps.analiticaRepository.pendientesProveedor(proveedorId, UMBRAL_STOCK_BAJO),
+      deps.ofertaRepository.comparacion(proveedorId)
     ]);
     const vistos = new Set<ProveedorDocumentoTipo>(documentos.map((d) => d.tipo));
     return {
@@ -150,7 +166,8 @@ export function alertasProveedor(deps: { analiticaRepository: AnaliticaRepositor
         proximaLiquidacion: proximoMartes(hoy)
       },
       enviosPorDespachar: p.enviosPorDespachar,
-      ofertas: { publicadas: p.ofertasPublicadas, borradores: p.ofertasBorrador }
+      ofertas: { publicadas: p.ofertasPublicadas, borradores: p.ofertasBorrador },
+      preciosSobreCompetencia: alertasPrecioCompetencia(comparacion, deps.umbralAlertaPrecio ?? UMBRAL_ALERTA_PRECIO)
     };
   };
 }

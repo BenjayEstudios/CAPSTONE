@@ -23,3 +23,12 @@
 .badge.actualizar { background: var(--color-surface); color: var(--color-text); }
 .badge.sin_cambios { background: var(--color-surface); color: var(--color-text-soft); }
 .badge.error { background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
+
+/* Selector de archivo en español: el input nativo dice "Choose File / No file
+   chosen" segun el idioma del navegador; queda oculto (pero enfocable) y un
+   boton propio lo abre. */
+.selector-archivo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.selector-archivo .nombre-archivo { font-size: 13px; color: var(--color-text-soft); }
+.selector-archivo:focus-within .btn { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.selector-archivo .deshabilitado { opacity: .5; pointer-events: none; }
+.archivo-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

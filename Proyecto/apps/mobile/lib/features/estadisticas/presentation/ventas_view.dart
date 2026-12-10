@@ -8,6 +8,7 @@ import '../../../core/widgets/estado_views.dart';
 import '../../../core/widgets/graficos.dart';
 import '../domain/estadisticas.dart';
 import 'estadisticas_providers.dart';
+import 'por_despachar_resumen.dart';
 import 'resumen_proveedor_page.dart';
 
 final _mesLargo = DateFormat('MMMM', 'es_CL');
@@ -26,16 +27,14 @@ class VentasView extends ConsumerStatefulWidget {
 }
 
 class _VentasViewState extends ConsumerState<VentasView> {
-  late DateTime _mes = _inicioMes(ref.read(ahoraProvider)());
   bool _tabla = false;
-
-  static DateTime _inicioMes(DateTime d) => DateTime(d.year, d.month);
 
   @override
   Widget build(BuildContext context) {
     final hoy = ref.watch(ahoraProvider)();
+    final mesElegido = ref.watch(mesResumenProvider);
     final meses = [for (var i = 0; i < 3; i++) DateTime(hoy.year, hoy.month - i)];
-    final comparacion = ref.watch(comparacionMensualProvider(_mes));
+    final comparacion = mesElegido == null ? null : ref.watch(comparacionMensualProvider(mesElegido));
     final semanal = ref.watch(ventas12SemanasProvider);
 
     return Column(
@@ -47,17 +46,20 @@ class _VentasViewState extends ConsumerState<VentasView> {
             for (final m in meses)
               ChoiceChip(
                 label: Text(_capitalizar(_mesLargo.format(m))),
-                selected: m == _mes,
-                onSelected: (_) => setState(() => _mes = m),
+                selected: m == mesElegido,
+                onSelected: (_) => ref.read(mesElegidoProvider.notifier).state = m,
               ),
           ],
         ),
         const SizedBox(height: 12),
-        AsyncValueView(
-          value: comparacion,
-          onReintentar: () => ref.invalidate(comparacionMensualProvider(_mes)),
-          data: (c) => _Kpis(comparacion: c, enCurso: c.corte.month == hoy.month && c.corte.year == hoy.year),
-        ),
+        if (comparacion == null)
+          const SizedBox(height: 120, child: CargandoView())
+        else
+          AsyncValueView(
+            value: comparacion,
+            onReintentar: () => ref.invalidate(comparacionMensualProvider(mesElegido!)),
+            data: (c) => _Kpis(comparacion: c, enCurso: c.corte.month == hoy.month && c.corte.year == hoy.year),
+          ),
         const SizedBox(height: 12),
         AsyncValueView(
           value: semanal,
@@ -84,6 +86,8 @@ class _VentasViewState extends ConsumerState<VentasView> {
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+              const PorDespacharResumen(),
               const SizedBox(height: 12),
               Card(
                 child: Padding(
@@ -144,42 +148,36 @@ class _Kpis extends StatelessWidget {
         const SizedBox(height: 8),
         // Filas que crecen con su contenido (una grilla de alto fijo se
         // desborda en pantallas chicas o con letra grande).
+        // El neto va como cifra principal en el encabezado; acá, el resto en
+        // tres tarjetas como el diseño (arena, blanca, agua).
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                  child: TarjetaKpi(
-                      etiqueta: 'Ventas',
-                      valor: formatearClp(a.ventas),
-                      variacion: v(a.ventas, b.ventas),
-                      contra: contra)),
-              const SizedBox(width: 10),
+                child: TarjetaKpi(
+                  etiqueta: 'Ventas',
+                  valor: formatearClp(a.ventas),
+                  variacion: v(a.ventas, b.ventas),
+                  contra: contra,
+                  fondo: AppColors.arena,
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
-                  child: TarjetaKpi(
-                      etiqueta: 'Recibes (neto)',
-                      valor: formatearClp(a.neto),
-                      variacion: v(a.neto, b.neto),
-                      contra: contra)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+                child: TarjetaKpi(
+                    etiqueta: 'Envíos', valor: '${a.envios}', variacion: v(a.envios, b.envios), contra: contra),
+              ),
+              const SizedBox(width: 8),
               Expanded(
-                  child: TarjetaKpi(
-                      etiqueta: 'Envíos', valor: '${a.envios}', variacion: v(a.envios, b.envios), contra: contra)),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: TarjetaKpi(
-                etiqueta: 'Ticket promedio',
-                valor: a.ticketPromedio == null ? '—' : formatearClp(a.ticketPromedio!),
-                variacion: a.ticketPromedio == null ? null : v(a.ticketPromedio!, b.ticketPromedio),
-                contra: contra,
-              )),
+                child: TarjetaKpi(
+                  etiqueta: 'Ticket promedio',
+                  valor: a.ticketPromedio == null ? '—' : formatearClp(a.ticketPromedio!),
+                  variacion: a.ticketPromedio == null ? null : v(a.ticketPromedio!, b.ticketPromedio),
+                  contra: contra,
+                  fondo: AppColors.superficie,
+                ),
+              ),
             ],
           ),
         ),
@@ -196,6 +194,7 @@ class _GraficoSemanas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GraficoColumnas(
+      rampa: true,
       puntos: [
         for (final s in semanas)
           (

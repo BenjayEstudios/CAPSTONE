@@ -65,6 +65,8 @@ function presentar(a: AlcanceOrdenes, oc: OrdenCompleta, conLineas: boolean) {
     actualizadoEn: e.actualizadoEn,
     // Aditivo (KAN-96): en el detalle, el punto de retiro de los envios con retiro (null en despacho).
     ...(conLineas ? { lineas: e.lineas, puntoRetiro: e.puntoRetiro ?? null } : {}),
+    // Aditivo (KAN-215): en el detalle, el envio del courier (codigo de seguimiento) o null.
+    ...(conLineas ? { courier: e.courier ?? null } : {}),
     // Aditivo (KAN-99): la calificacion del comprador, solo para el cliente y en el detalle.
     ...(conLineas && a.tipo === "cliente" ? { calificacion: e.calificacion ?? null } : {})
   }));
@@ -78,6 +80,8 @@ function presentar(a: AlcanceOrdenes, oc: OrdenCompleta, conLineas: boolean) {
     pagadoEn: orden.pagadoEn,
     requiereFactura: orden.requiereFactura,
     medioPago: orden.medioPago,
+    // Aditivo (2026-12-09): pasarela del pago con tarjeta ("webpay" | "paypal" | "simulada") o null.
+    pasarela: oc.pasarela ?? null,
     comuna: oc.direccionEntrega?.comunaNombre ?? null,
     cliente: a.tipo === "cliente" ? undefined : { nombre: oc.clienteNombre, organizacion: oc.organizacionNombre },
     subtotal: propio ? propio.subtotal : orden.subtotal,
@@ -232,12 +236,19 @@ export function listarClientes(deps: Deps) {
 }
 
 // Estado de la orden derivado de sus envios no cancelados. null = sin envios activos (no se toca).
+// La orden avanza al ritmo del envio mas atrasado:
+//  - entregada: todos entregados;
+//  - despachada: todos salieron (despachado, listo para retiro o entregado);
+//  - en_preparacion: alguno ya avanzo pero otro sigue por despachar o en preparacion
+//    (antes quedaba "despachada" con un envio pendiente, y el comprador lo veia en camino);
+//  - pagada: ninguno avanzo.
+const SALIO: readonly OrdenEnvioEstado[] = ["despachado", "listo_retiro", "entregado"];
 export function estadoOrdenDesdeEnvios(estados: OrdenEnvioEstado[]): OrdenEstado | null {
   const activos = estados.filter((e) => e !== "cancelado");
   if (activos.length === 0) return null;
   if (activos.every((e) => e === "entregado")) return "entregada";
-  if (activos.some((e) => e === "despachado" || e === "listo_retiro" || e === "entregado")) return "despachada";
-  if (activos.some((e) => e === "en_preparacion")) return "en_preparacion";
+  if (activos.every((e) => SALIO.includes(e))) return "despachada";
+  if (activos.some((e) => e !== "por_despachar")) return "en_preparacion";
   return "pagada";
 }
 

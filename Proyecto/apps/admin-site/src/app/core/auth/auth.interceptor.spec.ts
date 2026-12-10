@@ -12,7 +12,7 @@ describe("authInterceptor", () => {
   let ctrl: HttpTestingController;
   let session: SessionState;
   const router = jasmine.createSpyObj<Router>("Router", ["navigate"]);
-  const usuario = { id: "1", nombre: "A", email: "a@b.cl", organizacionId: "o", rol: "administrador", permisos: {} };
+  const usuario = { id: "1", nombre: "A", email: "a@b.cl", organizacionId: "o", rol: "admin_general", permisos: {} };
 
   beforeEach(() => {
     localStorage.clear();

@@ -9,7 +9,7 @@ import type {
   TransaccionPago,
   UsuarioRepository
 } from "@cotizapp/domain";
-import { confirmarRetornoPago, iniciarPago, ordenCompraDe, sesionDeOrden } from "./pagos.use-cases.js";
+import { confirmarRetornoPago, esRetornoApp, formularioPago, iniciarPago, ordenCompraDe, sesionDeOrden } from "./pagos.use-cases.js";
 
 const falla = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => e as { statusCode: number; code: string });
 
@@ -19,7 +19,7 @@ const ordenBase = (extra: Partial<Orden> = {}): Orden => ({
   referenciaPasarela: null, creadaEn: new Date("2026-11-20T22:00:00Z"), pagadoEn: null, ...extra
 });
 
-function setup(ordenExtra: Partial<Orden> = {}, tipoOrg = "cliente") {
+function setup(ordenExtra: Partial<Orden> = {}, tipoOrg = "cliente", conFormulario = true, extraRetorno: Partial<Parameters<typeof confirmarRetornoPago>[0]> = {}) {
   const st = {
     orden: ordenBase(ordenExtra),
     resultados: [] as Array<{ ordenId: number; r: ResultadoPagoOrden; a: RegistroAuditoria }>,
@@ -60,6 +60,7 @@ function setup(ordenExtra: Partial<Orden> = {}, tipoOrg = "cliente") {
       st.solicitudes.push(s);
       return { token: `tok-${++n}`, url: "https://pasarela.test/pagar" };
     },
+    ...(conFormulario ? { urlFormulario: () => "https://pasarela.test/pagar" } : {}),
     async confirmar(token) {
       st.confirmados.push(token);
       if (st.respuesta instanceof Error) throw st.respuesta;
@@ -69,9 +70,16 @@ function setup(ordenExtra: Partial<Orden> = {}, tipoOrg = "cliente") {
       };
     }
   };
-  const inicio = iniciarPago({ ordenRepository, usuarioRepository, pasarela, urlRetorno: "http://api.test/pagos/webpay/retorno" });
-  const retorno = confirmarRetornoPago({ ordenRepository, pasarela, alAprobar: async (id) => void st.aprobadas.push(id) });
-  return { st, inicio, retorno };
+  const inicio = iniciarPago({
+    ordenRepository,
+    usuarioRepository,
+    pasarela,
+    urlRetorno: "http://api.test/pagos/webpay/retorno",
+    urlRetornoApp: "http://api.test/pagos/webpay/retorno?origen=app"
+  });
+  const formulario = formularioPago({ ordenRepository, pasarela });
+  const retorno = confirmarRetornoPago({ ordenRepository, pasarela, alAprobar: async (id) => void st.aprobadas.push(id), ...extraRetorno });
+  return { st, inicio, retorno, formulario };
 }
 
 describe("iniciarPago (KAN-95)", () => {
@@ -101,6 +109,50 @@ describe("iniciarPago (KAN-95)", () => {
   it("ordenCompraDe respeta el maximo de 26 caracteres", () => {
     expect(ordenCompraDe({ codigo: "CM-90012", referenciaPasarela: null })).toBe("CM-90012");
     expect(ordenCompraDe({ codigo: "CM-90012", referenciaPasarela: "x" }, 1_800_000_000_000)).toBe("CM-90012-mywpiww0");
+  });
+});
+
+describe("pago desde la app mobile (KAN-148)", () => {
+  it("urlRetorno que empieza exactamente con cotizapp://app/ usa el retorno marcado como app", async () => {
+    const { st, inicio } = setup();
+    const r = await inicio(8, 12, { medioPago: "tarjeta", urlRetorno: "cotizapp://app/comprador/pedidos/12/pago" });
+    expect(st.solicitudes[0]!.urlRetorno).toBe("http://api.test/pagos/webpay/retorno?origen=app");
+    // La respuesta no cambia: metodo y token para que la app arme el POST.
+    expect(r).toMatchObject({ urlPago: "https://pasarela.test/pagar", token: "tok-1", metodo: "POST" });
+  });
+
+  it("cualquier otro urlRetorno se ignora (sin rechazar el pago)", async () => {
+    for (const urlRetorno of ["https://malo.test/cotizapp://app/", "COTIZAPP://app/x", " cotizapp://app/x", "cotizapp://otra/x", 42, "x".repeat(600)]) {
+      const { st, inicio } = setup();
+      await inicio(8, 12, { urlRetorno });
+      expect(st.solicitudes[0]!.urlRetorno).toBe("http://api.test/pagos/webpay/retorno");
+    }
+  });
+
+  it("esRetornoApp", () => {
+    expect(esRetornoApp("cotizapp://app/")).toBe(true);
+    expect(esRetornoApp("cotizapp://app")).toBe(false);
+    expect(esRetornoApp(undefined)).toBe(false);
+  });
+
+  it("formularioPago: la URL del formulario y el token vigente de una orden pendiente", async () => {
+    const { inicio, formulario } = setup();
+    await inicio(8, 12, {});
+    expect(await formulario({ token_ws: "tok-1" })).toEqual({ accion: "https://pasarela.test/pagar", token: "tok-1" });
+  });
+
+  it("formularioPago rechaza: formato inseguro (400), token ajeno o ya usado (404) y pasarela sin formulario (409)", async () => {
+    const { inicio, formulario } = setup();
+    await inicio(8, 12, {});
+    for (const token_ws of ["", "tok 1", "<script>", 'a"b', "x".repeat(65), undefined]) {
+      expect((await falla(formulario({ token_ws })))?.code).toBe("TOKEN_INVALIDO");
+    }
+    expect((await falla(formulario({ token_ws: "tok-9" })))?.code).toBe("PAGO_NO_ENCONTRADO");
+    const pagada = setup({ estado: "pagada", estadoPago: "pagado", referenciaPasarela: "tok-1" });
+    expect((await falla(pagada.formulario({ token_ws: "tok-1" })))?.statusCode).toBe(404);
+    const paypal = setup({}, "cliente", false);
+    await paypal.inicio(8, 12, {});
+    expect((await falla(paypal.formulario({ token_ws: "tok-1" })))?.code).toBe("PAGO_SIN_FORMULARIO");
   });
 });
 
@@ -146,6 +198,29 @@ describe("confirmarRetornoPago (KAN-95)", () => {
     const tiempo = setup({ referenciaPasarela: "tok-1" });
     expect(await tiempo.retorno({ TBK_ID_SESION: "orden-12", TBK_ORDEN_COMPRA: "CM-90012" })).toEqual({ ordenId: 12, resultado: "anulado" });
     expect(tiempo.st.resultados).toEqual([]);
+  });
+
+  it("KAN-230: descuenta el inventario una vez al aprobar; si falla, el pago queda aprobado igual", async () => {
+    const descontadas: number[] = [];
+    const errores: string[] = [];
+    const ok = setup({ referenciaPasarela: "tok-1" }, "cliente", true, { alDescontarInventario: async (id) => void descontadas.push(id) });
+    expect(await ok.retorno({ token_ws: "tok-1" })).toEqual({ ordenId: 12, resultado: "aprobado" });
+    expect(await ok.retorno({ token_ws: "tok-1" })).toEqual({ ordenId: 12, resultado: "aprobado" });
+    expect(descontadas).toEqual([12]);
+
+    const falla = setup({ referenciaPasarela: "tok-1" }, "cliente", true, {
+      alDescontarInventario: async () => { throw new Error("inventario caido"); },
+      log: (m) => void errores.push(m)
+    });
+    expect(await falla.retorno({ token_ws: "tok-1" })).toEqual({ ordenId: 12, resultado: "aprobado" });
+    expect(falla.st.orden).toMatchObject({ estado: "pagada", estadoPago: "pagado" });
+    expect(falla.st.aprobadas).toEqual([12]);
+    expect(errores).toEqual(["Pago aprobado, pero fallo el descuento del inventario de la orden 12"]);
+
+    const rechazo = setup({ referenciaPasarela: "tok-1" }, "cliente", true, { alDescontarInventario: async (id) => void descontadas.push(id) });
+    rechazo.st.respuesta = { aprobado: false, codigoRespuesta: -1 };
+    await rechazo.retorno({ token_ws: "tok-1" });
+    expect(descontadas).toEqual([12]);
   });
 
   it("token desconocido o pasarela caida: error sin cambiar la orden", async () => {

@@ -1,25 +1,34 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 
-// Ícono y color de cada categoría raíz del seed. Mientras los productos no
-// tengan imágenes (producto.imagenes es NULL, KAN-157) se usan para las
-// tarjetas y la ficha.
-typedef VisualCategoria = ({IconData icono, Color color});
+// Ícono y colores de cada categoría raíz del seed, con la paleta Laguna
+// (arena, aqua, petróleo, turquesa en rotación, como los círculos del
+// diseño). Mientras los productos no tengan imágenes (producto.imagenes es
+// NULL, KAN-157) se usan para las tarjetas y la ficha.
+typedef VisualCategoria = ({IconData icono, Color fondo, Color tinta});
 
-VisualCategoria visualCategoria(int? raizId) => switch (raizId) {
-      1 => (icono: Icons.rice_bowl_rounded, color: const Color(0xFFB0752F)),
-      2 => (icono: Icons.egg_rounded, color: const Color(0xFFC99A00)),
-      3 => (icono: Icons.kebab_dining_rounded, color: const Color(0xFFE8613C)),
-      4 => (icono: Icons.eco_rounded, color: AppColors.verde),
-      5 => (icono: Icons.local_drink_rounded, color: AppColors.acento),
-      6 => (icono: Icons.bakery_dining_rounded, color: const Color(0xFF9C5B2E)),
-      7 => (icono: Icons.cleaning_services_rounded, color: const Color(0xFF6B5BD6)),
-      _ => (icono: Icons.shopping_basket_rounded, color: AppColors.magenta),
-    };
+const _arena = (fondo: AppColors.arena, tinta: AppColors.petroleo);
+const _aqua = (fondo: AppColors.aqua, tinta: AppColors.petroleo);
+const _petroleo = (fondo: AppColors.petroleo, tinta: AppColors.arena);
+const _turquesa = (fondo: AppColors.turquesa, tinta: Colors.white);
 
-// Imagen del producto, o el ícono de su categoría sobre un fondo suave.
+VisualCategoria visualCategoria(int? raizId) {
+  final (icono, colores) = switch (raizId) {
+    1 => (Icons.rice_bowl_outlined, _arena),
+    2 => (Icons.local_drink_outlined, _aqua),
+    3 => (Icons.kebab_dining_outlined, _petroleo),
+    4 => (Icons.eco_outlined, _turquesa),
+    5 => (Icons.wine_bar_outlined, _arena),
+    6 => (Icons.bakery_dining_outlined, _aqua),
+    7 => (Icons.cleaning_services_outlined, _petroleo),
+    _ => (Icons.shopping_basket_outlined, _turquesa),
+  };
+  return (icono: icono, fondo: colores.fondo, tinta: colores.tinta);
+}
+
+// Imagen del producto, o el ícono de su categoría sobre su color.
 class ImagenProducto extends StatelessWidget {
-  const ImagenProducto({super.key, required this.raizId, this.imagenUrl, this.tamano = 72, this.radio = 14});
+  const ImagenProducto({super.key, required this.raizId, this.imagenUrl, this.tamano = 66, this.radio = 14});
 
   final int? raizId;
   final String? imagenUrl;
@@ -32,15 +41,8 @@ class ImagenProducto extends StatelessWidget {
     final placeholder = Container(
       width: tamano,
       height: tamano,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radio),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [visual.color.withValues(alpha: 0.10), visual.color.withValues(alpha: 0.22)],
-        ),
-      ),
-      child: Icon(visual.icono, color: visual.color, size: tamano * 0.46),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(radio), color: visual.fondo),
+      child: Icon(visual.icono, color: visual.tinta, size: tamano * 0.46),
     );
     if (imagenUrl == null) return placeholder;
     return ClipRRect(

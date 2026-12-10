@@ -19,7 +19,7 @@ class CalificacionView extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.star_rounded, size: 16, color: AppColors.amarillo),
+        const Icon(Icons.star_rounded, size: 16, color: AppColors.estrella),
         const SizedBox(width: 2),
         Text(formatearPromedio(promedio), style: estilo?.copyWith(fontWeight: FontWeight.w700)),
         Text(' (${calificacion.cantidad})', style: estilo?.copyWith(color: AppColors.textoSuave)),

@@ -7,9 +7,13 @@ enum Perfil {
   const Perfil(this.etiqueta);
   final String etiqueta;
 
-  // rol = codigo de la tabla rol (claim "rol" del JWT).
-  static Perfil? desdeRol(String rol) => switch (rol) {
-        'comprador' => Perfil.comprador,
+  // Según el tipo de la organización del usuario (organizacion.tipo), que es
+  // lo que chequea el backend (exigirCliente, proveedor en órdenes y
+  // liquidaciones), y no según el código de rol: un rol nuevo creado desde
+  // el admin para un cliente sigue entrando como comprador. Las
+  // organizaciones internas usan apps/admin-site.
+  static Perfil? desdeOrganizacion(String tipo) => switch (tipo) {
+        'cliente' => Perfil.comprador,
         'proveedor' => Perfil.proveedor,
         _ => null,
       };

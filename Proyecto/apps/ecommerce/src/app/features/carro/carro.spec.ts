@@ -7,6 +7,7 @@ import { FichaProducto, OfertaFicha } from "../../core/models/catalogo.models";
 import { ItemCarro } from "../../core/state/carro.state";
 import { SessionState } from "../../core/state/session.state";
 import { usuarioDePrueba } from "../../core/testing/usuario-de-prueba";
+import { precioPorUnidad } from "../../shared/compra";
 import { armarCarro } from "./carro.calculo";
 import { CarroComponent } from "./carro.component";
 
@@ -18,7 +19,7 @@ const proveedor = (id: number, nombre: string, costoDespacho: number | null, des
 const LOS_ANDES = proveedor(2, "Los Andes Food Service", 4990, 150000);
 const VALLE = proveedor(3, "Valle Central Mayorista", 5990, 200000);
 const oferta = (id: number, precio: number, prov: OfertaFicha["proveedor"], over: Partial<OfertaFicha> = {}): OfertaFicha => ({
-  id, precioUnitario: precio, precioNormalizado: null, unidadesPorCaja: 12, cajasDisponibles: 20, minimoCompra: 1, plazoHoras: 24,
+  id, precioUnitario: precio, precioPorUnidad: precioPorUnidad(precio, over.unidadesPorCaja === undefined ? 12 : over.unidadesPorCaja), precioNormalizado: null, unidadesPorCaja: 12, cajasDisponibles: 20, minimoCompra: 1, plazoHoras: 24,
   modalidadEntrega: "ambos", notasCliente: null, proveedor: prov, ...over
 });
 const ficha = (id: number, nombre: string, ofertas: OfertaFicha[]): FichaProducto => ({
@@ -26,9 +27,9 @@ const ficha = (id: number, nombre: string, ofertas: OfertaFicha[]): FichaProduct
   descripcion: null, precioReferencia: null, categoria: { id: 11, nombre: "Leches", padre: null }, ofertas
 });
 
-// Leche: Los Andes $1.090 (24 h) y Valle $1.150 (48 h). Aceite: Los Andes $9.490, minimo 24 un. en cajas de 12.
+// Precios por caja de 12 (KAN-212). Leche: Los Andes $1.090 (24 h) y Valle $1.150 (48 h). Aceite: Los Andes $9.490, minimo 2 cajas.
 const LECHE = ficha(9, "Leche entera", [oferta(17, 1090, LOS_ANDES), oferta(18, 1150, VALLE, { plazoHoras: 48 })]);
-const ACEITE = ficha(1, "Aceite de oliva", [oferta(1, 9490, LOS_ANDES, { minimoCompra: 24 }), oferta(2, 9990, VALLE)]);
+const ACEITE = ficha(1, "Aceite de oliva", [oferta(1, 9490, LOS_ANDES, { minimoCompra: 2 }), oferta(2, 9990, VALLE)]);
 const FICHAS = new Map([[9, LECHE], [1, ACEITE]]);
 
 const item = (ofertaId: number, productoId: number, proveedorId: number, cantidad: number, precio: number, over: Partial<ItemCarro> = {}): ItemCarro => ({
@@ -78,7 +79,7 @@ describe("armarCarro (KAN-94)", () => {
     expect(leche!.precioCambio).toBeTrue();
     expect(leche!.sinStock).toBeTrue(); // 24 cajas y quedan 20 (el caso del seed)
     expect(leche!.subtotal).toBe(24 * 1120); // a precio de hoy, como el checkout
-    expect(aceite!.minCajas).toBe(2); // 24 un. / 12 por caja
+    expect(aceite!.minCajas).toBe(2); // el minimo va en cajas
     expect(aceite!.bajoMinimo).toBeTrue();
     expect(r.noDisponibles.map((l) => l.ofertaId)).toEqual([99]);
     expect(r.grupos).toHaveSize(1); // lo no disponible no forma grupo ni suma despacho
@@ -146,7 +147,7 @@ describe("Pantalla del carro (KAN-94)", () => {
     const lineas = [...f.nativeElement.querySelectorAll(".grupo .linea")] as HTMLElement[];
     const [menosLeche, masLeche] = Array.from(lineas[0]!.querySelectorAll<HTMLButtonElement>(".cantidad button"));
     const [menosAceite] = Array.from(lineas[1]!.querySelectorAll<HTMLButtonElement>(".cantidad button"));
-    expect(menosAceite!.disabled).toBeTrue(); // aceite: minimo 24 un. = 2 cajas
+    expect(menosAceite!.disabled).toBeTrue(); // aceite: minimo 2 cajas
 
     masLeche!.click();
     expect(put(f, [item(17, 9, 2, 3, 1090), item(1, 1, 2, 2, 9490)])).toEqual({
@@ -156,6 +157,27 @@ describe("Pantalla del carro (KAN-94)", () => {
     f.detectChanges();
     menosLeche!.click();
     expect(put(f, [item(17, 9, 2, 2, 1090), item(1, 1, 2, 2, 9490)]).items[0]).toEqual({ ofertaId: 17, cantidad: 2, precioVisto: 1090 });
+  });
+
+  it("KAN-212: cada linea muestra el precio por caja, sus unidades y el precio por unidad; el minimo en cajas", async () => {
+    const f = await abrir([item(17, 9, 2, 2, 1090), item(1, 1, 2, 2, 9490)]);
+    const lineas = ([...f.nativeElement.querySelectorAll(".grupo .linea")] as HTMLElement[]).map((l) => l.textContent!.replace(/\s+/g, " "));
+    expect(lineas[0]).toContain("$1.090 por caja (12 unidades) · $91 c/u");
+    expect(lineas[0]).toContain("Sin mínimo");
+    expect(lineas[1]).toContain("$9.490 por caja (12 unidades) · $791 c/u");
+    expect(lineas[1]).toContain("Mínimo 2 cajas");
+  });
+
+  it("KAN-212: el ahorro se compara por unidad cuando las cajas son de distinto tamano", () => {
+    // Los Andes: caja de 4 a $49.960 ($12.490 c/u). Valle: caja de 3 a $38.670 ($12.890 c/u).
+    const aceite = ficha(1, "Aceite vegetal", [
+      oferta(1, 49960, LOS_ANDES, { unidadesPorCaja: 4 }),
+      oferta(2, 38670, VALLE, { unidadesPorCaja: 3 })
+    ]);
+    const r = armarCarro([item(1, 1, 2, 2, 49960)], new Map([[1, aceite]]));
+    // $400 menos por bidon x 4 bidones x 2 cajas, aunque la caja de Valle sea mas barata.
+    expect(r.ahorro).toBe(3200);
+    expect(r.subtotal).toBe(99920);
   });
 
   it("× quita la linea", async () => {

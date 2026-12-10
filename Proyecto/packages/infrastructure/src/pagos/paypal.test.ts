@@ -83,7 +83,7 @@ describe("PayPal.devolver (KAN-148)", () => {
 
   it("busca la captura de la orden y la devuelve en USD con la tasa del cobro", async () => {
     const { pp, llamadas } = crear([token, orden, { json: { id: "REF1", status: "COMPLETED" } }]);
-    await pp.devolver({ referencia: "A", monto: 5000, ordenCompra: "CM-90001" });
+    expect(await pp.devolver({ referencia: "A", monto: 5000, ordenCompra: "CM-90001" })).toEqual({ referencia: "REF1", tipo: "COMPLETED" });
     expect(llamadas[1]?.url).toBe(`${PAYPAL_URL_SANDBOX}/v2/checkout/orders/A`);
     expect(llamadas[1]?.init.method).toBe("GET");
     expect(llamadas[2]?.url).toBe(`${PAYPAL_URL_SANDBOX}/v2/payments/captures/CAP9/refund`);

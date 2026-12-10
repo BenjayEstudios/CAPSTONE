@@ -16,7 +16,8 @@ src/
 ├── routes/          # un grupo de rutas por módulo de negocio
 │   ├── auth/          # login, registro, recuperacion de clave y 2FA TOTP
 │   ├── catalogo/       # catalogo publico del comprador y comparador (KAN-145)
-│   ├── ofertas/        # ofertas del proveedor (KAN-146)
+│   ├── ofertas/        # ofertas del proveedor (KAN-146); importar.ts: carga desde Excel (KAN-227)
+│   ├── inventario/     # inventario del proveedor con lector de codigos (KAN-230)
 │   ├── pedidos/        # (pendiente)
 │   └── pagos/           # (pendiente)
 ├── plugins/          # plugins de Fastify (auth, rate-limit, etc.)
@@ -67,6 +68,15 @@ pertenencia producto-proveedor todavia.
 
 ## Subida de imagenes de producto
 
+Atribucion (KAN-222): cada imagen de `PUT /productos/:id/imagenes` acepta
+`atribucion` opcional `{ fuente, licencia, autor?, licenciaUrl?, urlFuente? }`
+(URL solo http/https) para fotos ajenas, p. ej. de Open Food Facts (CC BY-SA).
+Es aditivo: sin el campo se conserva la que ya tenia la misma URL (el
+admin-site no la conoce) y `null` la quita. Se guarda en el JSON
+`producto.imagenes`, sin migracion, y la ficha publica
+(`GET /catalogo/productos/:id`) la entrega como `imagenAtribucion` de la
+imagen principal. Tests en `src/routes/productos/imagenes-atribucion.test.ts`.
+
 `POST /productos/:id/imagenes/archivo` (multipart, un archivo): valida firma
 binaria JPG/PNG, tamano maximo y ancho minimo 1200 px; genera el nombre en el
 servidor y responde `201 { url, clave, ancho, alto }`. No registra la imagen:
@@ -78,6 +88,9 @@ Variables de entorno:
 | Variable | Default | Descripcion |
 | --- | --- | --- |
 | `CORS_ORIGIN` | `http://localhost:4200,http://localhost:4300` | Origenes permitidos por CORS; admite una lista separada por comas (se toleran espacios). |
+| `LOG_FORMAT` | `json` con `NODE_ENV=production`, si no `pretty` | `json`: una línea JSON por evento y log de cada request (pino de Fastify, URL sin query string; `/health-check` solo si falla). `pretty`: el formato legible de siempre, sin log de requests (dev y tests). `src/lib/logger.ts`, KAN-163. |
+| `LOG_LEVEL` | `info` | Nivel del formato `json` (`fatal`…`trace`, `silent`). |
+| `SECURITY_HEADERS` | `true` | Cabeceras de seguridad con `@fastify/helmet` (ver "Cabeceras de seguridad"). `false` solo para depurar. |
 | `STORAGE_DRIVER` | `local` | Adaptador de `AlmacenArchivos`. Hoy solo `local`. |
 | `UPLOADS_DIR` | `./uploads` | Directorio de archivos (docker-compose: `/data/uploads`, volumen `backend-uploads`). |
 | `UPLOADS_MAX_MB` | `5` | Tamano maximo por archivo. |
@@ -90,6 +103,28 @@ Extension a DigitalOcean Spaces (no implementado): crear `AlmacenSpaces`
 (S3-compatible) en `packages/infrastructure` que implemente `AlmacenArchivos`
 (`packages/domain/src/services`), agregar `spaces` a `STORAGE_DRIVER` y un
 `case` en `src/lib/storage.ts`.
+
+## Cabeceras de seguridad (KAN-224)
+
+`src/plugins/seguridad.ts` registra `@fastify/helmet` en `buildApp`, antes de
+las rutas y del static de `/uploads`, asi que aplica a todas las respuestas
+(404 incluidos). Nginx no agrega cabeceras de seguridad en `/api/`, solo en
+`/uploads/` (que en produccion sirve el mismo Nginx), asi que no se duplican.
+
+| Cabecera | Valor | Por que |
+| --- | --- | --- |
+| `Content-Security-Policy` | `default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` | La API responde JSON y redirecciones (los retornos de pago son `303` al ecommerce): nada se carga ni se enmarca desde ella. Una ruta que sirva HTML declara su propia politica con `helmet: { contentSecurityPolicy: ... }` en sus `RouteOptions`. |
+| `Cross-Origin-Resource-Policy` | `cross-origin` | Los frontends cargan `/uploads/...` desde otro origen en dev. La API no usa cookies, asi que no protege nada en el JSON. |
+| `Strict-Transport-Security` | `max-age=15552000` | Solo si `PUBLIC_BASE_URL` es `https` (en prod lo arma `PUBLIC_SCHEME`). Sin `includeSubDomains` ni `preload`, para poder volver a HTTP en QA. |
+| `X-Frame-Options` | `DENY` | Navegadores sin `frame-ancestors`. |
+| `Referrer-Policy` | `no-referrer` | |
+| `X-Content-Type-Options` | `nosniff` | |
+| `Cross-Origin-Opener-Policy` | `same-origin` | |
+
+Ademas quedan las de helmet por defecto (`Origin-Agent-Cluster`,
+`X-DNS-Prefetch-Control`, `X-Download-Options`,
+`X-Permitted-Cross-Domain-Policies`, `X-XSS-Protection: 0`). Tests en
+`src/plugins/seguridad.test.ts`.
 
 ## Moderacion y auditoria automatica
 
@@ -130,13 +165,25 @@ Plantillas en `packages/application/src/use-cases/correos.ts` (invitacion, nueva
 
 `/ofertas` (requireAuth + `publicar_precio_stock`), siempre sobre las ofertas de la organizacion de la sesion (proveedor; otro tipo -> `403 SOLO_PROVEEDORES`; oferta ajena -> 404):
 
-- `GET /ofertas?estado&q&pagina&tamano`, `GET /ofertas/:id`, `GET /ofertas/productos-disponibles?q&categoriaId` (productos publicados aun sin oferta mia). La oferta trae `producto.contenido` y `producto.topeSobreReferenciaPct` (KAN-103).
+- `GET /ofertas?estado&q&pagina&tamano`, `GET /ofertas/:id`, `GET /ofertas/productos-disponibles?q&categoriaId` (productos publicados aun sin oferta mia). La oferta trae `producto.contenido` y `producto.topeSobreReferenciaPct` (KAN-103), y `precioPorUnidad` (KAN-212).
 - `GET /ofertas/:id/historial`: ultimos 20 cambios de precio y stock (`oferta_precio_historial`) con quien los hizo (KAN-103).
-- `GET /ofertas/comparacion`: por cada oferta publicada mia, posicion entre las publicadas del mismo producto (proveedores activos), total, precio mas bajo y diferencia (KAN-104).
-- `POST /ofertas { productoId, precioUnitario, unidadesPorCaja?, cajasDisponibles?, minimoCompra?, plazoHoras?, modalidadEntrega, notasCliente?, estado? }` -> `201 { oferta, revisionPrecio }`. Una por producto x proveedor (`409 OFERTA_DUPLICADA`).
+- `GET /ofertas/comparacion`: por cada oferta publicada mia, posicion entre las publicadas del mismo producto (proveedores activos), total, precio mas bajo y diferencia (KAN-104). Desde KAN-212 la posicion es por precio por unidad; `precioMasBajo` es el precio por unidad mas bajo llevado a mi caja y `diferencia = miPrecio - precioMasBajo`; aditivos `unidadesPorCaja`, `miPrecioPorUnidad`, `precioMasBajoPorUnidad`, `diferenciaPorUnidad`.
+- `POST /ofertas { productoId, precioUnitario, unidadesPorCaja?, cajasDisponibles?, minimoCompra?, plazoHoras?, modalidadEntrega, notasCliente?, estado? }` (`precioUnitario` = precio de la caja, `minimoCompra` en cajas) -> `201 { oferta, revisionPrecio }`. Una por producto x proveedor (`409 OFERTA_DUPLICADA`).
 - `PATCH /ofertas/:id` (mismos campos + `estado: publicada|pausada` + `motivo?`). `DELETE /ofertas/:id` solo borradores sin ventas.
+- `POST /ofertas/importar?simular=true|false` (KAN-227, `routes/ofertas/importar.ts`): multipart con un `.xlsx` (`lib/planilla-ofertas.ts` lo lee; hoja `Ofertas` o la primera). Columnas `sku` o `ean` (producto del catalogo; si vienen los dos deben ser del mismo), `precio_caja`, `minimo_cajas`, `cajas_disponibles`, `unidades_por_caja` y `estado` (`publicada|pausada`); los encabezados se reconocen sin importar tildes ni mayusculas. `simular=true` (default) solo valida; `false` aplica fila a fila. Si el proveedor ya tiene oferta para el producto la actualiza (solo lo que cambia; celda vacia = no se cambia, salvo `cajas_disponibles` con la columna presente = sin cifra); si no, la crea (`precio_caja` obligatorio, `modalidadEntrega: ambos`, `plazoHoras: 24`, publicada por defecto; pedida `pausada` nace `borrador`). Cada fila pasa por las reglas de `POST`/`PATCH` (tope, empresa activa, producto publicado) y deja su fila de `oferta_precio_historial` (motivo `Importacion desde Excel`). Respuesta `{ simulacion, totalFilas, resumen: { creadas, actualizadas, sinCambios, errores }, filas: [{ fila, sku, ean, producto?, accion: crear|actualizar|sin_cambios|error, ofertaId?, estado?, cambios?, aviso?, revisionPrecio?, error? }] }`. Errores de toda la carga: `400 ARCHIVO_REQUERIDO|ARCHIVO_INVALIDO|PLANTILLA_INVALIDA|ARCHIVO_VACIO|DEMASIADAS_FILAS` (maximo 2000 filas), `413` si supera `UPLOADS_MAX_MB`.
+- `GET /ofertas/importar/plantilla` (KAN-227): `plantilla-ofertas.xlsx` con la hoja `Ofertas` (encabezados y una fila de ejemplo con un SKU que no existe) y la hoja `Instrucciones`.
 
-Precio sobre referencia + tope %: una oferta que queda publicada responde `409 PRECIO_SOBRE_TOPE` (`detalle.precioMaximo`); como borrador o pausada se guarda y abre el caso `precio_fuera_rango` (uno por oferta abierto) con `revisionPrecio != null` (KAN-102). `GET /ofertas/productos-disponibles` trae `contenido`. `GET /proveedor/cobertura` (`miCobertura`): corte, despacho gratis desde y zonas del proveedor de la sesion. Cada alta y cada cambio de precio o cajas inserta en `oferta_precio_historial` en la misma transaccion.
+Precio sobre referencia + tope %: la referencia es por unidad, asi que se compara el **precio por unidad** de la caja (KAN-212; cambiar `unidadesPorCaja` tambien se revisa). Una oferta que queda publicada responde `409 PRECIO_SOBRE_TOPE` (`detalle.precioMaximo` por unidad, `precioPorUnidad`, `unidadesPorCaja`, `precioMaximoPorCaja`); `revisionPrecio` agrega `precioPorUnidad` y `precioMaximoPorCaja`; como borrador o pausada se guarda y abre el caso `precio_fuera_rango` (uno por oferta abierto) con `revisionPrecio != null` (KAN-102). `GET /ofertas/productos-disponibles` trae `contenido`. `GET /proveedor/cobertura` (`miCobertura`): corte, despacho gratis desde y zonas del proveedor de la sesion. Cada alta y cada cambio de precio o cajas inserta en `oferta_precio_historial` en la misma transaccion.
+
+## Inventario del proveedor (KAN-230)
+
+Modulo opcional (plan Empresa en vista previa, sin cobro ni gating). `/inventario` (requireAuth + `publicar_precio_stock`), siempre sobre la organizacion de la sesion (proveedor; otro tipo -> `403 SOLO_PROVEEDORES`). Stock en cajas en `inventario_stock`, bitacora en `inventario_movimiento`, auditoria en `auditoria_log`:
+
+- `GET /inventario/codigo/:codigo`: lo que leyo el lector (EAN de 8 a 14 digitos; UPC-A y EAN-13 con 0 adelante son equivalentes) -> `{ producto, cajas, reservadas, cupoLibre, oferta, diferencia }`. No esta en el catalogo maestro (o es borrador) -> `404 CODIGO_NO_ENCONTRADO`.
+- `POST /inventario/movimientos { productoId, tipo: entrada|venta_local|ajuste, cantidad, nota? }` -> `201 { movimiento, stock }`. En un ajuste `cantidad` es lo contado. El stock nunca queda negativo: `409 STOCK_INSUFICIENTE`.
+- `GET /inventario` (stock con el cupo de la oferta) y `GET /inventario/movimientos?productoId&limite`.
+- `POST /inventario/productos/:id/igualar-cupo { cajas? }` -> `{ oferta, stock }`: pasa por `actualizarOferta` (historial + `auditoria_log`). Sin `cajas` = stock libre (stock - reservadas por ordenes por pagar); mas que eso -> `409 CUPO_SOBRE_STOCK`.
+- Al aprobarse un pago, `confirmarRetornoPago` llama a `alDescontarInventario` (`registrarVentasCotizapp`): `venta_cotizapp` solo para productos que el proveedor tiene en su inventario, una vez por orden, hasta 0; nunca lanza ni cambia el resultado del pago.
 
 ## Ordenes de venta del proveedor (KAN-105)
 
@@ -208,10 +255,12 @@ Con `publicar_precio_stock`; la organizacion sale del token.
 
 Rutas publicas (sin token), distintas del listado de administracion `/productos`:
 
-- `GET /catalogo/productos?q&categoriaId&plazoMaxHoras&maxUnidadesPorCaja&orden&pagina&porPagina` -> `{ items, total, pagina, porPagina }`. Cada item con `precioDesde`, `precioHasta`, `ofertas` y `plazoMinHoras` calculados sobre las ofertas visibles (y que cumplen los filtros de plazo y caja). `orden`: `relevancia` (default), `precio`, `diferencia` (solo 2+ ofertas; lo usa el inicio), `nombre`.
-- Filtros extra de `GET /catalogo/productos` (KAN-90/91): `maxMinimoCompra`, `conRetiro=true`, `marca`. Cada item trae `proveedorMasBarato { id, nombre }` y la respuesta `marcas [{ marca, productos }]` (sin aplicar el filtro de marca).
+- `GET /catalogo/productos?q&categoriaId&plazoMaxHoras&maxUnidadesPorCaja&orden&pagina&porPagina` -> `{ items, total, pagina, porPagina }`. Cada item con `precioDesde`, `precioHasta` (precio por **caja**), `precioPorUnidadDesde`, `precioPorUnidadHasta` (KAN-212), `ofertas` y `plazoMinHoras` calculados sobre las ofertas visibles (y que cumplen los filtros de plazo y caja). `orden`: `relevancia` (default), `precio` (por precio por unidad), `diferencia` (por unidad; solo 2+ ofertas; lo usa el inicio), `nombre`.
+- Filtros extra de `GET /catalogo/productos` (KAN-90/91): `maxMinimoCompra`, `conRetiro=true`, `marca`. Cada item trae `proveedorMasBarato { id, nombre }` (el de menor precio por unidad) y la respuesta `marcas [{ marca, productos }]` (sin aplicar el filtro de marca).
 - `GET /catalogo/resumen` -> `{ proveedoresActivos, productosComparados, categorias }` para el inicio del ecommerce (KAN-89): arbol de categorias activas con sus productos visibles (el padre suma los de sus hijas).
-- `GET /catalogo/productos/:id` -> ficha con `ofertas` por precio unitario ascendente, cada una con `precioNormalizado` (por kg/L/unidad), proveedor, calificacion y `costoDespacho`. `404 PRODUCTO_NO_ENCONTRADO`.
+- `GET /catalogo/productos/:id` -> ficha con `ofertas` por **precio por unidad** ascendente, cada una con `precioUnitario` (precio de la caja), `precioPorUnidad`, `precioNormalizado` (por kg/L/unidad, a partir del precio por unidad), proveedor, calificacion y `costoDespacho`. `404 PRODUCTO_NO_ENCONTRADO`.
+
+Precio por mayor (KAN-212): `oferta.precio_unitario` es el precio de **una caja** y la cantidad del carro y de la orden va en cajas (la orden cobra `precio_unitario x cantidad`). `precioPorUnidad = round(precio_unitario / unidades_por_caja)`, con `unidades_por_caja` NULL o 0 tratado como 1 (`precioPorUnidad` y `unidadesDeCaja` en `packages/domain`). Todo lo que compara proveedores (comparador, mas barato, orden por precio, `GET /ofertas/comparacion`, tope de moderacion) usa el precio por unidad.
 
 Visible = producto `publicado` en categoria `activa` (y padre activo), oferta `publicada`, proveedor con organizacion `activa`. Busqueda: FULLTEXT `ix_producto_nombre_fulltext` con prefijo y plural simple (`terminoFulltext` en el repositorio) mas `LIKE` en nombre y marca. Tarifa de despacho: con token de comprador, la comuna de su organizacion (`leerAuthOpcional` en `plugins/auth.ts`; un token invalido no da error); sin sesion, la RM (region `13`). SQL a mano en `DrizzleCatalogoRepository`.
 
@@ -272,16 +321,40 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Solo corre contra una base local y con `NODE_ENV` distinto de `production`. Usa la API real (el backend debe estar arriba, `API_URL` por defecto `http://localhost:8000`) con el administrador de `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (sin 2FA). Los pagos no pasan por PayPal: se ejecutan los casos de uso del retorno con una pasarela en memoria que se audita como `paypal-prueba`.
 - Es de una sola vez: si ya existen las cuentas `qa-*`, no hace nada.
 
+### Webhooks de aviso de venta (KAN-228)
+
+- `pnpm --filter=@cotizapp/backend job:webhooks` (`src/jobs/webhooks.ts`): envía las entregas de `proveedor_webhook_entrega` cuyo próximo intento venció, con backoff exponencial (1, 2, 4... min, tope 6 h) hasta 10 intentos. Imprime `{"procesadas","entregadas","reprogramadas","fallidas","errores"}`; sale con 1 si hubo errores de base.
+- **Programarlo cada minuto** (no hay scheduler). En el droplet corre dentro del contenedor del backend (`node apps/backend/dist/jobs/webhooks.js`); la línea lista está en `infra/deploy/crontab.ejemplo`. Es seguro en paralelo con el backend (la toma de cada entrega es un UPDATE condicional).
+
+## API para proveedores (KAN-228)
+
+- **Panel** (JWT + `publicar_precio_stock` total, `REQUISITO_INTEGRACIONES`), en `src/routes/integracion/{tokens,webhook}.ts`: `GET|POST /proveedor/integracion/tokens`, `DELETE /proveedor/integracion/tokens/:id`, `GET|PUT /proveedor/integracion/webhook`, `POST /proveedor/integracion/webhook/secreto`, `POST /proveedor/integracion/webhook/prueba`, `GET /proveedor/integracion/webhook/entregas`. Crear devuelve el token completo una vez (`Cache-Control: no-store`).
+- **API** (`src/routes/integracion/api-v1.ts`, prefijo `/integracion/v1`): `GET /yo`, `GET /ofertas`, `PATCH /ofertas` (lote). Guardias: límite por IP, `requireTokenProveedor` (`src/plugins/auth.ts`: token `ctz_...` buscado por SHA-256, revocado 401, suspendido 403) y límite por token (`crearLimitadorTasa({ clave })`, `INTEGRACION_RATE_LIMIT_MAX`/`_WINDOW_SEC`).
+- **Aviso de venta**: `src/lib/integracion.ts` (`avisarVentaPagada`) se llama en `alPagar` del retorno de la pasarela, después de los correos: encola y lanza el primer envío sin esperarlo; nunca lanza. Emisor: `EmisorWebhookFetch` (`WEBHOOK_TIMEOUT_MS`; `WEBHOOK_PERMITIR_RED_LOCAL=true` solo en desarrollo, prohibido con `NODE_ENV=production`). Primitivas criptográficas (`criptoIntegracion`) inyectadas a `application`.
+- Contrato y ejemplos: `docs/desarrollo/API-PARA-PROVEEDORES.md`. Tests: `src/routes/integracion/integracion.test.ts`.
+
 ## Dashboard (KAN-113)
 
 `GET /dashboard/resumen?mes=YYYY-MM` (permiso `ver_todas_ordenes`, solo lectura; mes por defecto = actual en America/Santiago).
 
-- Orden contada: `estado_pago = pagado` y `estado <> reembolsada`, asignada al mes por `creada_en`. Monto transado = suma de `orden.total`.
+- Orden contada: `estado_pago = pagado` y `estado <> reembolsada`, asignada al mes (de Chile) por `creada_en`. Monto transado = suma de `orden.total` menos sus reembolsos parciales (notas de crédito, DTE 61), desde el 2026-12-09; el GMV de `/dashboard/kpis` usa el mismo neto. Meses y días en hora de Chile.
 - Comision = suma de `comision_monto` de envios no cancelados de ordenes contadas.
 - Proveedores activos = proveedores `activa` con al menos un envio no cancelado en el mes.
 - Proveedores por volumen (top 10): monto = suma de `subtotal` de sus envios; SKU = productos distintos vendidos.
 - Semanas lunes a domingo recortadas al mes. Variacion % vs mes anterior (null si el anterior fue 0).
 - Catalogo: sin imagen / sin ofertas publicadas (productos publicados); duplicada = mismo EAN o mismo nombre normalizado + formato (no archivados). Detalle maximo 20.
+
+`GET /dashboard/kpis?mes=YYYY-MM` (KAN-220, permiso `ver_todas_ordenes`): expone `kpisPlataforma` y `terminosSinResultados` (KAN-143), que no tenian ruta.
+
+- `ventas`: `ordenesPagadas` (`estado_pago = pagado`, por `creada_en`), `gmv`, `ticketPromedio`, `comisiones`, `proveedoresConVentas`, `clientesConCompras`.
+- `embudo`: `vistas` (`vista_producto`), `clicks` (`click_oferta`) y `conversiones` (clics con `convirtio = 1`), fechados por el evento; `tasaClick` = clicks/vistas, `tasaConversion` = conversiones/clicks, `tasaVistaConversion` = conversiones/vistas, y `tasaVistaOrden` = ordenes pagadas/vistas para contrastar. Tasas en [0, 1], null si el denominador es 0.
+- **Conversion real:** `POST /eventos` y `/eventos/lote` guardan todo `click_oferta` con `convirtio = 0` (el valor del cliente se ignora). Al aprobarse un pago (`registrarResultadoPago`), el backend marca `convirtio = 1` en el ultimo clic de cada oferta comprada hecho por el comprador (su `usuario_id`, o una sesion anonima donde despues tuvo eventos con sesion iniciada) entre 7 dias antes de crear la orden y el pago. Un fallo al marcar no revierte el pago.
+- `busquedas`: igual que en `/dashboard/catalogo`.
+
+`GET /dashboard/catalogo?mes=YYYY-MM` (KAN-223): dashboard del editor de catalogo, **sin ordenes ni montos**. Pide lo mismo que leer el catalogo de administracion (`REQUISITOS_LECTURA_CATALOGO`: `crear_producto`, o `cargar_imagenes` en total): lo ven `editor_catalogo` y `admin_general`; soporte no.
+
+- `saludCatalogo`: el mismo bloque que en `/dashboard/resumen` (estado actual, no depende del mes).
+- `busquedas`: `{ total, sinResultados, tasaSinResultados, terminos }` del mes. `total` = eventos `busqueda`; `sinResultados` = los con `resultados = 0`; `tasaSinResultados` en [0, 1] (null sin busquedas); `terminos` = top 10 de terminos sin resultado (`LOWER(TRIM(termino))`).
 
 ## Documentos tributarios simulados (KAN-153) y reembolsos (KAN-120)
 
@@ -296,7 +369,7 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Reembolsos (`emitir_reembolso`; escribir exige nivel total, leer cualquiera): `POST /ordenes/:id/reembolsos {monto?, motivo}` (sin monto = total del saldo), `GET /ordenes/:id/reembolsos`, `GET /reembolsos/buscar?codigo=CM-xxxx`.
   Cada reembolso emite una nota de credito (61) y registra `auditoria_log` (accion `reembolsar`, antes/despues, motivo) en la misma transaccion. 409 `ORDEN_NO_PAGADA` / `MONTO_EXCEDE_SALDO`.
   Sin tabla de reembolsos: el acumulado es la suma de las notas de credito. Parcial: `estado_pago` sigue `pagado` (el enum no tiene "parcial"); al cubrir el total: `estado_pago = reembolsado` y `orden.estado = reembolsada`.
-- Punto de extension para devolver el dinero por pasarela (KAN-148): dependencia opcional `devolverDinero` de `crearReembolso` (se invoca tras confirmar la transaccion; resultado en `devolucionPasarela`).
+- Devolucion del dinero por la pasarela (KAN-148): `crearReembolso` recibe `devolverDinero`, que la ruta arma con `PasarelaPago.devolver` de la pasarela activa (Webpay: `POST .../v1.2/transactions/{token}/refunds` con `{ amount }`, `REVERSED` o `NULLIFIED`; PayPal: refund de la captura; la simulada aprueba). Se llama DESPUES de confirmar la nota de credito y el estado: si la pasarela falla, el reembolso queda registrado y la devolucion queda `error` para hacerla a mano. El resultado (`ok`/`error`, pasarela, token de la orden, referencia de la devolucion, tipo y error) se guarda en `auditoria_log` (`accion = editar`, `operacion = devolucion_pasarela`) y sale en `devolucionPasarela` y en `items[].devolucion` (`no_integrada` si no se intento).
 
 ## Checkout y pago con Webpay (KAN-95)
 
@@ -304,13 +377,30 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - `GET /comunas` (público): comunas con su región, para una dirección nueva.
 - `POST /ordenes/:id/pago` (cliente dueño): crea la transacción en Webpay Plus (`iniciarPago`) y devuelve `urlPago` y `token`.
 - `GET|POST /pagos/webpay/retorno` (público, lo llama el navegador al volver de Webpay): `confirmarRetornoPago` confirma, marca la orden y emite documentos; redirige a `ECOMMERCE_URL/checkout/resultado`. Acepta el formulario `x-www-form-urlencoded` de Webpay (parser en `server/app.ts`).
+- **Desde la app mobile** (KAN-148): si el body de `POST /ordenes/:id/pago` trae `urlRetorno` que empieza exactamente con `cotizapp://app/`, la `return_url` de la pasarela lleva `?origen=app` (Webpay y PayPal; sin columnas nuevas). El retorno con `origen=app` responde una página HTML (`src/lib/paginas-pago.ts`) con el resultado y el botón "Volver a Cotizapp" a `cotizapp://app/comprador/pedidos/<ordenId>/pago`, armado por el backend; nunca redirige al `urlRetorno` del cliente. `GET /pagos/webpay/ir?token_ws=` (público, `formularioPago`) responde el formulario auto-enviado que hace el POST de `token_ws` a Webpay (`PasarelaPago.urlFormulario`), porque la app solo abre URLs con GET. Valida el formato del token, exige que sea el de una orden pendiente y escapa todo; las páginas llevan CSP con nonce y `Cache-Control: no-store`.
 
 La pasarela es el puerto `PasarelaPago`; `src/lib/pasarela.ts` arma `WebpayPlus` según `WEBPAY_ENTORNO`, o `PasarelaSimulada` con `PASARELA=simulada` (KAN-164). En tests se usa `PasarelaEnMemoria`. El ambiente de integración de Transbank bloquea (Imperva, 403) un POST cuyo `Origin` es `http://[::1]:…`: para probar en local usar `http://localhost:4200`.
 
+## Courier preparado vía Envíame (KAN-215)
+
+Puerto `ServicioCourier` (`packages/domain/src/services/servicio-courier.ts`): `cotizar`, `crearEnvio` y `seguimiento`. `src/lib/courier.ts` elige el adaptador con `COURIER_DRIVER`:
+
+- `simulado` (default): `CourierSimulado`, determinista y sin red. Tarifa por tramo (misma comuna $2.990/24 h, misma región $3.990/48 h, otra región $6.990/72 h, región extrema $9.990/120 h) + $1.000 por bulto adicional + $150 por kg sobre 20. El código `SIM-<minuto>-<huella>` lleva su hora de creación y el seguimiento avanza solo (creado, retirado, en tránsito, en reparto, entregado a las 48 h).
+- `enviame`: `Enviame` (stage o producción, carrier `BLX` = Blue Express). Las llamadas están escritas según docs.enviame.io pero **sin probar contra la red**; sin `ENVIAME_API_KEY` queda apagado y se usa el simulado.
+
+Rutas:
+
+- `GET /despachos/cotizar?comunaDestino=&proveedorId=&bultos=&pesoKg=` (cualquier sesión): cotización referencial desde la bodega del proveedor (su dirección o su primer punto de retiro activo). Sin `pesoKg`, 10 kg por bulto. No cambia el costo de despacho del checkout. Errores: `400`, `404 PROVEEDOR_SIN_ORIGEN`, `404 COMUNA_NO_ENCONTRADA`, `502 COURIER_NO_DISPONIBLE`.
+- `PATCH /ordenes/envios/:id/estado` a `despachado` (modalidad despacho): además crea el envío en el courier y responde `envioCourier: { integracion, courier, codigoSeguimiento, etiquetaUrl }` (o `null` si el courier falló; el estado cambia igual). `COURIER_CREAR_AL_DESPACHAR=false` lo apaga.
+- `GET /ordenes/envios/:id/seguimiento` (comprador dueño, proveedor del envío o admin): código y estado en el courier. `404 SIN_ENVIO_COURIER` si no se despachó por courier.
+
+Sin migración: el envío del courier se guarda en `auditoria_log` (`entidad = orden_envio`, `operacion = crear_envio_courier`), con `DrizzleDespachoRepository`.
+
 ## Panel del proveedor (KAN-101)
 
-- `GET /estadisticas/proveedor/ventas?desde&hasta` (`ventasProveedor`): totales, semanas (lunes, con ceros) y top de productos, sobre `AnaliticaRepository.ventasPorSemana/ventasPorProducto`. Venta = envío no cancelado de una orden pagada.
-- `GET /alertas/proveedor` (`alertasProveedor`): vigencia de documentos calculada hoy (y los que faltan), stock bajo, por cobrar con la próxima liquidación (martes), envíos por despachar y conteo de ofertas (`AnaliticaRepository.pendientesProveedor`). Umbrales en `UMBRAL_STOCK_BAJO` (20) y `DIAS_POR_VENCER` (45).
+- `GET /estadisticas/proveedor?desde&hasta` (`estadisticasProveedor`): vistas y clicks de las ofertas del proveedor por día y por oferta, y `porComuna` (`{ comunaId, comuna, vistas, clicks, cubre }`). Días de Chile (`resolverRangoChile`; los conteos llegan por hora UTC). Relee la organización con `ProveedorRepository.buscarPorId`: si no es proveedor (un comprador), `403 FORBIDDEN`.
+- `GET /estadisticas/proveedor/ventas?desde&hasta` (`ventasProveedor`): totales, semanas (lunes, con ceros) y top de productos, sobre `AnaliticaRepository.ventasPorSemana/ventasPorProducto`. Días y semanas en hora de Chile (`resolverRangoChile`, KAN-218), igual que `/proveedor/demanda`. Venta = envío no cancelado de una orden pagada.
+- `GET /alertas/proveedor` (`alertasProveedor`): vigencia de documentos calculada hoy (y los que faltan), stock bajo, por cobrar con la próxima liquidación (martes), envíos por despachar y conteo de ofertas (`AnaliticaRepository.pendientesProveedor`). Umbrales en `UMBRAL_STOCK_BAJO` (20) y `DIAS_POR_VENCER` (45). Desde KAN-213 agrega `preciosSobreCompetencia`: mis ofertas publicadas cuyo precio por unidad supera al más barato del mismo producto por más del umbral (el mayor entre `ALERTA_PRECIO_UMBRAL_CLP`, default $1.000, y `ALERTA_PRECIO_UMBRAL_PCT`, default 5 %, del más barato), con producto, mi precio por unidad, el más barato por unidad, la diferencia en $ y %, el umbral, posición y total. No dice qué proveedor es el más barato. Sale de la misma consulta que `GET /ofertas/comparacion` (`OfertaRepository.comparacion`), que también marca cada fila con `alerta: { umbral, diferenciaPct } | null`. La regla está en `packages/application/src/use-cases/alerta-precio.ts`.
 - Ambas usan la organización del token (`ver_ordenes_propias`); las consume el ecommerce y la app móvil.
 
 ## Calificaciones (KAN-99)

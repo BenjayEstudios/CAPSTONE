@@ -35,6 +35,28 @@ El login del backend no filtra por rol (sirve también a admin-site); la app
 rechaza por su cuenta `admin_general`, `editor_catalogo`, `soporte` y las
 cuentas no activas.
 
+### Alcance de cada rol (2026-12-08)
+
+Se revisó la matriz de permisos con el equipo antes de la presentación.
+
+- **Fotos de producto: solo el equipo interno** (administrador y editor de
+  catálogo). El producto es del catálogo maestro y su foto la ven todos los
+  proveedores que lo ofrecen; si un proveedor pudiera cambiarla, afectaría a
+  sus competidores. "El proveedor propone y el editor aprueba" queda como hoja
+  de ruta.
+- **El editor de catálogo tiene un dashboard de catálogo**, sin órdenes: salud
+  del catálogo (sin foto, sin ofertas, duplicados) y búsquedas sin resultado.
+  Corrige el 403 que veía (KAN-223).
+- **El rol administrador se llama `admin_general`**, que es el del seed
+  principal, las cuentas de prueba y QA. Se corrigen el seed de Docker y el
+  código que comparaba contra `administrador` (KAN-223).
+- **Reembolsos y liquidaciones los emite solo el administrador.** Soporte los
+  ve y deriva. Es separación de funciones: quien atiende el caso no es quien
+  mueve el dinero.
+- **Un usuario por organización en esta versión.** Solo el administrador crea
+  usuarios; que un proveedor o comprador invite a sus colegas queda como hoja
+  de ruta.
+
 ## Backend
 
 ### Clean Architecture sin contenedor de DI
@@ -142,6 +164,23 @@ Meilisearch) para un catálogo de este tamaño.
 El contrato sugería registrar la visita en `GET /catalogo/productos/:id`, pero
 las apps ya la mandan por `POST /eventos/lote`: registrarla en los dos lados
 la contaría doble en la analítica del proveedor.
+
+### La conversión la marca el backend al pagarse la orden (KAN-220)
+
+Cerrada el 2026-12-08. El ecommerce mandaba siempre `convirtio: false` y la
+ingesta de eventos es pública, así que el campo no medía nada (en el seed y en
+QA tenía valores sintéticos). Ahora la ingesta ignora lo que mande el cliente y,
+al aprobarse un pago, el backend marca como convertido **el último clic** de
+cada oferta comprada, hecho por **la misma persona** (su usuario, o una sesión
+anónima en la que luego entró a su cuenta), en los **7 días** anteriores a
+crear la orden y hasta el pago.
+
+**Por qué:** solo el backend sabe que hubo compra, y no se puede confiar en un
+dato que cualquiera puede mandar. Último clic y una sola marca por oferta
+evitan contar tres conversiones por una compra. Siete días cubren el "lo vi,
+lo comparé y compré después" sin atribuir compras de semanas más tarde. Las
+compras sin clic registrado (otra pestaña, la app) no se inventan: el
+dashboard muestra al lado las órdenes pagadas del mes para contrastar.
 
 ### Precio sobre el tope: no se publica; como borrador, con caso de moderación
 
@@ -399,3 +438,107 @@ socket de Docker; Nginx se mantiene y recarga cada 12 h. Un solo interruptor,
 `PUBLIC_SCHEME` en `infra/.env`. Si más adelante se compra un dominio, solo
 cambian `APP_DOMAIN`/`ADMIN_DOMAIN` y se vuelve a correr
 `infra/deploy/certificado.sh`. 2026-11-21, KAN-159.
+
+## Negocio
+
+El modelo de negocio completo (segmento, comisión, plan premium, quién paga
+qué) está en [../negocio/](../negocio/README.md). Acá van solo las decisiones
+que cambian el producto.
+
+### El precio de la oferta es el precio por caja
+
+Era la decisión abierta 12. Se cerró el 2026-12-07 en la
+[reunión de modelo de negocio](../negocio/ACTA-REUNION-2026-12-07.md).
+
+**Qué se decidió:**
+
+- `precio_unitario` es el **precio de la caja**, es decir, del formato
+  mayorista.
+- `cantidad` se mide en cajas, y la orden cobra `precio_unitario × cantidad`,
+  como ya hace `planificarOrden`.
+- Las apps muestran además el precio por unidad calculado
+  (`precio_unitario / unidades_por_caja`) para que el comprador compare.
+- Los tramos de precio por volumen no entran.
+
+**Motivo:**
+
+- El profesor marcó en Fase 2 que "el precio unitario está mal: debe ser el
+  precio por mayor".
+- Con la regla anterior, una caja de 4 bidones se cobraba como un bidón.
+
+**Qué se hizo (KAN-212, 2026-12-08,
+[entrada](../cambios/2026-12-08-precio-por-caja.md)):**
+
+- El seed, los datos de QA y `DataBase/init/02-seed.sql` cargan el precio de
+  la caja (precio por unidad × unidades por caja) y cantidades en cajas.
+- El **mínimo de compra va en cajas**: se valida `cantidad >= minimo_compra`,
+  igual en el backend, el ecommerce y mobile. Así todo lo que se compra se
+  cuenta en la misma unidad que el precio y el stock.
+- `precio_referencia` del producto sigue siendo **por unidad** (por formato),
+  porque el tamaño de la caja lo decide cada proveedor. El tope de moderación
+  compara el precio por unidad de la caja con la referencia.
+- Todo lo que compara proveedores (comparador, "más barato", orden por precio,
+  "cómo se compara tu precio") usa el precio por unidad, porque dos
+  proveedores pueden vender cajas de distinto tamaño. `precioNormalizado`
+  divide además por `unidades_por_caja`.
+- La API expone `precioPorUnidad` y los rangos por unidad de forma aditiva.
+  Ecommerce, admin-site y mobile muestran "$X por caja (N unidades) · $Y c/u",
+  y el formulario del proveedor pide precio por caja y unidades por caja.
+- No hizo falta cambiar el esquema.
+
+### Regla de los $1.000: alerta al proveedor, no descarte
+
+Se cerró el 2026-12-07 en la misma reunión. Responde al feedback de Fase 2:
+"revisar si un producto está $1.000 más caro que el más barato".
+
+**Qué se decidió:**
+
+- Cuando la oferta de un proveedor supera a la más barata del mismo producto
+  por más del umbral, **se le avisa al proveedor** en el panel y en mobile.
+- La oferta se sigue mostrando en el comparador.
+- **Umbral:** el **mayor entre $1.000 y 5 %** de la oferta más barata.
+
+**Motivo:**
+
+- Descartar la oferta reduciría las opciones del comprador justo cuando el
+  marketplace necesita oferta.
+- Un umbral fijo de $1.000 es un 40 % en un producto de $2.490, pero solo un
+  1,25 % en una caja de $80.000. Combinar fijo y relativo evita las dos
+  distorsiones.
+- La alerta se apoya en "cómo se compara tu precio", que ya existe.
+
+**Qué se hizo (KAN-213, 2026-12-08,
+[entrada](../cambios/2026-12-08-alerta-precio-sobre-competencia.md)):**
+
+- Se compara **por unidad** (precio de la caja / unidades por caja), igual
+  que el comparador desde KAN-212. Dos proveedores pueden vender cajas de
+  distinto tamaño, y comparar cajas avisaría (o callaría) por el tamaño y no
+  por el precio. El umbral también es por unidad: el mayor entre $1.000 y
+  5 % del precio por unidad más barato. Con eso, el fijo manda bajo $20.000
+  por unidad y el relativo sobre eso.
+- Hay alerta si la diferencia **supera** el umbral. En el borde (igual) no
+  hay, y tampoco sin competencia o siendo el más barato.
+- El umbral está en `UMBRAL_ALERTA_PRECIO_CLP` y `UMBRAL_ALERTA_PRECIO_PCT`
+  (`packages/application/src/use-cases/alerta-precio.ts`). Se puede cambiar
+  sin tocar código con `ALERTA_PRECIO_UMBRAL_CLP` y `ALERTA_PRECIO_UMBRAL_PCT`
+  en el backend.
+- Aparece en `GET /alertas/proveedor` (`preciosSobreCompetencia`), en
+  `GET /ofertas/comparacion` (`alerta`), en "Requiere atención" y en "Cómo se
+  compara tu precio" del ecommerce, y en la pestaña Alertas de mobile. No
+  revela qué proveedor es el más barato, igual que la comparación.
+
+### Alcance para la presentación del 12-12 (2026-12-08)
+
+- **Plan premium del proveedor: solo modelo de negocio.** No se implementa
+  antes del sábado; se presenta como fuente de ingreso y hoja de ruta. La
+  membresía del comprador queda como idea futura.
+- **Fotos de productos desde Open Food Facts**, con licencia CC BY-SA y
+  atribución, cargadas por script (KAN-222). Sin foto adecuada, queda el ícono
+  de categoría.
+- **Tecnología emergente: análisis descriptivo, reforzado** con los KPIs y las
+  búsquedas sin resultado que ya estaban programados sin ruta, la conversión
+  real (KAN-220) y Metabase como herramienta de BI (KAN-221).
+- **IA: hoja de ruta concreta, no implementación.** Asistente de catálogo con
+  un modelo de lenguaje para normalizar productos y detectar duplicados, y la
+  predicción por kiosco. No se implementa con datos sintéticos porque el
+  modelo solo aprendería las reglas del generador.

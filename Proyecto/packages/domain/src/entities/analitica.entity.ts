@@ -25,6 +25,7 @@ export interface VentaSemanal {
 export interface VentaProducto {
   productoId: number;
   nombre: string;
+  /** Suma de la cantidad vendida, que va en cajas (KAN-212). */
   unidades: number;
   ventas: number;
 }
@@ -84,10 +85,19 @@ export interface KpisPlataforma {
   comisiones: number;
   proveedoresConVentas: number;
   clientesConCompras: number;
+  // Embudo vista -> clic -> conversion, por fecha del evento. Una conversion
+  // es un click_oferta marcado convirtio = 1: la persona compro esa oferta
+  // en una orden que se pago (lo marca el backend al aprobarse el pago,
+  // KAN-220). Tasas en [0, 1], null si el denominador es 0.
   vistas: number;
   clicks: number;
   conversiones: number;
+  /** clicks / vistas. */
+  tasaClick: number | null;
+  /** conversiones / clicks. */
   tasaConversion: number | null;
+  /** conversiones / vistas: de cada vista de producto, cuantas terminan en compra. */
+  tasaVistaConversion: number | null;
   busquedas: number;
   busquedasSinResultados: number;
 }
@@ -96,6 +106,13 @@ export interface KpisPlataforma {
 export interface TerminoSinResultados {
   termino: string;
   veces: number;
+}
+
+// Busquedas del rango y cuantas no devolvieron resultados (dashboard del
+// editor de catalogo, KAN-223). Solo eventos, sin ordenes.
+export interface ResumenBusquedas {
+  busquedas: number;
+  sinResultados: number;
 }
 
 // Oferta publicada con pocas cajas (bloque "Requiere atencion", KAN-101/137).

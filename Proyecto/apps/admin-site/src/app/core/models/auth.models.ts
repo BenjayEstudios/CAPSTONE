@@ -47,4 +47,4 @@ export interface ApiErrorBody {
   error?: { code?: string; message?: string };
 }
 
-export const ROL_ADMINISTRADOR = "administrador";
+export const ROL_ADMINISTRADOR = "admin_general";

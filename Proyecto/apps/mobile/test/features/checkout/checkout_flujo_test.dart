@@ -6,7 +6,7 @@ import '../carro/carro_flujo_test.dart' show entrarComo, irA, tocarEnLinea;
 Future<void> irAlCheckoutConCarroPagable(WidgetTester tester) async {
   await entrarComo(tester, 'Comprador');
   await irA(tester, 'Carro');
-  // Saca la leche (24 cajas con 20 en stock) para poder pagar.
+  // Saca la leche: quedan dos proveedores, FrigoSur (con retiro) y Valle Central.
   await tocarEnLinea(tester, 'Leche entera', 'Quitar del carro');
   await tester.tap(find.text('Ir a pagar'));
   await tester.pumpAndSettle();
@@ -26,12 +26,12 @@ void main() {
     // FrigoSur ofrece retiro en Planta Renca; Valle Central solo despacha.
     expect(find.text('Retiro en Planta Renca'), findsOneWidget);
     expect(find.text('Este proveedor solo despacha.'), findsOneWidget);
-    // queso 31470 + tomate 13900 + despachos 6990 + 5990
-    expect(find.text(r'Pagar $58.350'), findsOneWidget);
+    // queso 1 × 62940 + tomate 2 × 25020 (precio por caja) + despachos 6990 + 5990
+    expect(find.text(r'Pagar $125.960'), findsOneWidget);
 
     await tester.tap(find.text('Retiro en Planta Renca'));
     await tester.pumpAndSettle();
-    expect(find.text(r'Pagar $51.360'), findsOneWidget);
+    expect(find.text(r'Pagar $118.970'), findsOneWidget);
 
     await pagar(tester);
     expect(find.text('Pasarela de pago'), findsOneWidget);

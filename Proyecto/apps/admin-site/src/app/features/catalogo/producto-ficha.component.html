@@ -60,8 +60,9 @@
       </select>
     </div>
     <div class="field">
-      <label for="p-precio">Precio de referencia (CLP)</label>
-      <input id="p-precio" class="input" inputmode="numeric" [value]="form().precioReferencia" (input)="set('precioReferencia', $any($event.target).value)" />
+      <label for="p-precio">Precio de referencia por unidad (CLP)</label>
+      <input id="p-precio" class="input" inputmode="numeric" aria-describedby="p-precio-ayuda" [value]="form().precioReferencia" (input)="set('precioReferencia', $any($event.target).value)" />
+      <small id="p-precio-ayuda" class="ayuda">Por unidad de venta (el formato), no por caja: cada proveedor publica el precio de su caja y el tope se compara con su precio por unidad.</small>
       @if (erroresCampo()['precioReferencia']) { <small class="err">{{ erroresCampo()['precioReferencia'] }}</small> }
     </div>
     <div class="field">
@@ -90,7 +91,11 @@
     } @else {
       <p class="ayuda">JPG o PNG, mínimo 1200 px de ancho, máximo 5 MB. Una debe ser la principal.</p>
       @if (errorImagenes()) { <p class="mensaje" role="alert">{{ errorImagenes() }}</p> }
-      <input type="file" accept="image/jpeg,image/png" multiple [disabled]="subiendo() || imagenes().length >= maxImagenes" (change)="onArchivos($event)" aria-label="Agregar imágenes" />
+      <div class="selector-archivo">
+        <label class="btn btn-secondary" for="imagenes-producto" [class.deshabilitado]="subiendo() || imagenes().length >= maxImagenes">Agregar imágenes</label>
+        <span class="nombre-archivo">{{ nombresImagenes() || "Ningún archivo elegido" }}</span>
+        <input id="imagenes-producto" class="archivo-oculto" type="file" accept="image/jpeg,image/png" multiple [disabled]="subiendo() || imagenes().length >= maxImagenes" (change)="onArchivos($event)" />
+      </div>
       @if (subiendo()) { <p role="status">Subiendo…</p> }
       <ul class="miniaturas">
         @for (img of imagenes(); track img.url; let i = $index) {

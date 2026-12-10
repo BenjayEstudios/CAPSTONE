@@ -13,18 +13,18 @@ class EstadoChip extends StatelessWidget {
   final Color color;
 
   static Color colorOrden(EstadoOrden e) => switch (e) {
-        EstadoOrden.pendientePago => const Color(0xFFB98E00),
-        EstadoOrden.pagada || EstadoOrden.enPreparacion => AppColors.acento,
-        EstadoOrden.despachada => AppColors.magenta,
-        EstadoOrden.entregada => AppColors.verde,
+        EstadoOrden.pendientePago => AppColors.aviso,
+        EstadoOrden.pagada || EstadoOrden.enPreparacion => AppColors.turquesa,
+        EstadoOrden.despachada => AppColors.turquesa,
+        EstadoOrden.entregada => AppColors.exito,
         EstadoOrden.reembolsada => AppColors.textoSuave,
       };
 
   static Color colorEnvio(EstadoEnvio e) => switch (e) {
-        EstadoEnvio.porDespachar => const Color(0xFFB98E00),
-        EstadoEnvio.enPreparacion => AppColors.acento,
-        EstadoEnvio.despachado || EstadoEnvio.listoRetiro => AppColors.magenta,
-        EstadoEnvio.entregado => AppColors.verde,
+        EstadoEnvio.porDespachar => AppColors.aviso,
+        EstadoEnvio.enPreparacion => AppColors.turquesa,
+        EstadoEnvio.despachado || EstadoEnvio.listoRetiro => AppColors.turquesa,
+        EstadoEnvio.entregado => AppColors.exito,
         EstadoEnvio.cancelado => AppColors.textoSuave,
       };
 

@@ -13,6 +13,12 @@ String accionAvanzar(EstadoEnvio siguiente) => switch (siguiente) {
       _ => siguiente.etiqueta,
     };
 
+// Aviso después de avanzar; al despachar por courier suma el código de
+// seguimiento que devolvió el backend (envioCourier, KAN-215).
+String mensajeAvance(String codigoOrden, EstadoEnvio nuevo, String? codigoSeguimiento) =>
+    '$codigoOrden: ${nuevo.etiqueta.toLowerCase()}'
+    '${codigoSeguimiento == null ? '' : ' · seguimiento $codigoSeguimiento'}';
+
 // Confirma y llama PATCH /ordenes/envios/:id/estado. Refresca la lista y el
 // detalle; los errores del backend (TRANSICION_INVALIDA, ORDEN_NO_PAGADA)
 // se muestran tal cual.
@@ -34,11 +40,11 @@ Future<void> avanzarEnvio(BuildContext context, WidgetRef ref, Orden orden, Envi
   if (confirmado != true || !context.mounted) return;
   final mensajero = ScaffoldMessenger.of(context);
   try {
-    await ref.read(ordenesRepositoryProvider).cambiarEstadoEnvio(envio.id, siguiente);
+    final r = await ref.read(ordenesRepositoryProvider).cambiarEstadoEnvio(envio.id, siguiente);
     ref
       ..invalidate(ordenesProvider)
       ..invalidate(ordenProvider(orden.id));
-    mensajero.showSnackBar(SnackBar(content: Text('${orden.codigo}: ${siguiente.etiqueta.toLowerCase()}')));
+    mensajero.showSnackBar(SnackBar(content: Text(mensajeAvance(orden.codigo, siguiente, r.codigoSeguimiento))));
   } on Failure catch (f) {
     mensajero.showSnackBar(SnackBar(content: Text(f.message)));
   }
