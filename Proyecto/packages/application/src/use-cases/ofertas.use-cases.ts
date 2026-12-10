@@ -6,7 +6,10 @@ import {
   precioPorUnidad,
   productosDisponiblesQuerySchema,
   unidadesDeCaja,
+  type CambioPrecioStock,
+  type DatosOferta,
   type ModeracionRepository,
+  type NuevaOferta,
   type OfertaProveedorDto,
   type OfertaRepository,
   type ProductoParaOfertar,
@@ -32,7 +35,7 @@ export interface DepsOfertas {
 
 const noEncontrada = () => new ErrorAplicacion(404, "OFERTA_NO_ENCONTRADA", "La oferta no existe");
 
-async function proveedorDeSesion(deps: DepsOfertas, usuarioId: number): Promise<UsuarioConContexto> {
+export async function proveedorDeSesion(deps: DepsOfertas, usuarioId: number): Promise<UsuarioConContexto> {
   const ctx = await deps.usuarioRepository.buscarPorId(usuarioId);
   if (!ctx || ctx.usuario.estado === "suspendido") throw new ErrorAplicacion(401, "UNAUTHORIZED", "Sesion invalida");
   if (ctx.organizacion.tipo !== "proveedor") {
@@ -68,7 +71,7 @@ export function precioMaximoSinRevision(p: Pick<ProductoParaOfertar, "precioRefe
 const clp = (n: number) => "$" + n.toLocaleString("es-CL");
 
 /** Lo que se compara contra el tope: el precio de la caja y cuantas unidades trae. */
-interface PrecioOferta {
+export interface PrecioOferta {
   precioCaja: number;
   unidadesPorCaja: number | null;
 }
@@ -159,48 +162,135 @@ export function obtenerMiOferta(deps: DepsOfertas) {
   };
 }
 
+/** Una oferta nueva ya validada, lista para guardar (KAN-227: la importacion la valida sin guardar). */
+export interface NuevaOfertaPreparada {
+  nueva: NuevaOferta;
+  historial: CambioPrecioStock;
+  producto: ProductoParaOfertar;
+  precio: PrecioOferta;
+}
+
+/** Cambios a una oferta propia ya validados, listos para guardar. */
+export interface CambiosOfertaPreparados {
+  antes: OfertaProveedorDto;
+  cambios: Partial<DatosOferta>;
+  historial: CambioPrecioStock | null;
+  /** Solo si hace falta revisar el tope (cambia el precio por unidad o se publica). */
+  producto: ProductoParaOfertar | null;
+  precio: PrecioOferta;
+  cambiaPorUnidad: boolean;
+}
+
+/** true si al guardar se abriria un caso precio_fuera_rango (borrador o pausada sobre el tope). */
+export function quedaEnRevision(p: { producto: ProductoParaOfertar | null; precio: PrecioOferta }): boolean {
+  return p.producto !== null && sobreTope(precioMaximoSinRevision(p.producto), p.precio);
+}
+
+// Todas las reglas de POST /ofertas, sin escribir nada.
+export async function prepararNuevaOferta(
+  deps: DepsOfertas,
+  ctx: UsuarioConContexto,
+  usuarioId: number,
+  input: unknown
+): Promise<NuevaOfertaPreparada> {
+  const d = validar(crearOfertaSchema, input);
+  if (d.estado === "publicada") exigirOrganizacionActiva(ctx);
+
+  const producto = await deps.ofertaRepository.productoParaOfertar(d.productoId);
+  if (!producto || producto.estado !== "publicado") {
+    throw new ErrorAplicacion(400, "PRODUCTO_NO_DISPONIBLE", "El producto no existe o no esta publicado en el catalogo");
+  }
+  const precio = { precioCaja: d.precioUnitario, unidadesPorCaja: d.unidadesPorCaja ?? null };
+  if (d.estado === "publicada") exigirBajoTope(producto, precio);
+  if (await deps.ofertaRepository.buscarPorProductoYProveedor(d.productoId, ctx.organizacion.id)) {
+    throw new ErrorAplicacion(409, "OFERTA_DUPLICADA", "Ya tienes una oferta para este producto: editala en vez de crear otra");
+  }
+
+  return {
+    nueva: {
+      productoId: d.productoId,
+      proveedorId: ctx.organizacion.id,
+      precioUnitario: d.precioUnitario,
+      unidadesPorCaja: d.unidadesPorCaja ?? null,
+      cajasDisponibles: d.cajasDisponibles ?? null,
+      minimoCompra: d.minimoCompra ?? null,
+      plazoHoras: d.plazoHoras ?? null,
+      modalidadEntrega: d.modalidadEntrega,
+      notasCliente: d.notasCliente ?? null,
+      estado: d.estado
+    },
+    historial: {
+      precioAnterior: null,
+      precioNuevo: d.precioUnitario,
+      cajasAnteriores: null,
+      cajasNuevas: d.cajasDisponibles ?? null,
+      motivo: "Creacion de la oferta",
+      cambiadoPor: usuarioId
+    },
+    producto,
+    precio
+  };
+}
+
+export async function guardarNuevaOferta(deps: DepsOfertas, p: NuevaOfertaPreparada, usuarioId: number): Promise<ResultadoOfertaDto> {
+  const oferta = await deps.ofertaRepository.crear(p.nueva, p.historial);
+  const revisionPrecio = await revisarTope(deps, p.producto, oferta.id, p.precio, usuarioId);
+  return { oferta, revisionPrecio };
+}
+
 // POST /ofertas: una por producto x proveedor (409 si ya existe).
 export function crearOferta(deps: DepsOfertas) {
   return async (usuarioId: number, input: unknown): Promise<ResultadoOfertaDto> => {
     const ctx = await proveedorDeSesion(deps, usuarioId);
-    const d = validar(crearOfertaSchema, input);
-    if (d.estado === "publicada") exigirOrganizacionActiva(ctx);
-
-    const producto = await deps.ofertaRepository.productoParaOfertar(d.productoId);
-    if (!producto || producto.estado !== "publicado") {
-      throw new ErrorAplicacion(400, "PRODUCTO_NO_DISPONIBLE", "El producto no existe o no esta publicado en el catalogo");
-    }
-    const precio = { precioCaja: d.precioUnitario, unidadesPorCaja: d.unidadesPorCaja ?? null };
-    if (d.estado === "publicada") exigirBajoTope(producto, precio);
-    if (await deps.ofertaRepository.buscarPorProductoYProveedor(d.productoId, ctx.organizacion.id)) {
-      throw new ErrorAplicacion(409, "OFERTA_DUPLICADA", "Ya tienes una oferta para este producto: editala en vez de crear otra");
-    }
-
-    const oferta = await deps.ofertaRepository.crear(
-      {
-        productoId: d.productoId,
-        proveedorId: ctx.organizacion.id,
-        precioUnitario: d.precioUnitario,
-        unidadesPorCaja: d.unidadesPorCaja ?? null,
-        cajasDisponibles: d.cajasDisponibles ?? null,
-        minimoCompra: d.minimoCompra ?? null,
-        plazoHoras: d.plazoHoras ?? null,
-        modalidadEntrega: d.modalidadEntrega,
-        notasCliente: d.notasCliente ?? null,
-        estado: d.estado
-      },
-      {
-        precioAnterior: null,
-        precioNuevo: d.precioUnitario,
-        cajasAnteriores: null,
-        cajasNuevas: d.cajasDisponibles ?? null,
-        motivo: "Creacion de la oferta",
-        cambiadoPor: usuarioId
-      }
-    );
-    const revisionPrecio = await revisarTope(deps, producto, oferta.id, precio, usuarioId);
-    return { oferta, revisionPrecio };
+    return guardarNuevaOferta(deps, await prepararNuevaOferta(deps, ctx, usuarioId, input), usuarioId);
   };
+}
+
+// Todas las reglas de PATCH /ofertas/:id sobre una oferta propia ya leida, sin escribir nada.
+export async function prepararCambiosOferta(
+  deps: DepsOfertas,
+  ctx: UsuarioConContexto,
+  usuarioId: number,
+  antes: OfertaProveedorDto,
+  input: unknown
+): Promise<CambiosOfertaPreparados> {
+  const { motivo, ...c } = validar(actualizarOfertaSchema, input);
+  if (c.estado === "publicada") exigirOrganizacionActiva(ctx);
+
+  const cambiaPrecio = c.precioUnitario !== undefined && c.precioUnitario !== antes.precioUnitario;
+  // Cambiar las unidades de la caja cambia el precio por unidad, que es lo que se compara con el tope (KAN-212).
+  const cambiaUnidades = c.unidadesPorCaja !== undefined && c.unidadesPorCaja !== antes.unidadesPorCaja;
+  const cambiaPorUnidad = cambiaPrecio || cambiaUnidades;
+  const estadoFinal = c.estado ?? antes.estado;
+  const precio = {
+    precioCaja: c.precioUnitario ?? antes.precioUnitario,
+    unidadesPorCaja: c.unidadesPorCaja === undefined ? antes.unidadesPorCaja : c.unidadesPorCaja
+  };
+  // Publicar o cambiar el precio por unidad de una publicada: no puede quedar sobre el tope.
+  const producto = cambiaPorUnidad || c.estado === "publicada" ? await deps.ofertaRepository.productoParaOfertar(antes.productoId) : null;
+  if (producto && estadoFinal === "publicada") exigirBajoTope(producto, precio);
+  const cambiaCajas = c.cajasDisponibles !== undefined && c.cajasDisponibles !== antes.cajasDisponibles;
+  const historial =
+    cambiaPrecio || cambiaCajas
+      ? {
+          precioAnterior: antes.precioUnitario,
+          precioNuevo: c.precioUnitario ?? antes.precioUnitario,
+          cajasAnteriores: antes.cajasDisponibles,
+          cajasNuevas: c.cajasDisponibles === undefined ? antes.cajasDisponibles : c.cajasDisponibles,
+          motivo: motivo ?? null,
+          cambiadoPor: usuarioId
+        }
+      : null;
+
+  const cambios = Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined)) as Partial<DatosOferta>;
+  return { antes, cambios, historial, producto, precio, cambiaPorUnidad };
+}
+
+export async function guardarCambiosOferta(deps: DepsOfertas, p: CambiosOfertaPreparados, usuarioId: number): Promise<ResultadoOfertaDto> {
+  const oferta = await deps.ofertaRepository.actualizar(p.antes.id, p.cambios, p.historial);
+  let revisionPrecio: RevisionPrecioDto | null = null;
+  if (p.cambiaPorUnidad && p.producto) revisionPrecio = await revisarTope(deps, p.producto, oferta.id, p.precio, usuarioId);
+  return { oferta, revisionPrecio };
 }
 
 // PATCH /ofertas/:id. Estados: borrador -> publicada <-> pausada (una oferta
@@ -209,40 +299,7 @@ export function actualizarOferta(deps: DepsOfertas) {
   return async (usuarioId: number, params: unknown, input: unknown): Promise<ResultadoOfertaDto> => {
     const ctx = await proveedorDeSesion(deps, usuarioId);
     const antes = await miOferta(deps, ctx, validar(idParamSchema, params).id);
-    const { motivo, ...c } = validar(actualizarOfertaSchema, input);
-    if (c.estado === "publicada") exigirOrganizacionActiva(ctx);
-
-    const cambiaPrecio = c.precioUnitario !== undefined && c.precioUnitario !== antes.precioUnitario;
-    // Cambiar las unidades de la caja cambia el precio por unidad, que es lo que se compara con el tope (KAN-212).
-    const cambiaUnidades = c.unidadesPorCaja !== undefined && c.unidadesPorCaja !== antes.unidadesPorCaja;
-    const cambiaPorUnidad = cambiaPrecio || cambiaUnidades;
-    const estadoFinal = c.estado ?? antes.estado;
-    const precio = {
-      precioCaja: c.precioUnitario ?? antes.precioUnitario,
-      unidadesPorCaja: c.unidadesPorCaja === undefined ? antes.unidadesPorCaja : c.unidadesPorCaja
-    };
-    // Publicar o cambiar el precio por unidad de una publicada: no puede quedar sobre el tope.
-    const producto = cambiaPorUnidad || c.estado === "publicada" ? await deps.ofertaRepository.productoParaOfertar(antes.productoId) : null;
-    if (producto && estadoFinal === "publicada") exigirBajoTope(producto, precio);
-    const cambiaCajas = c.cajasDisponibles !== undefined && c.cajasDisponibles !== antes.cajasDisponibles;
-    const historial =
-      cambiaPrecio || cambiaCajas
-        ? {
-            precioAnterior: antes.precioUnitario,
-            precioNuevo: c.precioUnitario ?? antes.precioUnitario,
-            cajasAnteriores: antes.cajasDisponibles,
-            cajasNuevas: c.cajasDisponibles === undefined ? antes.cajasDisponibles : c.cajasDisponibles,
-            motivo: motivo ?? null,
-            cambiadoPor: usuarioId
-          }
-        : null;
-
-    const cambios = Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined));
-    const oferta = await deps.ofertaRepository.actualizar(antes.id, cambios, historial);
-
-    let revisionPrecio: RevisionPrecioDto | null = null;
-    if (cambiaPorUnidad && producto) revisionPrecio = await revisarTope(deps, producto, oferta.id, precio, usuarioId);
-    return { oferta, revisionPrecio };
+    return guardarCambiosOferta(deps, await prepararCambiosOferta(deps, ctx, usuarioId, antes, input), usuarioId);
   };
 }
 

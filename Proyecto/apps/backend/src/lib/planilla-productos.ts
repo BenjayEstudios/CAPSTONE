@@ -101,7 +101,8 @@ export async function generarPlantilla(categorias: Categoria[], productos: Produ
 }
 
 // Valor de celda -> escalar simple (maneja texto enriquecido, formulas e hipervinculos).
-function aEscalar(v: ExcelJS.CellValue): Celda {
+// Tambien lo usa la planilla de ofertas (KAN-227).
+export function aEscalar(v: ExcelJS.CellValue): Celda {
   if (v === null || v === undefined) return undefined;
   if (typeof v === "string" || typeof v === "number" || typeof v === "boolean" || v instanceof Date) return v;
   if ("richText" in v) return v.richText.map((t) => t.text).join("");
@@ -110,7 +111,8 @@ function aEscalar(v: ExcelJS.CellValue): Celda {
   return undefined; // error de celda (#N/A, ...)
 }
 
-export async function leerPlanilla(contenido: Buffer): Promise<FilaImportacion[]> {
+/** Abre un .xlsx subido; 400 ARCHIVO_INVALIDO si no lo es. Tambien lo usa la planilla de ofertas (KAN-227). */
+export async function abrirLibro(contenido: Buffer): Promise<ExcelJS.Workbook> {
   const wb = new ExcelJS.Workbook();
   try {
     // Un .xlsx es un zip: la firma "PK" descarta de inmediato renombrados (.csv, .xls, imagenes).
@@ -119,6 +121,11 @@ export async function leerPlanilla(contenido: Buffer): Promise<FilaImportacion[]
   } catch {
     throw new ErrorAplicacion(400, "ARCHIVO_INVALIDO", "El archivo no es una planilla Excel (.xlsx) valida");
   }
+  return wb;
+}
+
+export async function leerPlanilla(contenido: Buffer): Promise<FilaImportacion[]> {
+  const wb = await abrirLibro(contenido);
 
   const hoja = wb.getWorksheet(HOJA_PRODUCTOS) ?? wb.worksheets[0];
   if (!hoja) throw new ErrorAplicacion(400, "ARCHIVO_INVALIDO", "La planilla no tiene hojas");

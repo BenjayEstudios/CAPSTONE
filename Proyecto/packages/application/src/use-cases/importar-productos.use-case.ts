@@ -1,5 +1,6 @@
 import type { Categoria, CategoriaRepository, ProductoRepository } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
+import { normalizarEncabezado, numeroDeCelda, textoDeCelda, type Celda } from "./planilla.js";
 import { validarCambiosProducto } from "./actualizar-producto.use-case.js";
 import { validarNuevoProducto } from "./crear-producto.use-case.js";
 import { auditoriaCrearProducto, auditoriaEditarProducto } from "./producto-auditoria.js";
@@ -39,8 +40,7 @@ export const COLUMNAS_IMPORTACION: ColumnaImportacion[] = [
   { clave: "estado", encabezado: "Estado", obligatoria: false, ejemplo: "borrador", ayuda: "borrador, publicado o archivado. Publicar exige imagen principal (se sube desde la ficha)." }
 ];
 
-const normalizar = (s: string) =>
-  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9%]+/g, " ").trim();
+const normalizar = normalizarEncabezado;
 
 const CLAVE_POR_ENCABEZADO = new Map<string, ClaveColumna>([
   ...COLUMNAS_IMPORTACION.map((c) => [normalizar(c.encabezado), c.clave] as const),
@@ -55,7 +55,7 @@ export function claveDeEncabezado(encabezado: string): ClaveColumna | null {
   return CLAVE_POR_ENCABEZADO.get(normalizar(encabezado)) ?? null;
 }
 
-export type Celda = string | number | boolean | Date | null | undefined;
+export type { Celda };
 
 export interface FilaImportacion {
   /** Numero de fila en la planilla (para informar errores). */
@@ -81,22 +81,8 @@ export interface ResultadoImportacion {
   filas: ResultadoFilaImportacion[];
 }
 
-const texto = (v: Celda): string | undefined => {
-  if (v === null || v === undefined) return undefined;
-  const s = String(v).trim();
-  return s === "" ? undefined : s;
-};
-
-function numero(v: Celda, campo: string): number | undefined {
-  const t = texto(v);
-  if (t === undefined) return undefined;
-  if (typeof v === "number") return v;
-  // "$28.000" / "1,5" -> 28000 / 1.5 (punto como miles solo si agrupa de a 3 digitos).
-  const limpio = t.replace(/[$\s]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
-  const n = Number(limpio);
-  if (!Number.isFinite(n)) throw new ErrorAplicacion(400, "VALIDACION", `${campo}: "${t}" no es un numero`);
-  return n;
-}
+const texto = textoDeCelda;
+const numero = numeroDeCelda;
 
 const UNIDADES: Record<string, string> = {
   kg: "kg", kilo: "kg", kilos: "kg", kilogramo: "kg", kilogramos: "kg",

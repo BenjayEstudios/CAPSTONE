@@ -9,6 +9,7 @@ h2 small { font-family: var(--font-body); font-weight: 400; font-size: 13px; col
 .chip { font: inherit; font-size: 13px; padding: 6px 12px; border: 1px solid var(--color-divider); background: #fff; cursor: pointer; color: var(--color-text); }
 .chip.activo { background: var(--color-primary); border-color: var(--color-accent); color: #fff; font-weight: 600; }
 .buscar .input { min-width: 240px; }
+.derecha { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .mensaje { margin-bottom: 12px; }
 
 .tabla-contenedor { overflow-x: auto; background: var(--color-card); border: 1px solid var(--color-divider); }
@@ -66,6 +67,7 @@ h2 small { font-family: var(--font-body); font-weight: 400; font-size: 13px; col
   .edicion .motivo { grid-column: 1 / -1; }
   .buscar .input { min-width: 0; width: 100%; }
   .buscar { flex: 1 1 100%; }
+  .derecha { flex: 1 1 100%; }
 }
 
 .calculado { margin: 0; display: flex; flex-direction: column; gap: 6px; }
