@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-10 | [Precios por presentación y por volumen registrados como avance posterior (NO iniciar)](2026-12-10-precios-por-presentacion-registrado.md) | KAN-88 | KAN-231 |
 | 2026-12-10 | [QA lista para la demo del 12-12](2026-12-10-qa-lista-para-la-demo.md) | KAN-88 | KAN-225, KAN-160, KAN-163 |
 | 2026-12-10 | [Modo fake de la app solo con alimentos](2026-12-10-modo-fake-de-la-app-solo-con-alimentos.md) | KAN-87 | KAN-222 |
 | 2026-12-10 | [Catálogo de la demo solo con alimentos](2026-12-10-catalogo-de-la-demo-solo-con-alimentos.md) | KAN-88 | KAN-222 |

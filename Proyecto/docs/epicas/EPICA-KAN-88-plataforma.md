@@ -107,6 +107,16 @@ Las tres se integraron en la rama `integracion-kan227-230` junto con KAN-229
   - **Propuesta:** estado "cancelada" (migración nueva: `0005` y `0006` ya
     son de KAN-228 y KAN-230) y un job que venza las
     órdenes impagas pasadas N horas y devuelva el stock.
+- **KAN-231, precios por presentación (unidad, caja) y por volumen.
+  ⚠ NO iniciar: requiere decisión.** Avance posterior a la presentación del
+  12-12. En Jira tiene prioridad Low y las etiquetas `post-presentacion` y
+  `no-iniciar`. El modelo vigente sigue siendo KAN-212: un precio por caja
+  por oferta.
+  - **Por qué:** hoy no se puede publicar "1 unidad a $12.990 y caja de 4 a
+    $48.960", porque la segunda oferta da `OFERTA_DUPLICADA`.
+  - **Antes de empezar:** el equipo tiene que cerrar la
+    [decisión abierta 20](../decisiones/DECISIONES-ABIERTAS.md#20-precios-por-presentación-y-por-volumen-kan-231),
+    que tiene las opciones, la migración y el impacto.
 - **Lo que quedó de la incorporación de proveedores** (KAN-227, KAN-228 y
   KAN-230 cerrados, ver arriba):
   - Cámara del celular como lector de códigos para el inventario (KAN-230):

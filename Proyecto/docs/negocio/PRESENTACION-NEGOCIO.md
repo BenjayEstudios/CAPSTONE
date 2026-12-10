@@ -126,6 +126,7 @@ mueve el resultado son los sueldos: sin ellos, la inversión baja a $4,3 M.
 | 15 | ¿Qué pasa con la seguridad de sus datos? | Son suyos y lo dirá el contrato (por redactar): solo se usan para operar el marketplace, no se muestran a otros proveedores, en el BI van agregados y anónimos, y si se va puede exportarlos y borrarlos. Lo técnico ya se cumple en la integración: el token solo ve sus ofertas, se puede revocar y queda en la auditoría, y el aviso de venta no lleva datos personales del comprador. |
 | 16 | ¿Cómo escala si crece? | Hoy es un droplet. Por etapas: agrandarlo, base administrada con réplicas, imágenes en Spaces y varias copias del backend con balanceador. El backend no guarda sesión en memoria, así que no hay que rehacerlo. Ver [ESCALADO.md](../arquitectura/ESCALADO.md). |
 | 17 | ¿Qué pasa al terminar los 6 meses? | El proveedor empieza a pagar la comisión y elige su plan: básico, solo comisión (incluye importar ofertas por Excel), o premium. Estamos evaluando un plan Empresa con API, integraciones e inventario ([PLANES-DEL-PROVEEDOR.md](PLANES-DEL-PROVEEDOR.md)): el inventario ya se muestra como vista previa, pero los planes no existen en el sistema y no hay cobro ni bloqueo por plan. |
+| 18 | ¿Y si el proveedor vende por unidad y por caja a precios distintos? | Hoy publica el precio por caja, que es como vende el mayorista, y el sistema calcula el precio por unidad para comparar. El siguiente paso, ya registrado (**KAN-231**, después de la presentación), es permitir varias presentaciones con precio propio y descuentos por volumen, porque los mayoristas usan esa diferencia para hacer ofertas. Ver la [decisión abierta](../decisiones/DECISIONES-ABIERTAS.md#20-precios-por-presentación-y-por-volumen-kan-231). |
 
 ## Ensayo
 
@@ -136,6 +137,7 @@ mueve el resultado son los sueldos: sin ellos, la inversión baja a $4,3 M.
 - **Revisado el 2026-12-10:** las respuestas 12 a 15 y 17 pasan de hoja de
   ruta a lo implementado en KAN-227 a KAN-230 (mismo ajuste que las
   preguntas 32 a 36 de `Fase 3/Cotizapp-Preguntas-Comision.pdf`).
+  La 18 (precios por presentación, KAN-231) es la 37 del banco.
 - **Revisado el 2026-12-09:**
   - **IVA de la comisión:** confirmado en la Circular 50 del SII.
   - **Tarifa de Webpay:** dos fuentes secundarias recientes coinciden. Si
