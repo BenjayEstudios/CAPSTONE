@@ -59,10 +59,8 @@ Comparte el tema del admin-site: azul marino, teal, menta y crema, Manrope, boto
 La foto de la ficha es `features/producto/foto-producto.component.ts`.
 - **Lupa:** al pasar el mouse, la zona bajo el cursor se ve ampliada 2,25 veces dentro del mismo recuadro. Solo funciona con mouse (`(hover: hover) and (pointer: fine)`) y se apaga con `prefers-reduced-motion`.
 - **Vista ampliada:** al hacer clic se abre un `<dialog>` modal con la foto grande. Se cierra con la X, con Escape o con un clic fuera. El foco queda atrapado mientras está abierto y vuelve a la foto al cerrar.
-- **Atribución:** la foto lleva su atribución (`shared/atribucion-imagen`) bajo la foto en la ficha y también en la vista ampliada. El texto sale de los datos: "Foto: <fuente> (<autor>) · <licencia>".
-  - La fuente es la real ("Open Food Facts", "Jumbo.cl" o "Unsplash"; el backend la corrigió en el script `fotos:off`) y enlaza a `urlFuente` si viene.
-  - El autor va solo si es distinto de la fuente.
-  - La licencia enlaza solo si trae `licenciaUrl`, que viene solo en las CC BY-SA.
+- **Atribución:** `shared/atribucion-imagen` va bajo la foto de la ficha y en la vista ampliada, pero solo cuando la licencia la exige: cuando la atribución trae `licenciaUrl` (las CC BY-SA de Open Food Facts). Las fotos referenciales (Jumbo.cl, Unsplash) no traen `licenciaUrl` y no muestran nada. Bajo la foto solo queda la pista de la lupa.
+  - Cuando se muestra, el texto sale de los datos: "Foto: <fuente> (<autor>) · <licencia>". La fuente es la real (el backend la corrigió en el script `fotos:off`) y enlaza a `urlFuente` si viene; el autor va solo si es distinto de la fuente; la licencia enlaza a `licenciaUrl`.
 
 **Fotos de producto:** en el catálogo, la búsqueda, el carro y la ficha llenan su recuadro (`object-fit: cover` centrado, `position: absolute; inset: 0`), sin margen interno. Las tarjetas del catálogo son cuadradas como las fotos, para no cortar los envases altos.
 

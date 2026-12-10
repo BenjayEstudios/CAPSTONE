@@ -171,18 +171,31 @@ describe("Ficha de producto (KAN-92, KAN-93)", () => {
     expect(f.nativeElement.textContent.replace(/\s+/g, " ")).toContain("$400 por unidad entre el más barato y el más caro");
   });
 
-  it("con foto: la foto abre la vista ampliada y la atribucion se sigue viendo en la ficha", async () => {
+  it("con foto: la foto abre la vista ampliada; sin la linea 'La imagen es de referencia'", async () => {
     const f = await abrir("/producto/9", {
       ...FICHA, imagenUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
-      imagenAtribucion: { fuente: "Open Food Facts", autor: "contribuidor-off", licencia: "CC BY-SA 3.0" }
+      imagenAtribucion: { fuente: "Unsplash", autor: "John Vid", licencia: "Licencia Unsplash", urlFuente: "https://unsplash.com/photos/x" }
     });
     const figura = f.nativeElement.querySelector("figure.imagen") as HTMLElement;
     const foto = figura.querySelector("app-foto-producto button.foto") as HTMLButtonElement;
     expect(foto.getAttribute("aria-label")).toBe("Ver la foto ampliada de Leche entera");
     expect(foto.querySelector("img")!.getAttribute("alt")).toBe("Leche entera");
-    // La atribucion de la ficha esta fuera de la vista ampliada (que esta cerrada).
-    const atribucion = figura.querySelector(":scope > app-atribucion-imagen .atribucion") as HTMLElement;
-    expect(atribucion.textContent!.replace(/\s+/g, " ")).toContain("Open Food Facts (contribuidor-off) · CC BY-SA 3.0");
     expect((figura.querySelector("dialog") as HTMLDialogElement).open).toBeFalse();
+    // Foto referencial (sin licenciaUrl): bajo la foto solo queda la pista de la lupa.
+    expect(figura.querySelector(".atribucion")).toBeNull();
+    expect(figura.querySelector(":scope > figcaption")).toBeNull();
+    expect(figura.textContent).not.toContain("La imagen es de referencia");
+    expect(figura.querySelector("app-foto-producto .pista")).not.toBeNull();
+  });
+
+  it("con foto CC BY-SA (trae licenciaUrl): la atribucion se ve en la ficha, fuera de la vista ampliada", async () => {
+    const f = await abrir("/producto/9", {
+      ...FICHA, imagenUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+      imagenAtribucion: { fuente: "Open Food Facts", autor: "contribuidor-off", licencia: "CC BY-SA 3.0",
+        licenciaUrl: "https://creativecommons.org/licenses/by-sa/3.0/deed.es" }
+    });
+    const figura = f.nativeElement.querySelector("figure.imagen") as HTMLElement;
+    const atribucion = figura.querySelector(":scope > app-atribucion-imagen .atribucion") as HTMLElement;
+    expect(atribucion.textContent!.replace(/\s+/g, " ")).toContain("Foto: Open Food Facts (contribuidor-off) · CC BY-SA 3.0");
   });
 });
