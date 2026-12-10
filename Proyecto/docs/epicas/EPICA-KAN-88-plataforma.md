@@ -53,12 +53,13 @@ Jira el 2026-12-10.
 | KAN-168 | Servir el build de `apps/admin-site` | ✅ [entrada](../cambios/2026-11-18-admin-site-en-produccion.md) |
 | KAN-157 | Almacenamiento de imágenes y documentos | ✅ [entrada](../cambios/2026-11-18-almacenamiento-de-archivos-en-volumen.md) (endpoint de documentos de proveedor queda en KAN-150) |
 | KAN-161 | Pipeline de despliegue (CI/CD) | ✅ [entrada](../cambios/2026-11-19-deploy-con-imagenes-en-ghcr-y-migraciones.md) — desplegando: droplet `cotizapp-dev` (167.71.17.12) y primer deploy OK el 2026-11-20 ([entrada](../cambios/2026-11-20-droplet-de-dev-creado.md)). Alternativa gratis en Oracle Cloud ([entrada](../cambios/2026-11-19-qa-en-oracle-cloud-always-free.md)), apagada hasta `ORACLE_ENABLED` |
-| KAN-160 | Respaldos automáticos de MySQL | 🔄 Scripts de respaldo y restauración listos y probados en local ([entrada](../cambios/2026-12-08-respaldos-de-mysql-y-archivos.md)); falta activar el cron en el droplet, correr el simulacro allá y elegir el destino de la copia fuera (decisión abierta 6) |
-| KAN-159 | HTTPS con Let's Encrypt | 🔄 Código listo ([entrada](../cambios/2026-11-21-https-con-lets-encrypt.md)); falta el dominio DuckDNS y activarlo en el droplet |
-| KAN-162 | Hardening y control de accesos del droplet | 🔄 `endurecer.sh` y cloud-init listos ([entrada](../cambios/2026-12-08-hardening-del-droplet.md)); falta correrlo en el droplet actual |
-| KAN-163 | Monitoreo y logs | 🔄 Tope de logs en el compose, backend en JSON y `vigilar.sh` listos ([entrada](../cambios/2026-12-08-monitoreo-y-logs.md)); falta instalar el crontab en el droplet, configurar el webhook y un monitor externo |
-| KAN-222 | Fotos de productos desde Open Food Facts | 🔄 Script `fotos:off` y atribución CC BY-SA visible en la ficha del ecommerce y de la app listos ([entrada](../cambios/2026-12-08-fotos-de-productos-desde-open-food-facts.md)); falta correrlo en QA con revisión humana |
-| KAN-224 | Cabeceras de seguridad en la API | ✅ [entrada](../cambios/2026-12-08-cabeceras-de-seguridad-en-la-api.md) — `@fastify/helmet`; se activa con el próximo deploy |
+| KAN-160 | Respaldos automáticos de MySQL | 🔄 Scripts listos ([entrada](../cambios/2026-12-08-respaldos-de-mysql-y-archivos.md)). **Activo en QA desde el 2026-12-10**: `respaldar.sh` diario a las 03:30 UTC; el respaldo previo a la recarga (`2026-12-10_181408`) se verificó ([QA lista](../cambios/2026-12-10-qa-lista-para-la-demo.md)). Falta: simulacro de `restaurar.sh` en el droplet y copia fuera del droplet (decisión abierta 6), después del 12-12 |
+| KAN-159 | HTTPS con Let's Encrypt | ✅ [código](../cambios/2026-11-21-https-con-lets-encrypt.md); activo en QA con DuckDNS desde el 2026-11-21 ([entrada](../cambios/2026-11-21-https-activo-en-qa.md)) |
+| KAN-162 | Hardening y control de accesos del droplet | 🔄 `endurecer.sh` y cloud-init listos ([entrada](../cambios/2026-12-08-hardening-del-droplet.md)); falta correrlo en el droplet, después del 12-12. Trae la rotación de los logs del crontab |
+| KAN-163 | Monitoreo y logs | 🔄 Tope de logs en el compose, backend en JSON y `vigilar.sh` ([entrada](../cambios/2026-12-08-monitoreo-y-logs.md)). **Crontab activo en QA desde el 2026-12-10**: `vigilar.sh` cada 5 min y `db:particiones` el día 1 de cada mes, con particiones hasta `p202703` ([QA lista](../cambios/2026-12-10-qa-lista-para-la-demo.md)). Falta: rotación de logs (viene con `endurecer.sh`, KAN-162), el webhook de aviso y un monitor externo |
+| KAN-222 | Fotos de productos desde Open Food Facts | 🔄 Script `fotos:off` y atribución visible en la ficha ([entrada](../cambios/2026-12-08-fotos-de-productos-desde-open-food-facts.md)); catálogo de la demo solo con alimentos ([entrada](../cambios/2026-12-10-catalogo-de-la-demo-solo-con-alimentos.md)). En QA desde el 2026-12-10: 75 de 80 productos con foto ([QA lista](../cambios/2026-12-10-qa-lista-para-la-demo.md)) |
+| KAN-224 | Cabeceras de seguridad en la API | ✅ [entrada](../cambios/2026-12-08-cabeceras-de-seguridad-en-la-api.md) — `@fastify/helmet`; en QA desde el deploy del 2026-12-10 |
+| KAN-225 | Desplegar la última versión en QA y dejarla lista para la demo | 🔄 **Hecho el 2026-12-10** ([QA lista](../cambios/2026-12-10-qa-lista-para-la-demo.md)): PR #27 a `main` (`7cf7529`) y PR #29 a `dev` (`e52be6a`), `deploy-dev` OK, migraciones `0004` a `0006`, QA recargada solo con alimentos, EAN de prueba, fotos y crontab. Falta repetir la checklist el 11 y el 12-12 ([DEMO-12-12.md](../desarrollo/DEMO-12-12.md)) |
 
 El orden de la tabla es el orden acordado en
 [infra/README.md](../../infra/README.md#pendiente).
@@ -92,7 +93,7 @@ Las tres se integraron en la rama `integracion-kan227-230` junto con KAN-229
 | Ticket | Historia | Estado |
 |---|---|---|
 | KAN-227 | Importar ofertas desde Excel (precio, mínimo y cupo), con simulación antes de aplicar | ✅ [entrada](../cambios/2026-12-10-importar-ofertas-desde-excel.md) |
-| KAN-228 | API para proveedores con token propio (`/integracion/v1`) y aviso de cada venta por webhook `venta.pagada` | ✅ [entrada](../cambios/2026-12-10-api-para-proveedores-con-token.md), [contrato](../desarrollo/API-PARA-PROVEEDORES.md) — migración `0005`; falta programar `job:webhooks` en el droplet |
+| KAN-228 | API para proveedores con token propio (`/integracion/v1`) y aviso de cada venta por webhook `venta.pagada` | ✅ [entrada](../cambios/2026-12-10-api-para-proveedores-con-token.md), [contrato](../desarrollo/API-PARA-PROVEEDORES.md) — migración `0005`; en QA desde el 2026-12-10, con el cron de `job:webhooks` cada minuto activo ([QA lista](../cambios/2026-12-10-qa-lista-para-la-demo.md)) |
 | KAN-230 | Módulo de inventario con lector de códigos de barras (MVP, plan Empresa en vista previa) | ✅ [entrada](../cambios/2026-12-10-modulo-de-inventario.md) — migración `0006`; sin cámara del celular ni cobro por plan |
 
 ## Pendiente transversal
@@ -106,10 +107,18 @@ Las tres se integraron en la rama `integracion-kan227-230` junto con KAN-229
   - **Propuesta:** estado "cancelada" (migración nueva: `0005` y `0006` ya
     son de KAN-228 y KAN-230) y un job que venza las
     órdenes impagas pasadas N horas y devuelva el stock.
+- **KAN-231, precios por presentación (unidad, caja) y por volumen.
+  ⚠ NO iniciar: requiere decisión.** Avance posterior a la presentación del
+  12-12. En Jira tiene prioridad Low y las etiquetas `post-presentacion` y
+  `no-iniciar`. El modelo vigente sigue siendo KAN-212: un precio por caja
+  por oferta.
+  - **Por qué:** hoy no se puede publicar "1 unidad a $12.990 y caja de 4 a
+    $48.960", porque la segunda oferta da `OFERTA_DUPLICADA`.
+  - **Antes de empezar:** el equipo tiene que cerrar la
+    [decisión abierta 20](../decisiones/DECISIONES-ABIERTAS.md#20-precios-por-presentación-y-por-volumen-kan-231),
+    que tiene las opciones, la migración y el impacto.
 - **Lo que quedó de la incorporación de proveedores** (KAN-227, KAN-228 y
   KAN-230 cerrados, ver arriba):
-  - Programar `job:webhooks` cada minuto en el droplet (KAN-228). La línea
-    ya está en `infra/deploy/crontab.ejemplo`; falta instalar el crontab.
   - Cámara del celular como lector de códigos para el inventario (KAN-230):
     necesita una dependencia nativa de escaneo en `apps/mobile`.
   - Cobro por plan (KAN-230): hoy el inventario es una vista previa del plan
@@ -117,6 +126,6 @@ Las tres se integraron en la rama `integracion-kan227-230` junto con KAN-229
 - Commitear lo de KAN-140, KAN-142, KAN-143, el catálogo mobile y los tests/lint de
   Angular, que están en el working tree de `dev-smy`.
 - Traer `main` a `dev-smy` (trae el compose secuencial de Sebastián).
-- Tarea mensual `pnpm db:particiones` en cada base (ver
-  [../desarrollo/OPERAR-LA-BASE.md](../desarrollo/OPERAR-LA-BASE.md)). En el
-  droplet queda lista en `infra/deploy/crontab.ejemplo` (KAN-163).
+- Tarea mensual `pnpm db:particiones` en Aiven y en las bases locales (ver
+  [../desarrollo/OPERAR-LA-BASE.md](../desarrollo/OPERAR-LA-BASE.md)). En QA
+  la corre el cron desde el 2026-12-10 (KAN-163).

@@ -91,7 +91,7 @@ describe("Foto de la ficha: lupa y vista ampliada", () => {
       montar();
     });
 
-    it("se abre al hacer clic en la foto: modal, con la foto grande, la atribucion y el foco en Cerrar", () => {
+    it("se abre al hacer clic en la foto: modal, con la foto grande, la atribucion CC BY-SA y el foco en Cerrar", () => {
       expect(dialogo().open).toBeFalse();
       boton().focus();
       boton().click();
@@ -101,6 +101,14 @@ describe("Foto de la ficha: lupa y vista ampliada", () => {
       expect(dialogo().querySelector(".lienzo img")?.getAttribute("alt")).toBe("Bebida cola");
       expect(dialogo().textContent).toContain("Open Food Facts");
       expect(document.activeElement).toBe(dialogo().querySelector("button.cerrar"));
+    });
+
+    it("foto referencial (sin licenciaUrl): la vista ampliada muestra solo el nombre, sin atribucion", () => {
+      fixture.componentRef.setInput("atribucion", { fuente: "Unsplash", autor: "John Vid", licencia: "Licencia Unsplash", urlFuente: "https://unsplash.com/photos/x" });
+      boton().click();
+      fixture.detectChanges();
+      expect(dialogo().querySelector(".atribucion")).toBeNull();
+      expect(dialogo().querySelector(".lienzo figcaption")!.textContent!.trim()).toBe("Bebida cola");
     });
 
     it("Escape la cierra y devuelve el foco a la foto", () => {

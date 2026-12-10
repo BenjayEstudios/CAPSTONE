@@ -165,6 +165,9 @@ La app móvil apunta a `API_URL=https://cotizapp.duckdns.org/api`.
 
 ## Hardening (KAN-162)
 
+**Estado: pendiente en QA** (para después del 12-12). Hasta que corra, no
+hay `/etc/logrotate.d/cotizapp` para los logs del crontab.
+
 [`endurecer.sh`](endurecer.sh), como root. Idempotente: la segunda vez no
 cambia nada; solo escribe un archivo si su contenido es distinto.
 
@@ -205,6 +208,10 @@ seguidas (la segunda no escribe nada), el caso sin llaves
 real.
 
 ## Respaldos (KAN-160)
+
+**Estado: activo en QA desde el 10-12-2026** (cron diario a las 03:30 UTC,
+verificado por Infraestructura). Pendientes: el simulacro de `restaurar.sh`
+en el droplet y la copia fuera del droplet (decisión abierta 6).
 
 `respaldar.sh` (como `deploy`, desde cron) hace en `~/respaldos/AAAA-MM-DD_HHMMSS/`:
 
@@ -280,6 +287,11 @@ el script sale con código 3 (queda en `~/logs/respaldar.log`).
 
 ## Monitoreo y logs (KAN-163)
 
+**Estado: `vigilar.sh` activo en QA desde el 10-12-2026** (cada 5 min),
+junto con `job:webhooks` (cada minuto) y `db:particiones` (día 1 de cada
+mes). Falta la rotación de `~/logs/*.log`, que instala `endurecer.sh`
+(KAN-162), y el monitor externo.
+
 **Logs**. Cada servicio del compose escribe con `json-file` y tope de
 10 MB × 3 archivos (`x-logging` en `docker-compose.prod.yml`): como mucho
 ~120 MB entre los cuatro. El backend loguea en JSON (una línea por evento y
@@ -336,7 +348,7 @@ del respaldo en el crontab, y avisa si un día el respaldo **no** corrió.
 
 **Particiones**: `crontab.ejemplo` también corre `db:particiones` el día 1
 de cada mes dentro del backend
-([decisión abierta 8](../../docs/decisiones/DECISIONES-ABIERTAS.md#8-automatizar-dbparticiones)).
+([decisión cerrada](../../docs/decisiones/DECISIONES-CERRADAS.md#dbparticiones-mensual-por-cron-en-el-droplet-era-la-abierta-8)).
 
 Probado en local (2026-12-08) con un health-check, un webhook y un servidor
 TLS falsos (certificado de 5 días):
@@ -353,6 +365,24 @@ TLS falsos (certificado de 5 días):
 | IP | `167.71.17.12` → `http://167.71.17.12.nip.io`, `http://admin.167.71.17.12.nip.io` |
 | Llave del host (ED25519) | `SHA256:VCscBviySg1va796paDUcKgO8ispJJYw7KY1fmdsNnc` (verificada en la consola web de DO) |
 | Llave del deploy | `SHA256:KDDbWX7uGq003YZ8zfrsSBkiO+c2NMrglA/DYXJAdA0` (`deploy-cotizapp`) |
+
+### Tareas programadas en QA (al 2026-12-10)
+
+Verificado por Infraestructura el 2026-12-10 con el crontab del usuario
+`deploy` instalado desde [`crontab.ejemplo`](crontab.ejemplo):
+
+| Tarea | Frecuencia (UTC) | Estado |
+|---|---|---|
+| `respaldar.sh` (KAN-160) | diario 03:30 | Activo en QA desde el 10-12-2026 |
+| `vigilar.sh` (KAN-163) | cada 5 min | Activo en QA desde el 10-12-2026 |
+| `job:webhooks` (KAN-228) | cada minuto | Activo en QA desde el 10-12-2026 |
+| `db:particiones` (KAN-143) | día 1 de cada mes, 04:00 | Activo en QA desde el 10-12-2026; particiones creadas hasta `p202703` |
+| Rotación de `~/logs` | — | Pendiente: la instala `endurecer.sh` (KAN-162) |
+
+El 10-12 a las 18:53 UTC el droplet se reinició desde el panel de
+DigitalOcean (apagado ordenado) por una actualización de Ubuntu. Volvió en
+menos de 30 s, con los contenedores sanos, el health-check en `ok` y las
+fotos subidas intactas.
 
 ### Validación (local, 2026-11-19)
 

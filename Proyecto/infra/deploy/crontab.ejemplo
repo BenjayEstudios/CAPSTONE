@@ -22,7 +22,7 @@ PATH=/usr/local/bin:/usr/bin:/bin
 # infra/.env, y solo cuando el estado cambia (o cada VIGILAR_REPETIR_HORAS).
 */5 * * * * /opt/cotizapp/Proyecto/infra/deploy/vigilar.sh >> "$HOME/logs/vigilar.log" 2>&1
 
-# Particiones mensuales de evento_analitico (decisión abierta 8, KAN-143):
+# Particiones mensuales de evento_analitico (decisión cerrada el 10-12, KAN-143):
 # el día 1 de cada mes, dentro del backend que está corriendo (misma imagen
 # y DATABASE_URL). Idempotente; no borra datos.
 0 4 1 * * cd /opt/cotizapp/Proyecto/infra && docker compose -f docker-compose.prod.yml exec -T backend node packages/infrastructure/dist/db/particiones/run.js >> "$HOME/logs/particiones.log" 2>&1

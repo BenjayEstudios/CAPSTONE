@@ -94,6 +94,25 @@ código: "Foto: <fuente> (<autor>) · <licencia>".
 - **La vista ampliada** usa el mismo componente, así que muestra lo mismo.
 - **El admin-site** no muestra atribución, así que no cambió.
 
+## La ficha no muestra atribución salvo cuando la licencia la exige
+
+A pedido de Samuel, bajo la foto de la ficha y en la vista ampliada ya no van
+dos líneas:
+
+- **La atribución,** por ejemplo "Foto: Unsplash (John Vid) · Licencia
+  Unsplash". El componente `app-atribucion-imagen` se mantiene, pero solo se
+  muestra cuando la licencia la exige, es decir, cuando la atribución trae
+  `licenciaUrl` (las CC BY-SA de Open Food Facts). Así, si vuelven fotos de
+  Open Food Facts, se cumple su licencia. Las fotos actuales de Jumbo.cl y
+  Unsplash no traen `licenciaUrl` y no muestran nada, ni en la ficha ni en la
+  vista ampliada; esta queda solo con el nombre del producto.
+- **"La imagen es de referencia. El envase puede variar según el
+  distribuidor."** Se quitó del todo, con su regla `figcaption` de
+  `producto.component.css`, que había quedado sin uso.
+
+Bajo la foto solo queda la pista de la lupa ("Pasa el mouse…" con mouse,
+"Toca la foto…" en pantallas táctiles), sin espacio vacío debajo.
+
 ## Archivos
 
 - `apps/ecommerce/src/app/features/producto/foto-producto.component.{ts,html,css}`:
@@ -116,3 +135,11 @@ código: "Foto: <fuente> (<autor>) · <licencia>".
   - `apps/ecommerce/src/app/shared/atribucion-imagen/atribucion-imagen.component.ts`;
   - su spec, `atribucion-imagen.component.spec.ts`: Open Food Facts con
     CC BY-SA, Jumbo.cl, Unsplash, sin `urlFuente` y sin atribución.
+- La ficha sin atribución:
+  - `apps/ecommerce/src/app/shared/atribucion-imagen/atribucion-imagen.component.ts`
+    y su spec: se ve con `licenciaUrl`; Jumbo.cl, Unsplash y sin atribución
+    no se ven;
+  - `apps/ecommerce/src/app/features/producto/producto.component.{html,css}`:
+    sin la línea "La imagen es de referencia" ni su estilo;
+  - `producto.spec.ts` y `foto-producto.spec.ts`: la foto referencial no
+    muestra atribución en la ficha ni en la vista ampliada, y la CC BY-SA sí.

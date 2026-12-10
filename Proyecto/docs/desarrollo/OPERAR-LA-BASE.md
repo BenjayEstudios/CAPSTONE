@@ -10,7 +10,7 @@ el MySQL local del `docker-compose.yml`.
 | `db:generate` | Genera una migración a partir de cambios en `src/db/schema` | Después de tocar un schema |
 | `db:migrate` | Aplica las migraciones pendientes | Al clonar, al traer cambios, en cada deploy |
 | `db:seed` | **Vacía** todas las tablas y carga los datos de prueba | Para rearmar la base de desarrollo o la demo |
-| `db:particiones` | Crea las particiones mensuales de `evento_analitico` que falten | **Una vez al mes**, en cada base |
+| `db:particiones` | Crea las particiones mensuales de `evento_analitico` que falten | **Una vez al mes**, en cada base (en QA lo corre el cron desde el 10-12-2026) |
 | `test` | Tests de integración de los repositorios | Con la base local migrada y con el seed |
 | `bash scripts/generar-schema-init.sh [--probar]` | Regenera `DataBase/init/01-schema.sql` y `02-seed.sql` (arranque del MySQL de Docker) aplicando las migraciones y el seed en una base temporal; `--probar` comprueba que un `db:migrate` encima no aplica nada | **Cada vez que se agrega una migración o cambia el seed** |
 
@@ -42,10 +42,15 @@ los 3 siguientes (`-- --meses 6` para otro horizonte). Es idempotente y no
 borra datos.
 
 Si se olvida, no se pierde nada: los eventos caen en `pmax` y solo se deja
-de ganar el pruning por mes. Al momento de escribir esto, la migración deja
-creadas hasta `p202612`, así que **antes de enero de 2027** hay que haberlo
-corrido. Automatizarlo es una
-[decisión abierta](../decisiones/DECISIONES-ABIERTAS.md).
+de ganar el pruning por mes. La migración deja creadas hasta `p202612`, así
+que en una base nueva hay que correrlo **antes de enero de 2027**.
+
+**En QA ya está automatizado:** desde el 2026-12-10 el crontab del droplet lo
+corre el día 1 de cada mes a las 04:00 UTC (`infra/deploy/crontab.ejemplo`),
+y QA tiene particiones hasta `p202703` (verificado por Infraestructura). El
+motivo está en
+[decisiones cerradas](../decisiones/DECISIONES-CERRADAS.md#dbparticiones-mensual-por-cron-en-el-droplet-era-la-abierta-8).
+En Aiven y en las bases locales sigue siendo a mano.
 
 ## Rearmar Aiven
 
@@ -143,7 +148,14 @@ aplica cada deploy (`infra/deploy/desplegar.sh`); no se corre `db:migrate` a
 mano contra el droplet.
 
 El seed de demo se cargó en QA el 2026-11-20 (mismas cuentas que
-[CUENTAS-DE-PRUEBA.md](CUENTAS-DE-PRUEBA.md)). Para recargarlo (**vacía todas
+[CUENTAS-DE-PRUEBA.md](CUENTAS-DE-PRUEBA.md)). **Última recarga: 2026-12-10**,
+con el seed solo con alimentos (KAN-222) y los cuatro archivos de
+`datos-qa/`, después de un respaldo en
+`/home/deploy/respaldos/2026-12-10_181408/`. Según verificó Infraestructura,
+quedaron 80 productos visibles (81 publicados), 14 categorías con productos
+(sin "Aseo y desechables") y 53 órdenes de agosto a noviembre. Encima se
+cargaron por SQL tres EAN de prueba para la demo de inventario (ver
+[DEMO-12-12.md](DEMO-12-12.md)). Para recargarlo (**vacía todas
 las tablas de QA**), por SSH como `deploy`:
 
 ```bash
