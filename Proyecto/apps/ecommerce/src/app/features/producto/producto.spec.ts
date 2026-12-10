@@ -170,4 +170,19 @@ describe("Ficha de producto (KAN-92, KAN-93)", () => {
     expect(filas[1]).toContain("$12.890 c/u");
     expect(f.nativeElement.textContent.replace(/\s+/g, " ")).toContain("$400 por unidad entre el más barato y el más caro");
   });
+
+  it("con foto: la foto abre la vista ampliada y la atribucion se sigue viendo en la ficha", async () => {
+    const f = await abrir("/producto/9", {
+      ...FICHA, imagenUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+      imagenAtribucion: { fuente: "Open Food Facts", autor: "contribuidor-off", licencia: "CC BY-SA 3.0" }
+    });
+    const figura = f.nativeElement.querySelector("figure.imagen") as HTMLElement;
+    const foto = figura.querySelector("app-foto-producto button.foto") as HTMLButtonElement;
+    expect(foto.getAttribute("aria-label")).toBe("Ver la foto ampliada de Leche entera");
+    expect(foto.querySelector("img")!.getAttribute("alt")).toBe("Leche entera");
+    // La atribucion de la ficha esta fuera de la vista ampliada (que esta cerrada).
+    const atribucion = figura.querySelector(":scope > app-atribucion-imagen .atribucion") as HTMLElement;
+    expect(atribucion.textContent!.replace(/\s+/g, " ")).toContain("Open Food Facts (contribuidor-off) · CC BY-SA 3.0");
+    expect((figura.querySelector("dialog") as HTMLDialogElement).open).toBeFalse();
+  });
 });

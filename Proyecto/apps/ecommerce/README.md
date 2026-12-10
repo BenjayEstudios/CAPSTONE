@@ -56,6 +56,16 @@ Comparte el tema del admin-site: azul marino, teal, menta y crema, Manrope, boto
 
 `features/producto/`: `/producto/:id` con el precio más bajo hoy, la diferencia por unidad entre el más barato y el más caro, y el comparador en **tabla** (todos los distribuidores por precio por unidad) o **lado a lado** (`?vista=lado`, los 3 más baratos). Cada oferta muestra el precio de la caja, sus unidades y el precio por unidad (KAN-212: el precio de la oferta es el de la caja; se compara por unidad porque las cajas pueden ser de distinto tamaño). Comprar agrega la oferta al carro con `CarroState.agregar` (`PUT /carro` con lo que ya había más la oferta; las cajas cumplen el mínimo de compra). Registra `vista_producto` (con `?origen=catalogo|busqueda`, si no `directo`) y `click_oferta`.
 
+La foto de la ficha es `features/producto/foto-producto.component.ts`.
+- **Lupa:** al pasar el mouse, la zona bajo el cursor se ve ampliada 2,25 veces dentro del mismo recuadro. Solo funciona con mouse (`(hover: hover) and (pointer: fine)`) y se apaga con `prefers-reduced-motion`.
+- **Vista ampliada:** al hacer clic se abre un `<dialog>` modal con la foto grande. Se cierra con la X, con Escape o con un clic fuera. El foco queda atrapado mientras está abierto y vuelve a la foto al cerrar.
+- **Atribución:** la foto lleva su atribución (`shared/atribucion-imagen`) bajo la foto en la ficha y también en la vista ampliada. El texto sale de los datos: "Foto: <fuente> (<autor>) · <licencia>".
+  - La fuente es la real ("Open Food Facts", "Jumbo.cl" o "Unsplash"; el backend la corrigió en el script `fotos:off`) y enlaza a `urlFuente` si viene.
+  - El autor va solo si es distinto de la fuente.
+  - La licencia enlaza solo si trae `licenciaUrl`, que viene solo en las CC BY-SA.
+
+**Fotos de producto:** en el catálogo, la búsqueda, el carro y la ficha llenan su recuadro (`object-fit: cover` centrado, `position: absolute; inset: 0`), sin margen interno. Las tarjetas del catálogo son cuadradas como las fotos, para no cortar los envases altos.
+
 ## Carro (KAN-94)
 
 `features/carro/`: `/carro` agrupado por distribuidor con plazo, subtotal y despacho; cantidades en cajas con +/– (respeta el mínimo y el stock), quitar, aviso de precios cambiados ("Aceptar los precios nuevos"), ofertas no disponibles, y resumen con despachos, ahorro vs. el más caro y total. `GET /carro` no trae distribuidor, plazo, mínimo ni despacho: salen de la ficha de cada producto. Los montos los calcula `carro.calculo.ts` (`armarCarro`, pura) con las mismas reglas que el checkout del backend. Los cambios pasan por `CarroState` (`PUT /carro` con el carro completo). `shared/compra.ts` tiene las reglas de precio por caja que comparten la ficha, el carro, el checkout y el panel del proveedor (KAN-212): `cajasMinimas` (el mínimo de compra va en cajas), `precioPorUnidad`, `unidadesDeCaja` y `textoPrecioCaja` ("$49.960 por caja (4 unidades) · $12.490 c/u"). `shared/formato.ts` tiene `precioPorMedida` (precio por kg/L de una unidad).

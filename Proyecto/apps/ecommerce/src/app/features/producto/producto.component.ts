@@ -9,6 +9,7 @@ import { CarroState } from "../../core/state/carro.state";
 import { SessionState } from "../../core/state/session.state";
 import { cajas as textoCajas, cajasMinimas, textoMinimo, unidades, unidadesDeCaja } from "../../shared/compra";
 import { AtribucionImagenComponent } from "../../shared/atribucion-imagen/atribucion-imagen.component";
+import { FotoProductoComponent } from "./foto-producto.component";
 import { formatearClp, plazo } from "../../shared/formato";
 
 export interface Aviso {
@@ -25,7 +26,7 @@ export interface Aviso {
 @Component({
   selector: "app-producto",
   standalone: true,
-  imports: [RouterLink, AtribucionImagenComponent],
+  imports: [RouterLink, AtribucionImagenComponent, FotoProductoComponent],
   templateUrl: "./producto.component.html",
   styleUrl: "./producto.component.css"
 })

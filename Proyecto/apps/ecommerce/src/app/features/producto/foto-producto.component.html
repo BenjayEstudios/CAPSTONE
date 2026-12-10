@@ -1,0 +1,29 @@
+<button #boton type="button" class="foto" [class.con-lupa]="lupa() !== null" aria-haspopup="dialog"
+  [attr.aria-label]="'Ver la foto ampliada de ' + nombre()"
+  (pointermove)="mover($event)" (pointerleave)="salir()" (click)="abrir()">
+  <img [src]="url()" [alt]="nombre()" draggable="false"
+    [style.transform-origin]="lupa() ? lupa()!.x + '% ' + lupa()!.y + '%' : null"
+    [style.transform]="lupa() ? 'scale(' + aumento + ')' : null" />
+</button>
+<p class="pista">
+  <span class="con-mouse">Pasa el mouse para ver el detalle; haz clic para verla en grande.</span>
+  <span class="tactil">Toca la foto para verla en grande.</span>
+</p>
+
+<dialog #dialogo class="vista-ampliada" tabindex="-1" aria-modal="true" [attr.aria-label]="'Foto de ' + nombre()"
+  (keydown)="tecla($event)" (cancel)="cancelar($event)" (close)="cerrar()" (click)="clicFondo($event)">
+  <button #botonCerrar type="button" class="cerrar" aria-label="Cerrar la vista ampliada" (click)="cerrar()">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+      <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none" />
+    </svg>
+  </button>
+  @if (abierta()) {
+    <figure class="lienzo">
+      <img [src]="url()" [alt]="nombre()" />
+      <figcaption>
+        <span class="nombre">{{ nombre() }}</span>
+        <app-atribucion-imagen [atribucion]="atribucion()" />
+      </figcaption>
+    </figure>
+  }
+</dialog>

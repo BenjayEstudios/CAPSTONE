@@ -7,7 +7,8 @@
 .columnas { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(24px, 4vw, 48px); align-items: start; }
 
 .imagen { margin: 0; position: sticky; top: 16px; }
-.imagen img, .sin-imagen { border-radius: var(--radius-lg); width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--color-surface); border: 1px solid var(--color-divider); }
+.sin-imagen { border-radius: var(--radius-lg); width: 100%; aspect-ratio: 1; background: var(--color-surface); border: 1px solid var(--color-divider); }
+/* La foto (lupa y vista ampliada) vive en foto-producto.component. */
 .sin-imagen { display: grid; place-items: center; text-align: center; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-soft);
   background-image: radial-gradient(color-mix(in srgb, var(--color-text) 10%, transparent) 1px, transparent 1px); background-size: 6px 6px; }
 .sin-imagen small { text-transform: none; letter-spacing: 0; font-size: 13px; }
@@ -41,7 +42,9 @@ h1 { font-size: clamp(30px, 4vw, 44px); margin: 6px 0 6px; }
 .segmento button.activo { background: var(--color-accent); color: #fff; font-weight: 600; }
 
 /* Tabla de distribuidores */
-.tabla-contenedor { overflow-x: auto; }
+/* position: relative contiene al texto .visualmente-oculto (absoluto) de la tabla: sin esto
+   escapaba del scroll y ensanchaba la pagina a 482 px en un celular de 390 px. */
+.tabla-contenedor { position: relative; overflow-x: auto; }
 .tabla { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 620px; }
 .tabla th, .tabla td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--color-divider); vertical-align: middle; }
 .tabla thead th { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-soft); font-weight: 600; }
