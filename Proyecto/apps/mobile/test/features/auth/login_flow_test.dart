@@ -76,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final barra = find.byType(NavigationBar);
-    for (final pestana in ['Resumen', 'Órdenes', 'Reseñas', 'Alertas', 'Cuenta']) {
+    for (final pestana in ['Resumen', 'Órdenes', 'Ofertas', 'Alertas', 'Cuenta']) {
       expect(find.descendant(of: barra, matching: find.text(pestana)), findsOneWidget);
     }
     expect(find.descendant(of: barra, matching: find.text('Carro')), findsNothing);

@@ -127,7 +127,16 @@ class FakeBackend {
 
   final carros = <int, List<ItemCarroFake>>{};
   final carroActualizadoEn = <int, DateTime>{};
-  final stock = <int, int>{for (final o in seedOfertas) o.id: o.cajasDisponibles};
+  // Ofertas vivas (KAN-229): el distribuidor las pausa, reanuda o cambia de
+  // precio desde la app, y el catálogo, el carro y el checkout del comprador
+  // leen de acá, no del seed (ver fake_ofertas.dart).
+  final ofertas = <int, SeedOferta>{for (final o in seedOfertas) o.id: o};
+  final ofertaActualizadaEn = <int, DateTime>{};
+  // Cupo Cotizapp de cada oferta (cajasDisponibles). null = "disponible" sin
+  // cifra, como en el backend: no se descuenta ni limita la compra.
+  final stock = <int, int?>{for (final o in seedOfertas) o.id: o.cajasDisponibles};
+  // Caso de moderación precio_fuera_rango abierto por oferta (se reutiliza).
+  final casosPrecioFueraDeRango = <int, int>{};
   final ordenes = <FakeOrden>[];
   final calificaciones = <FakeCalificacion>[];
   final liquidaciones = <FakeLiquidacion>[];
@@ -221,7 +230,7 @@ class FakeBackend {
   }
 
   FakeLinea _linea(int id, int envioId, int ofertaId, int cantidad) {
-    final o = seedOferta(ofertaId);
+    final o = oferta(ofertaId);
     final p = seedProductos.firstWhere((p) => p.id == o.productoId);
     return FakeLinea(id, envioId, ofertaId, p.id, p.nombre, p.formato, o.precioUnitario, cantidad);
   }
@@ -254,7 +263,10 @@ class FakeBackend {
     return dia.subtract(Duration(days: dia.weekday - DateTime.monday));
   }
 
-  bool ofertaPublicada(int ofertaId) => seedOferta(ofertaId).estado == 'publicada';
+  // La oferta tal como está ahora (con los cambios del distribuidor).
+  SeedOferta oferta(int ofertaId) => ofertas[ofertaId]!;
+
+  bool ofertaPublicada(int ofertaId) => ofertas[ofertaId]?.estado == 'publicada';
 
   // ----------------------------------------------------------------- carro
 
@@ -275,7 +287,7 @@ class FakeBackend {
       'items': [
         for (final i in items)
           () {
-            final o = seedOfertas.where((o) => o.id == i.ofertaId).firstOrNull;
+            final o = ofertas[i.ofertaId];
             final p = o == null ? null : seedProductos.firstWhere((p) => p.id == o.productoId);
             return {
               'ofertaId': i.ofertaId,
@@ -320,7 +332,7 @@ class FakeBackend {
     }
     final ids = items.map((i) => i.ofertaId).toList();
     if (ids.toSet().length != ids.length) error(400, 'ITEM_DUPLICADO', 'Una oferta no puede repetirse en el carro');
-    final inexistentes = ids.where((id) => !seedOfertas.any((o) => o.id == id)).toList();
+    final inexistentes = ids.where((id) => !ofertas.containsKey(id)).toList();
     if (inexistentes.isNotEmpty) {
       error(
           404, 'OFERTA_NO_ENCONTRADA', 'Ofertas inexistentes: ${inexistentes.join(', ')}', {'ofertaIds': inexistentes});
@@ -408,16 +420,16 @@ class FakeBackend {
     }
     final cambios = [
       for (final i in items)
-        if (seedOferta(i.ofertaId).precioUnitario != i.precioVisto)
-          {'ofertaId': i.ofertaId, 'precioVisto': i.precioVisto, 'precioActual': seedOferta(i.ofertaId).precioUnitario},
+        if (oferta(i.ofertaId).precioUnitario != i.precioVisto)
+          {'ofertaId': i.ofertaId, 'precioVisto': i.precioVisto, 'precioActual': oferta(i.ofertaId).precioUnitario},
     ];
     if (cambios.isNotEmpty) error(409, 'PRECIO_CAMBIO', 'El precio de algunas ofertas cambio', {'lineas': cambios});
 
     final bajoMinimo = [
       for (final i in items)
         // El mínimo de compra se mide en cajas (KAN-212), igual que cantidad.
-        if (i.cantidad < seedOferta(i.ofertaId).minimoCompra)
-          {'ofertaId': i.ofertaId, 'cantidad': i.cantidad, 'minimoCompra': seedOferta(i.ofertaId).minimoCompra},
+        if (i.cantidad < oferta(i.ofertaId).minimoCompra)
+          {'ofertaId': i.ofertaId, 'cantidad': i.cantidad, 'minimoCompra': oferta(i.ofertaId).minimoCompra},
     ];
     if (bajoMinimo.isNotEmpty) {
       error(409, 'MINIMO_COMPRA', 'Hay lineas bajo el minimo de compra', {'lineas': bajoMinimo});
@@ -425,7 +437,7 @@ class FakeBackend {
 
     final sinStock = [
       for (final i in items)
-        if (i.cantidad > stock[i.ofertaId]!)
+        if (stock[i.ofertaId] != null && i.cantidad > stock[i.ofertaId]!)
           {'ofertaId': i.ofertaId, 'solicitado': i.cantidad, 'disponible': stock[i.ofertaId]},
     ];
     if (sinStock.isNotEmpty) error(409, 'SIN_STOCK', 'Stock insuficiente en algunas lineas', {'lineas': sinStock});
@@ -433,7 +445,7 @@ class FakeBackend {
     // Agrupa por proveedor respetando el orden de aparición en el carro.
     final grupos = <int, List<ItemCarroFake>>{};
     for (final i in items) {
-      (grupos[seedOferta(i.ofertaId).proveedorId] ??= []).add(i);
+      (grupos[oferta(i.ofertaId).proveedorId] ??= []).add(i);
     }
     SeedComuna? comunaDestino;
     if (direccionId != null) {
@@ -464,8 +476,8 @@ class FakeBackend {
         error(409, 'PROVEEDOR_NO_DISPONIBLE', 'El proveedor $pid no esta activo', {'proveedorId': pid});
       }
       final cond = seedCondiciones[pid]!;
-      final ofs = its.map((i) => seedOferta(i.ofertaId)).toList();
-      final subtotal = its.fold(0, (s, i) => s + seedOferta(i.ofertaId).precioUnitario * i.cantidad);
+      final ofs = its.map((i) => oferta(i.ofertaId)).toList();
+      final subtotal = its.fold(0, (s, i) => s + oferta(i.ofertaId).precioUnitario * i.cantidad);
       final plazoOfertas = ofs.map((o) => o.plazoHoras).reduce(math.max);
 
       final puntoId = retiros[pid];
@@ -567,7 +579,8 @@ class FakeBackend {
     );
     ordenes.add(orden);
     for (final i in items) {
-      stock[i.ofertaId] = stock[i.ofertaId]! - i.cantidad;
+      final cupo = stock[i.ofertaId];
+      if (cupo != null) stock[i.ofertaId] = cupo - i.cantidad;
     }
     carros[usuarioId] = [];
     carroActualizadoEn.remove(usuarioId);

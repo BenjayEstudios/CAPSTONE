@@ -31,7 +31,9 @@ void main() {
 
   testWidgets('reseñas y alertas del distribuidor', (tester) async {
     await entrarComo(tester, 'Distribuidor');
-    await irA(tester, 'Reseñas');
+    // Reseñas se abre desde el encabezado del Resumen (KAN-229).
+    await tester.tap(find.widgetWithText(TextButton, 'Reseñas'));
+    await tester.pumpAndSettle();
     expect(find.text('4,7'), findsOneWidget);
     expect(find.text('6 calificaciones'), findsOneWidget);
     expect(find.text('96,5%'), findsOneWidget);

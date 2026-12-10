@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/format/formatos.dart';
+import '../../../core/router/rutas.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/barra_estado.dart';
 import '../../../core/widgets/marca.dart';
@@ -77,6 +79,17 @@ class _Encabezado extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                   ],
+                ),
+              ),
+              // Reseñas (KAN-135) dejó de ser pestaña con KAN-229: se abre desde acá.
+              TextButton.icon(
+                onPressed: () => context.go(Rutas.proveedorCalificaciones),
+                icon: const Icon(Icons.star_rounded, size: 18),
+                label: const Text('Reseñas'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.aqua,
+                  backgroundColor: Colors.white.withValues(alpha: 0.1),
+                  shape: const StadiumBorder(),
                 ),
               ),
             ],

@@ -44,6 +44,15 @@ La app sirve a los dos perfiles del marketplace (epic KAN-87):
 | `estadisticas` — ventas, visitas y conversión (pestaña Resumen) | proveedor | KAN-133/134 | ✅ `/estadisticas/proveedor` · ⏳ `.../ventas` |
 | `calificaciones` — reseñas recibidas | proveedor | KAN-135 | ⏳ `/calificaciones/recibidas` |
 | `alertas` — requiere atención y por cobrar | proveedor | KAN-137 | ⏳ `/alertas/proveedor` |
+| `ofertas` — mis ofertas: pausar, reanudar, publicar un borrador, cupo y precio por caja (pestaña Ofertas) | proveedor | KAN-229 | ✅ `GET /ofertas`, `PATCH /ofertas/:id` |
+
+`ofertas` (KAN-229): `MisOfertasController` (AsyncNotifier) pide hasta 100
+ofertas de una vez y filtra por estado y texto en el teléfono; al editar
+reemplaza la oferta con lo que responde el PATCH, sin recargar la lista, e
+invalida las alertas. El fake (`core/fake/fake_ofertas.dart`) cambia las
+ofertas vivas de `FakeBackend`, así que una oferta pausada desaparece del
+catálogo del comprador y un precio nuevo dispara `PRECIO_CAMBIO` en su carro.
+No registra analítica: los eventos de `core/analitica` son solo del comprador.
 
 Fuera de las features, en `core/`: `analitica` (eventos del comprador por
 ✅ `POST /eventos/lote`) y `widgets/graficos.dart` (gráficos del panel).

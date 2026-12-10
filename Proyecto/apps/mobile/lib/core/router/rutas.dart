@@ -18,6 +18,8 @@ abstract final class Rutas {
 
   static const proveedor = '/proveedor';
   static const proveedorOrdenes = '/proveedor/ordenes';
+  static const proveedorOfertas = '/proveedor/ofertas';
+  // Reseñas cuelga del Resumen (KAN-229 le dio su pestaña a Ofertas).
   static const proveedorCalificaciones = '/proveedor/calificaciones';
   static const proveedorAlertas = '/proveedor/alertas';
   static const proveedorCuenta = '/proveedor/cuenta';

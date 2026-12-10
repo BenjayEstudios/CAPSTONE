@@ -12,6 +12,9 @@ final _fechaHora = DateFormat('d MMM yyyy, HH:mm', 'es_CL');
 // 12490 -> "$12.490"
 String formatearClp(int monto) => '${monto < 0 ? '-' : ''}\$${_miles.format(monto.abs())}';
 
+// 1200 -> "1.200" (cajas, unidades)
+String formatearEntero(int n) => _miles.format(n);
+
 // 24 -> "24 h"; 72 -> "3 días" (el comparador muestra el plazo en horas
 // hasta 48, como el mockup).
 String formatearPlazo(int horas) {
