@@ -34,24 +34,6 @@ lista para `rclone`, `rsync` o `scp`, apagada) y `restaurar.sh --prueba`
 Retención local por defecto: 7 días. Falta que el equipo elija el destino y
 la retención allá, y correr el simulacro en el droplet.
 
-## 8. Automatizar `db:particiones`
-
-**Aplica en:** KAN-143 / KAN-163
-
-`pnpm db:particiones` hay que correrlo una vez al mes en cada base. Si nadie
-lo hace no se pierden datos (caen en `pmax`), pero se pierde el pruning.
-Desde KAN-161 el paso de migraciones de cada deploy también asegura las
-particiones (mes actual + 3), pero los deploys no tienen fecha fija: falta la
-corrida mensual garantizada. Opciones: cron en el droplet o job programado en
-GitHub Actions (KAN-163).
-
-Desde 2026-12-08 la opción cron está lista en
-`infra/deploy/crontab.ejemplo` (día 1 de cada mes, con `docker compose exec`
-en el backend que está corriendo; no necesita secretos fuera del droplet,
-a diferencia de un job de Actions que tendría que entrar por SSH). Falta que
-el equipo la acepte e instale el crontab en el droplet; entonces esta
-decisión pasa a cerradas.
-
 ## 13. Umbrales de las alertas del proveedor
 
 **Aplica en:** el endpoint de alertas de KAN-137
