@@ -439,6 +439,20 @@ socket de Docker; Nginx se mantiene y recarga cada 12 h. Un solo interruptor,
 cambian `APP_DOMAIN`/`ADMIN_DOMAIN` y se vuelve a correr
 `infra/deploy/certificado.sh`. 2026-11-21, KAN-159.
 
+### `db:particiones` mensual por cron en el droplet (era la abierta 8)
+
+`evento_analitico` necesita una partición por mes. Sin ella los eventos no se
+pierden (caen en `pmax`), pero las consultas por fecha dejan de podar
+particiones. El paso de migraciones de cada deploy ya asegura el mes actual y
+3 más, pero los deploys no tienen fecha fija. Por eso la corrida mensual va
+en el crontab del usuario `deploy`: el día 1 a las 04:00 UTC, con
+`docker compose exec` dentro del backend que está corriendo (misma imagen y
+`DATABASE_URL`; ver `infra/deploy/crontab.ejemplo`). Se eligió el cron y no
+un job programado de GitHub Actions porque no necesita secretos fuera del
+droplet: el job tendría que entrar por SSH. La tarea es idempotente y no
+borra datos. Activo en QA desde el 2026-12-10, con particiones hasta
+`p202703`, según verificó Infraestructura. KAN-143, KAN-163.
+
 ## Negocio
 
 El modelo de negocio completo (segmento, comisión, plan premium, quién paga

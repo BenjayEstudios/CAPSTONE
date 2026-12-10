@@ -2,9 +2,9 @@ import { TestBed } from "@angular/core/testing";
 import { AtribucionImagen } from "../../core/models/catalogo.models";
 import { AtribucionImagenComponent } from "./atribucion-imagen.component";
 
-// KAN-222: bajo la foto del producto se ve su atribucion, tal como viene en los
-// datos: fuente real, autor si agrega algo y licencia (con enlace solo si trae
-// licenciaUrl, es decir, las CC BY-SA).
+// KAN-222: bajo la foto del producto se ve su atribucion solo cuando la licencia
+// la exige (trae licenciaUrl, las CC BY-SA de Open Food Facts), con el texto de
+// los datos. Las fotos referenciales (Jumbo.cl, Unsplash) no muestran nada.
 describe("AtribucionImagenComponent (KAN-222)", () => {
   const OFF: AtribucionImagen = {
     fuente: "Open Food Facts",
@@ -35,7 +35,7 @@ describe("AtribucionImagenComponent (KAN-222)", () => {
   const texto = (el: HTMLElement) => el.textContent!.replace(/\s+/g, " ").trim();
   const enlaces = (el: HTMLElement) => Array.from(el.querySelectorAll("a"));
 
-  it("Open Food Facts con CC BY-SA: fuente, autor y licencia, con enlaces que abren en otra pestaña", () => {
+  it("Open Food Facts con CC BY-SA (trae licenciaUrl): fuente, autor y licencia, con enlaces que abren en otra pestaña", () => {
     const el = render(OFF);
     expect(texto(el)).toBe("Foto: Open Food Facts (contribuidor-off) · CC BY-SA 3.0");
     expect(enlaces(el).map((a) => a.getAttribute("href"))).toEqual([OFF.urlFuente!, OFF.licenciaUrl!]);
@@ -43,24 +43,16 @@ describe("AtribucionImagenComponent (KAN-222)", () => {
     expect(enlaces(el)[1]!.rel).toContain("license");
   });
 
-  it("Jumbo.cl: 'Imagen referencial, solo demo' sin enlace de licencia y sin repetir el autor igual a la fuente", () => {
-    const el = render(JUMBO);
-    expect(texto(el)).toBe("Foto: Jumbo.cl · Imagen referencial, solo demo");
-    expect(texto(el)).not.toContain("Open Food Facts");
-    expect(enlaces(el).map((a) => a.getAttribute("href"))).toEqual([JUMBO.urlFuente!]);
+  it("Jumbo.cl y Unsplash no traen licenciaUrl: la licencia no exige atribucion y no se muestra nada", () => {
+    expect(render(JUMBO).querySelector(".atribucion")).toBeNull();
+    expect(render(UNSPLASH).querySelector(".atribucion")).toBeNull();
+    expect(texto(render(UNSPLASH))).toBe("");
   });
 
-  it("Unsplash: fotografo entre parentesis y 'Licencia Unsplash' sin enlace", () => {
-    const el = render(UNSPLASH);
-    expect(texto(el)).toBe("Foto: Unsplash (John Vid) · Licencia Unsplash");
-    expect(enlaces(el).map((a) => a.textContent!.trim())).toEqual(["Unsplash"]);
-  });
-
-  it("sin urlFuente ni autor: la fuente queda en texto plano", () => {
-    const el = render({ fuente: "Open Food Facts", licencia: "CC BY-SA 3.0" });
-    expect(enlaces(el).length).toBe(0);
+  it("con licenciaUrl pero sin urlFuente: la fuente queda en texto plano; el autor igual a la fuente no se repite", () => {
+    const el = render({ fuente: "Open Food Facts", autor: "open food facts", licencia: "CC BY-SA 3.0", licenciaUrl: OFF.licenciaUrl });
     expect(texto(el)).toBe("Foto: Open Food Facts · CC BY-SA 3.0");
-    expect(texto(render({ fuente: "Jumbo.cl", licencia: "Imagen referencial, solo demo" }))).toBe("Foto: Jumbo.cl · Imagen referencial, solo demo");
+    expect(enlaces(el).map((a) => a.getAttribute("href"))).toEqual([OFF.licenciaUrl!]);
   });
 
   it("foto propia (sin atribucion): no muestra nada", () => {
