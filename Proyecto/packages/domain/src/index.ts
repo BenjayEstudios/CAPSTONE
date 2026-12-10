@@ -5,3 +5,4 @@ export * from "./services/almacen-archivos.js";
 export * from "./services/servicio-correo.js";
 export * from "./services/pasarela-pago.js";
 export * from "./services/servicio-courier.js";
+export * from "./services/emisor-webhook.js";

@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest, RouteOptions } from "fastify";
 import { idParamSchema } from "@cotizapp/domain";
 import { ErrorAplicacion, confirmarRetornoPago, emitirDocumentosOrden, formularioPago, iniciarPago, notificarOrdenPagada } from "@cotizapp/application";
 import { DrizzleDocumentoTributarioRepository, DrizzleOrdenRepository, DrizzleProveedorRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
+import { avisarVentaPagada } from "../../lib/integracion.js";
 import { logger } from "../../lib/logger.js";
 import { responderErrorFormularioPago, responderFormularioPago, responderVueltaApp } from "../../lib/paginas-pago.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
@@ -53,15 +54,20 @@ async function retorno(request: FastifyRequest, reply: FastifyReply, datosPasare
       await emitirDocumentosOrden({ documentoRepository: new DrizzleDocumentoTributarioRepository(db), emisorRut: process.env.SII_EMISOR_RUT || undefined })(ordenId);
     },
     // Correos de confirmacion al comprador y aviso a cada proveedor (KAN-156).
-    alPagar: (ordenId) =>
-      notificarOrdenPagada({
+    // Despues, el aviso por webhook a los proveedores con integracion (KAN-228):
+    // encola y envia sin esperar la red del proveedor; nunca lanza.
+    alPagar: async (ordenId) => {
+      const correos = await notificarOrdenPagada({
         ordenRepository: new DrizzleOrdenRepository(db),
         usuarioRepository: new DrizzleUsuarioRepository(db),
         proveedorRepository: new DrizzleProveedorRepository(db),
         servicioCorreo: request.server.servicioCorreo,
         urlPanelProveedor: `${request.server.ecommerceUrl.replace(/\/$/, "")}/proveedor/ventas`,
         log: (mensaje, error) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
-      })(ordenId),
+      })(ordenId);
+      await avisarVentaPagada(request.server)(ordenId);
+      return correos;
+    },
     log: (mensaje, error) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
   })(datos);
   // Pago iniciado desde la app: pagina con el resultado y vuelta a la app.

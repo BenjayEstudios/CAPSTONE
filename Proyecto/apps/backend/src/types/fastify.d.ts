@@ -1,4 +1,4 @@
-import type { AlmacenArchivos, PasarelaPago, ServicioCorreo, ServicioCourier } from "@cotizapp/domain";
+import type { AlmacenArchivos, EmisorWebhook, PasarelaPago, ServicioCorreo, ServicioCourier } from "@cotizapp/domain";
 import type { DbClient } from "@cotizapp/infrastructure";
 
 declare module "fastify" {
@@ -16,5 +16,8 @@ declare module "fastify" {
     servicioCourier: ServicioCourier;
     /** COURIER_CREAR_AL_DESPACHAR: crear el envio en el courier al pasar a "despachado". */
     courierCrearAlDespachar: boolean;
+    /** Webhooks de aviso de venta (KAN-228): emisor HTTP y si se aceptan URL locales (solo desarrollo). */
+    emisorWebhook: EmisorWebhook;
+    webhookPermitirRedLocal: boolean;
   }
 }

@@ -1,7 +1,8 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import jwt from "jsonwebtoken";
-import { verificarPermisos, type RequisitoPermiso } from "@cotizapp/application";
-import { DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
+import { autenticarTokenApi, verificarPermisos, type CredencialIntegracion, type RequisitoPermiso } from "@cotizapp/application";
+import { DrizzleTokenApiRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
+import { criptoIntegracion } from "../lib/integracion.js";
 
 export interface AuthClaims {
   sub: string; // id del usuario
@@ -12,6 +13,8 @@ export interface AuthClaims {
 declare module "fastify" {
   interface FastifyRequest {
     auth?: AuthClaims;
+    /** API de integracion (KAN-228): el token de API y su organizacion. */
+    integracion?: CredencialIntegracion;
   }
 }
 
@@ -78,6 +81,25 @@ export function requirePermiso(...requisitos: Array<string | RequisitoPermiso>) 
     await verificarPermisos({ usuarioRepository })(Number(request.auth?.sub), reqs);
   };
 }
+
+// API de integracion (KAN-228): autentica con un token de API del proveedor
+// ("Authorization: Bearer ctz_..."), no con el JWT. Busca el token por su
+// SHA-256, rechaza revocados (401) y proveedores suspendidos (403), marca el
+// ultimo uso y fija request.integracion con la organizacion del token: las
+// rutas nunca toman la organizacion del body ni de la URL. Los errores los
+// serializa lib/error-handler.ts.
+export async function requireTokenProveedor(request: FastifyRequest) {
+  const header = request.headers.authorization;
+  const token = header?.startsWith("Bearer ") ? header.slice(7).trim() : null;
+  request.integracion = await autenticarTokenApi({
+    tokenApiRepository: new DrizzleTokenApiRepository(request.server.db),
+    cripto: criptoIntegracion
+  })(token);
+}
+
+// Permiso para crear y revocar tokens de API y configurar el webhook (KAN-228):
+// el de publicar precio y stock en nivel total, porque un token puede hacer eso mismo.
+export const REQUISITO_INTEGRACIONES: RequisitoPermiso = { codigo: "publicar_precio_stock", minimo: "total" };
 
 // Lectura del catalogo de administracion (listar/ver productos, categorias
 // ocultas): crear_producto (parcial o total) o cargar_imagenes en "total".

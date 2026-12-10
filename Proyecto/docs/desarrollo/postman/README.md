@@ -31,6 +31,7 @@ environment:
 | `jwtSecret` | `dev-secret-not-for-prod` | Tiene que ser igual al `JWT_SECRET` del `.env` del backend |
 | `token`, `desafio` | — | Los llena el login (y el MFA si aplica) |
 | `tokenComprador`, `tokenProveedor` | — | Los llenan los requests *Token dev* |
+| `tokenApi`, `tokenApiId` | — | Token de API del proveedor (KAN-228): lo guarda **Crear token de API**; solo sirve en `/integracion/v1` |
 | `productoId`, `ordenId`, `proveedorId`, ... | IDs del seed | Se cambian a mano según lo que se quiera probar |
 
 ## Por qué hay tokens firmados a mano

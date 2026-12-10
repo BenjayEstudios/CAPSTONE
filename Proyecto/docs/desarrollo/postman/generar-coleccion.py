@@ -239,6 +239,43 @@ dashboard = folder("Dashboard", "Permiso `ver_todas_ordenes`.", [
     req("Resumen del mes", "GET", "/dashboard/resumen", "Sin `mes`, el mes actual.", query=[q("mes", "2026-10", "YYYY-MM")]),
 ])
 
+GUARDAR_TOKEN_API = script("test", [
+    "const r = pm.response.json();",
+    "if (r.token) {",
+    "  pm.collectionVariables.set('tokenApi', r.token);",
+    "  console.log('token de API guardado en {{tokenApi}} (solo se muestra esta vez)');",
+    "}",
+])
+
+integraciones = folder("Integraciones del proveedor (KAN-228)",
+    "Panel: tokens de API y webhook, con el JWT del proveedor (`{{tokenProveedor}}`, permiso `publicar_precio_stock` total). "
+    "API `/integracion/v1`: con el token de API (`{{tokenApi}}`, lo guarda **Crear token de API**), nunca con el JWT. "
+    "Detalle en `docs/desarrollo/API-PARA-PROVEEDORES.md`.", [
+    req("Crear token de API", "POST", "/proveedor/integracion/tokens",
+        "201 con el token completo (`ctz_...`), que se devuelve UNA sola vez: lo guarda en `{{tokenApi}}`. Máximo 10 activos (409 LIMITE_TOKENS).",
+        body={"nombre": "ERP bodega central"}, auth=PROVEEDOR, events=[GUARDAR_TOKEN_API]),
+    req("Listar tokens", "GET", "/proveedor/integracion/tokens", "Sin el secreto: nombre, prefijo, fechas y estado.", auth=PROVEEDOR),
+    req("Revocar token", "DELETE", "/proveedor/integracion/tokens/{{tokenApiId}}", "204. Ajeno o ya revocado: 404.", auth=PROVEEDOR),
+    req("Ver webhook", "GET", "/proveedor/integracion/webhook", "`{ webhook: null }` si no hay.", auth=PROVEEDOR),
+    req("Configurar webhook", "PUT", "/proveedor/integracion/webhook",
+        "Crea o cambia la URL (https; http solo con WEBHOOK_PERMITIR_RED_LOCAL=true en desarrollo). El secreto se genera la primera vez.",
+        body={"url": "https://erp.ejemplo.cl/cotizapp/ventas", "activo": True}, auth=PROVEEDOR),
+    req("Regenerar secreto del webhook", "POST", "/proveedor/integracion/webhook/secreto", "El secreto anterior deja de firmar.", auth=PROVEEDOR),
+    req("Enviar evento de prueba", "POST", "/proveedor/integracion/webhook/prueba", "Envía `prueba` en el momento (un intento) y devuelve la entrega.", auth=PROVEEDOR),
+    req("Últimas entregas del webhook", "GET", "/proveedor/integracion/webhook/entregas", "Las 20 más recientes.", auth=PROVEEDOR),
+    req("API v1 · ¿De quién es el token?", "GET", "/integracion/v1/yo", "Organización y prefijo del token.", auth="tokenApi"),
+    req("API v1 · Mis ofertas", "GET", "/integracion/v1/ofertas", "Con SKU y EAN. tamano hasta 100 (default 50).",
+        query=[q("estado", "publicada", "borrador | publicada | pausada"), q("q", "aceite", "nombre o SKU"), q("pagina", "1"), q("tamano", "50", "1-100, default 50")],
+        auth="tokenApi"),
+    req("API v1 · Actualizar ofertas en lote", "PATCH", "/integracion/v1/ofertas",
+        "Hasta 100 cambios. Cada uno identifica la oferta con UNO de ofertaId, sku o ean, y cambia cajasDisponibles (null = sin cifra), precioPorCaja y/o estado (publicada | pausada). 200 con el resultado de cada uno.",
+        body={"ofertas": [
+            {"sku": "ACE-0001", "cajasDisponibles": 20, "motivo": "Cupo de diciembre"},
+            {"ofertaId": 3, "precioPorCaja": 112900},
+            {"ean": "7801234567890", "estado": "pausada"},
+        ]}, auth="tokenApi"),
+])
+
 VARIABLES = [
     ("baseUrl", "http://localhost:8000"),
     ("adminEmail", "admin@cotizapp.test"),
@@ -248,6 +285,7 @@ VARIABLES = [
     ("categoriaId", "1"), ("productoId", "1"), ("proveedorId", "5"), ("documentoId", "1"),
     ("rolId", "2"), ("usuarioId", "2"), ("auditoriaId", "1"), ("casoId", "1"),
     ("ordenId", "1"), ("envioId", "1"), ("documentoTributarioId", "1"), ("liquidacionId", "1"),
+    ("tokenApi", ""), ("tokenApiId", "1"),
 ]
 
 coleccion = {
@@ -262,7 +300,7 @@ coleccion = {
     "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{token}}", "type": "string"}]},
     "variable": [{"key": k, "value": v} for k, v in VARIABLES],
     "item": [sesion, salud, categorias, productos, proveedores, roles, usuarios, auditoria, moderacion,
-             eventos, estadisticas, carro, ordenes, documentos, reembolsos, liquidaciones, dashboard],
+             eventos, estadisticas, carro, ordenes, documentos, reembolsos, liquidaciones, dashboard, integraciones],
 }
 
 OUT.mkdir(parents=True, exist_ok=True)

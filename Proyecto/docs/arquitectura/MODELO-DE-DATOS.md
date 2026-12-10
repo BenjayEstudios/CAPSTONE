@@ -6,13 +6,15 @@ MySQL 8.4 con Drizzle ORM. La fuente de verdad del modelo es el DBML en
 
 ## Tablas
 
-22 tablas, un archivo por tabla en
+25 tablas, un archivo por tabla en
 `packages/infrastructure/src/db/schema/<tabla>.schema.ts`. Las principales:
 `organizacion`, `usuario`, `rol`, `categoria`, `producto`, `oferta` (precio
 por volumen/cantidad, no unitario), `carro`, `orden`, `orden_linea`,
 `orden_envio`, `documento_tributario`, `liquidacion` (reparto simulado por
 distribuidor), `proveedor_documento`, `proveedor_cobertura`,
-`evento_analitico`, `auditoria_log`, `moderacion_caso`, `calificacion`.
+`evento_analitico`, `auditoria_log`, `moderacion_caso`, `calificacion` y las
+de integración de proveedores (`proveedor_api_token`, `proveedor_webhook`,
+`proveedor_webhook_entrega`, KAN-228).
 
 Patrón: enums inline con `mysqlEnum`, FKs vía
 `.references(() => otraTabla.columna)`. `categoria` es el ejemplo documentado.
@@ -34,6 +36,7 @@ del schema; `db:migrate` lo aplica contra `DATABASE_URL`.
 | `0002_usuario_mfa_secreto.sql` | Secreto TOTP del usuario (2FA) | KAN-144 |
 | `0003_indices_busqueda_usuarios.sql` | Índices y FULLTEXT del listado de usuarios y del selector de organizaciones | KAN-151 |
 | `0004_indices_evento_analitico.sql` | Índices compuestos de analítica: `evento_analitico` `ix_*_tipo_evento (tipo_evento, creado_en)`, `ix_*_producto_id (producto_id, tipo_evento, creado_en)`, `ix_*_oferta_id (oferta_id, creado_en, convirtio)` y `orden.ix_orden_estado_pago (estado_pago, creada_en)`; borra los simples que cubren | KAN-88 (de KAN-143) |
+| `0005_kan228_api_proveedores.sql` | Tablas de la API para proveedores: `proveedor_api_token`, `proveedor_webhook` y `proveedor_webhook_entrega` (ver abajo) | KAN-228 |
 
 Los índices compuestos de analítica (KAN-143, ver más abajo) quedaron fuera
 de la consolidación de `0000`; se recuperaron en `0004` (2026-12-08).
@@ -98,6 +101,36 @@ compradora) no caben en un CHECK: las garantiza el `INSERT ... SELECT` de
 (`CalificacionRepository`), con `registrar`, `resumenPorProveedor` y
 `listarPorProveedor`.
 
+## Integración de proveedores (KAN-228)
+
+Tres tablas para la API con token propio y el aviso de venta por webhook
+(uso y contrato en
+[../desarrollo/API-PARA-PROVEEDORES.md](../desarrollo/API-PARA-PROVEEDORES.md)):
+
+- **`proveedor_api_token`**: tokens que Cotizapp emite al proveedor. Solo el
+  SHA-256 (`token_hash`, UNIQUE: es la búsqueda al autenticar) y un
+  `prefijo` visible; el token en claro nunca se guarda. Revocar llena
+  `revocado_en`/`revocado_por` (no se borra). `ultimo_uso_en` se escribe a lo
+  más una vez por minuto.
+- **`proveedor_webhook`**: uno por proveedor (UNIQUE `organizacion_id`): URL
+  y secreto de la firma HMAC. El secreto queda legible porque se firma con él.
+- **`proveedor_webhook_entrega`**: la cola de envíos (`pendiente` →
+  `enviando` → `entregada` | `fallida`, con `intentos` y
+  `proximo_intento_en`). `payload` es `mediumtext` y no `json`: MySQL
+  normaliza un JSON (reordena claves) y la firma se calcula sobre el texto
+  exacto. UNIQUE `(organizacion_id, evento, orden_id)` hace idempotente el
+  encolado de una venta (`orden_id` NULL en los eventos de prueba, que no
+  chocan entre sí); `ix_*_cola (estado, proximo_intento_en)` es el índice
+  del job.
+
+Las tres tienen PK propia (`sql_require_primary_key`). Puertos en
+`packages/domain` (`TokenApiRepository`, `WebhookProveedorRepository`),
+implementación en `integracion.repository.ts`. La toma de una entrega es un
+UPDATE condicional (solo un proceso ve `affectedRows = 1`), y las fechas de la
+cola se truncan al segundo antes de guardarlas: un `datetime` sin fracción
+**redondea** los milisegundos y una entrega "para ahora" podía quedar medio
+segundo en el futuro.
+
 ## Cliente de base de datos
 
 `DbClient` acepta un `Pool` o una conexión única (los tests usan una
@@ -148,4 +181,4 @@ no ensucia datos. Se niegan a correr contra un host no local. En CI (sin
 MySQL) se saltan; en local fallan diciendo por qué. `restricciones.test.ts`
 cubre lo de KAN-140 y `analitica.repository.test.ts` lo de KAN-143 (montos
 contra las órdenes del seed calculadas a mano, y con `EXPLAIN` que las
-consultas usen los índices compuestos y poden particiones). `check-types` también revisa `test/`.
+consultas usen los índices compuestos y poden particiones). `integracion.repository.test.ts` cubre la cola del webhook de KAN-228 (idempotencia, toma exclusiva, cuerpo exacto). `check-types` también revisa `test/`.

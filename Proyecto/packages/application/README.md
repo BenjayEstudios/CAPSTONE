@@ -40,6 +40,21 @@ valida sin escribir y otro que guarda: `validarNuevoProducto` /
 ofertas (`crearOferta` y `actualizarOferta` son esos dos pasos seguidos). Así
 la simulación (`simular=true`) valida exactamente lo que aplicaría.
 
+Las reglas de editar una oferta viven en un solo lugar,
+`prepararCambiosValidados` (valida sin escribir), y `guardarCambiosOferta`
+escribe el cambio, su historial y, si se le pasa, una fila de `auditoria_log`
+en la misma transacción. Sobre esos dos pasos se arman `actualizarOferta`
+(`PATCH /ofertas/:id`),
+`prepararCambiosOferta` (la importación, KAN-227) y `aplicarCambiosOferta`
+(la API de integración, KAN-228).
+
+## Primitivas inyectadas
+
+`application` no importa `node:crypto` ni JWT: las primitivas llegan en
+`deps` desde `apps/backend` (recuperación de clave, 2FA y, desde KAN-228,
+`CriptoIntegracion` para los tokens de API y la firma HMAC del webhook en
+`integracion.use-cases.ts` / `aviso-venta.use-cases.ts`).
+
 ## Dependencias
 
 Depende solo de `@cotizapp/domain` (entidades, DTOs, interfaces de

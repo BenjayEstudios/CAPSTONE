@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, like, notExists, or, sql, type SQL } from "drizzle-orm";
 import { precioPorUnidad } from "@cotizapp/domain";
 import type {
+  RegistroAuditoria,
   CambioPrecioStock,
   DatosOferta,
   NuevaOferta,
@@ -15,6 +16,7 @@ import type {
 import { consultar, type DbClient } from "../db/client.js";
 import { oferta } from "../db/schema/oferta.schema.js";
 import { ofertaPrecioHistorial } from "../db/schema/oferta-precio-historial.schema.js";
+import { auditoriaLog } from "../db/schema/auditoria-log.schema.js";
 import { ordenLinea } from "../db/schema/orden-linea.schema.js";
 import { producto } from "../db/schema/producto.schema.js";
 import { usuario } from "../db/schema/usuario.schema.js";
@@ -32,6 +34,7 @@ export class DrizzleOfertaRepository implements OfertaRepository {
         producto: {
           id: producto.id,
           sku: producto.sku,
+          ean: producto.ean,
           nombre: producto.nombre,
           formato: producto.formato,
           unidad: producto.unidad,
@@ -75,6 +78,14 @@ export class DrizzleOfertaRepository implements OfertaRepository {
   async buscarPorProductoYProveedor(productoId: number, proveedorId: number): Promise<OfertaProveedorDto | null> {
     const [f] = await this.consulta()
       .where(and(eq(oferta.productoId, productoId), eq(oferta.proveedorId, proveedorId)))
+      .limit(1);
+    return f ? DrizzleOfertaRepository.aDto(f) : null;
+  }
+
+  async buscarDeProveedorPorCodigo(proveedorId: number, codigo: { sku: string } | { ean: string }): Promise<OfertaProveedorDto | null> {
+    const porCodigo = "sku" in codigo ? eq(producto.sku, codigo.sku) : eq(producto.ean, codigo.ean);
+    const [f] = await this.consulta()
+      .where(and(eq(oferta.proveedorId, proveedorId), porCodigo))
       .limit(1);
     return f ? DrizzleOfertaRepository.aDto(f) : null;
   }
@@ -146,13 +157,14 @@ export class DrizzleOfertaRepository implements OfertaRepository {
     return (await this.buscarPorId(id)) as OfertaProveedorDto;
   }
 
-  async actualizar(id: number, cambios: Partial<DatosOferta>, historial: CambioPrecioStock | null): Promise<OfertaProveedorDto> {
+  async actualizar(id: number, cambios: Partial<DatosOferta>, historial: CambioPrecioStock | null, auditoria?: RegistroAuditoria): Promise<OfertaProveedorDto> {
     await this.db.transaction(async (tx) => {
       await tx
         .update(oferta)
         .set({ ...cambios, actualizadaEn: sql`CURRENT_TIMESTAMP` })
         .where(eq(oferta.id, id));
       if (historial) await tx.insert(ofertaPrecioHistorial).values({ ofertaId: id, ...historial });
+      if (auditoria) await tx.insert(auditoriaLog).values(auditoria);
     });
     return (await this.buscarPorId(id)) as OfertaProveedorDto;
   }

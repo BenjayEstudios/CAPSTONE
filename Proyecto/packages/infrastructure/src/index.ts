@@ -10,3 +10,4 @@ export * from "./pagos/paypal.js";
 export * from "./pagos/pasarela-memoria.js";
 export * from "./pagos/pasarela-simulada.js";
 export * from "./courier/index.js";
+export * from "./webhook/emisor-webhook-fetch.js";

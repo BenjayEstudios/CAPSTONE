@@ -71,6 +71,14 @@ const envSchema = z.object({
   ENVIAME_CARRIER: z.string().min(1).default("BLX"),
   // Crear el envio en el courier al pasar un envio a "despachado".
   COURIER_CREAR_AL_DESPACHAR: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
+  // API para proveedores (KAN-228). Solicitudes maximas por token en la ventana
+  // (leido en routes/integracion) y timeout de cada envio del webhook.
+  INTEGRACION_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+  INTEGRACION_RATE_LIMIT_WINDOW_SEC: z.coerce.number().int().positive().default(60),
+  WEBHOOK_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+  // Solo desarrollo: acepta webhooks http:// y hacia la red local (un receptor en
+  // el mismo computador). Prohibido en produccion: abriria la puerta a SSRF.
+  WEBHOOK_PERMITIR_RED_LOCAL: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   NODE_ENV: z.string().optional(),
   // Logs (KAN-163, lib/logger.ts). LOG_FORMAT vacio = json con
   // NODE_ENV=production y pretty en el resto. LOG_LEVEL aplica al formato json.
@@ -91,6 +99,9 @@ const envSchema = z.object({
   }
   if (v.PASARELA === "simulada" && (v.WEBPAY_ENTORNO === "produccion" || v.NODE_ENV === "production")) {
     ctx.addIssue({ code: "custom", path: ["PASARELA"], message: "PASARELA=simulada no se permite en produccion" });
+  }
+  if (v.WEBHOOK_PERMITIR_RED_LOCAL && v.NODE_ENV === "production") {
+    ctx.addIssue({ code: "custom", path: ["WEBHOOK_PERMITIR_RED_LOCAL"], message: "WEBHOOK_PERMITIR_RED_LOCAL=true no se permite en produccion" });
   }
   if (v.MAIL_DRIVER === "smtp") {
     for (const k of ["SMTP_HOST", "SMTP_FROM"] as const) {

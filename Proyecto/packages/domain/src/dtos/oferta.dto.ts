@@ -107,6 +107,8 @@ export interface OfertaProveedorDto {
   producto: {
     id: number;
     sku: string;
+    /** EAN del producto. Aditivo (KAN-228): la API de integracion identifica ofertas por SKU o EAN. */
+    ean?: string | null;
     nombre: string;
     formato: string | null;
     unidad: ProductoUnidad;

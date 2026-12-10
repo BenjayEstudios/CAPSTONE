@@ -7,6 +7,7 @@ import type {
   ComparacionOfertaBase
 } from "../dtos/oferta.dto.js";
 import type { ProductoEstado } from "../entities/producto.entity.js";
+import type { RegistroAuditoria } from "./proveedor.repository.js";
 
 export interface DatosOferta {
   precioUnitario: number;
@@ -53,6 +54,8 @@ export interface OfertaRepository {
   buscarPorId(id: number): Promise<OfertaProveedorDto | null>;
   buscarPorProductoYProveedor(productoId: number, proveedorId: number): Promise<OfertaProveedorDto | null>;
   productoParaOfertar(productoId: number): Promise<ProductoParaOfertar | null>;
+  /** Oferta del proveedor para el producto con ese SKU o EAN (API de integracion, KAN-228). */
+  buscarDeProveedorPorCodigo(proveedorId: number, codigo: { sku: string } | { ean: string }): Promise<OfertaProveedorDto | null>;
   productosDisponibles(
     proveedorId: number,
     f: { q?: string; categoriaId?: number; pagina: number; tamano: number }
@@ -60,7 +63,8 @@ export interface OfertaRepository {
   tieneVentas(ofertaId: number): Promise<boolean>;
   /** cajas_iniciales = cajasDisponibles. Inserta la fila inicial del historial. */
   crear(oferta: NuevaOferta, historial: CambioPrecioStock): Promise<OfertaProveedorDto>;
-  actualizar(id: number, cambios: Partial<DatosOferta>, historial: CambioPrecioStock | null): Promise<OfertaProveedorDto>;
+  /** auditoria (opcional, KAN-228): fila de auditoria_log en la misma transaccion. */
+  actualizar(id: number, cambios: Partial<DatosOferta>, historial: CambioPrecioStock | null, auditoria?: RegistroAuditoria): Promise<OfertaProveedorDto>;
   /** Borra la oferta y su historial (solo para borradores sin ventas). */
   eliminar(id: number): Promise<void>;
   /** Ultimos cambios de precio y stock de la oferta (oferta_precio_historial), del mas nuevo al mas viejo. */
