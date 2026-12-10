@@ -158,6 +158,13 @@ Enum moderacion_estado {
   descartado
 }
 
+Enum inventario_movimiento_tipo {
+  entrada
+  venta_local
+  venta_cotizapp
+  ajuste
+}
+
 // =======================================================================
 // 5.1 IDENTIDAD Y PERMISOS
 // =======================================================================
@@ -750,6 +757,51 @@ Table moderacion_caso {
 }
 
 // =======================================================================
+// 5.10 INVENTARIO DEL PROVEEDOR (KAN-230, plan Empresa; opcional)
+// =======================================================================
+
+Table inventario_stock {
+  id             bigint [pk, increment]
+  proveedor_id   bigint [not null, ref: > organizacion.id, note: 'debe ser una organizacion con tipo = proveedor']
+  producto_id    bigint [not null, ref: > producto.id]
+  cajas          "int unsigned" [not null, default: 0, note: 'en cajas, como el cupo de la oferta (KAN-212); nunca negativo']
+  actualizado_en datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (proveedor_id, producto_id) [unique, name: 'inventario_stock_proveedor_producto_uq']
+  }
+
+  Note: '''
+    Stock en bodega de un producto del catálogo maestro, por proveedor.
+    Solo existe para quien usa el módulo de inventario; el primer
+    movimiento crea la fila. Se cambia únicamente junto con su fila de
+    inventario_movimiento, en la misma transacción. No reemplaza al cupo
+    (oferta.cajas_disponibles): "igualar cupo" copia este stock, menos
+    lo reservado por órdenes por pagar, a la oferta.
+  '''
+}
+
+Table inventario_movimiento {
+  id                bigint [pk, increment]
+  proveedor_id      bigint [not null, ref: > organizacion.id]
+  producto_id       bigint [not null, ref: > producto.id]
+  tipo              inventario_movimiento_tipo [not null]
+  cantidad          int [not null, note: 'con signo: + entra, - sale; un ajuste lleva la diferencia contra el conteo']
+  cajas_resultantes "int unsigned" [not null, note: 'stock que dejó el movimiento']
+  nota              varchar(160)
+  orden_id          bigint [ref: > orden.id, note: 'venta_cotizapp: la orden pagada']
+  usuario_id        bigint [ref: > usuario.id, note: 'NULL = lo registró el sistema (venta_cotizapp)']
+  creado_en         datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (proveedor_id, creado_en) [name: 'ix_inventario_movimiento_proveedor']
+    (orden_id, tipo, proveedor_id, producto_id) [unique, name: 'inventario_movimiento_orden_uq', note: 'una venta de una orden se descuenta una sola vez; con orden_id NULL no restringe']
+  }
+
+  Note: 'SOLO INSERCIÓN. Bitácora del inventario: entradas, ventas del local, ventas por Cotizapp y ajustes a un conteo.'
+}
+
+// =======================================================================
 // TABLE GROUPS (los nueve dominios, ajustados a las fusiones)
 // =======================================================================
 
@@ -800,4 +852,9 @@ TableGroup "5.8 Analítica" {
 TableGroup "5.9 Auditoría" {
   auditoria_log
   moderacion_caso
+}
+
+TableGroup "5.10 Inventario del proveedor" {
+  inventario_stock
+  inventario_movimiento
 }

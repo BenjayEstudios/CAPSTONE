@@ -22,3 +22,4 @@ export * from "./dashboard.repository.js";
 export * from "./documento-tributario.repository.js";
 export * from "./comuna.repository.js";
 export * from "./despacho.repository.js";
+export * from "./inventario.repository.js";

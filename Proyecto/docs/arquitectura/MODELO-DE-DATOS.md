@@ -6,13 +6,14 @@ MySQL 8.4 con Drizzle ORM. La fuente de verdad del modelo es el DBML en
 
 ## Tablas
 
-22 tablas, un archivo por tabla en
+24 tablas, un archivo por tabla en
 `packages/infrastructure/src/db/schema/<tabla>.schema.ts`. Las principales:
 `organizacion`, `usuario`, `rol`, `categoria`, `producto`, `oferta` (precio
 por volumen/cantidad, no unitario), `carro`, `orden`, `orden_linea`,
 `orden_envio`, `documento_tributario`, `liquidacion` (reparto simulado por
 distribuidor), `proveedor_documento`, `proveedor_cobertura`,
-`evento_analitico`, `auditoria_log`, `moderacion_caso`, `calificacion`.
+`evento_analitico`, `auditoria_log`, `moderacion_caso`, `calificacion`,
+`inventario_stock` e `inventario_movimiento` (KAN-230, ver más abajo).
 
 Patrón: enums inline con `mysqlEnum`, FKs vía
 `.references(() => otraTabla.columna)`. `categoria` es el ejemplo documentado.
@@ -34,6 +35,7 @@ del schema; `db:migrate` lo aplica contra `DATABASE_URL`.
 | `0002_usuario_mfa_secreto.sql` | Secreto TOTP del usuario (2FA) | KAN-144 |
 | `0003_indices_busqueda_usuarios.sql` | Índices y FULLTEXT del listado de usuarios y del selector de organizaciones | KAN-151 |
 | `0004_indices_evento_analitico.sql` | Índices compuestos de analítica: `evento_analitico` `ix_*_tipo_evento (tipo_evento, creado_en)`, `ix_*_producto_id (producto_id, tipo_evento, creado_en)`, `ix_*_oferta_id (oferta_id, creado_en, convirtio)` y `orden.ix_orden_estado_pago (estado_pago, creada_en)`; borra los simples que cubren | KAN-88 (de KAN-143) |
+| `0005_kan230_inventario.sql` | Tablas `inventario_stock` y `inventario_movimiento` del módulo de inventario del proveedor (solo `CREATE TABLE`, FKs e índices; autocontenida) | KAN-230 |
 
 Los índices compuestos de analítica (KAN-143, ver más abajo) quedaron fuera
 de la consolidación de `0000`; se recuperaron en `0004` (2026-12-08).
@@ -97,6 +99,30 @@ compradora) no caben en un CHECK: las garantiza el `INSERT ... SELECT` de
 `DrizzleCalificacionRepository.registrar`. Puerto en `packages/domain`
 (`CalificacionRepository`), con `registrar`, `resumenPorProveedor` y
 `listarPorProveedor`.
+
+## Inventario del proveedor (KAN-230)
+
+Módulo opcional (plan Empresa en vista previa). El stock va en **cajas**,
+como el cupo de la oferta.
+
+- `inventario_stock`: una fila por (`proveedor_id`, `producto_id`), UNIQUE,
+  con `cajas` (`int unsigned`: nunca negativo) y `actualizado_en`. Solo
+  existe para quien usa el módulo; el primer movimiento crea la fila en 0.
+- `inventario_movimiento`: solo inserción. `tipo` (`entrada`, `venta_local`,
+  `venta_cotizapp`, `ajuste`), `cantidad` **con signo** (un ajuste guarda la
+  diferencia contra lo contado), `cajas_resultantes`, `nota`, `orden_id`
+  (venta Cotizapp) y `usuario_id` (NULL = el sistema). Índice
+  `(proveedor_id, creado_en)` para el historial. El UNIQUE
+  `(orden_id, tipo, proveedor_id, producto_id)` impide descontar dos veces
+  la venta de una orden; con `orden_id` NULL no restringe.
+
+`DrizzleInventarioRepository.registrarMovimiento` hace todo en una
+transacción: crea la fila de stock si falta, la bloquea (`FOR UPDATE`), aplica
+la variación que calcula el caso de uso, inserta el movimiento y su fila de
+`auditoria_log`. El stock **no reemplaza** al cupo
+(`oferta.cajas_disponibles`): "igualar cupo" copia a la oferta el stock libre,
+que es el stock menos las cajas de órdenes `pendiente_pago` (siguen en
+bodega, pero ya están comprometidas).
 
 ## Cliente de base de datos
 

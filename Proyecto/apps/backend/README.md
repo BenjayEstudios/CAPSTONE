@@ -17,6 +17,7 @@ src/
 │   ├── auth/          # login, registro, recuperacion de clave y 2FA TOTP
 │   ├── catalogo/       # catalogo publico del comprador y comparador (KAN-145)
 │   ├── ofertas/        # ofertas del proveedor (KAN-146)
+│   ├── inventario/     # inventario del proveedor con lector de codigos (KAN-230)
 │   ├── pedidos/        # (pendiente)
 │   └── pagos/           # (pendiente)
 ├── plugins/          # plugins de Fastify (auth, rate-limit, etc.)
@@ -171,6 +172,16 @@ Plantillas en `packages/application/src/use-cases/correos.ts` (invitacion, nueva
 - `PATCH /ofertas/:id` (mismos campos + `estado: publicada|pausada` + `motivo?`). `DELETE /ofertas/:id` solo borradores sin ventas.
 
 Precio sobre referencia + tope %: la referencia es por unidad, asi que se compara el **precio por unidad** de la caja (KAN-212; cambiar `unidadesPorCaja` tambien se revisa). Una oferta que queda publicada responde `409 PRECIO_SOBRE_TOPE` (`detalle.precioMaximo` por unidad, `precioPorUnidad`, `unidadesPorCaja`, `precioMaximoPorCaja`); `revisionPrecio` agrega `precioPorUnidad` y `precioMaximoPorCaja`; como borrador o pausada se guarda y abre el caso `precio_fuera_rango` (uno por oferta abierto) con `revisionPrecio != null` (KAN-102). `GET /ofertas/productos-disponibles` trae `contenido`. `GET /proveedor/cobertura` (`miCobertura`): corte, despacho gratis desde y zonas del proveedor de la sesion. Cada alta y cada cambio de precio o cajas inserta en `oferta_precio_historial` en la misma transaccion.
+
+## Inventario del proveedor (KAN-230)
+
+Modulo opcional (plan Empresa en vista previa, sin cobro ni gating). `/inventario` (requireAuth + `publicar_precio_stock`), siempre sobre la organizacion de la sesion (proveedor; otro tipo -> `403 SOLO_PROVEEDORES`). Stock en cajas en `inventario_stock`, bitacora en `inventario_movimiento`, auditoria en `auditoria_log`:
+
+- `GET /inventario/codigo/:codigo`: lo que leyo el lector (EAN de 8 a 14 digitos; UPC-A y EAN-13 con 0 adelante son equivalentes) -> `{ producto, cajas, reservadas, cupoLibre, oferta, diferencia }`. No esta en el catalogo maestro (o es borrador) -> `404 CODIGO_NO_ENCONTRADO`.
+- `POST /inventario/movimientos { productoId, tipo: entrada|venta_local|ajuste, cantidad, nota? }` -> `201 { movimiento, stock }`. En un ajuste `cantidad` es lo contado. El stock nunca queda negativo: `409 STOCK_INSUFICIENTE`.
+- `GET /inventario` (stock con el cupo de la oferta) y `GET /inventario/movimientos?productoId&limite`.
+- `POST /inventario/productos/:id/igualar-cupo { cajas? }` -> `{ oferta, stock }`: pasa por `actualizarOferta` (historial + `auditoria_log`). Sin `cajas` = stock libre (stock - reservadas por ordenes por pagar); mas que eso -> `409 CUPO_SOBRE_STOCK`.
+- Al aprobarse un pago, `confirmarRetornoPago` llama a `alDescontarInventario` (`registrarVentasCotizapp`): `venta_cotizapp` solo para productos que el proveedor tiene en su inventario, una vez por orden, hasta 0; nunca lanza ni cambia el resultado del pago.
 
 ## Ordenes de venta del proveedor (KAN-105)
 

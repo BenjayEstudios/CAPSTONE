@@ -36,6 +36,13 @@
       "when": 1796781995180,
       "tag": "0004_indices_evento_analitico",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1796904306897,
+      "tag": "0005_kan230_inventario",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest, RouteOptions } from "fastify";
 import { idParamSchema } from "@cotizapp/domain";
-import { ErrorAplicacion, confirmarRetornoPago, emitirDocumentosOrden, formularioPago, iniciarPago, notificarOrdenPagada } from "@cotizapp/application";
-import { DrizzleDocumentoTributarioRepository, DrizzleOrdenRepository, DrizzleProveedorRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
+import { ErrorAplicacion, confirmarRetornoPago, emitirDocumentosOrden, formularioPago, iniciarPago, notificarOrdenPagada, registrarVentasCotizapp } from "@cotizapp/application";
+import { DrizzleDocumentoTributarioRepository, DrizzleInventarioRepository, DrizzleOrdenRepository, DrizzleProveedorRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
 import { logger } from "../../lib/logger.js";
 import { responderErrorFormularioPago, responderFormularioPago, responderVueltaApp } from "../../lib/paginas-pago.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
@@ -60,6 +60,12 @@ async function retorno(request: FastifyRequest, reply: FastifyReply, datosPasare
         proveedorRepository: new DrizzleProveedorRepository(db),
         servicioCorreo: request.server.servicioCorreo,
         urlPanelProveedor: `${request.server.ecommerceUrl.replace(/\/$/, "")}/proveedor/ventas`,
+        log: (mensaje, error) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
+      })(ordenId),
+    // Venta por Cotizapp en el inventario de los proveedores que lo llevan (KAN-230). Nunca lanza.
+    alDescontarInventario: (ordenId) =>
+      registrarVentasCotizapp({
+        inventarioRepository: new DrizzleInventarioRepository(db),
         log: (mensaje, error) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
       })(ordenId),
     log: (mensaje, error) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })

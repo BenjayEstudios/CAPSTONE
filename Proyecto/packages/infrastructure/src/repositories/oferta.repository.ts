@@ -9,10 +9,12 @@ import type {
   OfertaRepository,
   ProductoDisponibleDto,
   ProductoParaOfertar,
+  RegistroAuditoria,
   CambioOfertaDto,
   ComparacionOfertaBase
 } from "@cotizapp/domain";
 import { consultar, type DbClient } from "../db/client.js";
+import { auditoriaLog } from "../db/schema/auditoria-log.schema.js";
 import { oferta } from "../db/schema/oferta.schema.js";
 import { ofertaPrecioHistorial } from "../db/schema/oferta-precio-historial.schema.js";
 import { ordenLinea } from "../db/schema/orden-linea.schema.js";
@@ -146,13 +148,19 @@ export class DrizzleOfertaRepository implements OfertaRepository {
     return (await this.buscarPorId(id)) as OfertaProveedorDto;
   }
 
-  async actualizar(id: number, cambios: Partial<DatosOferta>, historial: CambioPrecioStock | null): Promise<OfertaProveedorDto> {
+  async actualizar(
+    id: number,
+    cambios: Partial<DatosOferta>,
+    historial: CambioPrecioStock | null,
+    auditoria?: RegistroAuditoria
+  ): Promise<OfertaProveedorDto> {
     await this.db.transaction(async (tx) => {
       await tx
         .update(oferta)
         .set({ ...cambios, actualizadaEn: sql`CURRENT_TIMESTAMP` })
         .where(eq(oferta.id, id));
       if (historial) await tx.insert(ofertaPrecioHistorial).values({ ofertaId: id, ...historial });
+      if (auditoria) await tx.insert(auditoriaLog).values(auditoria);
     });
     return (await this.buscarPorId(id)) as OfertaProveedorDto;
   }

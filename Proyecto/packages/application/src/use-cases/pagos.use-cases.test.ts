@@ -19,7 +19,7 @@ const ordenBase = (extra: Partial<Orden> = {}): Orden => ({
   referenciaPasarela: null, creadaEn: new Date("2026-11-20T22:00:00Z"), pagadoEn: null, ...extra
 });
 
-function setup(ordenExtra: Partial<Orden> = {}, tipoOrg = "cliente", conFormulario = true) {
+function setup(ordenExtra: Partial<Orden> = {}, tipoOrg = "cliente", conFormulario = true, extraRetorno: Partial<Parameters<typeof confirmarRetornoPago>[0]> = {}) {
   const st = {
     orden: ordenBase(ordenExtra),
     resultados: [] as Array<{ ordenId: number; r: ResultadoPagoOrden; a: RegistroAuditoria }>,
@@ -78,7 +78,7 @@ function setup(ordenExtra: Partial<Orden> = {}, tipoOrg = "cliente", conFormular
     urlRetornoApp: "http://api.test/pagos/webpay/retorno?origen=app"
   });
   const formulario = formularioPago({ ordenRepository, pasarela });
-  const retorno = confirmarRetornoPago({ ordenRepository, pasarela, alAprobar: async (id) => void st.aprobadas.push(id) });
+  const retorno = confirmarRetornoPago({ ordenRepository, pasarela, alAprobar: async (id) => void st.aprobadas.push(id), ...extraRetorno });
   return { st, inicio, retorno, formulario };
 }
 
@@ -198,6 +198,29 @@ describe("confirmarRetornoPago (KAN-95)", () => {
     const tiempo = setup({ referenciaPasarela: "tok-1" });
     expect(await tiempo.retorno({ TBK_ID_SESION: "orden-12", TBK_ORDEN_COMPRA: "CM-90012" })).toEqual({ ordenId: 12, resultado: "anulado" });
     expect(tiempo.st.resultados).toEqual([]);
+  });
+
+  it("KAN-230: descuenta el inventario una vez al aprobar; si falla, el pago queda aprobado igual", async () => {
+    const descontadas: number[] = [];
+    const errores: string[] = [];
+    const ok = setup({ referenciaPasarela: "tok-1" }, "cliente", true, { alDescontarInventario: async (id) => void descontadas.push(id) });
+    expect(await ok.retorno({ token_ws: "tok-1" })).toEqual({ ordenId: 12, resultado: "aprobado" });
+    expect(await ok.retorno({ token_ws: "tok-1" })).toEqual({ ordenId: 12, resultado: "aprobado" });
+    expect(descontadas).toEqual([12]);
+
+    const falla = setup({ referenciaPasarela: "tok-1" }, "cliente", true, {
+      alDescontarInventario: async () => { throw new Error("inventario caido"); },
+      log: (m) => void errores.push(m)
+    });
+    expect(await falla.retorno({ token_ws: "tok-1" })).toEqual({ ordenId: 12, resultado: "aprobado" });
+    expect(falla.st.orden).toMatchObject({ estado: "pagada", estadoPago: "pagado" });
+    expect(falla.st.aprobadas).toEqual([12]);
+    expect(errores).toEqual(["Pago aprobado, pero fallo el descuento del inventario de la orden 12"]);
+
+    const rechazo = setup({ referenciaPasarela: "tok-1" }, "cliente", true, { alDescontarInventario: async (id) => void descontadas.push(id) });
+    rechazo.st.respuesta = { aprobado: false, codigoRespuesta: -1 };
+    await rechazo.retorno({ token_ws: "tok-1" });
+    expect(descontadas).toEqual([12]);
   });
 
   it("token desconocido o pasarela caida: error sin cambiar la orden", async () => {

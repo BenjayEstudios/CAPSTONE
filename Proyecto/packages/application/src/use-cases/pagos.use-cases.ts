@@ -105,6 +105,12 @@ interface DepsRetorno {
   alAprobar?: (ordenId: number) => Promise<unknown>;
   /** Se llama al aprobar (correos, KAN-156). Independiente de alAprobar; un error no revierte el pago. */
   alPagar?: (ordenId: number) => Promise<unknown>;
+  /**
+   * Se llama al aprobar: descuenta la venta del inventario de los proveedores
+   * que lo llevan (KAN-230). Independiente de los anteriores; un error no
+   * revierte el pago ni detiene los avisos.
+   */
+  alDescontarInventario?: (ordenId: number) => Promise<unknown>;
   log?: (mensaje: string, error?: unknown) => void;
 }
 
@@ -171,6 +177,13 @@ export function confirmarRetornoPago(deps: DepsRetorno) {
           await deps.alPagar(orden.id);
         } catch (err) {
           deps.log?.(`Pago aprobado, pero fallo el aviso por correo de la orden ${orden.id}`, err);
+        }
+      }
+      if (aplicado && aprobado && deps.alDescontarInventario) {
+        try {
+          await deps.alDescontarInventario(orden.id);
+        } catch (err) {
+          deps.log?.(`Pago aprobado, pero fallo el descuento del inventario de la orden ${orden.id}`, err);
         }
       }
       return { ordenId: orden.id, resultado: aprobado ? "aprobado" : "rechazado" };

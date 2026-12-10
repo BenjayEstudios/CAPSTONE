@@ -10,6 +10,7 @@ import {
   type OfertaProveedorDto,
   type OfertaRepository,
   type ProductoParaOfertar,
+  type RegistroAuditoria,
   type ResultadoOfertaDto,
   type RevisionPrecioDto,
   type UsuarioConContexto,
@@ -203,10 +204,16 @@ export function crearOferta(deps: DepsOfertas) {
   };
 }
 
+/** Para quien reutiliza la edicion de ofertas desde otro modulo (igualar cupo del inventario, KAN-230). */
+export interface OpcionesActualizarOferta {
+  /** Fila de auditoria_log que se escribe en la misma transaccion que el cambio. */
+  auditoria?: (antes: OfertaProveedorDto) => RegistroAuditoria;
+}
+
 // PATCH /ofertas/:id. Estados: borrador -> publicada <-> pausada (una oferta
 // publicada no vuelve a borrador). Cambio de precio o de cajas -> historial.
 export function actualizarOferta(deps: DepsOfertas) {
-  return async (usuarioId: number, params: unknown, input: unknown): Promise<ResultadoOfertaDto> => {
+  return async (usuarioId: number, params: unknown, input: unknown, opciones: OpcionesActualizarOferta = {}): Promise<ResultadoOfertaDto> => {
     const ctx = await proveedorDeSesion(deps, usuarioId);
     const antes = await miOferta(deps, ctx, validar(idParamSchema, params).id);
     const { motivo, ...c } = validar(actualizarOfertaSchema, input);
@@ -238,7 +245,7 @@ export function actualizarOferta(deps: DepsOfertas) {
         : null;
 
     const cambios = Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined));
-    const oferta = await deps.ofertaRepository.actualizar(antes.id, cambios, historial);
+    const oferta = await deps.ofertaRepository.actualizar(antes.id, cambios, historial, opciones.auditoria?.(antes));
 
     let revisionPrecio: RevisionPrecioDto | null = null;
     if (cambiaPorUnidad && producto) revisionPrecio = await revisarTope(deps, producto, oferta.id, precio, usuarioId);
