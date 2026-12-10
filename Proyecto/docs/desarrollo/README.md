@@ -5,6 +5,7 @@ cuentas de prueba, datos sembrados, comandos que se usan poco y se olvidan.
 
 | Archivo | Qué contiene |
 |---|---|
+| [AGENTES.md](AGENTES.md) | Cómo trabajan en paralelo los agentes de Claude Code: un agente por módulo (definiciones en `.claude/agents/`), solo el agente git escribe en git, reglas comunes e informe al terminar. |
 | [CUENTAS-DE-PRUEBA.md](CUENTAS-DE-PRUEBA.md) | Usuarios del seed, para qué sirve cada uno y qué datos de demo hay |
 | [OPERAR-LA-BASE.md](OPERAR-LA-BASE.md) | Migraciones, seed, particiones mensuales, tests de repositorios y lo que no hay que hacer |
 | [DEMO-12-12.md](DEMO-12-12.md) | Demo de la presentación final (KAN-225): recorrido por rol con las cuentas, datos que deben existir en QA, checklist previo y plan B local con Docker (y qué no funciona tal como está) |

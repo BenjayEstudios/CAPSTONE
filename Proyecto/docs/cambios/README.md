@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-10 | [Agentes por módulo en `.claude/agents/`](2026-12-10-agentes-por-modulo.md) | KAN-203 | KAN-211 |
 | 2026-12-10 | [Importar ofertas del proveedor desde Excel](2026-12-10-importar-ofertas-desde-excel.md) | KAN-88 | KAN-227 |
 | 2026-12-10 | [API para proveedores con token propio y aviso de cada venta](2026-12-10-api-para-proveedores-con-token.md) | KAN-88 | KAN-228 |
 | 2026-12-10 | [Ofertas del proveedor en la app: pausar, reanudar, cupo y precio](2026-12-10-ofertas-del-proveedor-en-la-app.md) | KAN-87 | KAN-229 |
