@@ -98,6 +98,15 @@ ajusta el journal. `DataBase/init/01-schema.sql` y `02-seed.sql` **no** se
 regeneraron en este cambio: hay que correr
 `packages/infrastructure/scripts/generar-schema-init.sh` al integrar.
 
+**Al integrar (rama `integracion-kan227-230`):** esta quedó como `0005` y la
+de inventario (KAN-230) pasó a `0006`; `DataBase/init/01-schema.sql` y
+`02-seed.sql` se regeneraron con las dos. Además, `aplicarCambiosOferta` dejó
+de tener las reglas adentro: ahora es la composición de
+`prepararCambiosValidados` (las reglas, sin escribir, compartidas con la
+importación desde Excel de KAN-227) y `guardarCambiosOferta` (escribe con el
+historial y la fila de auditoría opcional, que también usa "Igualar cupo" de
+KAN-230). La firma y el comportamiento no cambiaron.
+
 ## Cómo se probó
 
 - Tests: casos de uso (`integracion.use-cases.test.ts`,

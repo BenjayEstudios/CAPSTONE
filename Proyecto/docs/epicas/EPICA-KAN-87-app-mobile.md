@@ -31,14 +31,15 @@ cuando el backend tenga el endpoint, sin tocar pantallas.
 | KAN-136 | Órdenes vigentes | [órdenes](../cambios/2026-11-18-mobile-ordenes-vigentes.md) | ✅ `/ordenes`, `PATCH .../estado` |
 | KAN-137 | Alertas que requieren atención | [alertas](../cambios/2026-11-18-mobile-alertas-del-distribuidor.md) | ✅ `/alertas/proveedor` |
 | KAN-138 | Build de release para la demo | [release](../cambios/2026-11-18-mobile-build-de-release.md) | — |
+| KAN-229 | Ofertas del proveedor en la app: ver, pausar, reanudar, cupo y precio | [ofertas](../cambios/2026-12-10-ofertas-del-proveedor-en-la-app.md) | ✅ `GET /ofertas`, `PATCH /ofertas/:id` (probado contra un backend local con la rama integrada) |
 
 ## Pendiente
 
-- **KAN-229, ofertas del proveedor en la app (después del 12-12):** ver sus
-  ofertas, pausarlas, reanudarlas y ajustar el cupo y el precio. El backend ya
-  lo soporta (`PATCH /ofertas/:id`, estado `pausada`) y el panel web ya
-  pausa. Motivo en
-  [../negocio/INCORPORACION-DE-PROVEEDORES.md](../negocio/INCORPORACION-DE-PROVEEDORES.md).
+- **Validar con Samuel: Reseñas salió de la barra inferior (KAN-229).** La
+  pestaña Ofertas tomó su lugar (Resumen / Órdenes / Ofertas / Alertas /
+  Cuenta) y Reseñas ahora se abre con el botón "Reseñas" del Resumen. Es una
+  decisión tomada al implementar KAN-229, todavía sin validar
+  ([entrada](../cambios/2026-12-10-ofertas-del-proveedor-en-la-app.md)).
 - **KAN-201, integración con la API real:** `POST /auth/login` ya existe y los
   endpoints que usa la app responden con el contrato (verificado el
   2026-11-21, [entrada](../cambios/2026-11-21-mobile-endpoints-verificados-contra-la-api.md),

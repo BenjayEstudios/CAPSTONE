@@ -10,6 +10,10 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-10 | [Importar ofertas del proveedor desde Excel](2026-12-10-importar-ofertas-desde-excel.md) | KAN-88 | KAN-227 |
+| 2026-12-10 | [API para proveedores con token propio y aviso de cada venta](2026-12-10-api-para-proveedores-con-token.md) | KAN-88 | KAN-228 |
+| 2026-12-10 | [Ofertas del proveedor en la app: pausar, reanudar, cupo y precio](2026-12-10-ofertas-del-proveedor-en-la-app.md) | KAN-87 | KAN-229 |
+| 2026-12-10 | [Módulo de inventario con lector de códigos de barras (MVP)](2026-12-10-modulo-de-inventario.md) | KAN-88 | KAN-230 |
 | 2026-12-10 | [Incorporación de proveedores, planes y escalado](2026-12-10-incorporacion-de-proveedores-planes-y-escalado.md) | KAN-202, KAN-88, KAN-87 | KAN-210, KAN-227 a KAN-230 |
 | 2026-12-09 | [Informe final ajustado con el feedback de la Fase 2](2026-12-09-informe-final-ajustado.md) | KAN-203 | KAN-209 |
 | 2026-12-09 | [Tarifa de Webpay e IVA revisados, y banco de preguntas al día](2026-12-09-webpay-iva-y-banco-de-preguntas.md) | KAN-202, KAN-203 | KAN-204, KAN-205, KAN-210 |

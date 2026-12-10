@@ -324,7 +324,7 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 ### Webhooks de aviso de venta (KAN-228)
 
 - `pnpm --filter=@cotizapp/backend job:webhooks` (`src/jobs/webhooks.ts`): envía las entregas de `proveedor_webhook_entrega` cuyo próximo intento venció, con backoff exponencial (1, 2, 4... min, tope 6 h) hasta 10 intentos. Imprime `{"procesadas","entregadas","reprogramadas","fallidas","errores"}`; sale con 1 si hubo errores de base.
-- **Programarlo cada minuto** (no hay scheduler): `* * * * * cd /app/apps/backend && node dist/jobs/webhooks.js >> /var/log/webhooks.log 2>&1`. Es seguro en paralelo con el backend (la toma de cada entrega es un UPDATE condicional).
+- **Programarlo cada minuto** (no hay scheduler). En el droplet corre dentro del contenedor del backend (`node apps/backend/dist/jobs/webhooks.js`); la línea lista está en `infra/deploy/crontab.ejemplo`. Es seguro en paralelo con el backend (la toma de cada entrega es un UPDATE condicional).
 
 ## API para proveedores (KAN-228)
 

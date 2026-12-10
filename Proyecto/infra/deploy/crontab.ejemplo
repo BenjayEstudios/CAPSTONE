@@ -26,3 +26,9 @@ PATH=/usr/local/bin:/usr/bin:/bin
 # el día 1 de cada mes, dentro del backend que está corriendo (misma imagen
 # y DATABASE_URL). Idempotente; no borra datos.
 0 4 1 * * cd /opt/cotizapp/Proyecto/infra && docker compose -f docker-compose.prod.yml exec -T backend node packages/infrastructure/dist/db/particiones/run.js >> "$HOME/logs/particiones.log" 2>&1
+
+# Webhooks de aviso de venta a los proveedores (KAN-228): cada minuto, dentro
+# del backend que está corriendo. Envía las entregas cuyo próximo intento
+# venció (backoff exponencial, hasta 10 intentos). Seguro en paralelo con el
+# backend: la toma de cada entrega es un UPDATE condicional.
+* * * * * cd /opt/cotizapp/Proyecto/infra && docker compose -f docker-compose.prod.yml exec -T backend node apps/backend/dist/jobs/webhooks.js >> "$HOME/logs/webhooks.log" 2>&1

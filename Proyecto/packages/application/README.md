@@ -44,7 +44,8 @@ Las reglas de editar una oferta viven en un solo lugar,
 `prepararCambiosValidados` (valida sin escribir), y `guardarCambiosOferta`
 escribe el cambio, su historial y, si se le pasa, una fila de `auditoria_log`
 en la misma transacción. Sobre esos dos pasos se arman `actualizarOferta`
-(`PATCH /ofertas/:id`),
+(`PATCH /ofertas/:id` y, con `opciones.auditoria`, "Igualar cupo" del
+inventario, KAN-230),
 `prepararCambiosOferta` (la importación, KAN-227) y `aplicarCambiosOferta`
 (la API de integración, KAN-228).
 

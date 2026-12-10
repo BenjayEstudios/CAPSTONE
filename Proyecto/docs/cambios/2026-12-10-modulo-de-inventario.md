@@ -22,7 +22,7 @@ ni de la edición de ofertas cambia para quien no lo usa.
 
 ## Qué cambió
 
-### Modelo de datos (migración `0005_kan230_inventario.sql`)
+### Modelo de datos (migración `0006_kan230_inventario.sql`)
 
 Dos tablas nuevas, con PK (sirven con `sql_require_primary_key=1`):
 
@@ -35,13 +35,23 @@ Dos tablas nuevas, con PK (sirven con `sql_require_primary_key=1`):
   `(orden_id, tipo, proveedor_id, producto_id)`.
 
 La migración la generó `pnpm db:generate` y solo crea estas dos tablas (sin
-DDL a mano), así que se puede renumerar sin tocar su contenido. Si al integrar
-otra rama también trae una `0005`, hay que renombrar una y ajustar
-`migrations/meta/_journal.json` y su snapshot. Detalle en
+DDL a mano), así que se puede renumerar sin tocar su contenido. Detalle en
 [MODELO-DE-DATOS.md](../arquitectura/MODELO-DE-DATOS.md#inventario-del-proveedor-kan-230)
-y en `DataBase/dbDiagram.sql` (grupo "5.10 Inventario del proveedor"). **No**
-se regeneraron `DataBase/init/01-schema.sql` ni `02-seed.sql`: hay que
-hacerlo al integrar (`generar-schema-init.sh`).
+y en `DataBase/dbDiagram.sql` (grupo "5.11 Inventario del proveedor").
+
+**Al integrar (rama `integracion-kan227-230`) la migración quedó como `0006`.**
+En la rama de KAN-230 se había generado como `0005_kan230_inventario.sql`, en
+paralelo con la `0005_kan228_api_proveedores.sql` de KAN-228. Se dejó la de
+KAN-228 como `0005`, se quitó la `0005` de inventario (SQL, snapshot y entrada
+del journal) y, con los schemas de ambas presentes, `pnpm db:generate` produjo
+`0006_kan230_inventario.sql` (el mismo SQL, solo las dos tablas de inventario)
+con su `0006_snapshot.json` encadenado al de la `0005`. `0000`–`0006` aplican
+limpias sobre una base vacía, y `DataBase/init/01-schema.sql` y `02-seed.sql`
+se regeneraron con `generar-schema-init.sh --probar`. Una base local que ya
+haya aplicado la `0005` de la rama `kan-230` (por ejemplo `cotizapp_kan230`)
+no sirve para la rama integrada: hay que recrearla. El grupo del DBML pasó de
+"5.10" a "5.11" porque "5.10" quedó para la integración de proveedores
+(KAN-228).
 
 ### Decisiones
 
@@ -234,5 +244,5 @@ formato exactos.
 - **Igualar cupo automático o masivo.** Por ejemplo, al registrar una venta
   en el local, o todos los productos de una vez.
 - **Exportar el inventario** (Excel), en línea con KAN-227.
-- **Regenerar los archivos de init.** `DataBase/init/01-schema.sql` y
-  `02-seed.sql` se regeneran al integrar la migración.
+- ~~**Regenerar los archivos de init.**~~ Hecho al integrar: ver arriba
+  (migración `0006`).

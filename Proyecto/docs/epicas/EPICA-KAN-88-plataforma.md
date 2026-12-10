@@ -81,6 +81,19 @@ proveedor en revisión → matriz de permisos y 2FA") y la tecnología emergente
 | KAN-221 | Metabase como herramienta de BI: servicio opcional (perfil `bi`), usuario de solo lectura y guía con el SQL de 4 tableros; corre en local | ✅ [entrada](../cambios/2026-12-08-metabase.md), [guía](../desarrollo/METABASE.md) |
 | KAN-223 | Rol `admin_general` en todo el código y dashboard del editor de catálogo | ✅ [entrada](../cambios/2026-12-08-rol-admin-general-y-dashboard-del-editor.md) |
 
+## Incorporación de proveedores (hoja de ruta de KAN-210)
+
+Estrategia en
+[../negocio/INCORPORACION-DE-PROVEEDORES.md](../negocio/INCORPORACION-DE-PROVEEDORES.md).
+Las tres se integraron en la rama `integracion-kan227-230` junto con KAN-229
+(KAN-87).
+
+| Ticket | Historia | Estado |
+|---|---|---|
+| KAN-227 | Importar ofertas desde Excel (precio, mínimo y cupo), con simulación antes de aplicar | ✅ [entrada](../cambios/2026-12-10-importar-ofertas-desde-excel.md) |
+| KAN-228 | API para proveedores con token propio (`/integracion/v1`) y aviso de cada venta por webhook `venta.pagada` | ✅ [entrada](../cambios/2026-12-10-api-para-proveedores-con-token.md), [contrato](../desarrollo/API-PARA-PROVEEDORES.md) — migración `0005`; falta programar `job:webhooks` en el droplet |
+| KAN-230 | Módulo de inventario con lector de códigos de barras (MVP, plan Empresa en vista previa) | ✅ [entrada](../cambios/2026-12-10-modulo-de-inventario.md) — migración `0006`; sin cámara del celular ni cobro por plan |
+
 ## Pendiente transversal
 
 - **KAN-226, vencer órdenes impagas y devolver su stock (después del
@@ -89,16 +102,17 @@ proveedor en revisión → matriz de permisos y 2FA") y la tecnología emergente
     pagar. Si el pago se rechaza o se abandona, la orden queda en
     `pendiente_pago` para poder reintentar, y su stock queda reservado para
     siempre.
-  - **Propuesta:** estado "cancelada" (migración 0005) y un job que venza las
+  - **Propuesta:** estado "cancelada" (migración nueva: `0005` y `0006` ya
+    son de KAN-228 y KAN-230) y un job que venza las
     órdenes impagas pasadas N horas y devuelva el stock.
-- **Hoja de ruta de incorporación de proveedores (después del 12-12).**
-  Estrategia en
-  [../negocio/INCORPORACION-DE-PROVEEDORES.md](../negocio/INCORPORACION-DE-PROVEEDORES.md):
-  - **KAN-227:** importar ofertas desde Excel (precio, mínimo y cupo), sobre
-    `POST /productos/importar`.
-  - **KAN-228:** API para proveedores con token propio y aviso de cada venta
-    por webhook.
-  - **KAN-230:** módulo de inventario con lector de códigos, como plan pagado.
+- **Lo que quedó de la incorporación de proveedores** (KAN-227, KAN-228 y
+  KAN-230 cerrados, ver arriba):
+  - Programar `job:webhooks` cada minuto en el droplet (KAN-228). La línea
+    ya está en `infra/deploy/crontab.ejemplo`; falta instalar el crontab.
+  - Cámara del celular como lector de códigos para el inventario (KAN-230):
+    necesita una dependencia nativa de escaneo en `apps/mobile`.
+  - Cobro por plan (KAN-230): hoy el inventario es una vista previa del plan
+    Empresa, sin gating ni cobro.
 - Commitear lo de KAN-140, KAN-142, KAN-143, el catálogo mobile y los tests/lint de
   Angular, que están en el working tree de `dev-smy`.
 - Traer `main` a `dev-smy` (trae el compose secuencial de Sebastián).

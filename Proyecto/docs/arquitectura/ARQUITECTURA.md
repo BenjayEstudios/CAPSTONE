@@ -126,90 +126,11 @@ existe está especificado en
   tocar pantallas.
 - Features hoy: `conexion` (diagnóstico), `auth`, `catalogo`.
 
-## Pagos
+## Pagos, courier e integración con proveedores
 
-Consumida solo desde `apps/backend` detrás del puerto `PasarelaPago`
-(`packages/domain/src/services`), con un adaptador por pasarela en
-`packages/infrastructure/src/pagos` y selector `PASARELA` en
-`apps/backend/src/lib/pasarela.ts`:
-
-- `paypal` — `PayPal` (Orders API v2, sandbox). Es la que se usa mientras no
-  exista cuenta empresa de Webpay. PayPal no acepta CLP: se cobra en USD con
-  `PAYPAL_CLP_POR_USD`; el monto en pesos viaja en `custom_id` y es el que se
-  compara con el total de la orden. El navegador va a la URL de aprobación con
-  un GET (`metodo: "GET"` en la respuesta de `POST /ordenes/:id/pago`) y vuelve
-  a `GET /pagos/paypal/retorno`.
-- `webpay` — `WebpayPlus` de Transbank (API REST v1.2), formulario POST con
-  `token_ws` y retorno a `/pagos/webpay/retorno`.
-- `simulada` — aprueba sin pasarela (pruebas e2e; no en producción).
-
-Los datos de tarjeta se ingresan en la pasarela: nunca tocan el backend
-propio. Flujo (KAN-95), descrito para Webpay (con PayPal cambia solo el paso
-de ida y la URL de retorno, que se traduce a la misma forma):
-
-1. `POST /carro/confirmar` crea la orden `pendiente_pago` (un envío por
-   distribuidor) y descuenta stock.
-2. `POST /ordenes/:id/pago` crea la transacción por el total y guarda el
-   token en `orden.referencia_pasarela`; el navegador envía `token_ws` a
-   Webpay con un formulario POST.
-3. Webpay devuelve al comprador a `GET|POST /pagos/webpay/retorno` (público),
-   que confirma (commit), deja la orden `pagada` / `pagado` o `fallido`,
-   emite la boleta o factura y las guías (`emitirDocumentosOrden`) y redirige
-   a `ECOMMERCE_URL/checkout/resultado`.
-
-Desde la app mobile (2026-12-08) el flujo es el mismo, con dos diferencias:
-
-- La app manda `urlRetorno: "cotizapp://app/..."`. El backend solo lo usa
-  para marcar la `return_url` con `?origen=app`; nunca redirige a lo que
-  manda el cliente.
-- Como la app solo abre URLs con GET, para Webpay abre
-  `GET /pagos/webpay/ir?token_ws=`, una página del backend que hace el POST
-  del formulario (`PasarelaPago.urlFormulario`). El retorno con
-  `origen=app` responde una página con el resultado y el botón "Volver a
-  Cotizapp" (`cotizapp://app/comprador/pedidos/<id>/pago`) en vez del
-  redirect al ecommerce.
-
-Ambiente por `WEBPAY_ENTORNO` (`integracion` usa las credenciales públicas
-de prueba) o `PAYPAL_ENTORNO` (`sandbox`). El reparto (split) entre distribuidores es simulado en la base
-propia — no hay split nativo de la pasarela — y se refleja en `liquidacion`.
-Un reembolso devuelve el dinero por la pasarela activa
-(`PasarelaPago.devolver`: Webpay anula o reversa, PayPal devuelve la captura)
-después de confirmar la nota de crédito y el estado de la orden; si la
-pasarela falla, el reembolso queda y la devolución se marca `error` para
-hacerla a mano. El resultado se guarda en `auditoria_log`
-(`devolucion_pasarela`) y el admin-site lo muestra en el historial (KAN-148).
-
-## Courier (KAN-215)
-
-Mismo patrón que la pasarela: puerto `ServicioCourier` en
-`packages/domain/src/services` (`cotizar`, `crearEnvio`, `seguimiento`),
-adaptadores en `packages/infrastructure/src/courier` y selector
-`COURIER_DRIVER` en `apps/backend/src/lib/courier.ts`:
-
-- `simulado` (default) — `CourierSimulado`, determinista, el de la demo.
-- `enviame` — `Enviame`, el agregador que incluye Blue Express (`BLX`).
-  Escrito sobre la API documentada, sin probar contra la red; se activa con
-  `ENVIAME_API_KEY`.
-
-El despacho sigue siendo del proveedor (su flota, su tarifa). El courier
-agrega una cotización referencial (`GET /despachos/cotizar`), crea el envío
-al pasar a `despachado` y da seguimiento (`GET /ordenes/envios/:id/seguimiento`).
-Los envíos del courier se guardan en `auditoria_log` (sin tabla propia por
-ahora). Decisión y alcance: [LOGISTICA-BLUE-EXPRESS.md](../negocio/LOGISTICA-BLUE-EXPRESS.md).
-
-## API para proveedores (KAN-228)
-
-Segunda puerta de entrada, solo para sistemas de proveedores:
-`/integracion/v1` se autentica con un **token de API** que Cotizapp emite
-desde el panel (`requireTokenProveedor` en `src/plugins/auth.ts`, busca por
-SHA-256 y fija `request.integracion` con la organización del token), no con
-el JWT, y tiene límite por token (`crearLimitadorTasa` con `clave`). Edita
-ofertas con las mismas reglas que el panel (`aplicarCambiosOferta`). El aviso
-de venta usa el mismo patrón de puerto que la pasarela: `EmisorWebhook` en
-`packages/domain/src/services`, `EmisorWebhookFetch` en
-`packages/infrastructure/src/webhook`, encolado al aprobar el pago (después
-de los correos, sin lanzar) y reintentos en `job:webhooks`. Contrato en
-[../desarrollo/API-PARA-PROVEEDORES.md](../desarrollo/API-PARA-PROVEEDORES.md).
+La pasarela de pago, el courier, la API para proveedores, las reglas
+compartidas de edición de ofertas y lo que se engancha al pago aprobado
+están en [PAGOS-COURIER-E-INTEGRACIONES.md](PAGOS-COURIER-E-INTEGRACIONES.md).
 
 ## Infraestructura
 

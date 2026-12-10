@@ -28,8 +28,10 @@ vende en su local sale del resto de su bodega.
 
 - **Ya existe:** el stock de una oferta es opcional (`cajasDisponibles`
   nulo = "disponible" sin cifra) y se descuenta al confirmar cada orden.
-- **Falta:** pausar y reanudar una oferta con un toque desde la app
-  (KAN-229; el panel web ya lo hace), y un recordatorio periódico ("¿sigues teniendo estas 5 ofertas?").
+- **Ya existe también:** pausar y reanudar una oferta con un toque desde la
+  app, y ajustar su cupo y precio (KAN-229, pestaña Ofertas del distribuidor;
+  el panel web ya lo hacía).
+- **Falta:** un recordatorio periódico ("¿sigues teniendo estas 5 ofertas?").
 - **El riesgo que queda**, vender algo que ya no tiene, se cubre con el
   contrato: un plazo para confirmar el pedido, devolución automática al
   comprador si lo rechaza y efecto en su reputación. Hoy el sistema no tiene
@@ -73,8 +75,17 @@ Para quien no tiene sistema (KAN-230), un inventario simple dentro de la misma
 plataforma: mismo backend, mismo catálogo maestro. Registra también las
 ventas del local, así el cupo puede igualarse al stock real.
 
+**Estado: existe el MVP** (KAN-230,
+[entrada](../cambios/2026-12-10-modulo-de-inventario.md)): pestaña
+"Inventario" del panel web con lector de códigos (USB o Bluetooth), entradas,
+ventas del local, ajustes a un conteo, "Igualar cupo" a la oferta y descuento
+automático de cada venta pagada por Cotizapp. Es una **vista previa del plan
+Empresa, sin cobro ni gating por plan**; tampoco usa todavía la cámara del
+celular.
+
 - **Lector de códigos de barras:** uno USB o Bluetooth funciona como un
-  teclado y es barato; sin hardware, la cámara del celular en la app.
+  teclado y es barato (ya funciona en el panel web); sin hardware, la cámara
+  del celular en la app (pendiente).
 - **El catálogo ya tiene el campo EAN** (`producto.ean`, único) y la búsqueda
   ya lo acepta, así que escanear encuentra el producto. Falta cargar los
   códigos: los productos de prueba no los tienen.
