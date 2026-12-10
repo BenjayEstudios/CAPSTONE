@@ -1,0 +1,124 @@
+# Presentación: bloque de modelo de negocio
+
+**Para:** la presentación final ante la comisión, sábado 12-12-2026 (KAN-210) ·
+**Duración del bloque:** 3 a 4 minutos, 4 diapositivas · **Base:**
+[MODELO-DE-NEGOCIO.md](MODELO-DE-NEGOCIO.md),
+[COMO-GANA-DINERO.md](COMO-GANA-DINERO.md),
+[PREDICCION-PRECIOS-KIOSCO.md](PREDICCION-PRECIOS-KIOSCO.md)
+
+Responde de frente al feedback que más pesó en Fase 2: "explicar claramente
+cómo gana dinero".
+
+## Diapositiva 1: Cómo gana dinero Cotizapp (≈ 60 s)
+
+**Título:** Ganamos el 8 % de lo que vende cada proveedor; el comprador no paga.
+
+**Figura:** el recorrido de una orden promedio, de izquierda a derecha.
+
+```
+Kiosco paga $166.455 ──► Webpay cobra ──► Cotizapp liquida cada semana
+(productos + despacho)    $4.536          ├─ Proveedor recibe $151.421
+                                          └─ Cotizapp: $12.634 + IVA → $8.822 neto
+```
+
+**Qué decir:**
+
+- El comprador paga una sola vez por productos de varias distribuidoras.
+- Cotizapp cobra, se queda con el 8 % + IVA del subtotal de cada proveedor y le
+  liquida el resto cada semana.
+- Ya funciona en el sistema: la comisión por proveedor, el reparto por orden y
+  la liquidación están implementados.
+- Webpay se lleva cerca del 30 % de nuestra comisión, y lo absorbemos para
+  que el proveedor vea un solo cobro.
+
+## Diapositiva 2: Por qué el proveedor acepta pagar (≈ 50 s)
+
+**Título:** Un canal de venta digital que solo cobra cuando vende.
+
+**Figura:** barras de comisión en una sola escala.
+
+| Plataforma | Comisión al vendedor |
+|---|---|
+| Cotizapp | 8 % |
+| Mercado Libre, Clásica | 8–17 % + cargo fijo por unidad |
+| Faire, mayorista | 15 % |
+| Uber Eats Chile | 25–29 % |
+
+**Qué decir:**
+
+- **Al proveedor le damos** clientes nuevos, cobro asegurado, saber cómo está
+  su precio y 6 meses sin comisión para probar.
+- **Al kiosco le damos** comparar, comprar a varios en un solo pago y no pagar
+  por usarlo.
+- Cobramos al lado que más gana, igual que Mercado Libre, pero bajo su
+  comisión y sin cargo fijo por unidad, que en productos baratos de almacén
+  pesa mucho.
+
+## Diapositiva 3: Más allá de la comisión (≈ 60 s)
+
+**Título:** La predicción hace que el kiosco compre más seguido, y eso es
+comisión.
+
+**Figura:** tres bloques.
+
+- **Plan premium**, $29.990 + IVA al mes: analítica avanzada y predicción de
+  precio competitivo y demanda por comuna.
+- **Para el kiosco, gratis:** "¿compro ahora o espero?" y reposición
+  sugerida.
+- **Crecimiento:** publicación destacada, logística integrada (Blue Express
+  vía Envíame) y crédito al comprador.
+
+**Qué decir:**
+
+- La predicción la paga el proveedor dentro del plan premium.
+- Al kiosco se la regalamos porque le da motivos para comprar dentro de
+  Cotizapp y no saltarse la plataforma.
+- **Dato de apoyo:** Mercado Libre gana el 44 % de sus ingresos fuera del
+  marketplace, en pagos y crédito. Esa es nuestra ruta de crecimiento.
+- **Decirlo explícitamente:** la predicción es un prototipo con métodos
+  simples, porque nuestros datos son de prueba.
+
+## Diapositiva 4: Cuándo ganamos dinero (≈ 50 s)
+
+**Título:** ⬜ pendiente. Se completa con los supuestos validados de KAN-205,
+por ejemplo: "Punto de equilibrio en el mes N en el escenario base".
+
+**Figura:** el gráfico del resultado acumulado a 36 meses, con los tres
+escenarios y el punto de equilibrio marcado. Es el mismo del artifact
+"Supuestos de la proyección".
+
+**Qué decir:**
+
+- Los tres escenarios y sus supuestos principales: proveedores, kioscos,
+  frecuencia y ticket.
+- La inversión máxima y el mes en que se recupera.
+- Los supuestos son explícitos y están en el repo.
+
+**Cifras ⬜:** se llenan cuando el equipo guarde los supuestos. No usar los
+valores propuestos como si estuvieran decididos.
+
+## Banco de preguntas de la comisión
+
+| # | Pregunta probable | Respuesta corta |
+|---|---|---|
+| 1 | ¿Qué pasa si el kiosco y el proveedor se arreglan por fuera? | Es el riesgo principal de un marketplace B2B y lo tenemos identificado. **Al kiosco:** descuentos por comprar dentro, un solo pago para varios proveedores, historial y reposición sugerida. **Al proveedor:** cobro asegurado, calificaciones y analítica que solo existen si la venta pasa por Cotizapp. Estudiamos además cobrar menos sobre los clientes que el propio proveedor invita, como hace Faire. |
+| 2 | Si el proveedor ya tiene sus clientes, ¿por qué pagaría? | Paga solo por lo que vende, y lo que gana son clientes nuevos que hoy no lo encuentran. Los primeros 6 meses no paga nada. |
+| 3 | ¿Por qué no le cobran al comprador? | Es el lado difícil de atraer y es muy sensible al precio. Si le cobramos, no llega, y sin compradores el proveedor no tiene por qué estar. |
+| 4 | ¿Cómo compiten con Mercado Libre? | Mercado Libre Negocios es generalista. Nosotros nos especializamos en alimentos: carro multiproveedor con un solo pago, precio por caja comparado por unidad, y una comisión de 8 % sin cargo fijo por unidad. |
+| 5 | ¿Cuánto les cuesta Webpay y quién lo paga? | Lo absorbe Cotizapp: cerca de 2,29 % + IVA del total con crédito ⚠ (tarifa por confirmar), o sea, alrededor del 30 % de la comisión. Por eso nuestro margen neto es de 5,6 % del subtotal. |
+| 6 | ¿El 8 % incluye IVA? ¿Cómo se factura? | No: es 8 % + IVA. La comisión es un servicio afecto y Cotizapp le emite factura al proveedor por ella, no por el total de la venta. ⚠ Confirmar con un contador. |
+| 7 | ¿La predicción es inteligencia artificial? | Es analítica predictiva con métodos simples y explicables: medias móviles, estacionalidad e intervalos entre compras, sobre el historial de precios y órdenes. No usamos ML porque nuestros datos son de prueba, y lo decimos. Con 3 meses de datos reales la validaríamos midiendo el error (MAPE). |
+| 8 | ¿Por qué no integraron Blue Express de verdad? | Su API es privada, requiere contrato y no tiene ambiente de pruebas. Además no lleva refrigerados ni pallets. Dejamos la integración preparada sobre Envíame, un agregador que sí tiene API abierta e incluye a Blue Express, lista para conectar con credenciales. |
+| 9 | ¿Por qué precio por caja? | El mayorista vende por caja. Mostramos además el precio por unidad para comparar formatos distintos. Corregimos el error que nos marcaron: antes una caja se cobraba como una unidad. |
+| 10 | ¿Por qué alerta y no excluir al proveedor caro? | Excluirlo reduce la oferta justo cuando el marketplace la necesita. Le avisamos cuando queda sobre el mayor entre $1.000 y 5 % del más barato. El umbral combina fijo y relativo, porque $1.000 en un producto de $2.490 es un 40 %. |
+| 11 | ¿Cuándo son rentables? | ⬜ Pendiente de KAN-205: punto de equilibrio e inversión máxima del escenario base. |
+
+## Ensayo
+
+- **Duración:** el bloque completo no debe pasar de 4 minutos.
+- **Quién presenta:** sin definir (ver [acta](ACTA-REUNION-2026-12-07.md)).
+  La nota es individual, así que conviene que quien presente domine las
+  respuestas 1, 4, 5 y 7.
+- **Antes del sábado hay que confirmar:**
+  - la tarifa de Webpay en publico.transbank.cl/tarifas;
+  - el tratamiento del IVA con un contador o con la FAQ del SII.

@@ -109,7 +109,9 @@ Ficha de producto: crear, editar (incluye publicar/archivar, `operacion` = `publ
 
 ## Usuarios y correo transaccional
 
-Endpoints (`crear_usuario`: lectura en cualquier nivel, escritura en `total`): `GET /usuarios` (filtros `rolId`, `organizacionId`, `estado`, `q`, `pagina`, `tamano`), `GET /usuarios/opciones`, `GET /usuarios/:id`, `POST /usuarios`, `PATCH /usuarios/:id`, `POST /usuarios/:id/{suspender,reactivar}`. Nunca devuelven `hash_clave`. Cada escritura registra `auditoria_log` (entidad `usuario`) en la misma transaccion, sin claves.
+Endpoints (`crear_usuario`: lectura en cualquier nivel, escritura en `total`): `GET /usuarios` (filtros `rolId`, `organizacionId`, `estado`, `q`, `orden` = `reciente|antiguo|nombre_asc|nombre_desc`, `pagina`, `tamano` max 100), `GET /usuarios/opciones` (solo roles), `GET /usuarios/organizaciones` (typeahead: `q` por nombre o RUT, o `id`; `limite` max 50), `GET /usuarios/:id`, `POST /usuarios`, `PATCH /usuarios/:id`, `POST /usuarios/:id/{suspender,reactivar}`. Nunca devuelven `hash_clave`. Cada escritura registra `auditoria_log` (entidad `usuario`) en la misma transaccion, sin claves.
+
+Escalabilidad del listado: la busqueda `q` usa FULLTEXT en modo booleano por prefijo de palabra (`+garc* +juan*`, indices `usuario_busqueda_ft` y `organizacion_busqueda_ft`, migracion 0001) y cae a prefijo indexado si el texto tiene menos de 3 letras; nunca `LIKE '%x%'`. El conteo se acota a 10.000 (`total` + `totalExacto:false` = "mas de 10.000") y `hayMas` se obtiene leyendo una fila de mas. Medido con 500 mil usuarios: busqueda 1,3 s -> 2-230 ms, conteo 40-220 ms -> 7 ms.
 
 `POST /usuarios` genera una clave temporal (CSPRNG, 14 caracteres), guarda solo su hash bcrypt y deja al usuario `invitado`. Con `modo: "clave_temporal"` la respuesta la incluye UNA vez (`claveTemporal`); con `modo: "invitacion"` se envia por correo (`correoEnviado` indica si el envio funciono) y no se devuelve. El login admin acepta `invitado` y lo pasa a `activo` en el primer ingreso. Reglas: no puedes suspenderte ni cambiar tu propio rol/organizacion; no se suspende ni degrada al ultimo administrador activo (`cambiar_permisos` total) -> 409 `ULTIMO_ADMIN`. El cambio de clave propia queda para una historia posterior.
 
@@ -255,6 +257,20 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - **Programarlo en produccion** (no se instala scheduler; el repo no lo incluye). Se liquida los martes sobre la semana anterior. Cron del host/contenedor, hora de Chile:
   `0 6 * * 2  cd /app/apps/backend && TZ=America/Santiago node dist/jobs/liquidaciones.js >> /var/log/liquidaciones.log 2>&1`
   (tras `pnpm build`; en dev `pnpm job:liquidaciones` usa tsx). Alternativas: Cron Job de DigitalOcean App Platform o GitHub Actions `schedule` ejecutando el mismo comando. Al ser idempotente, es seguro reintentar.
+
+### Vigencia de documentos de proveedores (KAN-150)
+
+- Caso de uso `actualizarVigenciaDocumentos`: recalcula `proveedor_documento.estado` (`al_dia` / `por_vencer` / `vencido`) con la misma regla que usa el panel (`vigenciaDocumento`: vencido si la fecha ya pasó, por vencer si faltan <= 45 días). Fecha de hoy en hora de Chile. Solo toca los documentos cuya vigencia guardada difiere de la calculada y deja cada cambio en `auditoria_log` (entidad `proveedor_documento`, usuario null).
+- Idempotente; un documento que falla no frena a los demás; sale con código 1 si hubo errores.
+- Ejecución manual: `pnpm job:vigencia-documentos` (imprime un JSON con revisados, actualizados y cuántos pasaron a cada vigencia).
+- **Programarlo en producción** (no se instala scheduler). Una vez al día, hora de Chile:
+  `0 5 * * *  cd /app/apps/backend && TZ=America/Santiago node dist/jobs/vigencia-documentos.js >> /var/log/vigencia-documentos.log 2>&1`
+
+### Datos de prueba de movimientos
+
+- `pnpm --filter=@cotizapp/backend job:datos-de-prueba` carga compras y su ciclo completo en la base local para probar los paneles: 8 órdenes de 3 compradores (`qa-aromos`, `qa-sanjose`, `qa-vega` `@cotizapp.test`, clave `Cotizapp.2026`) con pagos aprobados, rechazado, anulado y sin iniciar; envíos en distintos estados; factura y boleta; reembolso parcial y total; calificaciones; liquidaciones (una pagada); casos de moderación y eventos analíticos.
+- Solo corre contra una base local y con `NODE_ENV` distinto de `production`. Usa la API real (el backend debe estar arriba, `API_URL` por defecto `http://localhost:8000`) con el administrador de `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (sin 2FA). Los pagos no pasan por PayPal: se ejecutan los casos de uso del retorno con una pasarela en memoria que se audita como `paypal-prueba`.
+- Es de una sola vez: si ya existen las cuentas `qa-*`, no hace nada.
 
 ## Dashboard (KAN-113)
 
