@@ -55,18 +55,21 @@ async function retorno(request: FastifyRequest, reply: FastifyReply, datosPasare
     },
     // Correos de confirmacion al comprador y aviso a cada proveedor (KAN-156).
     // Despues, el aviso por webhook a los proveedores con integracion (KAN-228):
-    // encola y envia sin esperar la red del proveedor; nunca lanza.
+    // encola y envia sin esperar la red del proveedor; nunca lanza. Va en
+    // finally para que se encole aunque fallen los correos.
     alPagar: async (ordenId) => {
-      const correos = await notificarOrdenPagada({
-        ordenRepository: new DrizzleOrdenRepository(db),
-        usuarioRepository: new DrizzleUsuarioRepository(db),
-        proveedorRepository: new DrizzleProveedorRepository(db),
-        servicioCorreo: request.server.servicioCorreo,
-        urlPanelProveedor: `${request.server.ecommerceUrl.replace(/\/$/, "")}/proveedor/ventas`,
-        log: (mensaje, error) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
-      })(ordenId);
-      await avisarVentaPagada(request.server)(ordenId);
-      return correos;
+      try {
+        return await notificarOrdenPagada({
+          ordenRepository: new DrizzleOrdenRepository(db),
+          usuarioRepository: new DrizzleUsuarioRepository(db),
+          proveedorRepository: new DrizzleProveedorRepository(db),
+          servicioCorreo: request.server.servicioCorreo,
+          urlPanelProveedor: `${request.server.ecommerceUrl.replace(/\/$/, "")}/proveedor/ventas`,
+          log: (mensaje, error) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
+        })(ordenId);
+      } finally {
+        await avisarVentaPagada(request.server)(ordenId);
+      }
     },
     // Venta por Cotizapp en el inventario de los proveedores que lo llevan (KAN-230). Nunca lanza.
     alDescontarInventario: (ordenId) =>
