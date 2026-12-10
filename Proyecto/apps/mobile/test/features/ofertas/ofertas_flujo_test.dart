@@ -38,9 +38,10 @@ void main() {
     await irA(tester, 'Ofertas');
 
     expect(find.text('Mis ofertas'), findsOneWidget);
+    // Los guantes de nitrilo vienen pausados: catálogo solo de alimentos (KAN-222).
     expect(find.text('Todas (13)'), findsOneWidget);
-    expect(find.text('Publicadas (13)'), findsOneWidget);
-    expect(find.text('Pausadas (0)'), findsOneWidget);
+    expect(find.text('Publicadas (12)'), findsOneWidget);
+    expect(find.text('Pausadas (1)'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('ofertas-buscar')), 'aceite vegetal');
     await tester.pumpAndSettle();
@@ -59,7 +60,15 @@ void main() {
 
     await tester.tap(find.byTooltip('Borrar búsqueda'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pausadas (0)'));
+    await tester.tap(find.text('Pausadas (1)'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TarjetaOferta), findsOneWidget);
+    final guantes = find.byType(TarjetaOferta);
+    expect(find.descendant(of: guantes, matching: find.text('Guantes de nitrilo talla M')), findsOneWidget);
+    expect(find.descendant(of: guantes, matching: find.text('Pausada')), findsOneWidget);
+
+    // Con el filtro Pausadas, una búsqueda que solo calza con publicadas no trae nada.
+    await tester.enterText(find.byKey(const Key('ofertas-buscar')), 'aceite vegetal');
     await tester.pumpAndSettle();
     expect(find.text('Ninguna oferta coincide'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -85,9 +94,17 @@ void main() {
     expect(find.text('Aceite vegetal maravilla quedó pausada: ya no se muestra a los compradores.'), findsOneWidget);
     expect(find.descendant(of: aceite, matching: find.text('Pausada')), findsOneWidget);
 
-    // Con el filtro Pausadas queda sola, arriba.
-    await verArriba(tester, 'Pausadas (1)');
-    await tester.tap(find.text('Pausadas (1)'));
+    // Con el filtro Pausadas queda junto a los guantes (pausados desde el
+    // seed, KAN-222).
+    await verArriba(tester, 'Pausadas (2)');
+    await tester.tap(find.text('Pausadas (2)'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TarjetaOferta), findsNWidgets(2));
+    expect(find.text('Guantes de nitrilo talla M'), findsOneWidget);
+    expect(find.text('Aceite vegetal maravilla'), findsOneWidget);
+    // Se acota con la búsqueda para dejarla sola, arriba (el aviso de abajo
+    // tapa la segunda tarjeta).
+    await tester.enterText(find.byKey(const Key('ofertas-buscar')), 'aceite vegetal');
     await tester.pumpAndSettle();
     expect(find.byType(TarjetaOferta), findsOneWidget);
     aceite = find.byType(TarjetaOferta);
@@ -98,8 +115,8 @@ void main() {
         findsOneWidget);
     await confirmar(tester, 'Reanudar');
     expect(find.text('Aceite vegetal maravilla está publicada otra vez.'), findsOneWidget);
-    expect(find.text('Pausadas (0)'), findsOneWidget);
-    expect(find.text('Publicadas (13)'), findsOneWidget);
+    expect(find.text('Pausadas (1)'), findsOneWidget);
+    expect(find.text('Publicadas (12)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

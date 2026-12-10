@@ -18,6 +18,7 @@ void main() {
     await _entrarComoComprador(tester);
 
     expect(find.text('Abarrotes'), findsOneWidget);
+    expect(find.text('Aseo y desechables'), findsNothing); // categoría oculta (KAN-222)
     expect(find.text('Mayor diferencia de precio hoy'), findsOneWidget);
     expect(find.text('Harina sin polvos de hornear'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -60,7 +61,8 @@ void main() {
 
     await tester.tap(find.text('Busca aceite, harina, queso…'));
     await tester.pumpAndSettle();
-    expect(find.text('17 productos'), findsOneWidget);
+    // 16: los guantes de nitrilo están archivados (KAN-222).
+    expect(find.text('16 productos'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'queso');
     await tester.pump(const Duration(milliseconds: 400)); // debounce
@@ -81,10 +83,12 @@ void main() {
 
     await tester.tap(find.text('Entrega 24 h'));
     await tester.pumpAndSettle();
-    expect(find.text('15 productos'), findsOneWidget);
+    expect(find.text('14 productos'), findsOneWidget);
 
     await tester.tap(find.text('Filtros (1)'));
     await tester.pumpAndSettle();
+    // La categoría oculta no se ofrece como filtro (KAN-222).
+    expect(find.text('Aseo y desechables'), findsNothing);
     await tester.tap(find.text('Bebidas'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Aplicar'));

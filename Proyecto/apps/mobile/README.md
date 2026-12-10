@@ -25,6 +25,12 @@ reglas que la API. Lo que hace el comprador lo ve el distribuidor y al
 revés. Reiniciar la app vuelve al seed. No hace falta levantar
 `apps/backend` ni la base.
 
+Como el seed, el catálogo es solo de alimentos (KAN-222): la categoría
+"Aseo y desechables" está oculta y los guantes de nitrilo (producto 17)
+archivados, así que el comprador ve 16 productos en 14 categorías. Su oferta
+de Los Andes (34) queda pausada, pero la analítica de septiembre y octubre la
+cuenta como publicada, como en `seed.ts`.
+
 Atajo: con las funciones de
 [docs/desarrollo/ATAJOS-DE-TERMINAL.md](../../docs/desarrollo/ATAJOS-DE-TERMINAL.md)
 instaladas, los pasos 1 y 2 se reducen a `mobile-demo`.
@@ -76,7 +82,7 @@ restart) sin reinstalar.
 | 13 | **Órdenes** | `CM-90012` de El Fogón (si se pagó en el paso 8) y `CM-10002` listo para retiro; **Empezar a preparar** / **Marcar entregado** con confirmación |
 | 14 | **Resumen → Reseñas** (botón del encabezado) | 4,7 con 6 calificaciones, distribución, 96,5% de entregas a tiempo y los comentarios |
 | 15 | **Alertas** | $150.733 por cobrar (próximo martes), stock bajo en leche y posta negra |
-| 15b | **Ofertas** | Sus 13 ofertas con precio por caja y cupo Cotizapp (aceite: $49.960 la caja de 4, 40 cajas); filtro por estado y búsqueda. **Pausar** el aceite (confirmar): queda "Pausada" y el comprador ya no ve a Los Andes en el comparador del aceite; **Reanudar** lo devuelve. **Editar**: cupo en cajas o "Sin cifra", y precio por caja (sobre $67.548 avisa que supera el tope de la ficha) |
+| 15b | **Ofertas** | Sus 13 ofertas (12 publicadas; los guantes de nitrilo, pausados por el catálogo solo de alimentos) con precio por caja y cupo Cotizapp (aceite: $49.960 la caja de 4, 40 cajas); filtro por estado y búsqueda. **Pausar** el aceite (confirmar): queda "Pausada" y el comprador ya no ve a Los Andes en el comparador del aceite; **Reanudar** lo devuelve. **Editar**: cupo en cajas o "Sin cifra", y precio por caja (sobre $67.548 avisa que supera el tope de la ficha) |
 | 16 | Volver como comprador → **Pedidos → CM-90012** | El envío de Los Andes en el estado que le puso el distribuidor; si está entregado, **Calificar a Los Andes Food Service** |
 
 Casos extra para mostrar validaciones:
@@ -261,8 +267,19 @@ keyPassword=...
   y aceptar "Instalar apps de origen desconocido" para esa app. La primera
   vez Play Protect puede advertir que la app no es de la tienda: "Instalar de
   todas formas".
-- La versión sale de `pubspec.yaml` (`version: 1.0.0+1`): subir el número de
-  build (`+2`, ...) para que un APK nuevo se instale encima del anterior.
+- La versión sale de `pubspec.yaml` (`version: 1.0.0+2` desde el APK del
+  2026-12-10): subir el número de build (`+3`, ...) para que un APK nuevo se
+  instale encima del anterior.
+
+### APK entregados
+
+Se guardan fuera del repo, en `~/Desktop/PROJECTS/cotizapp-apk/`, con la
+fecha en el nombre. Los anteriores no se borran.
+
+| Archivo | Versión | API | Incluye |
+|---|---|---|---|
+| `cotizapp-qa-2026-12-09.apk` | 1.0.0+1 | QA (`USE_FAKES=false`) | Firmado con la keystore de la demo |
+| `cotizapp-qa-2026-12-10.apk` | 1.0.0+2 | QA (`USE_FAKES=false`) | Pestaña Ofertas y Reseñas desde el Resumen (KAN-229). Ofertas necesita en QA el backend del PR #27 |
 
 ## Calidad
 

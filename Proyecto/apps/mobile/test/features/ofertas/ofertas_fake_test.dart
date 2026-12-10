@@ -22,7 +22,13 @@ void main() {
   test('lista solo las ofertas del proveedor de la sesión, con filtro por estado y texto', () async {
     final andes = await repoDe(losAndes).listar();
     expect(andes.total, 13);
-    expect(andes.items.every((o) => o.estado == EstadoOferta.publicada), isTrue);
+    // 12 publicadas y los guantes de nitrilo (oferta 34) pausados: el producto
+    // quedó archivado en el catálogo solo de alimentos (KAN-222).
+    expect(andes.items.where((o) => o.estado == EstadoOferta.publicada), hasLength(12));
+    expect(andes.items.where((o) => o.estado == EstadoOferta.pausada).map((o) => o.id), [34]);
+    expect((await repoDe(losAndes).listar(estado: EstadoOferta.publicada)).total, 12);
+    expect((await repoDe(losAndes).listar(estado: EstadoOferta.pausada)).items.single.nombreProducto,
+        'Guantes de nitrilo talla M');
     // Mismo orden que el backend recién sembrado: actualizadaEn desc, luego id desc.
     expect(andes.items.first.id, 34);
 

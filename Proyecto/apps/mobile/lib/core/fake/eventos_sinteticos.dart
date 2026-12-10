@@ -86,7 +86,11 @@ List<EventoSeed> eventosSinteticos() {
     ('levadura', 0),
     ('mantequilla', 0),
   ];
-  final publicadas = seedOfertas.where((o) => o.estado == 'publicada').toList();
+  // Las publicadas en el periodo: las de productos archivados después
+  // (KAN-222) seguían publicadas en septiembre-octubre, como en seed.ts.
+  final publicadas = seedOfertas
+      .where((o) => o.estado == 'publicada' || seedProducto(o.productoId).estado == 'archivado')
+      .toList();
 
   final eventos = <EventoSeed>[];
   for (var dia = DateTime.utc(2026, 9, 1);

@@ -7,8 +7,10 @@ import 'catalogo_datasource.dart';
 
 // Reemplaza GET /productos y GET /productos/:id (y /categorias, para que la
 // app funcione completa sin backend) con los datos del seed. Aplica las
-// mismas reglas que API_CONTRACT.md le pide al backend: solo ofertas
-// "publicada" de proveedores "activa", filtros y orden.
+// mismas reglas que API_CONTRACT.md le pide al backend: solo fichas
+// "publicado" de categorías "activa" (KAN-222: la de aseo está oculta y los
+// guantes archivados), solo ofertas "publicada" de proveedores "activa",
+// filtros y orden.
 class CatalogoFakeDatasource implements CatalogoDatasource {
   const CatalogoFakeDatasource({this.latencia = const Duration(milliseconds: 300), this.backend});
 
@@ -21,9 +23,10 @@ class CatalogoFakeDatasource implements CatalogoDatasource {
   @override
   Future<List<Map<String, dynamic>>> categorias() async {
     await Future<void>.delayed(latencia);
+    // Como GET /categorias: las ocultas no se devuelven (KAN-222).
     return [
-      for (final c in seedCategorias)
-        {'id': c.id, 'padreId': c.padreId, 'nombre': c.nombre, 'slug': c.slug, 'orden': c.orden, 'estado': 'activa'},
+      for (final c in seedCategorias.where((c) => c.estado == 'activa'))
+        {'id': c.id, 'padreId': c.padreId, 'nombre': c.nombre, 'slug': c.slug, 'orden': c.orden, 'estado': c.estado},
     ];
   }
 
@@ -40,7 +43,7 @@ class CatalogoFakeDatasource implements CatalogoDatasource {
     final pagina = (query['pagina'] as int?) ?? 1;
 
     final items = <Map<String, dynamic>>[];
-    for (final p in seedProductos) {
+    for (final p in seedProductos.where(seedProductoVisible)) {
       if (categoriaId != null && p.categoriaId != categoriaId && _padreDe(p.categoriaId) != categoriaId) continue;
       if (texto.isNotEmpty && !_normalizar('${p.nombre} ${p.marca ?? ''}').contains(texto)) continue;
 
@@ -95,7 +98,7 @@ class CatalogoFakeDatasource implements CatalogoDatasource {
   Future<Map<String, dynamic>> producto(int id, {required String origen}) async {
     await Future<void>.delayed(latencia);
 
-    final p = seedProductos.where((p) => p.id == id).firstOrNull;
+    final p = seedProductos.where((p) => p.id == id && seedProductoVisible(p)).firstOrNull;
     if (p == null) throw const NotFoundFailure('Este producto ya no está disponible.');
     final categoria = seedCategorias.firstWhere((c) => c.id == p.categoriaId);
     final padre = categoria.padreId == null ? null : seedCategorias.firstWhere((c) => c.id == categoria.padreId);
