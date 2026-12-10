@@ -244,3 +244,83 @@ vaciarlos al migrar.
 - **Inventario** (KAN-230): el stock va en cajas, y vender unidades sueltas
   lo cambia.
 - **Pantallas:** las del ecommerce y de la app que muestran o editan ofertas.
+
+## 21. Documentos tributarios por proveedor (KAN-232)
+
+> **⚠ No implementar hasta que el equipo cierre esta decisión y la valide un
+> contador; avance posterior a la presentación del 12-12. El modelo vigente es
+> el simulado actual (un documento por el total con el RUT de la
+> plataforma).** En Jira, KAN-232 tiene las etiquetas `post-presentacion` y
+> `no-iniciar`.
+
+**Aplica en:** KAN-232 (épica KAN-88; los DTE simulados son de KAN-153) ·
+**Afecta:** emisión de documentos, órdenes, reembolsos y notas de crédito,
+liquidaciones, admin-site, ecommerce y app
+
+**Hoy (simulado, sin SII).** Al pagarse una orden, `emitirDocumentosOrden`
+se invoca desde `apps/backend/src/routes/pagos/index.ts` (línea 54).
+`documentosFaltantes`, en
+`packages/application/src/use-cases/documentos-tributarios.use-cases.ts`
+(líneas 62 a 92), emite:
+
+- **una** boleta (39) o factura (33) **por el total de la orden**, con
+  emisor = RUT de la plataforma (`SII_EMISOR_RUT`; por defecto `76000000-0`,
+  `EMISOR_RUT_POR_DEFECTO`, línea 19);
+- una guía de despacho (52) por envío, con emisor = RUT del proveedor.
+
+El admin-site ya muestra los documentos de cada orden
+(`features/ordenes`, con el badge "Simulado" en
+`ordenes-list.component.html`, línea 98). `GET /documentos-tributarios`
+filtra hoy solo por orden y tipo (`?ordenId=&tipo=`), más el PDF de cada
+documento.
+
+**El problema.** Ese esquema equivale a que Cotizapp le vende al comprador.
+El modelo de negocio ([COMO-GANA-DINERO.md](../negocio/COMO-GANA-DINERO.md))
+es de intermediario: Cotizapp cobra un 8 % + IVA de comisión, que factura al
+proveedor, y le liquida el resto cada semana
+([split simulado](DECISIONES-CERRADAS.md#split-simulado-en-la-base-propia)).
+Tributariamente no calzan. No hay una decisión cerrada previa sobre los
+DTE. El alcance del proyecto deja fuera la facturación electrónica real ante
+el SII (diapositiva 3 de la presentación; comentario de KAN-153 en el caso de
+uso).
+
+**Modelos:**
+
+| Modelo | Quién emite al comprador | Qué factura Cotizapp | Comentario |
+|---|---|---|---|
+| **A. Intermediario (recomendado)** | Cada proveedor emite su factura al RUT del comprador, que así tiene crédito fiscal | La comisión, al proveedor | El comprador ve un comprobante consolidado, no tributario, con todas sus facturas. Calza con el modelo de negocio |
+| B. Comisionista | Cotizapp, con un solo documento | Una liquidación-factura a cada proveedor | Cotizapp asume la responsabilidad tributaria de la venta |
+| C. Revendedor | Cotizapp, como vendedor | — (compra al proveedor y revende) | Cotizapp sería dueña de la mercadería: otro negocio, con margen en vez de comisión |
+
+**Por definir: cómo llega la factura del proveedor** (modelo A):
+
+- Cotizapp la emite **por cuenta del proveedor**, con un servicio de
+  facturación electrónica.
+- O el proveedor la **sube** como PDF o XML y Cotizapp la asocia a su envío.
+
+**Lo que debe gestionar el admin** (requisito de Samuel: Cotizapp tiene
+acceso a todo desde el admin):
+
+- **Por orden:** el comprobante consolidado, la factura de cada proveedor,
+  las guías y las notas de crédito.
+- **En general:**
+  - filtros por proveedor, comprador y período (hoy solo por orden y tipo);
+  - el estado de cada documento ante el SII;
+  - las facturas de comisión;
+  - PDF y XML de cada documento;
+  - exportación para el contador.
+
+**Impacto:**
+
+- **Datos:** modelo de documentos (emisor por proveedor, comprobante
+  consolidado, facturas de comisión) y su migración.
+- **Emisión:** `emitirDocumentosOrden` y el retorno del pago.
+- **Reembolsos:** las notas de crédito van por proveedor.
+- **Liquidaciones:** la factura de comisión sale de la liquidación semanal.
+- **Pantallas:** las del admin-site, Mis pedidos en el ecommerce y en la app,
+  y el panel del proveedor.
+- **Integración real con el SII o con un servicio de facturación:** hoy está
+  fuera del alcance.
+
+**Antes de implementar:** validar el modelo con un contador. En particular,
+el IVA de la comisión y del despacho, y quién emite la guía.
