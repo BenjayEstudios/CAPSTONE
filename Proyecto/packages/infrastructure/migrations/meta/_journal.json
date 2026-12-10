@@ -43,6 +43,13 @@
       "when": 1796904237416,
       "tag": "0005_kan228_api_proveedores",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1796905793647,
+      "tag": "0006_kan230_inventario",
+      "breakpoints": true
     }
   ]
 }
