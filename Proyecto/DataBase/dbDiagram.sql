@@ -158,6 +158,13 @@ Enum moderacion_estado {
   descartado
 }
 
+Enum proveedor_webhook_entrega_estado {
+  pendiente
+  enviando
+  entregada
+  fallida
+}
+
 // =======================================================================
 // 5.1 IDENTIDAD Y PERMISOS
 // =======================================================================
@@ -750,6 +757,75 @@ Table moderacion_caso {
 }
 
 // =======================================================================
+// 5.10 INTEGRACIÓN DE PROVEEDORES (KAN-228)
+// =======================================================================
+
+Table proveedor_api_token {
+  id              bigint [pk, increment]
+  organizacion_id bigint [not null, ref: > organizacion.id, note: 'debe ser una organizacion con tipo = proveedor']
+  nombre          varchar(80) [not null, note: 'para que el proveedor reconozca dónde lo usa (ERP, planilla...)']
+  prefijo         varchar(16) [not null, note: 'primeros 12 caracteres del token (ctz_ + 8): se muestran en el panel']
+  token_hash      char(64) [not null, unique, note: 'SHA-256 (hex) del token completo; el token en claro nunca se guarda']
+  creado_por      bigint [not null, ref: > usuario.id]
+  creado_en       datetime [not null, default: `CURRENT_TIMESTAMP`]
+  ultimo_uso_en   datetime [note: 'se actualiza a lo más una vez por minuto']
+  revocado_en     datetime
+  revocado_por    bigint [ref: > usuario.id]
+
+  indexes {
+    (organizacion_id, revocado_en) [name: 'ix_proveedor_api_token_organizacion']
+  }
+
+  Note: '''
+    Token de la API de integración (/integracion/v1) que Cotizapp emite al
+    proveedor desde su panel: nunca se piden claves del sistema del
+    proveedor. El token completo se muestra una sola vez; se autentica
+    buscando por token_hash. Revocar no borra la fila (queda la traza).
+  '''
+}
+
+Table proveedor_webhook {
+  id              bigint [pk, increment]
+  organizacion_id bigint [not null, unique, ref: > organizacion.id]
+  url             varchar(500) [not null, note: 'https (http solo en desarrollo)']
+  secreto         varchar(80) [not null, note: 'whsec_...: firma HMAC-SHA256 de cada envío. Legible porque hay que firmar con él']
+  activo          tinyint(1) [not null, default: 1]
+  creado_en       datetime [not null, default: `CURRENT_TIMESTAMP`]
+  actualizado_en  datetime [not null, default: `CURRENT_TIMESTAMP`]
+  actualizado_por bigint [ref: > usuario.id]
+
+  Note: 'Un webhook por proveedor: dónde Cotizapp avisa cada venta pagada (evento venta.pagada).'
+}
+
+Table proveedor_webhook_entrega {
+  id                 bigint [pk, increment]
+  organizacion_id    bigint [not null, ref: > organizacion.id]
+  evento             varchar(40) [not null, note: 'venta.pagada | prueba']
+  orden_id           bigint [ref: > orden.id, note: 'NULL en los eventos de prueba']
+  payload            mediumtext [not null, note: 'cuerpo exacto que se firma y envía (texto, no json: MySQL reordena las claves de un json)']
+  estado             proveedor_webhook_entrega_estado [not null, default: 'pendiente']
+  intentos           smallint [not null, default: 0, note: 'unsigned']
+  proximo_intento_en datetime [note: 'backoff exponencial: 1, 2, 4... min, tope 6 h; 10 intentos']
+  ultimo_intento_en  datetime
+  ultimo_codigo_http smallint [note: 'unsigned']
+  ultimo_error       varchar(300)
+  entregada_en       datetime
+  creada_en          datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (organizacion_id, evento, orden_id) [unique, name: 'ux_proveedor_webhook_entrega_evento', note: 'una venta no se encola dos veces']
+    (estado, proximo_intento_en) [name: 'ix_proveedor_webhook_entrega_cola']
+    (organizacion_id, creada_en) [name: 'ix_proveedor_webhook_entrega_organizacion']
+  }
+
+  Note: '''
+    Cola de envíos del webhook. La procesa job:webhooks (y un primer intento
+    inmediato al encolar). La URL y el secreto se leen de proveedor_webhook
+    al enviar, así un reintento usa la configuración vigente.
+  '''
+}
+
+// =======================================================================
 // TABLE GROUPS (los nueve dominios, ajustados a las fusiones)
 // =======================================================================
 
@@ -800,4 +876,10 @@ TableGroup "5.8 Analítica" {
 TableGroup "5.9 Auditoría" {
   auditoria_log
   moderacion_caso
+}
+
+TableGroup "5.10 Integración de proveedores" {
+  proveedor_api_token
+  proveedor_webhook
+  proveedor_webhook_entrega
 }

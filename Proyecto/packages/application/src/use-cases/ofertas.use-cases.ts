@@ -13,7 +13,10 @@ import {
   type ResultadoOfertaDto,
   type RevisionPrecioDto,
   type UsuarioConContexto,
-  type UsuarioRepository
+  type UsuarioRepository,
+  type DatosOferta,
+  type OrganizacionEstado,
+  type RegistroAuditoria
 } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
 import { validar } from "../validacion.js";
@@ -48,7 +51,7 @@ async function miOferta(deps: DepsOfertas, ctx: UsuarioConContexto, id: number):
   return oferta;
 }
 
-function exigirOrganizacionActiva(ctx: UsuarioConContexto) {
+function exigirOrganizacionActiva(ctx: OrganizacionEditora) {
   if (ctx.organizacion.estado !== "activa") {
     throw new ErrorAplicacion(409, "PROVEEDOR_NO_ACTIVO", "Tu empresa debe estar aprobada para publicar ofertas");
   }
@@ -203,6 +206,68 @@ export function crearOferta(deps: DepsOfertas) {
   };
 }
 
+/** Lo que se puede cambiar de una oferta ya validado (PATCH /ofertas/:id o la API de integracion). */
+export type CambiosOferta = Partial<Omit<DatosOferta, "estado">> & { estado?: "publicada" | "pausada" };
+
+/** Lo minimo de la organizacion para editar sus ofertas: su id y su estado. */
+export interface OrganizacionEditora {
+  organizacion: { id: number; estado: OrganizacionEstado };
+}
+
+/**
+ * Las reglas de editar una oferta, compartidas por PATCH /ofertas/:id y la
+ * API de integracion (KAN-228): estado publicada exige proveedor activo, el
+ * tope de precio por unidad, el historial de precio y stock y el caso de
+ * moderacion. actorId es quien queda en el historial y en la moderacion (el
+ * usuario de la sesion, o quien creo el token). auditoria (opcional) se
+ * inserta en la misma transaccion que el cambio.
+ */
+export async function aplicarCambiosOferta(
+  deps: DepsOfertas,
+  ctx: OrganizacionEditora,
+  actorId: number,
+  antes: OfertaProveedorDto,
+  c: CambiosOferta,
+  motivo: string | null | undefined,
+  auditoria?: (oferta: OfertaProveedorDto) => RegistroAuditoria
+): Promise<ResultadoOfertaDto> {
+  if (c.estado === "publicada") exigirOrganizacionActiva(ctx);
+
+  const cambiaPrecio = c.precioUnitario !== undefined && c.precioUnitario !== antes.precioUnitario;
+  // Cambiar las unidades de la caja cambia el precio por unidad, que es lo que se compara con el tope (KAN-212).
+  const cambiaUnidades = c.unidadesPorCaja !== undefined && c.unidadesPorCaja !== antes.unidadesPorCaja;
+  const cambiaPorUnidad = cambiaPrecio || cambiaUnidades;
+  const estadoFinal = c.estado ?? antes.estado;
+  const precio = {
+    precioCaja: c.precioUnitario ?? antes.precioUnitario,
+    unidadesPorCaja: c.unidadesPorCaja === undefined ? antes.unidadesPorCaja : c.unidadesPorCaja
+  };
+  // Publicar o cambiar el precio por unidad de una publicada: no puede quedar sobre el tope.
+  const producto = cambiaPorUnidad || c.estado === "publicada" ? await deps.ofertaRepository.productoParaOfertar(antes.productoId) : null;
+  if (producto && estadoFinal === "publicada") exigirBajoTope(producto, precio);
+  const cambiaCajas = c.cajasDisponibles !== undefined && c.cajasDisponibles !== antes.cajasDisponibles;
+  const historial =
+    cambiaPrecio || cambiaCajas
+      ? {
+          precioAnterior: antes.precioUnitario,
+          precioNuevo: c.precioUnitario ?? antes.precioUnitario,
+          cajasAnteriores: antes.cajasDisponibles,
+          cajasNuevas: c.cajasDisponibles === undefined ? antes.cajasDisponibles : c.cajasDisponibles,
+          motivo: motivo ?? null,
+          cambiadoPor: actorId
+        }
+      : null;
+
+  const cambios = Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined));
+  const oferta = auditoria
+    ? await deps.ofertaRepository.actualizar(antes.id, cambios, historial, auditoria(antes))
+    : await deps.ofertaRepository.actualizar(antes.id, cambios, historial);
+
+  let revisionPrecio: RevisionPrecioDto | null = null;
+  if (cambiaPorUnidad && producto) revisionPrecio = await revisarTope(deps, producto, oferta.id, precio, actorId);
+  return { oferta, revisionPrecio };
+}
+
 // PATCH /ofertas/:id. Estados: borrador -> publicada <-> pausada (una oferta
 // publicada no vuelve a borrador). Cambio de precio o de cajas -> historial.
 export function actualizarOferta(deps: DepsOfertas) {
@@ -210,39 +275,7 @@ export function actualizarOferta(deps: DepsOfertas) {
     const ctx = await proveedorDeSesion(deps, usuarioId);
     const antes = await miOferta(deps, ctx, validar(idParamSchema, params).id);
     const { motivo, ...c } = validar(actualizarOfertaSchema, input);
-    if (c.estado === "publicada") exigirOrganizacionActiva(ctx);
-
-    const cambiaPrecio = c.precioUnitario !== undefined && c.precioUnitario !== antes.precioUnitario;
-    // Cambiar las unidades de la caja cambia el precio por unidad, que es lo que se compara con el tope (KAN-212).
-    const cambiaUnidades = c.unidadesPorCaja !== undefined && c.unidadesPorCaja !== antes.unidadesPorCaja;
-    const cambiaPorUnidad = cambiaPrecio || cambiaUnidades;
-    const estadoFinal = c.estado ?? antes.estado;
-    const precio = {
-      precioCaja: c.precioUnitario ?? antes.precioUnitario,
-      unidadesPorCaja: c.unidadesPorCaja === undefined ? antes.unidadesPorCaja : c.unidadesPorCaja
-    };
-    // Publicar o cambiar el precio por unidad de una publicada: no puede quedar sobre el tope.
-    const producto = cambiaPorUnidad || c.estado === "publicada" ? await deps.ofertaRepository.productoParaOfertar(antes.productoId) : null;
-    if (producto && estadoFinal === "publicada") exigirBajoTope(producto, precio);
-    const cambiaCajas = c.cajasDisponibles !== undefined && c.cajasDisponibles !== antes.cajasDisponibles;
-    const historial =
-      cambiaPrecio || cambiaCajas
-        ? {
-            precioAnterior: antes.precioUnitario,
-            precioNuevo: c.precioUnitario ?? antes.precioUnitario,
-            cajasAnteriores: antes.cajasDisponibles,
-            cajasNuevas: c.cajasDisponibles === undefined ? antes.cajasDisponibles : c.cajasDisponibles,
-            motivo: motivo ?? null,
-            cambiadoPor: usuarioId
-          }
-        : null;
-
-    const cambios = Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined));
-    const oferta = await deps.ofertaRepository.actualizar(antes.id, cambios, historial);
-
-    let revisionPrecio: RevisionPrecioDto | null = null;
-    if (cambiaPorUnidad && producto) revisionPrecio = await revisarTope(deps, producto, oferta.id, precio, usuarioId);
-    return { oferta, revisionPrecio };
+    return aplicarCambiosOferta(deps, ctx, usuarioId, antes, c, motivo);
   };
 }
 

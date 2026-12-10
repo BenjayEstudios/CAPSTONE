@@ -111,6 +111,11 @@ export const routes: Routes = [
         title: "Liquidaciones · Cotizapp para distribuidores"
       },
       {
+        path: "integraciones",
+        loadComponent: () => import("./features/proveedor/integraciones.component").then((m) => m.IntegracionesProveedorComponent),
+        title: "Integraciones · Cotizapp para distribuidores"
+      },
+      {
         path: "asignar",
         loadComponent: () => import("./features/proveedor/asignar.component").then((m) => m.AsignarProductoComponent),
         title: "Asignarme un producto · Cotizapp para distribuidores"

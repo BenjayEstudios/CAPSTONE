@@ -11,6 +11,7 @@ import { crearAlmacenArchivos } from "../lib/storage.js";
 import { crearServicioCorreo } from "../lib/mail.js";
 import { crearPasarelaPago } from "../lib/pasarela.js";
 import { crearServicioCourier } from "../lib/courier.js";
+import { crearEmisorWebhook } from "../lib/integracion.js";
 import { logger, opcionesLoggerFastify } from "../lib/logger.js";
 import { registerRoutes } from "../routes/index.js";
 import { registrarCabecerasSeguridad } from "../plugins/seguridad.js";
@@ -46,6 +47,9 @@ export async function buildApp(env: Env) {
   // Courier preparado via Envíame (KAN-215); por defecto, el simulado.
   app.decorate("servicioCourier", crearServicioCourier(env, (m) => logger.warn(m)));
   app.decorate("courierCrearAlDespachar", env.COURIER_CREAR_AL_DESPACHAR);
+  // API para proveedores (KAN-228): emisor del webhook de aviso de venta.
+  app.decorate("emisorWebhook", crearEmisorWebhook(env));
+  app.decorate("webhookPermitirRedLocal", env.WEBHOOK_PERMITIR_RED_LOCAL);
   app.decorate("publicBaseUrl", env.PUBLIC_BASE_URL.replace(/\/$/, ""));
   // Webpay devuelve al comprador con un formulario (POST x-www-form-urlencoded).
   app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_req, cuerpo, listo) => {
