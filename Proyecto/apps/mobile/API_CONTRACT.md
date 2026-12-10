@@ -44,6 +44,7 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `POST /eventos/lote` | ✅ | Vistas, búsquedas y clicks del comprador (KAN-134) |
 | `GET /calificaciones/recibidas` | ✅ | Calificaciones recibidas (KAN-135, API en KAN-200) |
 | `GET /alertas/proveedor` | ✅ | Alertas (KAN-137, KAN-101) |
+| `GET /ofertas` · `PATCH /ofertas/:id` | ✅ | Mis ofertas: pausar, reanudar, cupo y precio por caja (KAN-229, API de KAN-146) |
 
 ## Convenciones
 
@@ -708,6 +709,51 @@ comprador recibe `403`). `?estado=pendiente|pagada&desde=&hasta=&pagina=&tamano=
               "pagadaEn": null, "proveedorNombre": "Los Andes Food Service" }],
   "pagina": 1, "tamano": 100, "total": 1, "totalPaginas": 1 }
 ```
+
+## ✅ `GET /ofertas` · `PATCH /ofertas/:id` — KAN-229 (API de KAN-146)
+
+Token proveedor (`requirePermiso("publicar_precio_stock")`; un comprador
+recibe `403 FORBIDDEN`). Siempre sobre las ofertas de la organización del
+token: una oferta ajena responde `404 OFERTA_NO_ENCONTRADA`, igual que una
+inexistente. Verificado con curl contra el backend local el 2026-12-10.
+
+`GET /ofertas?estado=borrador|publicada|pausada&q=&pagina=&tamano=` (`tamano`
+máximo 100; `q` busca en nombre o SKU sin distinguir mayúsculas ni tildes).
+Orden: `actualizadaEn` desc, luego `id` desc. La app pide `pagina=1&tamano=100`
+y filtra por estado y texto en el teléfono.
+
+```json
+{ "items": [{ "id": 1, "productoId": 1, "proveedorId": 2, "precioUnitario": 49960, "unidadesPorCaja": 4,
+              "cajasDisponibles": 40, "minimoCompra": 1, "plazoHoras": 24, "modalidadEntrega": "ambos",
+              "notasCliente": null, "estado": "publicada", "actualizadaEn": "2026-12-10T12:13:29.000Z",
+              "precioPorUnidad": 12490, "cajasIniciales": 47,
+              "producto": { "id": 1, "sku": "ACE-0001", "nombre": "Aceite vegetal maravilla", "formato": "Bidón 5 L",
+                            "unidad": "L", "contenido": 5, "precioReferencia": 12990, "topeSobreReferenciaPct": 30 } }],
+  "total": 13, "pagina": 1, "tamano": 100 }
+```
+
+`precioUnitario` es el precio de UNA CAJA (KAN-212). `cajasDisponibles` es el
+cupo Cotizapp: `null` = disponible sin cifra (no limita ni se descuenta). No
+trae foto del producto: la app muestra un ícono y leería `producto.imagenUrl`
+si el backend la agrega.
+
+`PATCH /ofertas/:id` con cualquiera de `precioUnitario` (1 a 100.000.000),
+`cajasDisponibles` (0 a 10.000.000 o `null`), `estado` (`publicada` |
+`pausada`), `motivo` (opcional, va al historial). La app manda solo lo que
+cambia. Respuesta `200 { "oferta": <igual que en GET>, "revisionPrecio": null }`.
+
+- Estados: `borrador → publicada ↔ pausada`; una publicada no vuelve a
+  borrador. La app ofrece **Pausar** (publicada), **Reanudar** (pausada) y
+  **Publicar** (borrador).
+- Tope de publicación: si la oferta queda publicada con el precio por unidad
+  sobre `precioReferencia × (1 + tope %)`, `409 PRECIO_SOBRE_TOPE` con
+  `detalle { precioMaximo, precioReferencia, topePct, precioPorUnidad,
+  unidadesPorCaja, precioMaximoPorCaja }` (también al reanudar una pausada
+  cara). Pausada o borrador sí se guarda y `revisionPrecio` trae el caso de
+  moderación abierto (`{ casoId, precioMaximoPorCaja, ... }`).
+- `409 PROVEEDOR_NO_ACTIVO` al publicar con la empresa sin aprobar;
+  `400 VALIDACION` (`"(raiz): Indica al menos un campo a modificar"`,
+  `"cajasDisponibles: Number must be greater than or equal to 0"`).
 
 ## Notas para backend
 

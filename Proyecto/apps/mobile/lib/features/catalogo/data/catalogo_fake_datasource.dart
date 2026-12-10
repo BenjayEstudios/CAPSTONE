@@ -13,8 +13,9 @@ class CatalogoFakeDatasource implements CatalogoDatasource {
   const CatalogoFakeDatasource({this.latencia = const Duration(milliseconds: 300), this.backend});
 
   final Duration latencia;
-  // Con backend, el stock y las calificaciones salen del estado vivo de
-  // FakeBackend (lo que se vendió o calificó en esta sesión); sin él, del seed.
+  // Con backend, las ofertas, el stock y las calificaciones salen del estado
+  // vivo de FakeBackend (lo que se vendió, calificó o pausó en esta sesión);
+  // sin él, del seed.
   final FakeBackend? backend;
 
   @override
@@ -120,7 +121,7 @@ class CatalogoFakeDatasource implements CatalogoDatasource {
                 ? null
                 : {'valor': (o.precioUnitario / unidadesDeCaja(o.unidadesPorCaja) / contenido).round(), 'por': p.unidad},
             'unidadesPorCaja': o.unidadesPorCaja,
-            'cajasDisponibles': backend?.stock[o.id] ?? o.cajasDisponibles,
+            'cajasDisponibles': backend != null ? backend!.stock[o.id] : o.cajasDisponibles,
             'minimoCompra': o.minimoCompra,
             'plazoHoras': o.plazoHoras,
             'modalidadEntrega': o.modalidadEntrega,
@@ -131,7 +132,9 @@ class CatalogoFakeDatasource implements CatalogoDatasource {
     };
   }
 
-  static List<SeedOferta> _ofertasVisibles(int productoId) => seedOfertas
+  // Con backend, las ofertas vivas: lo que el distribuidor pausa o cambia de
+  // precio en la app (KAN-229) se ve acá.
+  List<SeedOferta> _ofertasVisibles(int productoId) => (backend?.ofertas.values ?? seedOfertas)
       .where((o) => o.productoId == productoId && o.estado == 'publicada')
       .where((o) => seedOrganizacion(o.proveedorId).estado == 'activa')
       .toList();

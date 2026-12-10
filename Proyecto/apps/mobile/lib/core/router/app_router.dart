@@ -18,6 +18,7 @@ import '../../features/checkout/presentation/pasarela_simulada_page.dart';
 import '../../features/checkout/presentation/resultado_pago_page.dart';
 import '../../features/conexion/presentation/conexion_page.dart';
 import '../../features/estadisticas/presentation/resumen_proveedor_page.dart';
+import '../../features/ofertas/presentation/mis_ofertas_page.dart';
 import '../../features/ordenes/domain/orden.dart';
 import '../../features/ordenes/presentation/cliente/mis_pedidos_page.dart';
 import '../../features/ordenes/presentation/cliente/pedido_page.dart';
@@ -146,16 +147,25 @@ final _shellProveedor = StatefulShellRoute.indexedStack(
           icon: Icon(Icons.bar_chart_rounded), selectedIcon: Icon(Icons.bar_chart_rounded), label: 'Resumen'),
       NavigationDestination(
           icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Órdenes'),
-      // "Calificaciones" no cabe en una barra de 5 pestañas (se partía en dos líneas).
+      // Ofertas (KAN-229) toma la pestaña que era de Reseñas: pausar y
+      // reanudar es de todos los días y una sexta pestaña no cabe en la
+      // barra. Reseñas se abre desde el encabezado del Resumen.
       NavigationDestination(
-          icon: Icon(Icons.star_outline_rounded), selectedIcon: Icon(Icons.star_rounded), label: 'Reseñas'),
+          icon: Icon(Icons.sell_outlined), selectedIcon: Icon(Icons.sell), label: 'Ofertas'),
       NavigationDestination(icon: IconoAlertas(), selectedIcon: IconoAlertas(seleccionado: true), label: 'Alertas'),
       NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Cuenta'),
     ],
   ),
   branches: [
     StatefulShellBranch(routes: [
-      GoRoute(path: Rutas.proveedor, builder: (context, state) => const ResumenProveedorPage()),
+      GoRoute(
+        path: Rutas.proveedor,
+        builder: (context, state) => const ResumenProveedorPage(),
+        routes: [
+          // /proveedor/calificaciones: misma URL que cuando era pestaña.
+          GoRoute(path: 'calificaciones', builder: (context, state) => const CalificacionesPage()),
+        ],
+      ),
     ]),
     StatefulShellBranch(routes: [
       GoRoute(
@@ -170,7 +180,7 @@ final _shellProveedor = StatefulShellRoute.indexedStack(
       ),
     ]),
     StatefulShellBranch(routes: [
-      GoRoute(path: Rutas.proveedorCalificaciones, builder: (context, state) => const CalificacionesPage()),
+      GoRoute(path: Rutas.proveedorOfertas, builder: (context, state) => const MisOfertasPage()),
     ]),
     StatefulShellBranch(routes: [
       GoRoute(path: Rutas.proveedorAlertas, builder: (context, state) => const AlertasPage()),

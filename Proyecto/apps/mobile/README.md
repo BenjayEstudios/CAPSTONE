@@ -6,11 +6,13 @@ App Flutter de Cotizapp para los dos perfiles del marketplace (epic KAN-87):
   filtros, ficha con comparador de proveedores, carro multiproveedor,
   checkout con un solo pago y mis pedidos.
 - **Distribuidor** (proveedor): estadísticas de venta, visitas y conversión,
-  calificaciones recibidas, órdenes vigentes y alertas.
+  calificaciones recibidas, órdenes vigentes, alertas y sus ofertas (pausar,
+  reanudar, cupo y precio por caja, KAN-229).
 
 Después del login la app navega según el rol del usuario: `comprador` ve
 Inicio / Carro / Pedidos / Cuenta y `proveedor` ve Resumen / Órdenes /
-Reseñas / Alertas / Cuenta. Los roles internos (admin, editor,
+Ofertas / Alertas / Cuenta (Reseñas se abre desde el encabezado del Resumen
+desde KAN-229). Los roles internos (admin, editor,
 soporte) se rechazan: usan `apps/admin-site`. La sesión queda guardada en
 el almacenamiento seguro del dispositivo (Keystore / Keychain) y un 401 de
 la API la cierra.
@@ -72,8 +74,9 @@ restart) sin reinstalar.
 | 11 | Entrar como Los Andes → **Resumen** | Abre en noviembre si se pagó en el paso 8 (KPIs vs el mismo tramo de octubre); si no, en octubre, el último mes con ventas. **Octubre**: $411.140 en 3 envíos, neto $378.249 en el encabezado. Venta semanal (tocar una barra), productos más vendidos y los 3 envíos por despachar que vencen primero |
 | 12 | Resumen → **Visitas → Últimos 90 días** | 1094 vistas, 213 clicks, 19,5% de conversión; vistas por día, por producto y por comuna |
 | 13 | **Órdenes** | `CM-90012` de El Fogón (si se pagó en el paso 8) y `CM-10002` listo para retiro; **Empezar a preparar** / **Marcar entregado** con confirmación |
-| 14 | **Reseñas** | 4,7 con 6 calificaciones, distribución, 96,5% de entregas a tiempo y los comentarios |
+| 14 | **Resumen → Reseñas** (botón del encabezado) | 4,7 con 6 calificaciones, distribución, 96,5% de entregas a tiempo y los comentarios |
 | 15 | **Alertas** | $150.733 por cobrar (próximo martes), stock bajo en leche y posta negra |
+| 15b | **Ofertas** | Sus 13 ofertas con precio por caja y cupo Cotizapp (aceite: $49.960 la caja de 4, 40 cajas); filtro por estado y búsqueda. **Pausar** el aceite (confirmar): queda "Pausada" y el comprador ya no ve a Los Andes en el comparador del aceite; **Reanudar** lo devuelve. **Editar**: cupo en cajas o "Sin cifra", y precio por caja (sobre $67.548 avisa que supera el tope de la ficha) |
 | 16 | Volver como comprador → **Pedidos → CM-90012** | El envío de Los Andes en el estado que le puso el distribuidor; si está entregado, **Calificar a Los Andes Food Service** |
 
 Casos extra para mostrar validaciones:
@@ -136,6 +139,7 @@ lib/
 ├── features/             # una por feature, Clean Architecture (ver su README)
 └── main.dart             # entrypoint (ProviderScope + runApp)
 test/                     # espejo de lib/
+test/integracion/         # contra un backend local real; se saltan sin --dart-define=API_LOCAL
 API_CONTRACT.md           # endpoints que usa la app: los que existen y los que faltan
 ```
 
@@ -272,3 +276,12 @@ no bloquee el CI.
 
 Los datasources remotos se prueban sin backend con `test/helpers/api_simulada.dart`
 (respuestas por ruta; lo no registrado responde 404 como Fastify).
+
+`test/integracion/` corre la app contra un backend **local** de verdad (login
+real, red real) y se salta si no se le da la URL. Con la base recién sembrada
+(ver `docs/desarrollo/OPERAR-LA-BASE.md`; nunca QA ni una base compartida:
+modifica datos y los deja como estaban):
+
+```bash
+flutter test test/integracion --dart-define=API_LOCAL=http://127.0.0.1:8000
+```

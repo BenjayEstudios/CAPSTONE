@@ -292,8 +292,11 @@ extension PanelProveedor on FakeBackend {
         documento('resolucion_sanitaria', seedVencimientoSanitaria[proveedorId]),
       ],
       'stockBajo': [
-        for (final o in seedOfertas)
-          if (o.proveedorId == proveedorId && o.estado == 'publicada' && stock[o.id]! <= umbralStockBajoCajas)
+        for (final o in ofertas.values)
+          if (o.proveedorId == proveedorId &&
+              o.estado == 'publicada' &&
+              stock[o.id] != null &&
+              stock[o.id]! <= umbralStockBajoCajas)
             {
               'ofertaId': o.id,
               'productoId': o.productoId,
@@ -325,8 +328,8 @@ extension PanelProveedor on FakeBackend {
     bool visible(SeedOferta o) => o.estado == 'publicada' && seedOrganizacion(o.proveedorId).estado == 'activa';
     double exacto(SeedOferta o) => o.precioUnitario / unidadesDeCaja(o.unidadesPorCaja);
     final alertas = <Map<String, dynamic>>[];
-    for (final mia in seedOfertas.where((o) => o.proveedorId == proveedorId && o.estado == 'publicada')) {
-      final visibles = seedOfertas.where((o) => o.productoId == mia.productoId && visible(o)).toList();
+    for (final mia in ofertas.values.where((o) => o.proveedorId == proveedorId && o.estado == 'publicada')) {
+      final visibles = ofertas.values.where((o) => o.productoId == mia.productoId && visible(o)).toList();
       final mio = exacto(mia);
       final posicion = visibles.where((o) => exacto(o) < mio).length + 1;
       if (visibles.length < 2 || posicion == 1) continue;
