@@ -44,6 +44,16 @@ preparación, 1 recién pagada), 16 calificaciones (los dos envíos de
 liquidación semanales, DTE, cobertura, documentos, analítica, auditoría y
 casos de moderación.
 
+**Catálogo solo con alimentos (KAN-222, desde el 2026-12-10).** Los guantes
+de nitrilo (`ASE-0001`, producto 17, categoría "Aseo y desechables") quedan
+archivados y su oferta de Los Andes, pausada; no se borran porque hay órdenes
+históricas que los usan. Por eso el catálogo muestra **16 productos** y hay
+**30 ofertas publicadas** de las 34. Los Andes tiene 13 ofertas, 12
+publicadas (en "Mis ofertas" los guantes salen como pausados). Con los
+`datos-qa` encima, como en QA, son **80 productos** visibles y **146 ofertas
+publicadas**, y Distribuidora Andina queda con 7 (solo bebidas). Detalle en
+la [entrada del cambio](../cambios/2026-12-10-catalogo-de-la-demo-solo-con-alimentos.md).
+
 Los IDs son fijos: se pueden referenciar desde los frontends y los tests.
 
 Producto bueno para mostrar el comparador: **Aceite vegetal maravilla**

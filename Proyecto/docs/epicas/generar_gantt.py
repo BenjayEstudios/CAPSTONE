@@ -2,7 +2,7 @@
 
 Uso, desde Proyecto/docs/epicas/:
     python3 generar_gantt.py GANTT-COTIZAPP.xlsx /tmp/gantt.html [AAAA-MM-DD]
-    google-chrome --headless --hide-scrollbars --window-size=1500,3600 \
+    google-chrome --headless --hide-scrollbars --window-size=1500,4000 \
         --screenshot=GANTT-COTIZAPP.png /tmp/gantt.html   # recortar el blanco de abajo
     google-chrome --headless --no-pdf-header-footer \
         --print-to-pdf=GANTT-COTIZAPP.pdf /tmp/gantt.html
@@ -11,9 +11,9 @@ Las barras, estados y fechas salen del Excel. Lo de abajo se edita a mano.
 """
 import sys, zipfile, re, html, datetime as dt
 
-TICKETS, EPICAS, COMMITS = 134, 7, 153   # Jira (sin épicas) y git log de dev-smy
-NOTA_FASE3 = ("Lo de la noche del 08-12 está en el PR #27 (CI en verde): figura como "
-              "entregado hasta que se mergee y se despliegue en QA.")
+TICKETS, EPICAS, COMMITS = 139, 7, 179   # Jira al 10-12 (sin épicas) y git log --oneline dev-smy
+NOTA_FASE3 = ("Lo implementado del 08 al 10-12 está en el PR #27 (CI en verde): figura en revisión, "
+              "como en Jira, hasta que se mergee y se despliegue en QA. KAN-226 queda para después de la presentación.")
 
 xlsx, salida = sys.argv[1], sys.argv[2]
 z = zipfile.ZipFile(xlsx)
@@ -39,7 +39,7 @@ def corto(d): return f"{d.day} {MES[d.month-1]}"
 def diad(d): return f"{DIA[d.weekday()]} {d.day}"
 E = html.escape
 
-CLASE = {"Realizado": "real", "Entregado": "entr", "En curso": "curso", "Por hacer": "hacer", "En pausa": "pausa"}
+CLASE = {"Realizado": "real", "En revisión": "entr", "En curso": "curso", "Por hacer": "hacer", "En pausa": "pausa"}
 
 def grafico(grupos, d0, d1, ticks, etq_tick, etiqueta_barra, hitos, centrar=False):
     ancho_lbl, ancho = 340, 1020
@@ -88,21 +88,22 @@ GRUPOS3 = [
     ("Planificación", ["KAN-202 · KAN-203", "KAN-207"]),
     ("Modelo de negocio (KAN-202)", ["KAN-219", "KAN-204", "KAN-205", "KAN-206"]),
     ("Feedback de Fase 2 y app móvil (KAN-87, KAN-88)", ["KAN-201", "KAN-218", "KAN-212", "KAN-213", "KAN-215", "KAN-216", "KAN-214"]),
-    ("Pagos, plataforma y seguridad (KAN-88)", ["KAN-148", "KAN-217", "KAN-220", "KAN-221", "KAN-222", "KAN-223", "KAN-224", "KAN-160 · KAN-162 · KAN-163"]),
+    ("Pagos, plataforma y seguridad (KAN-88)", ["KAN-148", "KAN-217", "KAN-220", "KAN-221", "KAN-222", "KAN-223", "KAN-224", "KAN-160 · KAN-162 · KAN-163", "KAN-226"]),
+    ("Incorporación de proveedores (KAN-87, KAN-88)", ["KAN-227", "KAN-228", "KAN-229", "KAN-230"]),
     ("Puesta en marcha y documentación (KAN-203)", ["KAN-225", "KAN-165", "KAN-208", "KAN-211", "KAN-209", "KAN-210"]),
 ]
 por_ticket = {tk(f): f for f in f3}
 usados = [t for _, ts in GRUPOS3 for t in ts]
 faltan = [t for t in por_ticket if t not in usados]
 assert not faltan, f"tickets sin grupo: {faltan}"
-dias3 = [dt.date(2026, 12, 5) + dt.timedelta(days=i) for i in range(8)]
-g3 = grafico([(t, [por_ticket[k] for k in ts]) for t, ts in GRUPOS3], dt.date(2026, 12, 5), dt.date(2026, 12, 13),
+dias3 = [dt.date(2026, 12, 5) + dt.timedelta(days=i) for i in range(10)]
+g3 = grafico([(t, [por_ticket[k] for k in ts]) for t, ts in GRUPOS3], dt.date(2026, 12, 5), dt.date(2026, 12, 15),
              dias3, diad, rango_d, hitos, centrar=True)
 
 hitos_lista = "".join(f'<div class="hi"><b>{h["ini"].day}-{h["ini"].month:02d}</b> {E(h["tarea"])}</div>' for h in hitos)
 n3 = len(f3)
 cuenta = {e: sum(1 for f in f3 if f["estado"] == e) for e in CLASE}
-leyenda = ('<div class="ley"><span><i class="barra real"></i>Realizado</span><span><i class="barra entr"></i>Entregado: falta revisión o merge</span>'
+leyenda = ('<div class="ley"><span><i class="barra real"></i>Realizado</span><span><i class="barra entr"></i>En revisión: falta revisión o merge</span>'
            '<span><i class="barra curso"></i>En curso</span><span><i class="barra hacer"></i>Por hacer</span><span><i class="barra pausa"></i>En pausa</span>'
            '<span><i class="rombo l"></i>Hito</span></div>')
 
@@ -156,7 +157,7 @@ section {{ break-inside: avoid; }}
  <div class="stat"><b>12-09 → 12-12</b><span>duración del proyecto</span></div>
  <div class="stat"><b>{TICKETS}</b><span>tickets en Jira (KAN), en {EPICAS} épicas</span></div>
  <div class="stat"><b>{COMMITS}</b><span>commits entre septiembre y diciembre</span></div>
- <div class="stat"><b>{n3}</b><span>tareas de Fase 3: {cuenta['Realizado'] + cuenta['Entregado']} listas, {cuenta['En curso']} en curso, {cuenta['Por hacer']} por hacer, {cuenta['En pausa']} en pausa</span></div>
+ <div class="stat"><b>{n3}</b><span>tareas de Fase 3: {cuenta['Realizado'] + cuenta['En revisión']} listas, {cuenta['En curso']} en curso, {cuenta['Por hacer']} por hacer, {cuenta['En pausa']} en pausa</span></div>
 </div>
 <section><h2>Todo el proyecto, por semana</h2>
 <div class="bajada">Barras oscuras: trabajo realizado (primer y último commit de cada frente). Rombos: hitos. La línea roja marca hoy.</div>

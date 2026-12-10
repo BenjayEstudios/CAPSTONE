@@ -10,6 +10,11 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-10 | [Modo fake de la app solo con alimentos](2026-12-10-modo-fake-de-la-app-solo-con-alimentos.md) | KAN-87 | KAN-222 |
+| 2026-12-10 | [Catálogo de la demo solo con alimentos](2026-12-10-catalogo-de-la-demo-solo-con-alimentos.md) | KAN-88 | KAN-222 |
+| 2026-12-10 | [Fotos que llenan el recuadro, lupa y vista ampliada en la ficha](2026-12-10-fotos-de-producto-lupa-y-vista-ampliada.md) | KAN-85 | — |
+| 2026-12-10 | [Presentación, banco de preguntas y docs al día con KAN-227 a KAN-230](2026-12-10-presentacion-y-docs-con-kan-227-a-230.md) | KAN-203 | KAN-210, KAN-211 |
+| 2026-12-10 | [Imagen del producto en `GET /ofertas`](2026-12-10-imagen-del-producto-en-mis-ofertas.md) | KAN-87 | KAN-229 |
 | 2026-12-10 | [Agentes por módulo en `.claude/agents/`](2026-12-10-agentes-por-modulo.md) | KAN-203 | KAN-211 |
 | 2026-12-10 | [Importar ofertas del proveedor desde Excel](2026-12-10-importar-ofertas-desde-excel.md) | KAN-88 | KAN-227 |
 | 2026-12-10 | [API para proveedores con token propio y aviso de cada venta](2026-12-10-api-para-proveedores-con-token.md) | KAN-88 | KAN-228 |

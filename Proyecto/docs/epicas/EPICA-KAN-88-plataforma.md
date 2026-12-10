@@ -18,8 +18,9 @@ Ocean, pasarela de pago, DTE simulado, analítica y pruebas.
 
 ## API — Benjamín González / Sebastián Ramírez
 
-Hoy existen `GET /health-check` y `GET/POST /categorias`, más los
-`preHandler` `requireAuth`/`requireRol`. Ningún ticket de API está cerrado.
+Las rutas de cada ticket están en `apps/backend/src/routes/` (índice en el
+[README del backend](../../apps/backend/README.md)). Estado contrastado con
+Jira el 2026-12-10.
 
 | Ticket | Historia | Responsable | Estado |
 |---|---|---|---|
