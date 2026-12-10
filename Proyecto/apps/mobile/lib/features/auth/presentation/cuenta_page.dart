@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/format/formatos.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/theme/app_theme.dart';
 import 'sesion_controller.dart';
@@ -28,16 +29,16 @@ class CuentaPage extends ConsumerWidget {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [AppColors.tinta, AppColors.tintaClara],
+                colors: AppColors.degradado,
               ),
             ),
             child: Row(
               children: [
                 CircleAvatar(
                   radius: 30,
-                  backgroundColor: AppColors.magenta,
+                  backgroundColor: AppColors.turquesa,
                   child: Text(
-                    _iniciales(usuario.organizacion.nombre),
+                    iniciales(usuario.organizacion.nombre),
                     style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -76,7 +77,7 @@ class CuentaPage extends ConsumerWidget {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.wifi_tethering_rounded, color: AppColors.acento),
+                  leading: const Icon(Icons.wifi_tethering_rounded, color: AppColors.turquesa),
                   title: const Text('Diagnóstico de conexión'),
                   subtitle: const Text('Revisa si la app llega al servidor'),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -84,8 +85,8 @@ class CuentaPage extends ConsumerWidget {
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(
-                  leading: const Icon(Icons.logout_rounded, color: AppColors.magenta),
-                  title: const Text('Cerrar sesión', style: TextStyle(color: AppColors.magenta)),
+                  leading: const Icon(Icons.logout_rounded, color: AppColors.turquesa),
+                  title: const Text('Cerrar sesión', style: TextStyle(color: AppColors.turquesa)),
                   onTap: () => ref.read(sesionProvider.notifier).cerrarSesion(),
                 ),
               ],
@@ -95,11 +96,4 @@ class CuentaPage extends ConsumerWidget {
       ),
     );
   }
-}
-
-// "Los Andes Food Service" -> "LA"; "FrigoSur" -> "FR".
-String _iniciales(String nombre) {
-  final palabras = nombre.split(' ').where((p) => p.isNotEmpty).toList();
-  if (palabras.length >= 2) return (palabras[0][0] + palabras[1][0]).toUpperCase();
-  return nombre.substring(0, nombre.length >= 2 ? 2 : nombre.length).toUpperCase();
 }

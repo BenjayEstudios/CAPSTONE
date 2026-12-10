@@ -7,13 +7,14 @@ import {
 } from "../../core/models/auditoria.models";
 import { AuditoriaService } from "./auditoria.service";
 import { calcularDiff, ETIQUETA_ACCION, formatearValor } from "./auditoria.util";
+import { CampoFechaComponent } from "../../shared/ui/campo-fecha.component";
 
 const TAMANO = 20;
 
 @Component({
   selector: "app-auditoria-list",
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, CampoFechaComponent],
   templateUrl: "./auditoria-list.component.html",
   styleUrl: "./auditoria-list.component.css"
 })

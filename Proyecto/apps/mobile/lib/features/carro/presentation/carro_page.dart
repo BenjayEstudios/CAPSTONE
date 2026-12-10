@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/format/formatos.dart';
+import '../../../core/format/precio_caja.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/estado_views.dart';
@@ -122,7 +123,7 @@ class _AvisoPrecios extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.amarillo.withValues(alpha: 0.18),
+        color: AppColors.arena.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -165,7 +166,7 @@ class _TarjetaGrupo extends ConsumerWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.storefront_rounded, color: AppColors.magenta, size: 20),
+                const Icon(Icons.storefront_rounded, color: AppColors.turquesa, size: 20),
                 const SizedBox(width: 8),
                 Expanded(child: Text(grupo.nombre, style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700))),
                 if (plazo != null)
@@ -190,7 +191,7 @@ class _TarjetaGrupo extends ConsumerWidget {
                     despacho == 0
                         ? 'Despacho gratis'
                         : 'Despacho ${formatearClp(despacho)}${falta != null ? ' · gratis si sumas ${formatearClp(falta)}' : ''}',
-                    style: textTheme.bodySmall?.copyWith(color: despacho == 0 ? AppColors.verde : AppColors.textoSuave),
+                    style: textTheme.bodySmall?.copyWith(color: despacho == 0 ? AppColors.exito : AppColors.textoSuave),
                   ),
                 ),
                 Text('Subtotal ${formatearClp(grupo.subtotal)}', style: textTheme.titleSmall),
@@ -231,20 +232,20 @@ class _LineaView extends ConsumerWidget {
               children: [
                 Text(linea.nombre, style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
                 Text(
-                  [if (item.formato != null) item.formato!, '${formatearClp(item.precio)} c/u'].join(' · '),
+                  [if (item.formato != null) item.formato!, formatearPrecioCaja(item.precio, linea.unidadesPorCaja)].join(' · '),
                   style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave),
                 ),
                 if (item.precioCambio)
-                  Text('Antes ${formatearClp(item.precioVisto)}',
-                      style: textTheme.bodySmall?.copyWith(color: AppColors.magenta, fontWeight: FontWeight.w600)),
+                  Text('Antes ${formatearClp(item.precioVisto)} por caja',
+                      style: textTheme.bodySmall?.copyWith(color: AppColors.turquesa, fontWeight: FontWeight.w600)),
                 if (linea.excedeStock)
                   Text(
                     'Solo quedan ${linea.cantidadMaxima}: ajusta la cantidad',
-                    style: textTheme.bodySmall?.copyWith(color: AppColors.magenta, fontWeight: FontWeight.w600),
+                    style: textTheme.bodySmall?.copyWith(color: AppColors.turquesa, fontWeight: FontWeight.w600),
                   ),
                 if (!item.disponible)
                   Text('Ya no está disponible',
-                      style: textTheme.bodySmall?.copyWith(color: AppColors.magenta, fontWeight: FontWeight.w600)),
+                      style: textTheme.bodySmall?.copyWith(color: AppColors.turquesa, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 Row(
                   children: [
@@ -302,7 +303,7 @@ class _Resumen extends StatelessWidget {
             fila('Productos (${carro.cantidadLineas})', formatearClp(carro.subtotal)),
             fila('Despachos (${carro.grupos.length})', carro.despachos == 0 ? 'Gratis' : formatearClp(carro.despachos)),
             if (carro.ahorro > 0)
-              fila('Ahorro vs. el más caro', '-${formatearClp(carro.ahorro)}', color: AppColors.verde),
+              fila('Frente al más caro', 'Ahorras ${formatearClp(carro.ahorro)}', color: AppColors.exito),
             const Divider(height: 20),
             fila('Total', formatearClp(carro.total), fuerte: true),
             const SizedBox(height: 4),
@@ -342,7 +343,7 @@ class _BarraTotal extends StatelessWidget {
                   children: [
                     Text(
                       carro.listoParaPagar ? 'Total' : 'Revisa los avisos del carro',
-                      style: TextStyle(color: carro.listoParaPagar ? AppColors.textoSuave : AppColors.magenta),
+                      style: TextStyle(color: carro.listoParaPagar ? AppColors.textoSuave : AppColors.turquesa),
                     ),
                     Text(formatearClp(carro.total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   ],

@@ -3,7 +3,7 @@
   <dl>
     <div><dt>Folio</dt><dd class="folio">{{ o.codigo }}</dd></div>
     <div><dt>{{ o.pagadoEn ? "Pagada el" : "Creada el" }}</dt><dd>{{ fecha(o.pagadoEn ?? o.creadaEn) }}</dd></div>
-    <div><dt>Medio de pago</dt><dd>{{ medio(o.medioPago) }}</dd></div>
+    <div><dt>Medio de pago</dt><dd>{{ medio(o) }}</dd></div>
     <div><dt>{{ o.estadoPago === "pagado" ? "Total pagado" : "Total" }}</dt><dd class="total">{{ clp(o.total) }}</dd></div>
   </dl>
 
@@ -55,11 +55,12 @@
           }
         </ol>
       }
+      <app-seguimiento-courier [envio]="e" />
 
       @if (e.lineas?.length) {
         <table class="lineas">
           <thead>
-            <tr><th scope="col">Producto</th><th scope="col" class="num">Cajas</th><th scope="col" class="num">Precio</th><th scope="col" class="num">Total</th></tr>
+            <tr><th scope="col">Producto</th><th scope="col" class="num">Cajas</th><th scope="col" class="num">Precio por caja</th><th scope="col" class="num">Total</th></tr>
           </thead>
           <tbody>
             @for (l of e.lineas; track l.ofertaId) {
@@ -87,7 +88,7 @@
       @for (g of guiasDe(e); track g.id) {
         <p class="guia">
           <button type="button" class="btn-link" [disabled]="descargando() !== null" (click)="abrirPdf(g)">
-            {{ descargando() === g.id ? "Abriendo…" : nombreDocumento(g) + " (PDF)" }}
+            {{ descargando() === g.id ? "Abriendo…" : nombreDocumento(g) + " de " + e.proveedorNombre + " (PDF)" }}
           </button>
         </p>
       }

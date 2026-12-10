@@ -10,6 +10,8 @@ import type {
   ZonaComprador
 } from "@cotizapp/domain";
 import { consultar, type DbClient } from "../db/client.js";
+import { atribucionImagenPrincipal } from "./atribucion-imagen.js";
+import { imagenPrincipal } from "./imagen-principal.js";
 
 // Implementacion MySQL del catalogo publico (KAN-145). SQL escrito a mano:
 // agrega por producto sobre las ofertas visibles y usa el FULLTEXT
@@ -18,21 +20,6 @@ import { consultar, type DbClient } from "../db/client.js";
 
 // mysql2 devuelve DECIMAL como string y JSON ya parseado (u ocasionalmente string).
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
-
-function imagenPrincipal(imagenes: unknown): string | null {
-  let lista: unknown = imagenes;
-  if (typeof lista === "string") {
-    try {
-      lista = JSON.parse(lista);
-    } catch {
-      return null;
-    }
-  }
-  if (!Array.isArray(lista) || lista.length === 0) return null;
-  const imgs = lista as Array<{ url?: string; es_principal?: boolean; orden?: number }>;
-  const elegida = imgs.find((i) => i.es_principal) ?? [...imgs].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))[0];
-  return elegida?.url ?? null;
-}
 
 // Plural simple del espanol, porque FULLTEXT no hace stemming: "quesos" ->
 // "queso", "aceites" -> "aceit", "limones" -> "limon". Con el comodin de
@@ -57,6 +44,11 @@ export function terminoFulltext(q: string): string {
 }
 
 const patronLike = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+
+// Precio por unidad de una oferta (KAN-212): el precio_unitario es el de la
+// caja; sin unidades por caja (o con 0) se vende de a 1. Es lo que se compara
+// entre proveedores, porque las cajas pueden ser de distinto tamano.
+const porUnidad = sql`(o.precio_unitario / GREATEST(COALESCE(o.unidades_por_caja, 1), 1))`;
 
 export class DrizzleCatalogoRepository implements CatalogoRepository {
   constructor(private readonly db: DbClient) {}
@@ -96,22 +88,25 @@ export class DrizzleCatalogoRepository implements CatalogoRepository {
     const base = desde([...condProducto, ...condOferta, ...(f.marca ? [sql`p.marca = ${f.marca}`] : [])]);
     const sinMarca = desde([...condProducto, ...condOferta]);
 
+    // Precio y diferencia se ordenan por precio por unidad, no por caja (KAN-212).
     const orden = {
       relevancia: f.q ? sql`relevancia DESC, p.nombre ASC` : sql`p.nombre ASC`,
-      precio: sql`precio_desde ASC, p.nombre ASC`,
-      diferencia: sql`(MAX(o.precio_unitario) - MIN(o.precio_unitario)) DESC, p.nombre ASC`,
+      precio: sql`MIN(${porUnidad}) ASC, p.nombre ASC`,
+      diferencia: sql`(MAX(${porUnidad}) - MIN(${porUnidad})) DESC, p.nombre ASC`,
       nombre: sql`p.nombre ASC`
     }[f.orden];
 
     const filas = await consultar<Record<string, unknown>>(
       this.db,
-      // El proveedor de la oferta mas barata sale del mismo GROUP BY: el primero
-      // de la lista ordenada por precio (sin repetir los filtros en una subconsulta).
+      // El proveedor de la oferta mas barata POR UNIDAD sale del mismo GROUP BY:
+      // el primero de la lista ordenada por precio por unidad (sin repetir los
+      // filtros en una subconsulta). Desempate: la caja mas barata y el id.
       sql`SELECT p.id, p.sku, p.nombre, p.marca, p.formato, p.contenido, p.unidad, p.categoria_id, p.imagenes,
                  MIN(o.precio_unitario) AS precio_desde, MAX(o.precio_unitario) AS precio_hasta,
+                 ROUND(MIN(${porUnidad})) AS unidad_desde, ROUND(MAX(${porUnidad})) AS unidad_hasta,
                  COUNT(*) AS ofertas, MIN(o.plazo_horas) AS plazo_min, ${relevancia} AS relevancia,
-                 SUBSTRING_INDEX(GROUP_CONCAT(org.id ORDER BY o.precio_unitario, o.id), ',', 1) AS barato_id,
-                 SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(org.nombre_fantasia, org.razon_social) ORDER BY o.precio_unitario, o.id SEPARATOR '|'), '|', 1) AS barato_nombre
+                 SUBSTRING_INDEX(GROUP_CONCAT(org.id ORDER BY ${porUnidad}, o.precio_unitario, o.id), ',', 1) AS barato_id,
+                 SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(org.nombre_fantasia, org.razon_social) ORDER BY ${porUnidad}, o.precio_unitario, o.id SEPARATOR '|'), '|', 1) AS barato_nombre
           ${base}
           ORDER BY ${orden}
           LIMIT ${f.porPagina} OFFSET ${(f.pagina - 1) * f.porPagina}`
@@ -139,6 +134,8 @@ export class DrizzleCatalogoRepository implements CatalogoRepository {
         imagenUrl: imagenPrincipal(r.imagenes),
         precioDesde: Number(r.precio_desde),
         precioHasta: Number(r.precio_hasta),
+        precioPorUnidadDesde: Number(r.unidad_desde),
+        precioPorUnidadHasta: Number(r.unidad_hasta),
         ofertas: Number(r.ofertas),
         plazoMinHoras: num(r.plazo_min),
         proveedorMasBarato: { id: Number(r.barato_id), nombre: String(r.barato_nombre) }
@@ -180,7 +177,7 @@ export class DrizzleCatalogoRepository implements CatalogoRepository {
           LEFT JOIN direccion dz ON dz.id = org.direccion_id
           LEFT JOIN comuna cz ON cz.id = dz.comuna_id
           WHERE o.producto_id = ${productoId} AND o.estado = 'publicada' AND org.estado = 'activa'
-          ORDER BY o.precio_unitario ASC, o.id ASC`
+          ORDER BY ${porUnidad} ASC, o.precio_unitario ASC, o.id ASC`
     );
 
     return {
@@ -193,6 +190,7 @@ export class DrizzleCatalogoRepository implements CatalogoRepository {
       unidad: p.unidad as ProductoUnidad,
       categoriaId: Number(p.categoria_id),
       imagenUrl: imagenPrincipal(p.imagenes),
+      imagenAtribucion: atribucionImagenPrincipal(p.imagenes),
       descripcion: (p.descripcion as string | null) ?? null,
       precioReferencia: num(p.precio_referencia),
       categoria: {

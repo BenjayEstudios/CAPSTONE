@@ -36,34 +36,48 @@ class AlertasPage extends ConsumerWidget {
                 Text('Requiere atención', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 if (alertas.isEmpty)
-                  const Card(
+                  Card(
                     child: ListTile(
-                      leading: Icon(Icons.check_circle_rounded, color: AppColors.verde),
-                      title: Text('Todo al día'),
-                      subtitle: Text('Documentos vigentes, stock suficiente y sin envíos pendientes.'),
+                      leading: const Icon(Icons.check_circle_rounded, color: AppColors.exito),
+                      title: const Text('Todo al día'),
+                      subtitle: Text(a.parcial
+                          ? 'Sin envíos pendientes.'
+                          : 'Documentos vigentes, stock suficiente y sin envíos pendientes.'),
                     ),
                   ),
                 for (final al in alertas) ...[
                   _TarjetaAlerta(alerta: al),
                   const SizedBox(height: 8),
                 ],
-                const SizedBox(height: 12),
-                Text('Documentos', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 8),
-                Card(
-                  child: Column(
-                    children: [
-                      for (final d in a.documentos)
-                        ListTile(
-                          leading: const Icon(Icons.description_outlined),
-                          title: Text(d.nombre),
-                          subtitle:
-                              Text(d.venceEn == null ? 'Sin vencimiento' : 'Vence el ${formatearFecha(d.venceEn!)}'),
-                          trailing: _EstadoDocumento(estado: d.estado),
-                        ),
-                    ],
+                if (a.parcial) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Documentos y stock bajo todavía no llegan desde el servidor.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textoSuave),
                   ),
-                ),
+                ],
+                if (a.documentos.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text('Documentos', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: Column(
+                      children: [
+                        for (final d in a.documentos)
+                          ListTile(
+                            leading: const Icon(Icons.description_outlined),
+                            title: Text(d.nombre),
+                            subtitle: Text(d.estado == EstadoDocumento.falta
+                                ? 'No lo has subido'
+                                : d.venceEn == null
+                                    ? 'Sin vencimiento'
+                                    : 'Vence el ${formatearFecha(d.venceEn!)}'),
+                            trailing: _EstadoDocumento(documento: d),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           );
@@ -85,7 +99,7 @@ class _PorCobrar extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(colors: [AppColors.tinta, AppColors.tintaClara]),
+        gradient: const LinearGradient(colors: AppColors.degradado),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,9 +135,9 @@ class _TarjetaAlerta extends StatelessWidget {
   Widget build(BuildContext context) {
     // Severidad con ícono y etiqueta, no solo color.
     final (color, icono, etiqueta) = switch (alerta.severidad) {
-      Severidad.critica => (const Color(0xFFB3261E), Icons.error_rounded, 'Urgente'),
-      Severidad.advertencia => (const Color(0xFFB98E00), Icons.warning_amber_rounded, 'Atención'),
-      Severidad.informativa => (AppColors.acento, Icons.info_outline_rounded, 'Pendiente'),
+      Severidad.critica => (AppColors.alerta, Icons.error_rounded, 'Urgente'),
+      Severidad.advertencia => (AppColors.aviso, Icons.warning_amber_rounded, 'Atención'),
+      Severidad.informativa => (AppColors.turquesa, Icons.info_outline_rounded, 'Pendiente'),
     };
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -159,16 +173,21 @@ class _TarjetaAlerta extends StatelessWidget {
 }
 
 class _EstadoDocumento extends StatelessWidget {
-  const _EstadoDocumento({required this.estado});
+  const _EstadoDocumento({required this.documento});
 
-  final EstadoDocumento estado;
+  final DocumentoProveedor documento;
 
   @override
   Widget build(BuildContext context) {
-    final (texto, color) = switch (estado) {
-      EstadoDocumento.alDia => ('Al día', AppColors.verde),
-      EstadoDocumento.porVencer => ('Por vencer', const Color(0xFFB98E00)),
-      EstadoDocumento.vencido => ('Vencido', const Color(0xFFB3261E)),
+    // Lo que exige acción primero: falta, rechazado, vencido; después la
+    // revisión pendiente del admin y, al final, la vigencia.
+    final (texto, color) = switch ((documento.estado, documento.revision)) {
+      (EstadoDocumento.falta, _) => ('Falta', AppColors.alerta),
+      (_, RevisionDocumento.rechazado) => ('Rechazado', AppColors.alerta),
+      (EstadoDocumento.vencido, _) => ('Vencido', AppColors.alerta),
+      (_, RevisionDocumento.pendiente) => ('En revisión', AppColors.textoSuave),
+      (EstadoDocumento.porVencer, _) => ('Por vencer', AppColors.aviso),
+      (EstadoDocumento.alDia, _) => ('Al día', AppColors.exito),
     };
     return Text(texto, style: TextStyle(color: color, fontWeight: FontWeight.w700));
   }

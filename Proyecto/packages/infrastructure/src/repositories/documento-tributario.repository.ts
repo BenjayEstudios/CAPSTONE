@@ -12,6 +12,7 @@ import type {
   PlanEmision,
   PlanReembolso,
   ReembolsoRegistro,
+  RegistroAuditoria,
   TipoDte
 } from "@cotizapp/domain";
 import type { DbClient } from "../db/client.js";
@@ -251,18 +252,44 @@ export class DrizzleDocumentoTributarioRepository implements DocumentoTributario
       .from(documentoTributario)
       .where(and(eq(documentoTributario.ordenId, ordenId), eq(documentoTributario.tipoDte, 61)))
       .orderBy(desc(documentoTributario.id));
+    // "reembolsar": el reembolso (motivo, usuario). "editar" con operacion
+    // devolucion_pasarela: el resultado de devolver el dinero (KAN-148).
     const auds = await this.db
       .select()
       .from(auditoriaLog)
-      .where(and(eq(auditoriaLog.entidad, "orden"), eq(auditoriaLog.entidadId, ordenId), eq(auditoriaLog.accion, "reembolsar")));
+      .where(
+        and(eq(auditoriaLog.entidad, "orden"), eq(auditoriaLog.entidadId, ordenId), inArray(auditoriaLog.accion, ["reembolsar", "editar"]))
+      )
+      .orderBy(desc(auditoriaLog.id));
+    type Datos = { operacion?: string; notaCreditoId?: number; motivo?: string } & Record<string, unknown>;
+    const datos = (x: (typeof auds)[number]) => (x.datosDespues ?? {}) as Datos;
     return notas.map((n) => {
-      const a = auds.find((x) => (x.datosDespues as { notaCreditoId?: number } | null)?.notaCreditoId === n.id);
+      const a = auds.find((x) => x.accion === "reembolsar" && datos(x).notaCreditoId === n.id);
+      // auds va de la mas nueva a la mas antigua: la primera es la ultima devolucion.
+      const d = auds.find((x) => x.accion === "editar" && datos(x).operacion === "devolucion_pasarela" && datos(x).notaCreditoId === n.id);
+      const dd = d ? datos(d) : null;
+      const texto = (v: unknown) => (typeof v === "string" ? v : null);
       return {
         nota: toDoc(n),
-        motivo: (a?.datosDespues as { motivo?: string } | null)?.motivo ?? null,
+        motivo: a ? (datos(a).motivo ?? null) : null,
         usuarioId: a?.usuarioId ?? null,
-        creadoEn: a?.creadoEn ?? n.emitidoEn
+        creadoEn: a?.creadoEn ?? n.emitidoEn,
+        devolucion:
+          d && dd
+            ? {
+                resultado: dd.resultado === "ok" ? "ok" : "error",
+                pasarela: texto(dd.pasarela),
+                referencia: texto(dd.referenciaDevolucion),
+                tipo: texto(dd.tipo),
+                error: texto(dd.error),
+                creadoEn: d.creadoEn
+              }
+            : null
       };
     });
+  }
+
+  async registrarDevolucion(registro: RegistroAuditoria): Promise<void> {
+    await this.db.insert(auditoriaLog).values(registro);
   }
 }

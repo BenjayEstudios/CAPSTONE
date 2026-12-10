@@ -154,6 +154,11 @@
               </div>
               <div class="monto">{{ clp(g.subtotal + despachoDe(g)) }}</div>
             </div>
+            <ul class="lineas-llegada">
+              @for (l of g.lineas; track l.ofertaId) {
+                <li>{{ l.nombre }} · {{ cajas(l.cantidad) }} <span class="suave">· {{ precioCaja(l) }}</span></li>
+              }
+            </ul>
           }
         </section>
 

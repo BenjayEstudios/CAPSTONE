@@ -24,11 +24,14 @@ class OrdenesRepositoryImpl implements OrdenesRepository {
   }
 
   @override
-  Future<({EstadoEnvio envio, EstadoOrden orden})> cambiarEstadoEnvio(int envioId, EstadoEnvio estado) async {
+  Future<({EstadoEnvio envio, EstadoOrden orden, String? codigoSeguimiento})> cambiarEstadoEnvio(
+      int envioId, EstadoEnvio estado) async {
     final json = await _datasource.cambiarEstadoEnvio(envioId, {'estado': estado.codigo});
+    final courier = json['envioCourier'] as Map<String, dynamic>?;
     return parsear(() => (
           envio: EstadoEnvio.desdeCodigo(json['estado'] as String),
           orden: EstadoOrden.desdeCodigo(json['ordenEstado'] as String),
+          codigoSeguimiento: courier?['codigoSeguimiento'] as String?,
         ));
   }
 
@@ -53,6 +56,7 @@ Orden ordenDesdeJson(Map<String, dynamic> j) {
     pagadoEn: j['pagadoEn'] == null ? null : DateTime.parse(j['pagadoEn'] as String),
     requiereFactura: j['requiereFactura'] as bool? ?? false,
     medioPago: MedioPago.desdeCodigo(j['medioPago'] as String?),
+    pasarela: j['pasarela'] as String?,
     comuna: j['comuna'] as String?,
     clienteNombre: cliente?['nombre'] as String?,
     clienteOrganizacion: cliente?['organizacion'] as String?,
@@ -77,6 +81,7 @@ Orden ordenDesdeJson(Map<String, dynamic> j) {
 EnvioOrden _envioDesdeJson(Map<String, dynamic> j) {
   final punto = j['puntoRetiro'] as Map<String, dynamic>?;
   final calificacion = j['calificacion'] as Map<String, dynamic>?;
+  final courier = j['courier'] as Map<String, dynamic>?;
   return EnvioOrden(
     id: j['id'] as int,
     proveedorId: j['proveedorId'] as int,
@@ -112,5 +117,7 @@ EnvioOrden _envioDesdeJson(Map<String, dynamic> j) {
         ? null
         : CalificacionEnvio(puntaje: calificacion['puntaje'] as int, comentario: calificacion['comentario'] as String?),
     calificacionConocida: j.containsKey('calificacion'),
+    codigoSeguimiento: courier?['codigoSeguimiento'] as String?,
+    courierConocido: j.containsKey('courier'),
   );
 }

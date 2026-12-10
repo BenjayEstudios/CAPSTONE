@@ -1,3 +1,4 @@
+import '../../../core/format/precio_caja.dart';
 import '../../catalogo/domain/producto.dart';
 
 // Ítem tal como lo guarda y devuelve GET/PUT /carro (detalleItems en
@@ -16,6 +17,8 @@ class ItemCarro {
     this.proveedorId,
     this.disponible = true,
     this.cajasDisponibles,
+    this.unidadesPorCaja,
+    this.minimoCompra,
   });
 
   final int ofertaId;
@@ -28,8 +31,12 @@ class ItemCarro {
   final int? proveedorId;
   final bool disponible;
   final int? cajasDisponibles;
+  // Aditivos de GET /carro (KAN-212): null si el backend no los manda.
+  final int? unidadesPorCaja;
+  final int? minimoCompra;
 
   bool get precioCambio => precioActual != null && precioActual != precioVisto;
+  // Precio de una caja (cantidad va en cajas).
   int get precio => precioActual ?? precioVisto;
   int get total => precio * cantidad;
 }
@@ -45,24 +52,27 @@ class LineaCarro {
 
   String get nombre => item.nombreProducto ?? producto?.nombre ?? 'Producto ${item.productoId ?? ''}';
 
-  // El backend exige cantidad × unidadesPorCaja >= minimoCompra
-  // (planificarOrden): de ahí la mínima en cajas.
-  int get cantidadMinima {
-    final porCaja = oferta?.unidadesPorCaja ?? 1;
-    final minimo = oferta?.minimoCompra ?? 1;
-    return (minimo / (porCaja <= 0 ? 1 : porCaja)).ceil().clamp(1, 1 << 30);
-  }
+  // Unidades por caja: las del carro o, si no vienen, las de la oferta.
+  int? get unidadesPorCaja => item.unidadesPorCaja ?? oferta?.unidadesPorCaja;
+
+  // Precio de una unidad de la caja.
+  int get precioPorUnidad => precioPorUnidadDeCaja(item.precio, unidadesPorCaja);
+
+  // El mínimo de compra se mide en cajas (KAN-212): el backend exige
+  // cantidad >= minimoCompra (planificarOrden).
+  int get cantidadMinima => cajasMinimasDe(item.minimoCompra ?? oferta?.minimoCompra);
 
   int? get cantidadMaxima => item.cajasDisponibles ?? oferta?.cajasDisponibles;
 
   // Pide más de lo que hay: el checkout lo rechazaría con SIN_STOCK.
   bool get excedeStock => cantidadMaxima != null && item.cantidad > cantidadMaxima!;
 
-  // Lo que se ahorra frente al proveedor más caro del mismo producto.
+  // Lo que se ahorra frente al proveedor más caro del mismo producto,
+  // comparando por unidad (las cajas pueden ser de distinto tamaño).
   int get ahorro {
     final max = producto?.precioMaximo;
-    if (max == null || max <= item.precio) return 0;
-    return (max - item.precio) * item.cantidad;
+    if (max == null || max <= precioPorUnidad) return 0;
+    return (max - precioPorUnidad) * unidadesDeCaja(unidadesPorCaja) * item.cantidad;
   }
 }
 

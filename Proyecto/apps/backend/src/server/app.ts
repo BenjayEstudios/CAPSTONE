@@ -10,14 +10,20 @@ import type { Env } from "../config/env.js";
 import { crearAlmacenArchivos } from "../lib/storage.js";
 import { crearServicioCorreo } from "../lib/mail.js";
 import { crearPasarelaPago } from "../lib/pasarela.js";
-import { logger } from "../lib/logger.js";
+import { crearServicioCourier } from "../lib/courier.js";
+import { crearEmisorWebhook } from "../lib/integracion.js";
+import { logger, opcionesLoggerFastify } from "../lib/logger.js";
 import { registerRoutes } from "../routes/index.js";
+import { registrarCabecerasSeguridad } from "../plugins/seguridad.js";
 
 export async function buildApp(env: Env) {
   // trustProxy: tras Nginx, request.ip (rate limit) debe ser la IP del cliente.
-  const app = Fastify({ logger: false, trustProxy: env.FASTIFY_TRUST_PROXY });
+  // Logger: JSON por request en producción, apagado en dev/tests (lib/logger.ts, KAN-163).
+  const app = Fastify({ logger: opcionesLoggerFastify(env), trustProxy: env.FASTIFY_TRUST_PROXY });
 
   await app.register(cors, { origin: env.CORS_ORIGIN });
+  // Cabeceras de seguridad (KAN-224): antes de las rutas y del static de /uploads.
+  await registrarCabecerasSeguridad(app, env);
 
   // Composition root: se arman los adaptadores de infraestructura y se
   // conectan a los casos de uso de @cotizapp/application. Sin service-locator:
@@ -38,6 +44,12 @@ export async function buildApp(env: Env) {
   app.decorate("adminSiteUrl", env.ADMIN_SITE_URL);
   app.decorate("ecommerceUrl", env.ECOMMERCE_URL);
   app.decorate("pasarelaPago", crearPasarelaPago(env));
+  // Courier preparado via Envíame (KAN-215); por defecto, el simulado.
+  app.decorate("servicioCourier", crearServicioCourier(env, (m) => logger.warn(m)));
+  app.decorate("courierCrearAlDespachar", env.COURIER_CREAR_AL_DESPACHAR);
+  // API para proveedores (KAN-228): emisor del webhook de aviso de venta.
+  app.decorate("emisorWebhook", crearEmisorWebhook(env));
+  app.decorate("webhookPermitirRedLocal", env.WEBHOOK_PERMITIR_RED_LOCAL);
   app.decorate("publicBaseUrl", env.PUBLIC_BASE_URL.replace(/\/$/, ""));
   // Webpay devuelve al comprador con un formulario (POST x-www-form-urlencoded).
   app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_req, cuerpo, listo) => {

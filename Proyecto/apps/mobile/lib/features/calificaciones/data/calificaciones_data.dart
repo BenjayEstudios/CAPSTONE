@@ -1,3 +1,4 @@
+import '../../../core/error/failure.dart';
 import '../../../core/fake/fake_backend.dart';
 import '../../../core/fake/fake_panel_proveedor.dart';
 import '../../../core/fake/fake_providers.dart';
@@ -14,8 +15,52 @@ class CalificacionesRemoteDatasource implements CalificacionesDatasource {
   final ApiClient _api;
 
   @override
-  Future<Map<String, dynamic>> recibidas() async =>
-      Map<String, dynamic>.from(await _api.get('/calificaciones/recibidas') as Map);
+  Future<Map<String, dynamic>> recibidas() async {
+    try {
+      return Map<String, dynamic>.from(await _api.get('/calificaciones/recibidas') as Map);
+    } on NotFoundFailure catch (e) {
+      // Solo si falta la ruta (404 sin code); ver API_CONTRACT.md.
+      if (e.code != null) rethrow;
+      return _parcial();
+    }
+  }
+
+  // Lo que se puede armar con endpoints que ya existen:
+  // - GET /proveedor/perfil: id de la organización y % de entregas a tiempo.
+  // - GET /ofertas + GET /catalogo/productos/:id: la ficha pública trae el
+  //   promedio y la cantidad de calificaciones de cada proveedor.
+  Future<Map<String, dynamic>> _parcial() async {
+    final perfil = Map<String, dynamic>.from(await _api.get('/proveedor/perfil') as Map);
+    Map<String, dynamic>? calificacion;
+    try {
+      final ofertas = Map<String, dynamic>.from(
+          await _api.get('/ofertas', query: {'estado': 'publicada', 'pagina': 1, 'tamano': 1}) as Map);
+      final items = ofertas['items'] as List;
+      if (items.isNotEmpty) {
+        final ficha = Map<String, dynamic>.from(
+            await _api.get('/catalogo/productos/${(items.first as Map)['productoId']}') as Map);
+        for (final o in ficha['ofertas'] as List) {
+          final proveedor = (o as Map)['proveedor'] as Map;
+          if (proveedor['id'] == perfil['id']) {
+            calificacion = Map<String, dynamic>.from(proveedor['calificacion'] as Map);
+            break;
+          }
+        }
+      }
+    } on Failure {
+      // Sin ofertas publicadas o sin ficha: queda sin promedio.
+    }
+    return {
+      'resumen': {
+        'promedio': calificacion?['promedio'],
+        'cantidad': calificacion?['cantidad'] ?? 0,
+        'distribucion': <String, int>{},
+      },
+      'entregasATiempoPct': perfil['entregasATiempoPct'],
+      'items': <Object>[],
+      'parcial': true,
+    };
+  }
 }
 
 class CalificacionesFakeDatasource implements CalificacionesDatasource {
@@ -53,6 +98,7 @@ class CalificacionesRepositoryImpl implements CalificacionesRepository {
               creadaEn: DateTime.parse(i['creadaEn'] as String),
             ),
         ],
+        parcial: j['parcial'] as bool? ?? false,
       );
     });
   }

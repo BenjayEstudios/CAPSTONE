@@ -10,8 +10,8 @@ const categorias = [
 ];
 const categoriaRepository = { listar: async () => categorias } as unknown as CategoriaRepository;
 
-const oferta = (id: number, precio: number, proveedorId: number) => ({
-  id, precioUnitario: precio, unidadesPorCaja: 4, cajasDisponibles: 10, minimoCompra: 1, plazoHoras: 24,
+const oferta = (id: number, precio: number, proveedorId: number, unidadesPorCaja: number | null = 4) => ({
+  id, precioUnitario: precio, unidadesPorCaja, cajasDisponibles: 10, minimoCompra: 1, plazoHoras: 24,
   modalidadEntrega: "ambos" as const, notasCliente: null,
   proveedor: { id: proveedorId, nombre: `P${proveedorId}`, entregasATiempoPct: 95, despachoGratisDesde: 100000, costoDespacho: 4990 }
 });
@@ -19,7 +19,8 @@ const ficha: FichaCatalogoBase = {
   id: 1, sku: "ACE-0001", nombre: "Aceite", marca: "Belmont", formato: "Bidon 5 L", contenido: 5, unidad: "L", categoriaId: 8,
   imagenUrl: null, descripcion: null, precioReferencia: 12990,
   categoria: { id: 8, nombre: "Aceites", padre: { id: 1, nombre: "Abarrotes" } },
-  ofertas: [oferta(11, 12890, 3), oferta(10, 12490, 2)]
+  // Precio por caja (KAN-212): Valle Central vende cajas de 3 bidones, Los Andes de 4.
+  ofertas: [oferta(11, 38670, 3, 3), oferta(10, 49960, 2)]
 };
 
 function montar(o: { zonaOrg?: ZonaComprador | null } = {}) {
@@ -82,12 +83,22 @@ describe("listarCatalogo", () => {
 });
 
 describe("obtenerFichaCatalogo", () => {
-  it("ordena por precio, agrega calificacion (o vacia) y precio por litro", async () => {
+  it("ordena por precio por unidad (no por caja), agrega calificacion (o vacia) y precio por litro", async () => {
     const r = await montar().ficha(1, { origen: "catalogo" });
-    expect(r.ofertas.map((o) => o.precioUnitario)).toEqual([12490, 12890]);
+    // La caja de Valle Central es mas barata ($38.670), pero trae 3 bidones: por unidad sale mas cara.
+    expect(r.ofertas.map((o) => [o.precioUnitario, o.precioPorUnidad])).toEqual([[49960, 12490], [38670, 12890]]);
     expect(r.ofertas[0]!.proveedor.calificacion).toEqual({ promedio: 4.67, cantidad: 6 });
     expect(r.ofertas[1]!.proveedor.calificacion).toEqual({ promedio: null, cantidad: 0 });
-    expect(r.ofertas[0]!.precioNormalizado).toEqual({ valor: 2498, por: "L" });
+    expect(r.ofertas.map((o) => o.precioNormalizado)).toEqual([{ valor: 2498, por: "L" }, { valor: 2578, por: "L" }]);
+  });
+
+  it("empate por unidad: primero la caja mas barata; sin unidades por caja cuenta como 1", async () => {
+    const base = structuredClone(ficha);
+    base.ofertas = [oferta(20, 24000, 4, 2), oferta(21, 12000, 5, null), oferta(22, 36000, 6, 3)];
+    const catalogoRepository = { obtenerFicha: async () => base, zonaDeOrganizacion: async () => null } as unknown as CatalogoRepository;
+    const calificacionRepository = { resumenPorProveedor: async () => [] } as unknown as CalificacionRepository;
+    const r = await obtenerFichaCatalogo({ catalogoRepository, calificacionRepository })(1, {});
+    expect(r.ofertas.map((o) => [o.id, o.precioPorUnidad])).toEqual([[21, 12000], [20, 12000], [22, 12000]]);
   });
 
   it("sin comprador usa la RM; con comprador, la zona de su organizacion (o la RM si no tiene direccion)", async () => {
@@ -136,10 +147,13 @@ describe("resumenCatalogo", () => {
 });
 
 describe("precioNormalizado", () => {
-  it("divide por el contenido; sin contenido no hay precio normalizado", () => {
-    expect(precioNormalizado(9490, 1, "L")).toEqual({ valor: 9490, por: "L" });
-    expect(precioNormalizado(20990, 25, "kg")).toEqual({ valor: 840, por: "kg" });
-    expect(precioNormalizado(1000, null, "unidad")).toBeNull();
-    expect(precioNormalizado(1000, 0, "kg")).toBeNull();
+  it("divide la caja por sus unidades y por el contenido; sin contenido no hay precio normalizado", () => {
+    expect(precioNormalizado(113880, 12, 1, "L")).toEqual({ valor: 9490, por: "L" });
+    expect(precioNormalizado(49960, 4, 5, "L")).toEqual({ valor: 2498, por: "L" });
+    expect(precioNormalizado(20990, 1, 25, "kg")).toEqual({ valor: 840, por: "kg" });
+    expect(precioNormalizado(20990, null, 25, "kg")).toEqual({ valor: 840, por: "kg" });
+    expect(precioNormalizado(20990, 0, 25, "kg")).toEqual({ valor: 840, por: "kg" });
+    expect(precioNormalizado(1000, 4, null, "unidad")).toBeNull();
+    expect(precioNormalizado(1000, 4, 0, "kg")).toBeNull();
   });
 });

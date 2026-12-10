@@ -16,6 +16,7 @@ import { auditoriaLog } from "../db/schema/auditoria-log.schema.js";
 import { categoria } from "../db/schema/categoria.schema.js";
 import { oferta } from "../db/schema/oferta.schema.js";
 import { producto } from "../db/schema/producto.schema.js";
+import { atribucionFromJson, atribucionToJson, type AtribucionJson } from "./atribucion-imagen.js";
 
 type ProductoRow = typeof producto.$inferSelect;
 
@@ -29,6 +30,7 @@ interface ImagenJson {
   subida_en: string;
   ancho?: number;
   alto?: number;
+  atribucion?: AtribucionJson;
 }
 
 function imagenToJson(i: ProductoImagen): ImagenJson {
@@ -42,6 +44,7 @@ function imagenToJson(i: ProductoImagen): ImagenJson {
   };
   if (i.ancho !== undefined) j.ancho = i.ancho;
   if (i.alto !== undefined) j.alto = i.alto;
+  if (i.atribucion) j.atribucion = atribucionToJson(i.atribucion);
   return j;
 }
 
@@ -56,6 +59,8 @@ function imagenFromJson(j: ImagenJson): ProductoImagen {
   };
   if (j.ancho !== undefined) i.ancho = j.ancho;
   if (j.alto !== undefined) i.alto = j.alto;
+  const atribucion = atribucionFromJson(j.atribucion);
+  if (atribucion) i.atribucion = atribucion;
   return i;
 }
 

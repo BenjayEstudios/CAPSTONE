@@ -5,14 +5,14 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { environment } from "../../../environments/environment";
 import { PaginaCatalogo, ProductoCatalogo } from "../../core/models/catalogo.models";
-import { plazo, precioPorUnidad } from "../../shared/formato";
+import { plazo, precioPorMedida } from "../../shared/formato";
 import { BusquedaComponent } from "./busqueda.component";
 import { CatalogoComponent } from "./catalogo.component";
 
 const API = environment.apiUrl;
 const producto = (over: Partial<ProductoCatalogo> = {}): ProductoCatalogo => ({
   id: 1, sku: "ACE-0001", nombre: "Aceite vegetal maravilla", marca: "Belmont", formato: "Bidón 5 L", contenido: 5, unidad: "L",
-  categoriaId: 8, imagenUrl: null, precioDesde: 12490, precioHasta: 12890, ofertas: 2, plazoMinHoras: 24,
+  categoriaId: 8, imagenUrl: null, precioDesde: 38670, precioHasta: 49960, precioPorUnidadDesde: 12490, precioPorUnidadHasta: 12890, ofertas: 2, plazoMinHoras: 24,
   proveedorMasBarato: { id: 2, nombre: "Los Andes Food Service" }, ...over
 });
 const pagina = (items: ProductoCatalogo[], over: Partial<PaginaCatalogo> = {}): PaginaCatalogo => ({
@@ -41,8 +41,8 @@ async function montar<T>(componente: Type<T>, url: string) {
 
 describe("formato del catalogo", () => {
   it("precio por kg/L y plazo", () => {
-    expect(precioPorUnidad(12490, 5, "L")).toBe("$2.498/L");
-    expect(precioPorUnidad(1000, null, "kg")).toBe("—");
+    expect(precioPorMedida(12490, 5, "L")).toBe("$2.498/L");
+    expect(precioPorMedida(1000, null, "kg")).toBe("—");
     expect(plazo(24)).toBe("24 h");
     expect(plazo(120)).toBe("5 días");
   });
@@ -62,7 +62,8 @@ describe("Catalogo (KAN-90)", () => {
     const texto = f.nativeElement.textContent.replace(/\s+/g, " ");
     expect(texto).toContain("Todo el catálogo");
     expect(texto).toContain("$12.490");
-    expect(texto).toContain("$2.498/L · entrega desde 24 h");
+    expect(texto).toContain("$12.490 c/u");
+    expect(texto).toContain("$2.498/L · por caja · entrega desde 24 h");
     expect(texto).toContain("Comparar 2 distribuidores");
   });
 

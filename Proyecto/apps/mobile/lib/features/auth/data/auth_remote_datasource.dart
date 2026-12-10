@@ -11,4 +11,12 @@ class AuthRemoteDatasource implements AuthDatasource {
     final data = await _api.post('/auth/login', body: {'email': email, 'clave': clave});
     return Map<String, dynamic>.from(data as Map);
   }
+
+  // El token va explícito: al restaurar, la sesión todavía no está en
+  // sesionProvider y el ApiClient no lo tendría.
+  @override
+  Future<Map<String, dynamic>?> yo(String token) async {
+    final data = await _api.get('/auth/me', token: token);
+    return Map<String, dynamic>.from(data as Map);
+  }
 }

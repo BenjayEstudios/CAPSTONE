@@ -1,5 +1,6 @@
 import {
   confirmarCarroSchema,
+  precioPorUnidad,
   reemplazarCarroSchema,
   type CarroItem,
   type CarroRepository,
@@ -37,6 +38,10 @@ function detalleItems(items: CarroItem[], ofertas: OfertaCarro[]) {
       cantidad: i.cantidad,
       precioVisto: i.precioVisto,
       precioActual: o?.precioUnitario ?? null,
+      // Aditivos (KAN-212): precioActual es el de una caja; la cantidad va en cajas.
+      unidadesPorCaja: o?.unidadesPorCaja ?? null,
+      precioPorUnidad: o ? precioPorUnidad(o.precioUnitario, o.unidadesPorCaja) : null,
+      minimoCompra: o?.minimoCompra ?? null,
       productoId: o?.productoId ?? null,
       nombreProducto: o?.productoNombre ?? null,
       formato: o?.formato ?? null,
@@ -96,6 +101,7 @@ const maxNullable = (xs: Array<number | null | undefined>) => {
  * - comision por proveedor = round(subtotal * comision_pct / 100); pct NULL = 0.
  * - total = subtotal + despacho (la comision se descuenta al proveedor al liquidar, no se cobra al cliente).
  * - cantidad se expresa en cajas (misma unidad que cajas_disponibles); precio_unitario es el precio por caja.
+ * - minimo_compra tambien va en cajas: cantidad >= minimo_compra (KAN-212).
  */
 export function planificarOrden(ctx: ContextoCheckout, dto: ConfirmarCarroDto): PlanOrden {
   const items = ctx.carro?.items ?? [];
@@ -122,7 +128,7 @@ export function planificarOrden(ctx: ContextoCheckout, dto: ConfirmarCarroDto): 
   const bajoMinimo = items
     .filter((i) => {
       const o = ofertas.get(i.ofertaId)!;
-      return o.minimoCompra !== null && i.cantidad * (o.unidadesPorCaja ?? 1) < o.minimoCompra;
+      return o.minimoCompra !== null && i.cantidad < o.minimoCompra;
     })
     .map((i) => ({ ofertaId: i.ofertaId, cantidad: i.cantidad, minimoCompra: ofertas.get(i.ofertaId)!.minimoCompra }));
   if (bajoMinimo.length) throw new ErrorAplicacion(409, "MINIMO_COMPRA", "Hay lineas bajo el minimo de compra", { lineas: bajoMinimo });

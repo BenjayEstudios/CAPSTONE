@@ -42,6 +42,23 @@ frontends en paralelo con `pnpm dev` desde la raíz.
 - Nada de lógica de negocio del backend acá — eso vive en `apps/backend` +
   `packages/application`.
 
+## Dashboard según el rol (KAN-223)
+
+`features/dashboard/` elige qué mostrar con `vistaDashboard(permisos)` (en
+`dashboard.util.ts`), leyendo la matriz de permisos de la sesión, no el código
+del rol:
+
+- `ver_todas_ordenes` → dashboard de la plataforma (`GET /dashboard/resumen`,
+  `/estadisticas/plataforma`): admin_general y soporte.
+- `crear_producto`, o `cargar_imagenes` en total, sin órdenes → dashboard de
+  catálogo (`DashboardCatalogoComponent`, `GET /dashboard/catalogo`): salud del
+  catálogo y búsquedas sin resultado. Es el del editor de catálogo.
+- Ninguno → bienvenida.
+
+Los paneles "Salud del catálogo" y "Búsquedas sin resultado" son componentes
+propios (`salud-catalogo.component`, `busquedas-sin-resultado.component`) que
+comparten los dos dashboards.
+
 ## Estado actual
 
 Scaffold mínimo, sin features implementadas. Ver

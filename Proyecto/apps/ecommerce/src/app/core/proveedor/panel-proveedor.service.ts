@@ -35,6 +35,25 @@ export interface AlertasProveedor {
   porCobrar: { entregadoSinLiquidar: number; liquidacionesPendientes: number; total: number; proximaLiquidacion: string };
   enviosPorDespachar: number;
   ofertas: { publicadas: number; borradores: number };
+  /** KAN-213: ofertas con el precio por unidad sobre el mas barato por mas del umbral. Opcional con un backend anterior. */
+  preciosSobreCompetencia?: PrecioSobreCompetencia[];
+}
+
+/** Una oferta mia cuyo precio por unidad supera al mas barato por mas del umbral (no dice quien es el mas barato). */
+export interface PrecioSobreCompetencia {
+  ofertaId: number;
+  productoId: number;
+  producto: string;
+  formato: string | null;
+  unidadesPorCaja: number;
+  miPrecio: number;
+  miPrecioPorUnidad: number;
+  precioMasBajoPorUnidad: number;
+  diferenciaPorUnidad: number;
+  diferenciaPct: number;
+  umbral: number;
+  posicion: number;
+  total: number;
 }
 
 /** GET /proveedor/demanda (KAN-107). */

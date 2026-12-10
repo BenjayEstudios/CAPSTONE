@@ -49,16 +49,45 @@ enum EstadoEnvio {
       [porDespachar, enPreparacion, esRetiro ? listoRetiro : despachado, entregado];
 }
 
+// Medios de pago del checkout. Hoy solo la tarjeta pasa por la pasarela:
+// transferencia y línea de crédito están deshabilitadas, igual que en la web
+// (decisión abierta 16), y se muestran como "próximamente".
 enum MedioPago {
-  tarjeta('tarjeta', 'Tarjeta de crédito o débito'),
-  transferencia('transferencia', 'Transferencia bancaria'),
-  lineaCredito('linea_credito', 'Línea de crédito (empresas, 30 días)');
+  tarjeta('tarjeta', 'Tarjeta de crédito, débito o prepago', disponible: true),
+  transferencia('transferencia', 'Transferencia bancaria', nota: 'Próximamente'),
+  lineaCredito('linea_credito', 'Línea de crédito Cotizapp (empresas, 30 días)',
+      nota: 'Requiere evaluación comercial; próximamente');
 
-  const MedioPago(this.codigo, this.etiqueta);
+  const MedioPago(this.codigo, this.etiqueta, {this.disponible = false, this.nota});
   final String codigo;
+  // Texto de la opción en el checkout.
   final String etiqueta;
+  final bool disponible;
+  final String? nota;
 
   static MedioPago? desdeCodigo(String? c) => values.where((e) => e.codigo == c).firstOrNull;
+}
+
+/// Nombre del medio de pago de una orden, el mismo que muestra la web: la
+/// tarjeta se nombra por la pasarela que cobró ("Tarjeta (Webpay)"). Sin
+/// `pasarela` (null o backend anterior), "Tarjeta de crédito o débito", como
+/// la web y API_CONTRACT.md.
+String etiquetaMedioPago(MedioPago? medio, {String? pasarela}) {
+  switch (medio) {
+    case null:
+      return '';
+    case MedioPago.tarjeta:
+      return switch (pasarela) {
+        'paypal' => 'Tarjeta (PayPal)',
+        'webpay' => 'Tarjeta (Webpay)',
+        'simulada' => 'Tarjeta (pago de prueba)',
+        _ => 'Tarjeta de crédito o débito',
+      };
+    case MedioPago.transferencia:
+      return 'Transferencia bancaria';
+    case MedioPago.lineaCredito:
+      return 'Línea de crédito Cotizapp';
+  }
 }
 
 class LineaOrden {
@@ -113,6 +142,8 @@ class EnvioOrden {
     this.puntoRetiro,
     this.calificacion,
     this.calificacionConocida = false,
+    this.codigoSeguimiento,
+    this.courierConocido = false,
   });
 
   final int id;
@@ -133,6 +164,11 @@ class EnvioOrden {
   // El campo calificacion es aditivo (API_CONTRACT.md): si la API todavía no
   // lo manda, no se sabe si ya se calificó y el botón igual se ofrece.
   final bool calificacionConocida;
+  // envios[].courier (KAN-215): código del courier si el envío se creó en él
+  // al despacharlo. courierConocido = la API mandó el campo; si no lo manda
+  // (backend anterior), se pide el seguimiento igual y un 404 es "sin courier".
+  final String? codigoSeguimiento;
+  final bool courierConocido;
 
   int get unidades => lineas.fold(0, (s, l) => s + l.cantidad);
   bool get calificable => estado == EstadoEnvio.entregado && calificacion == null;
@@ -165,6 +201,7 @@ class Orden {
     required this.montoALiquidarTotal,
     required this.envios,
     this.direccion,
+    this.pasarela,
   });
 
   final int id;
@@ -176,6 +213,8 @@ class Orden {
   final DateTime? pagadoEn;
   final bool requiereFactura;
   final MedioPago? medioPago;
+  // webpay | paypal | simulada. Aditivo: si la API no lo manda, null.
+  final String? pasarela;
   final String? comuna;
   final String? clienteNombre;
   final String? clienteOrganizacion;
@@ -188,6 +227,8 @@ class Orden {
 
   bool get pagoPendiente => estado == EstadoOrden.pendientePago;
   bool get pagoRechazado => estadoPago == 'fallido';
+
+  String get etiquetaPago => etiquetaMedioPago(medioPago, pasarela: pasarela);
 }
 
 class PaginaOrdenes {

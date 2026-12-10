@@ -22,9 +22,11 @@ export type ModalidadEntrega = "despacho" | "retiro" | "ambos";
 
 export interface NuevaOferta {
   productoId: number;
+  /** Precio de una caja (KAN-212). */
   precioUnitario: number;
   unidadesPorCaja: number;
   cajasDisponibles: number;
+  /** En cajas. */
   minimoCompra?: number;
   plazoHoras?: number;
   modalidadEntrega: ModalidadEntrega;
@@ -34,7 +36,8 @@ export interface NuevaOferta {
 
 export interface OfertaCreada {
   oferta: { id: number; productoId: number; precioUnitario: number; estado: string };
-  revisionPrecio: { casoId: number; precioReferencia: number; topePct: number; precioMaximo: number } | null;
+  /** precioReferencia y precioMaximo son por unidad; precioMaximoPorCaja, el maximo llevado a la caja (KAN-212). */
+  revisionPrecio: { casoId: number; precioReferencia: number; topePct: number; precioMaximo: number; precioPorUnidad?: number; precioMaximoPorCaja?: number } | null;
 }
 
 export type EstadoOferta = "borrador" | "publicada" | "pausada";
@@ -43,6 +46,7 @@ export type EstadoOferta = "borrador" | "publicada" | "pausada";
 export interface OfertaProveedor {
   id: number;
   productoId: number;
+  /** Precio de una caja (KAN-212). */
   precioUnitario: number;
   unidadesPorCaja: number | null;
   cajasDisponibles: number | null;
@@ -82,18 +86,56 @@ export interface ComparacionOferta {
   productoId: number;
   producto: string;
   formato: string | null;
+  /** Precio de mi caja. */
   miPrecio: number;
+  /** Por precio por unidad: las cajas pueden ser de distinto tamano (KAN-212). */
   posicion: number;
   total: number;
+  /** El precio por unidad mas bajo llevado a mi caja. */
   precioMasBajo: number;
   diferencia: number;
+  unidadesPorCaja: number;
+  miPrecioPorUnidad: number;
+  precioMasBajoPorUnidad: number;
+  diferenciaPorUnidad: number;
+  /** KAN-213: si supera al mas barato por mas del umbral (mayor entre $1.000 y 5 %, por unidad). */
+  alerta?: { umbral: number; diferenciaPct: number } | null;
 }
 
 export interface CambiosOferta {
+  /** Precio de una caja. */
   precioUnitario?: number;
+  unidadesPorCaja?: number;
   cajasDisponibles?: number;
   estado?: "publicada" | "pausada";
   motivo?: string;
+}
+
+/** POST /ofertas/importar (KAN-227): resultado de una fila de la planilla. */
+export type AccionImportacionOferta = "crear" | "actualizar" | "sin_cambios" | "error";
+
+export interface FilaImportacionOferta {
+  fila: number;
+  sku: string | null;
+  ean: string | null;
+  producto?: string;
+  accion: AccionImportacionOferta;
+  ofertaId?: number;
+  estado?: EstadoOferta;
+  /** "precio $12.990 -> $12.490", "cajas 40 -> sin cifra". */
+  cambios?: string[];
+  aviso?: string;
+  /** El precio por unidad supera el tope de la ficha: queda (o quedaria) en revision. */
+  revisionPrecio?: boolean;
+  error?: { codigo: string; mensaje: string };
+}
+
+export interface ResultadoImportacionOfertas {
+  /** true = solo se valido; no se guardo nada. */
+  simulacion: boolean;
+  totalFilas: number;
+  resumen: { creadas: number; actualizadas: number; sinCambios: number; errores: number };
+  filas: FilaImportacionOferta[];
 }
 
 /** GET /proveedor/cobertura: valen para todas las ofertas del proveedor. */
@@ -147,12 +189,28 @@ export class OfertasProveedorService {
     return firstValueFrom(this.api.get<{ items: CambioOferta[] }>(`/ofertas/${id}/historial`)).then((r) => r.items);
   }
 
+  /** Plantilla .xlsx de la importacion de ofertas (KAN-227). */
+  plantillaImportacion(): Promise<Blob> {
+    return firstValueFrom(this.api.getBlob("/ofertas/importar/plantilla"));
+  }
+
+  /** simular=true solo valida; false aplica (crea la oferta del producto o actualiza la que ya existe). */
+  importar(archivo: File, simular: boolean): Promise<ResultadoImportacionOfertas> {
+    const fd = new FormData();
+    fd.append("archivo", archivo);
+    return firstValueFrom(this.api.post<ResultadoImportacionOfertas>(`/ofertas/importar?simular=${simular}`, fd));
+  }
+
   condicionesEntrega(): Promise<CondicionesEntrega> {
     return firstValueFrom(this.api.get<CondicionesEntrega>("/proveedor/cobertura"));
   }
 }
 
-/** Tope de publicacion: referencia x (1 + tope%), igual que precioMaximoSinRevision del backend. */
+/**
+ * Tope de publicacion POR UNIDAD: referencia x (1 + tope%), igual que
+ * precioMaximoSinRevision del backend. La referencia es por unidad, asi que se
+ * compara con el precio de la caja dividido por sus unidades (KAN-212).
+ */
 export function precioMaximo(p: Pick<ProductoDisponible, "precioReferencia" | "topeSobreReferenciaPct">): number | null {
   if (p.precioReferencia === null || p.topeSobreReferenciaPct === null) return null;
   return Math.floor((p.precioReferencia * (100 + p.topeSobreReferenciaPct)) / 100);

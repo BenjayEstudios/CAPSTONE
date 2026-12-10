@@ -6,8 +6,9 @@ import { CheckoutService, NavegadorPasarela } from "../../core/checkout/checkout
 import { Comuna, ConfirmarCarroRequest, DireccionGuardada, MedioPago, OpcionesEntrega, PuntoRetiro } from "../../core/models/checkout.models";
 import { CarroState } from "../../core/state/carro.state";
 import { SessionState } from "../../core/state/session.state";
+import { cajas, textoPrecioCaja } from "../../shared/compra";
 import { formatearClp, plazo } from "../../shared/formato";
-import { armarCarro, GrupoCarro } from "../carro/carro.calculo";
+import { armarCarro, GrupoCarro, LineaCarro } from "../carro/carro.calculo";
 import { FichasDelCarro } from "../carro/fichas-del-carro";
 
 /** Como llega cada distribuidor: a la direccion, o retiro en uno de sus puntos. */
@@ -195,6 +196,13 @@ export class CheckoutComponent {
   }
 
   /** "3 productos" */
+  readonly cajas = cajas;
+
+  /** "$49.960 por caja (4 unidades) · $12.490 c/u" (KAN-212). */
+  precioCaja(l: LineaCarro): string {
+    return textoPrecioCaja(l.precioActual ?? l.precioVisto, l.unidadesPorCaja);
+  }
+
   productos(g: GrupoCarro): string {
     return `${g.lineas.length} ${g.lineas.length === 1 ? "producto" : "productos"}`;
   }

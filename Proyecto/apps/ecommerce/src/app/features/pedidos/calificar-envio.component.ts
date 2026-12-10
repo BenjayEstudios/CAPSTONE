@@ -55,7 +55,8 @@ const ETIQUETAS = ["", "Muy malo", "Malo", "Regular", "Bueno", "Excelente"];
     legend, .titulo { font-weight: 600; font-size: 14px; margin: 0 0 4px; padding: 0; }
     .opciones { display: flex; align-items: center; gap: 2px; }
     .opciones label { position: relative; cursor: pointer; font-size: 26px; line-height: 1; color: var(--color-divider); padding: 2px; }
-    .opciones label.llena, .estrellas .llena { color: var(--color-yellow); }
+    /* --color-yellow de la paleta es crema (#f3e2c7) y las estrellas llenas se veian apagadas: dorado propio. */
+    .opciones label.llena, .estrellas .llena { color: #e0a106; }
     .opciones input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
     .opciones label:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
     .etiqueta-puntaje { margin-left: 8px; font-size: 13px; color: var(--color-text-soft); }

@@ -18,7 +18,7 @@ const prov = (id: number, nombre: string, costo: number) => ({
   id, nombre, entregasATiempoPct: 95, despachoGratisDesde: 150000, costoDespacho: costo, zona: null, calificacion: { promedio: null, cantidad: 0 }
 });
 const oferta = (id: number, precio: number, p: OfertaFicha["proveedor"], modalidadEntrega: OfertaFicha["modalidadEntrega"] = "ambos"): OfertaFicha => ({
-  id, precioUnitario: precio, precioNormalizado: null, unidadesPorCaja: 12, cajasDisponibles: 50, minimoCompra: 1, plazoHoras: 24, modalidadEntrega, notasCliente: null, proveedor: p
+  id, precioUnitario: precio, precioPorUnidad: Math.round(precio / 12), precioNormalizado: null, unidadesPorCaja: 12, cajasDisponibles: 50, minimoCompra: 1, plazoHoras: 24, modalidadEntrega, notasCliente: null, proveedor: p
 });
 const ficha = (id: number, nombre: string, ofertas: OfertaFicha[]): FichaProducto => ({
   id, sku: `S-${id}`, nombre, marca: null, formato: null, contenido: null, unidad: "unidad", categoriaId: 1, imagenUrl: null, descripcion: null,
@@ -82,6 +82,9 @@ describe("Checkout (KAN-95)", () => {
     expect(t).toContain("3 · Pago");
     expect(t).toContain("Así llega tu pedido");
     expect(t).toContain("Av. Irarrázaval 3450, Local 2");
+    // KAN-212: cada linea con el precio de la caja y el precio por unidad.
+    expect(t).toContain("Leche entera · 20 cajas · $1.090 por caja (12 unidades) · $91 c/u");
+    expect(t).toContain("Tomate · 10 cajas · $1.390 por caja (12 unidades) · $116 c/u");
     const entregas = Array.from(el.querySelectorAll("fieldset.entrega")).map((f) => texto(f as HTMLElement));
     expect(entregas[0]).toContain("Retiro en Bodega Quilicura");
     expect(entregas[1]).not.toContain("Retiro");

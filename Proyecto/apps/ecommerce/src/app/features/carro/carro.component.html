@@ -64,7 +64,7 @@
                       <button type="button" class="btn-link" [disabled]="guardando() !== null" (click)="ajustar(l)">Subir a {{ l.minCajas }}</button></span>
                   }
                 </div>
-                <span class="precio">{{ clp(l.precioActual ?? l.precioVisto) }} c/u</span>
+                <span class="precio">{{ precioCaja(l) }}</span>
                 <div class="cantidad" role="group" [attr.aria-label]="'Cantidad de ' + l.nombre">
                   <button type="button" class="btn btn-secondary btn-icono" [disabled]="guardando() !== null || !puedeBajar(l)"
                     [attr.aria-label]="'Quitar una caja de ' + l.nombre" (click)="menos(l)">–</button>

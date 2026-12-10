@@ -4,15 +4,28 @@ MySQL 8.4 con Drizzle ORM. La fuente de verdad del modelo es el DBML en
 [`DataBase/dbDiagram.sql`](../../DataBase/dbDiagram.sql) (con su imagen en
 `DataBase/DBdiagram.png`); el schema de Drizzle lo traduce 1:1.
 
+## Dónde está cada parte
+
+Este archivo tiene las tablas, las migraciones, el cliente de base de datos y
+los tests de repositorios. El resto está partido por tema:
+
+| Archivo | Qué contiene |
+|---|---|
+| [MODELO-INDICES-Y-ANALITICA.md](MODELO-INDICES-Y-ANALITICA.md) | Índices y restricciones especiales (KAN-140), precio por caja (KAN-212), `evento_analitico` particionada y las consultas de analítica de los paneles (KAN-143, KAN-220). |
+| [MODELO-TABLAS-DEL-PROVEEDOR.md](MODELO-TABLAS-DEL-PROVEEDOR.md) | Calificaciones (KAN-142), integración de proveedores con token y webhook (KAN-228) e inventario del proveedor (KAN-230). |
+
 ## Tablas
 
-22 tablas, un archivo por tabla en
+27 tablas, un archivo por tabla en
 `packages/infrastructure/src/db/schema/<tabla>.schema.ts`. Las principales:
 `organizacion`, `usuario`, `rol`, `categoria`, `producto`, `oferta` (precio
 por volumen/cantidad, no unitario), `carro`, `orden`, `orden_linea`,
 `orden_envio`, `documento_tributario`, `liquidacion` (reparto simulado por
 distribuidor), `proveedor_documento`, `proveedor_cobertura`,
-`evento_analitico`, `auditoria_log`, `moderacion_caso`, `calificacion`.
+`evento_analitico`, `auditoria_log`, `moderacion_caso`, `calificacion`, las
+de integración de proveedores (`proveedor_api_token`, `proveedor_webhook`,
+`proveedor_webhook_entrega`, KAN-228) y las del inventario del proveedor
+(`inventario_stock`, `inventario_movimiento`, KAN-230).
 
 Patrón: enums inline con `mysqlEnum`, FKs vía
 `.references(() => otraTabla.columna)`. `categoria` es el ejemplo documentado.
@@ -31,94 +44,25 @@ del schema; `db:migrate` lo aplica contra `DATABASE_URL`.
 |---|---|---|
 | `0000_schema_inicial.sql` | Todo el modelo (consolidación del 24-oct de las migraciones anteriores) | KAN-139 |
 | `0001_kan140_indices_restricciones_particiones.sql` | CHECK de `orden_envio`, FULLTEXT de `producto.nombre` y particionado mensual de `evento_analitico` (lo que la consolidación dejó fuera) | KAN-140 |
+| `0002_usuario_mfa_secreto.sql` | Secreto TOTP del usuario (2FA) | KAN-144 |
+| `0003_indices_busqueda_usuarios.sql` | Índices y FULLTEXT del listado de usuarios y del selector de organizaciones | KAN-151 |
+| `0004_indices_evento_analitico.sql` | Índices compuestos de analítica: `evento_analitico` `ix_*_tipo_evento (tipo_evento, creado_en)`, `ix_*_producto_id (producto_id, tipo_evento, creado_en)`, `ix_*_oferta_id (oferta_id, creado_en, convirtio)` y `orden.ix_orden_estado_pago (estado_pago, creada_en)`; borra los simples que cubren | KAN-88 (de KAN-143) |
+| `0005_kan228_api_proveedores.sql` | Tablas de la API para proveedores: `proveedor_api_token`, `proveedor_webhook` y `proveedor_webhook_entrega` ([detalle](MODELO-TABLAS-DEL-PROVEEDOR.md#integración-de-proveedores-kan-228)) | KAN-228 |
+| `0006_kan230_inventario.sql` | Tablas `inventario_stock` y `inventario_movimiento` del módulo de inventario del proveedor (solo `CREATE TABLE`, FKs e índices). Se generó como `0005` en paralelo con KAN-228 y al integrarlas se renumeró a `0006`, regenerada con `db:generate` sobre los schemas de ambas | KAN-230 |
 
-Los índices compuestos de analítica (KAN-143, ver más abajo) también
-quedaron fuera de la consolidación y **todavía no se recuperaron**.
+Los índices compuestos de analítica
+([KAN-143](MODELO-INDICES-Y-ANALITICA.md#analítica-de-los-paneles-kan-143)) quedaron fuera
+de la consolidación de `0000`; se recuperaron en `0004` (2026-12-08).
 
 `0001` lleva DDL escrito a mano que drizzle-kit no genera ni conoce. Por eso **no se usa `drizzle-kit push`**: al comparar el schema
 contra la base, borraría el FULLTEXT y las particiones. `generate` no los
 toca.
-
-## Índices y restricciones especiales (KAN-140)
-
-- **Buscador**: `producto.nombre` tiene FULLTEXT
-  (`ix_producto_nombre_fulltext`). La collation `utf8mb4_0900_ai_ci` lo hace
-  insensible a tildes y mayúsculas. No hay stemming ("quesos" no encuentra
-  "Queso"): el buscador debería usar `MATCH ... AGAINST('ques*' IN BOOLEAN MODE)`.
-- **Destino del envío**: `CHECK ck_orden_envio_destino` en `orden_envio` —
-  retiro exige `punto_retiro_id` sin dirección; despacho exige
-  `direccion_entrega_id` sin punto de retiro.
-- **Comparador**: `ix_oferta_comparador (producto_id, precio_unitario)`,
-  verificado con EXPLAIN (ref por producto, orden por precio sin filesort).
-
-## `evento_analitico` particionada
-
-Una sola tabla para vistas de producto, clics a oferta y búsquedas
-(reemplaza a tres tablas). Particionada por mes en `creado_en`
-(`PARTITION BY RANGE COLUMNS`), una partición `pAAAAMM` por mes más `pmax`
-(MAXVALUE) de resguardo para que un insert nunca falle.
-
-InnoDB no admite FKs en tablas particionadas y exige la columna de partición
-en toda PK/UNIQUE. Por eso:
-
-- la PK es `(id, creado_en)`;
-- `producto_id`, `oferta_id`, `usuario_id` y `comuna_id` son referencias
-  lógicas **sin FK**: el backend valida que existan al registrar el evento.
-
-Se acepta porque es telemetría de solo inserción y producto/oferta nunca se
-borran (se archivan o pausan). A cambio, las consultas por rango de fechas
-leen solo esas particiones (pruning, verificado con EXPLAIN) y la retención
-es un `DROP PARTITION` en vez de un `DELETE` masivo.
-
-Las particiones de los meses siguientes las crea `pnpm db:particiones` (ver
-[../desarrollo/OPERAR-LA-BASE.md](../desarrollo/OPERAR-LA-BASE.md)).
-
-## Calificaciones (KAN-142)
-
-Una fila por `orden_envio` entregado (UNIQUE en `orden_envio_id`), puntaje
-1-5 con `CHECK`, comentario opcional. Cuelga del envío y no de la orden porque
-cada tramo es de un proveedor distinto.
-
-El promedio y la cantidad por proveedor se **calculan con una consulta**
-(`AVG`/`COUNT` agrupando por `orden_envio.proveedor_id`), no se guardan como
-columnas en `organizacion` — motivo en
-[decisiones cerradas](../decisiones/DECISIONES-CERRADAS.md).
-
-Las reglas que cruzan tablas (envío entregado, usuario de la organización
-compradora) no caben en un CHECK: las garantiza el `INSERT ... SELECT` de
-`DrizzleCalificacionRepository.registrar`. Puerto en `packages/domain`
-(`CalificacionRepository`), con `registrar`, `resumenPorProveedor` y
-`listarPorProveedor`.
 
 ## Cliente de base de datos
 
 `DbClient` acepta un `Pool` o una conexión única (los tests usan una
 conexión dentro de una transacción). Para los `SELECT` escritos con
 `` sql`...` `` hay un helper `consultar()`.
-
-## Analítica de los paneles (KAN-143)
-
-`DrizzleAnaliticaRepository` (puerto `AnaliticaRepository` en
-`packages/domain`): `ventasPorSemana`, `ventasPorProducto` y
-`embudoPorProducto` para el panel proveedor; `kpisPlataforma` y
-`terminosSinResultados` para el admin. Reglas comunes:
-
-- Rangos `[desde, hasta)` en UTC, semanas lunes-domingo UTC. Un `Date`
-  pasado en `` sql`...` `` lo formatea mysql2 en hora local; el repositorio lo
-  pasa como texto UTC, que es como Drizzle guarda los `datetime`.
-- Venta = envío no cancelado de una orden con `estado_pago = 'pagado'`,
-  fechado por `orden.creada_en`.
-- Embudo: vistas de la ficha (compartida) → clicks y conversiones en la
-  oferta de ese proveedor.
-
-SQL escrito a mano y revisado con `EXPLAIN ANALYZE` sobre datos de volumen
-(40 mil órdenes, 800 mil eventos). De ahí salieron los índices compuestos de
-`0005`: `evento_analitico (producto_id, tipo_evento, creado_en)`,
-`(oferta_id, creado_en, convirtio)`, `(tipo_evento, creado_en)` y
-`orden (estado_pago, creada_en)`. Los planes, los tiempos antes/después y el
-script para repetir la prueba están en
-`packages/infrastructure/docs/CONSULTAS_ANALITICA.md`. Si se cambia una
-consulta, hay que volver a revisar su plan.
 
 ## Tests de repositorios
 
@@ -128,4 +72,18 @@ no ensucia datos. Se niegan a correr contra un host no local. En CI (sin
 MySQL) se saltan; en local fallan diciendo por qué. `restricciones.test.ts`
 cubre lo de KAN-140 y `analitica.repository.test.ts` lo de KAN-143 (montos
 contra las órdenes del seed calculadas a mano, y con `EXPLAIN` que las
-consultas usen los índices compuestos y poden particiones). `check-types` también revisa `test/`.
+consultas usen los índices compuestos y poden particiones). `integracion.repository.test.ts` cubre la cola del webhook de KAN-228 (idempotencia, toma exclusiva, cuerpo exacto). `check-types` también revisa `test/`.
+
+## Integración de proveedores (KAN-228)
+
+Movido a
+[MODELO-TABLAS-DEL-PROVEEDOR.md](MODELO-TABLAS-DEL-PROVEEDOR.md#integración-de-proveedores-kan-228).
+Este encabezado se deja porque las entradas de `cambios/` enlazan a esta
+ancla.
+
+## Inventario del proveedor (KAN-230)
+
+Movido a
+[MODELO-TABLAS-DEL-PROVEEDOR.md](MODELO-TABLAS-DEL-PROVEEDOR.md#inventario-del-proveedor-kan-230).
+Este encabezado se deja porque las entradas de `cambios/` enlazan a esta
+ancla.

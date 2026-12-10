@@ -68,13 +68,41 @@ export type ListarProductosQueryDto = z.infer<typeof listarProductosQuerySchema>
 // son opcionales; si se informa ancho debe ser >= 1200 px.
 export const ANCHO_MINIMO_IMAGEN = 1200;
 
+// Origen y licencia de una imagen que no es propia (KAN-222), p. ej. una foto
+// de Open Food Facts (CC BY-SA 3.0): la licencia exige mostrar la atribucion
+// donde se ve la foto. Se guarda dentro de producto.imagenes (JSON), sin
+// migracion. Solo URL http(s): se muestran como enlaces.
+const urlHttp = z
+  .string()
+  .trim()
+  .url()
+  .max(500)
+  .refine((u) => /^https?:\/\//i.test(u), "Solo URL http(s)");
+
+export const atribucionImagenSchema = z.object({
+  /** Quien publica la foto, ej. "Open Food Facts". */
+  fuente: z.string().trim().min(1).max(80),
+  /** Autor o contribuyentes (usuario que subio la foto a la fuente). */
+  autor: z.string().trim().min(1).max(120).nullable().optional(),
+  /** Licencia corta, ej. "CC BY-SA 3.0". */
+  licencia: z.string().trim().min(1).max(40),
+  licenciaUrl: urlHttp.nullable().optional(),
+  /** Pagina del producto en la fuente (ej. world.openfoodfacts.org/product/<ean>). */
+  urlFuente: urlHttp.nullable().optional()
+});
+
+export type AtribucionImagenDto = z.infer<typeof atribucionImagenSchema>;
+
 export const imagenProductoInputSchema = z.object({
   url: z.string().trim().url().max(2048),
   textoAlt: z.string().trim().max(200).nullable().optional(),
   esPrincipal: z.boolean().default(false),
   orden: z.number().int().min(0).max(1000).optional(),
   ancho: z.number().int().min(ANCHO_MINIMO_IMAGEN, `El ancho minimo es ${ANCHO_MINIMO_IMAGEN}px`).optional(),
-  alto: z.number().int().positive().optional()
+  alto: z.number().int().positive().optional(),
+  // Aditivo (KAN-222): sin el campo se conserva la atribucion que ya tenia la
+  // misma URL; null la quita.
+  atribucion: atribucionImagenSchema.nullable().optional()
 });
 
 export const reemplazarImagenesSchema = z.object({

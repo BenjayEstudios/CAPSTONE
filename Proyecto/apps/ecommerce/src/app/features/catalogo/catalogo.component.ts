@@ -3,7 +3,7 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { CatalogoService } from "../../core/catalogo/catalogo.service";
 import { FiltrosCatalogo, OrdenCatalogo, PaginaCatalogo } from "../../core/models/catalogo.models";
-import { formatearClp, plazo, precioPorUnidad } from "../../shared/formato";
+import { formatearClp, plazo, precioPorMedida } from "../../shared/formato";
 
 export const POR_PAGINA = 24;
 export type Vista = "tarjetas" | "lista";
@@ -65,7 +65,7 @@ export class CatalogoComponent {
 
   readonly clp = formatearClp;
   readonly plazo = plazo;
-  readonly porUnidad = precioPorUnidad;
+  readonly porMedida = precioPorMedida;
   readonly nombreCategoria = (id: number) => this.catalogo.categoriasPorId().get(id)?.nombre ?? "";
 
   constructor() {

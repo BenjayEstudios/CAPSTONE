@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { AlertasProveedor, PanelProveedorService, VentasProveedor } from "../../core/proveedor/panel-proveedor.service";
 import { RELOJ } from "../../core/reloj";
+import { diaChile } from "../../shared/hora-chile";
 import { formatearClp, formatearEntero } from "../../shared/formato";
 import { rangosDashboard, semanaIso, textoVariacion, ticketPromedio, ultimas12 } from "./dashboard.calculo";
 
@@ -8,6 +9,7 @@ const MES = new Intl.DateTimeFormat("es-CL", { month: "long", timeZone: "UTC" })
 const DIA_MES = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "long", timeZone: "UTC" });
 const DIA_SEMANA = new Intl.DateTimeFormat("es-CL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const CORTA = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", timeZone: "UTC" });
+const PCT = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
 const DOCUMENTOS: Record<string, string> = {
   carpeta_tributaria: "Carpeta tributaria",
@@ -38,6 +40,16 @@ export function armarAlertas(a: AlertasProveedor): Alerta[] {
       etiqueta: "Stock bajo",
       tono: s.cajasDisponibles === 0 ? "urgente" : "aviso",
       texto: s.cajasDisponibles === 0 ? `${s.producto}: sin stock; los compradores ya no pueden pedirlo.` : `${s.producto}: quedan ${s.cajasDisponibles} ${s.cajasDisponibles === 1 ? "caja" : "cajas"}.`
+    });
+  }
+  // KAN-213: la oferta se sigue mostrando; solo se avisa (no se dice quien es el mas barato).
+  for (const p of a.preciosSobreCompetencia ?? []) {
+    alertas.push({
+      etiqueta: "Precio",
+      tono: "aviso",
+      texto:
+        `${p.producto}: tu precio por unidad (${formatearClp(p.miPrecioPorUnidad)}) está ${formatearClp(p.diferenciaPorUnidad)} (${PCT.format(p.diferenciaPct)} %) ` +
+        `sobre el más barato (${formatearClp(p.precioMasBajoPorUnidad)}); el aviso salta sobre ${formatearClp(p.umbral)}. Tu oferta se sigue mostrando en el comparador.`
     });
   }
   if (a.enviosPorDespachar > 0) {
@@ -71,7 +83,8 @@ export class DashboardProveedorComponent {
   readonly alertas = signal<AlertasProveedor | null>(null);
   readonly estado = signal<"cargando" | "ok" | "error">("cargando");
 
-  readonly rangos = computed(() => rangosDashboard(this.hoy()));
+  // "Hoy" es el dia de Chile, como en el backend y la app (KAN-218).
+  readonly rangos = computed(() => rangosDashboard(diaChile(this.hoy())));
   readonly nombreMes = computed(() => MES.format(fecha(this.rangos().mes.desde)));
   readonly nombreMesAnterior = computed(() => MES.format(fecha(this.rangos().mesAnterior.desde)));
   readonly diaDeHoy = computed(() => DIA_MES.format(fecha(this.rangos().mes.hasta)));

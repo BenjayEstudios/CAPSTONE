@@ -34,6 +34,12 @@
     </aside>
 
     <main class="contenido">
+      @if (avisoSinPermiso(); as aviso) {
+        <div class="aviso-sin-permiso" role="alert">
+          <span>{{ aviso }}</span>
+          <button type="button" class="cerrar-aviso" aria-label="Cerrar aviso" (click)="cerrarAviso()">×</button>
+        </div>
+      }
       @if (sinSecciones()) {
         <p class="aviso-sin-secciones" role="status">Tu rol no tiene secciones habilitadas. Pide a un administrador que revise tus permisos.</p>
       } @else {

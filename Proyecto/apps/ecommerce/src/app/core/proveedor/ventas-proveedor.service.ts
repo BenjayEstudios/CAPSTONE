@@ -66,7 +66,17 @@ export class VentasProveedorService {
   }
 
   /** PATCH /ordenes/envios/:id/estado (la maquina de estados la valida el backend). */
-  cambiarEstado(envioId: number, estado: EstadoEnvio): Promise<{ id: number; ordenId: number; estado: EstadoEnvio; ordenEstado: string }> {
+  /**
+   * Al pasar a "despachado" la respuesta trae envioCourier (KAN-215): el envio
+   * creado en el courier con su codigo de seguimiento, o null si el courier fallo.
+   */
+  cambiarEstado(envioId: number, estado: EstadoEnvio): Promise<{
+    id: number;
+    ordenId: number;
+    estado: EstadoEnvio;
+    ordenEstado: string;
+    envioCourier?: { integracion: string; courier: string; codigoSeguimiento: string; etiquetaUrl: string | null } | null;
+  }> {
     return firstValueFrom(this.api.patch(`/ordenes/envios/${envioId}/estado`, { estado }));
   }
 }

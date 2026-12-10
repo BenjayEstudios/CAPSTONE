@@ -40,7 +40,7 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
   }
 }));
 
-const bearer = (sub: string) => ({ authorization: `Bearer ${jwt.sign({ sub, organizacionId: 1, rol: "administrador" }, SECRET)}` });
+const bearer = (sub: string) => ({ authorization: `Bearer ${jwt.sign({ sub, organizacionId: 1, rol: "admin_general" }, SECRET)}` });
 
 beforeAll(async () => {
   vi.stubEnv("JWT_SECRET", SECRET);

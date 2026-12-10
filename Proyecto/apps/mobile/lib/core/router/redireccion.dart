@@ -3,26 +3,44 @@ import '../../features/auth/domain/perfil.dart';
 import '../../features/auth/domain/sesion.dart';
 import 'rutas.dart';
 
-// Decide a dónde mandar al usuario según el estado de la sesión y la ruta
-// pedida. null = dejarlo pasar. Función pura para poder testearla sin
-// levantar el router.
-String? redirigir(AsyncValue<Sesion?> sesion, String ruta) {
+// Decide a dónde mandar al usuario según el estado de la sesión y la
+// ubicación pedida (path + query). null = dejarlo pasar. Función pura para
+// poder testearla sin levantar el router.
+//
+// Enlaces profundos (cotizapp://app/<ruta>, ej. la vuelta de la pasarela):
+// si la app arranca en frío con un enlace, primero hay que restaurar la
+// sesión. El destino viaja en ?destino= por el splash (y por el login, si no
+// había sesión guardada) y se retoma al tener sesión, si el perfil puede
+// verlo. Un logout desde adentro va al login sin destino.
+String? redirigir(AsyncValue<Sesion?> sesion, String ubicacion) {
+  final uri = Uri.parse(ubicacion);
+  final ruta = uri.path.isEmpty ? Rutas.splash : uri.path;
+  final destino = uri.queryParameters['destino'];
+
   // Restaurando la sesión guardada al abrir la app.
   if (sesion.isLoading && !sesion.hasValue) {
-    return ruta == Rutas.splash ? null : Rutas.splash;
+    if (ruta == Rutas.splash) return null;
+    return Rutas.conDestino(Rutas.splash, ubicacion);
   }
 
   // Un error al restaurar se trata como "sin sesión".
   final actual = sesion.valueOrNull;
   final publica = ruta == Rutas.login || ruta == Rutas.conexion;
 
-  if (actual == null) return publica ? null : Rutas.login;
+  if (actual == null) {
+    if (publica) return null;
+    return ruta == Rutas.splash && destino != null ? Rutas.conDestino(Rutas.login, destino) : Rutas.login;
+  }
 
   final inicio = Rutas.inicioDe(actual.perfil);
-  if (ruta == Rutas.splash || ruta == Rutas.login) return inicio;
+  if (ruta == Rutas.splash || ruta == Rutas.login) {
+    return destino != null && _permitida(actual.perfil, Uri.parse(destino).path) ? destino : inicio;
+  }
+  return _permitida(actual.perfil, ruta) ? null : inicio;
+}
 
-  final prefijoAjeno = actual.perfil == Perfil.comprador ? Rutas.proveedor : Rutas.comprador;
-  if (ruta == prefijoAjeno || ruta.startsWith('$prefijoAjeno/')) return inicio;
-
-  return null;
+bool _permitida(Perfil perfil, String ruta) {
+  if (ruta == Rutas.splash || ruta == Rutas.login) return false;
+  final prefijoAjeno = perfil == Perfil.comprador ? Rutas.proveedor : Rutas.comprador;
+  return ruta != prefijoAjeno && !ruta.startsWith('$prefijoAjeno/');
 }

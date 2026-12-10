@@ -26,21 +26,25 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `GET /health-check` | ✅ | Conexión |
 | `GET /categorias` | ✅ | Catálogo (KAN-127) |
 | `POST /auth/login` | ✅ | Login (KAN-126) |
+| `GET /auth/me` | ✅ | Validar la sesión guardada al abrir la app (KAN-126) |
 | `GET /catalogo/productos` | ✅ | Inicio, listado y búsqueda (KAN-127, 128) |
 | `GET /catalogo/productos/:id` | ✅ | Ficha con comparador (KAN-129) |
 | `GET /carro` · `PUT /carro` | ✅ | Carro (KAN-130) |
 | `GET /carro/opciones-entrega` | ✅ | Checkout (KAN-131, KAN-95) |
 | `GET /comunas` | ✅ | Checkout (KAN-131, KAN-95) |
 | `POST /carro/confirmar` | ✅ | Checkout (KAN-131) |
-| `POST /ordenes/:id/pago` | ✅ Webpay | Checkout y pago (KAN-131, KAN-95, KAN-148) |
+| `POST /ordenes/:id/pago` | ✅ Webpay y PayPal, con vuelta a la app | Checkout y pago (KAN-131, KAN-95, KAN-148) |
 | `GET /ordenes` · `GET /ordenes/:id` | ✅ + campos ⏳ | Mis pedidos (KAN-132), órdenes vigentes (KAN-136) |
-| `PATCH /ordenes/envios/:id/estado` | ✅ | Órdenes vigentes (KAN-136) |
+| `PATCH /ordenes/envios/:id/estado` | ✅ | Órdenes vigentes (KAN-136); con `envioCourier` al despachar (KAN-215) |
+| `GET /ordenes/envios/:id/seguimiento` | ✅ | Seguimiento del courier en el detalle del pedido (KAN-215) |
+| `GET /despachos/cotizar` | ✅ (app aún no lo usa) | Cotización referencial del courier (KAN-215) |
 | `POST /ordenes/envios/:id/calificacion` | ✅ | Mis pedidos (KAN-132, KAN-99) |
 | `GET /estadisticas/proveedor/ventas` | ✅ | Estadísticas de venta (KAN-133, KAN-101) |
-| `GET /estadisticas/proveedor` | ✅ + campo ⏳ | Visitas y conversión (KAN-134) |
+| `GET /estadisticas/proveedor` | ✅ | Visitas y conversión (KAN-134) |
 | `POST /eventos/lote` | ✅ | Vistas, búsquedas y clicks del comprador (KAN-134) |
 | `GET /calificaciones/recibidas` | ✅ | Calificaciones recibidas (KAN-135, API en KAN-200) |
 | `GET /alertas/proveedor` | ✅ | Alertas (KAN-137, KAN-101) |
+| `GET /ofertas` · `PATCH /ofertas/:id` | ✅ | Mis ofertas: pausar, reanudar, cupo y precio por caja (KAN-229, API de KAN-146) |
 
 ## Convenciones
 
@@ -64,6 +68,16 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
   `message` del backend van sin tildes y pensados para desarrolladores, así
   que las pantallas traducen los `code` conocidos y usan `detalle` cuando
   existe.
+- **Precio por mayor (KAN-212)**: `precioUnitario` de una oferta es el precio
+  de **una caja** (el formato mayorista) y `cantidad` (carro y órdenes) va en
+  cajas: la línea cobra `precioUnitario × cantidad`. El precio por unidad es
+  `round(precioUnitario / unidadesPorCaja)`, con `unidadesPorCaja` `null` o
+  `0` tratado como 1. Las comparaciones entre proveedores ("más barato",
+  orden por precio, diferencia) se hacen **por unidad**, porque dos
+  proveedores pueden vender cajas de distinto tamaño. `minimoCompra` se mide
+  en **cajas** (`cantidad >= minimoCompra`). `producto.precioReferencia` es
+  por unidad (por formato). La app muestra "$X por caja (N un.) · $Y c/u"
+  (`lib/core/format/precio_caja.dart`).
 
 ---
 
@@ -84,8 +98,10 @@ Público. Lista plana del árbol de 2 niveles; la app descarta las `oculta`.
 Login de comprador y distribuidor. Mismas reglas que `loginAdmin`
 (`packages/application/src/use-cases/login-admin.use-case.ts`: bcrypt,
 mensaje genérico, 2FA TOTP solo para internos) **sin** exigir organización
-interna: acepta organizaciones `cliente` y `proveedor`. La app rechaza por su
-cuenta los roles internos.
+interna: acepta organizaciones `cliente` y `proveedor`. La app decide el
+perfil por `organizacion.tipo` (`cliente` → comprador, `proveedor` →
+distribuidor; el código de rol no importa) y rechaza por su cuenta las
+organizaciones internas.
 
 Request: `{ "email": "compras@elfogon.test", "clave": "Cotizapp.2026" }`
 
@@ -113,6 +129,20 @@ cuenta:
   (usuario no `activo` u organización no `activa`, ej. `contacto@laspalmas.test`),
   `400 VALIDACION`; `403` si el usuario no es de una organización cliente. Sin `POST /auth/logout`: el JWT no guarda estado.
 
+## ✅ `GET /auth/me` — KAN-126
+
+Cualquier token activo (`requireAuth`). Al abrir la app, la sesión guardada
+se restaura al tiro y después se valida con este endpoint (el token va
+explícito en el header): `401` → vuelve al login (el JWT dura 8 h); `200` →
+refresca `nombre`, `email` y `rol`; sin red → sigue con lo guardado.
+
+Response `200`: el mismo `usuario` del login (`UsuarioSesionConOrgDto`), sin token:
+`{ "id": 8, "nombre": "...", "email": "...", "organizacionId": 6, "rol": "comprador", "permisos": {}, "organizacion": { "id": 6, "nombre": "El Fogón", "tipo": "cliente" } }`.
+Si `id` u `organizacionId` no calzan con la sesión guardada, se descarta.
+`organizacion` existe desde el 2026-12-08 (aditivo): la app refresca con ella
+el nombre de la organización guardada; si el `id` no calza o el `tipo` ya no da
+el mismo perfil, descarta la sesión. Sin el campo, usa la guardada.
+
 ## ✅ `GET /catalogo/productos` — KAN-127, KAN-128 (implementado en KAN-145)
 
 Público. **No es** `GET /productos`, que ya existe como listado de
@@ -127,10 +157,17 @@ ofertas visibles. **Oferta visible** = `oferta.estado = 'publicada'` y
 | `categoriaId` | Esa categoría **y sus subcategorías** |
 | `plazoMaxHoras` | Solo cuentan ofertas con `plazo_horas <= N` |
 | `maxUnidadesPorCaja` | Solo cuentan ofertas con `unidades_por_caja <= N` ("caja chica", la app manda 6) |
-| `orden` | `relevancia` (default), `precio` (precioDesde asc), `diferencia` (precioHasta − precioDesde desc, solo productos con 2+ ofertas), `nombre` |
+| `orden` | `relevancia` (default), `precio` (precioPorUnidadDesde asc), `diferencia` (precioPorUnidadHasta − precioPorUnidadDesde desc, solo productos con 2+ ofertas), `nombre` |
 | `pagina` / `porPagina` | Default `1` / `20` |
 
 Agregados en KAN-90/91 (opcionales, la app puede ignorarlos): `maxMinimoCompra`, `conRetiro=true`, `marca`; cada item trae `proveedorMasBarato: { id, nombre }` y la respuesta `marcas: [{ marca, productos }]`.
+
+Agregados en KAN-212: `precioDesde`/`precioHasta` son el rango del **precio
+por caja**; `precioPorUnidadDesde`/`precioPorUnidadHasta` (enteros) son el
+rango del **precio por unidad**, que es el que la app muestra y compara.
+`proveedorMasBarato` es el de menor precio por unidad. `maxMinimoCompra` va
+en cajas. Si un backend viejo no manda los campos por unidad, la app usa los
+de la caja.
 
 Los filtros de plazo y caja se aplican **por oferta**: el producto aparece si
 al menos una cumple, y los campos de precio se calculan solo con esas.
@@ -140,7 +177,8 @@ al menos una cumple, y los campos de precio se calculan solo con esas.
   "items": [{
     "id": 1, "sku": "ACE-0001", "nombre": "Aceite vegetal maravilla", "marca": "Belmont",
     "formato": "Bidón 5 L", "contenido": 5, "unidad": "L", "categoriaId": 8, "imagenUrl": null,
-    "precioDesde": 12490, "precioHasta": 12890, "ofertas": 2, "plazoMinHoras": 24
+    "precioDesde": 38670, "precioHasta": 49960, "precioPorUnidadDesde": 12490, "precioPorUnidadHasta": 12890,
+    "ofertas": 2, "plazoMinHoras": 24, "proveedorMasBarato": { "id": 2, "nombre": "Los Andes Food Service" }
   }],
   "total": 17, "pagina": 1, "porPagina": 50
 }
@@ -151,8 +189,9 @@ El inicio pide `?orden=diferencia&porPagina=5`.
 
 ## ✅ `GET /catalogo/productos/:id` — KAN-129 (implementado en KAN-145)
 
-Público. Ficha con todas las ofertas visibles ordenadas por `precioUnitario`
-asc. `?origen=catalogo|busqueda|directo` se acepta, pero el `vista_producto`
+Público. Ficha con todas las ofertas visibles ordenadas por `precioPorUnidad`
+asc (desempate `precioUnitario`, `id`; KAN-212).
+`?origen=catalogo|busqueda|directo` se acepta, pero el `vista_producto`
 **no** se registra acá: lo manda la app por `/eventos/lote` (registrarlo en
 los dos lados lo contaría doble).
 
@@ -163,7 +202,8 @@ los dos lados lo contaría doble).
   "descripcion": null, "precioReferencia": 12990,
   "categoria": { "id": 8, "nombre": "Aceites", "padre": { "id": 1, "nombre": "Abarrotes" } },
   "ofertas": [{
-    "id": 1, "precioUnitario": 12490, "unidadesPorCaja": 4, "cajasDisponibles": 40, "minimoCompra": 1,
+    "id": 1, "precioUnitario": 49960, "unidadesPorCaja": 4, "precioPorUnidad": 12490,
+    "cajasDisponibles": 40, "minimoCompra": 1,
     "plazoHoras": 24, "modalidadEntrega": "ambos", "notasCliente": null,
     "precioNormalizado": { "valor": 2498, "por": "L" },
     "proveedor": {
@@ -176,8 +216,19 @@ los dos lados lo contaría doble).
 }
 ```
 
-- `precioNormalizado` (agregado en KAN-145): `precioUnitario / contenido`, por
-  kg, L o unidad; `null` si el producto no declara contenido.
+- `precioUnitario`: precio de una caja. `precioPorUnidad` (agregado en
+  KAN-212): `round(precioUnitario / unidadesPorCaja)`; la app lo recalcula con
+  la misma regla, así que funciona también sin el campo.
+- `precioNormalizado` (agregado en KAN-145, corregido en KAN-212):
+  `precioUnitario / unidadesPorCaja / contenido`, por kg, L o unidad; `null`
+  si el producto no declara contenido.
+- `minimoCompra`: en cajas (KAN-212).
+- `imagenAtribucion` (agregado en KAN-222, opcional): origen y licencia de la
+  imagen principal cuando no es propia, p. ej. `{ "fuente": "Open Food Facts",
+  "autor": "...", "licencia": "CC BY-SA 3.0", "licenciaUrl": "https://...",
+  "urlFuente": "https://world.openfoodfacts.org/product/<ean>" }` (`autor` y
+  las URL pueden faltar). `null` o ausente si la foto es propia. La app la
+  muestra bajo la foto (`AtribucionFoto`); la licencia CC BY-SA lo exige.
 - `proveedor.costoDespacho`: tarifa de `proveedor_cobertura` para la comuna
   del comprador (con token de comprador; si no, la de su región, y sin sesión
   la RM). `null` si el proveedor no despacha a esa región.
@@ -192,7 +243,7 @@ Token de usuario de organización `cliente` (`403` si no). `PUT` reemplaza
 todos los ítems (`reemplazarCarroSchema`):
 
 ```json
-{ "items": [{ "ofertaId": 17, "cantidad": 24, "precioVisto": 1090 }] }
+{ "items": [{ "ofertaId": 17, "cantidad": 2, "precioVisto": 13080 }] }
 ```
 
 Respuesta de ambos (`detalleItems` en `carro.use-cases.ts`):
@@ -201,9 +252,10 @@ Respuesta de ambos (`detalleItems` en `carro.use-cases.ts`):
 {
   "id": 1, "estado": "abierto", "actualizadoEn": "2026-10-23T12:00:00.000Z",
   "items": [{
-    "ofertaId": 17, "cantidad": 24, "precioVisto": 1090, "precioActual": 1090,
+    "ofertaId": 17, "cantidad": 2, "precioVisto": 13080, "precioActual": 13080,
     "productoId": 9, "nombreProducto": "Leche entera", "formato": "Caja 1 L",
-    "proveedorId": 2, "disponible": true, "cajasDisponibles": 20
+    "proveedorId": 2, "disponible": true, "cajasDisponibles": 20,
+    "unidadesPorCaja": 12, "precioPorUnidad": 1090, "minimoCompra": 1
   }]
 }
 ```
@@ -211,8 +263,11 @@ Respuesta de ambos (`detalleItems` en `carro.use-cases.ts`):
 Errores de `PUT`: `400 ITEM_DUPLICADO`, `404 OFERTA_NO_ENCONTRADA`,
 `409 OFERTA_NO_DISPONIBLE` (`detalle.ofertaIds`). La app completa cada línea
 con la ficha del catálogo (nombre del proveedor, plazo, mínimo, despacho,
-ahorro). **Ojo con el seed**: el carro de El Fogón pide 24 cajas de leche y
-la oferta tiene 20; la app lo marca y no deja pagar hasta ajustar.
+ahorro). `cantidad`, `precioVisto` y `precioActual` son por caja;
+`unidadesPorCaja`, `precioPorUnidad` (del `precioActual`) y `minimoCompra`
+(en cajas) se agregaron en KAN-212 y son `null` si la oferta ya no existe.
+Si una línea pide más cajas que `cajasDisponibles`, la app la marca y no deja
+pagar hasta ajustar.
 
 ## ✅ `GET /carro/opciones-entrega` — KAN-131, KAN-95
 
@@ -283,7 +338,8 @@ por proveedor:
 Errores `409` en este orden (`planificarOrden`): `CARRO_VACIO`,
 `OFERTA_NO_DISPONIBLE`, `PRECIO_CAMBIO`, `MINIMO_COMPRA`, `SIN_STOCK`,
 `PROVEEDOR_NO_DISPONIBLE`, `RETIRO_NO_DISPONIBLE`, `MODALIDAD_NO_DISPONIBLE`,
-`SIN_COBERTURA`; `400 DIRECCION_REQUERIDA`. Nombre, RUT y correo que pide el
+`SIN_COBERTURA`; `400 DIRECCION_REQUERIDA`. `MINIMO_COMPRA` compara
+`cantidad` (cajas) con `minimoCompra` (cajas) desde KAN-212. Nombre, RUT y correo que pide el
 checkout **no** van en el body (el schema no los acepta): la factura sale de
 los datos de la organización.
 
@@ -293,12 +349,15 @@ Token cliente dueño de la orden. Crea la transacción en la pasarela activa
 (`PASARELA=paypal|webpay`) por el total de la orden y guarda el token en
 `orden.referencia_pasarela`.
 
-Request: `{ "medioPago": "tarjeta" }` (default `tarjeta`; `transferencia` y
-`linea_credito` responden `409 MEDIO_PAGO_NO_DISPONIBLE`, ver decisión abierta
-16). Un `urlRetorno` en el body se ignora.
+Request: `{ "medioPago": "tarjeta", "urlRetorno": "cotizapp://app/comprador/pedidos/12/pago" }`
+(`medioPago` default `tarjeta`; `transferencia` y `linea_credito` responden
+`409 MEDIO_PAGO_NO_DISPONIBLE`, ver decisión abierta 16). `urlRetorno` es
+opcional y **solo marca el pago como iniciado desde la app** si empieza
+exactamente con `cotizapp://app/` (ver "Vuelta a la app" abajo). El backend
+nunca redirige a ese valor; cualquier otro `urlRetorno` se ignora sin error.
 
 Response `201`:
-`{ "ordenId": 12, "codigo": "CM-90012", "total": 80150, "pasarela": "webpay", "urlPago": "https://webpay3gint.transbank.cl/webpayserver/initTransaction", "token": "01ab…" }`
+`{ "ordenId": 12, "codigo": "CM-90012", "total": 80150, "pasarela": "webpay", "urlPago": "https://webpay3gint.transbank.cl/webpayserver/initTransaction", "token": "01ab…", "metodo": "POST" }`
 
 La respuesta trae `metodo`: `"POST"` (Webpay, el default si falta) o `"GET"`
 (PayPal). Con **`"GET"`** el cliente solo abre `urlPago` (URL de aprobación de
@@ -316,12 +375,49 @@ documentos tributarios y redirige (303) a
 Cada reintento crea otra transacción (la orden de compra lleva un sufijo).
 Errores: `409 ORDEN_YA_PAGADA`, `404 ORDEN_NO_ENCONTRADA`.
 
-**Pendiente para la app:** el retorno va al ecommerce, no a la app. Hay que
-registrar `cotizapp://` y que el retorno sepa a qué app volver (KAN-148).
+### ✅ Pago desde la app y vuelta a la app (2026-12-08)
+
+La app no puede hacer el formulario POST de Webpay con `launchUrl` (solo abre
+con GET), y el retorno del navegador tiene que volver a la app y no al
+ecommerce:
+
+1. La app llama `POST /ordenes/:id/pago` con
+   `urlRetorno: "cotizapp://app/comprador/pedidos/<id>/pago"`. El backend
+   agrega `?origen=app` a la `return_url` de la pasarela (Webpay y PayPal);
+   no hay columnas nuevas.
+2. Según `metodo`:
+   - **`"POST"` (Webpay):** la app abre en el navegador
+     `<API_URL>/pagos/webpay/ir?token_ws=<token>` (público). El backend
+     responde un HTML mínimo con un formulario auto-enviado que hace el POST
+     de `token_ws` a la URL de Webpay (la misma `urlPago`; con
+     `PASARELA=simulada`, el retorno). El token tiene que calzar con
+     `^[A-Za-z0-9_-]{1,64}$` y ser el vigente de una orden `pendiente_pago`.
+     Si no, una página de error con `400 TOKEN_INVALIDO`,
+     `404 PAGO_NO_ENCONTRADO` o `409 PAGO_SIN_FORMULARIO` (PayPal).
+   - **`"GET"` (PayPal):** la app abre `urlPago`, como antes.
+3. El retorno (`/pagos/webpay/retorno` o `/pagos/paypal/retorno`) confirma igual
+   que siempre. Con `origen=app`, en vez del `303` al ecommerce responde
+   `200` con una página HTML simple:
+   - el resultado (`Pago aprobado`, `El pago no se completó`, `Pago anulado`
+     o `No pudimos confirmar el pago`);
+   - un botón **"Volver a Cotizapp"** a
+     `cotizapp://app/comprador/pedidos/<ordenId>/pago`;
+   - un script que intenta abrir ese enlace solo.
+
+   El enlace lo arma el backend con el id de la orden (sin orden:
+   `cotizapp://app/comprador/pedidos`), nunca con lo que mandó el cliente.
+4. Sin `origen=app` (el ecommerce) el retorno sigue igual: `303` a
+   `ECOMMERCE_URL/checkout/resultado`.
+
+Con los fakes (`USE_FAKES=true`), `urlPago` es `fake://pasarela/<id>` y la app
+abre su pasarela simulada; no se usa nada de lo anterior.
 
 ## ✅ `GET /ordenes` · `GET /ordenes/:id` — KAN-132, KAN-136
 
-`?estado=&pagina=&tamano=` (la app pide `tamano=100`). Forma de
+`?estado=&pagina=&tamano=` (la app pide `tamano=100`). Ordenado por
+`creadaEn` desc (y `id` desc para desempatar), también para el proveedor.
+`envios[].proveedorNombre` es el nombre de fantasía, o la razón social si no
+tiene (igual que el catálogo). Forma de
 `presentar()` en `ordenes.use-cases.ts`: el cliente ve sus órdenes sin
 comisiones (`comisionPct`, `comisionMonto`, `montoALiquidar` y
 `comisionTotal` en `null`); el proveedor ve solo su envío, sus montos y
@@ -346,7 +442,9 @@ comisiones (`comisionPct`, `comisionMonto`, `montoALiquidar` y
 }
 ```
 
-`GET /ordenes/:id` agrega `direccionEntrega` y `lineas` por envío.
+`GET /ordenes/:id` agrega `direccionEntrega` y `lineas` por envío. En cada
+línea, `precioUnitario` es el precio de la caja y `cantidad` va en cajas
+(KAN-212); la app la muestra como "$X por caja".
 
 **⏳ Campos aditivos que pide la app en `GET /ordenes/:id`** (no rompen a
 nadie; mientras no estén, la app los trata como desconocidos):
@@ -355,6 +453,39 @@ nadie; mientras no estén, la app los trata como desconocidos):
   o `null` (despacho). Solo en el detalle, desde KAN-96.
 - ✅ `envios[].calificacion` (solo para el cliente, desde KAN-99): `{ "puntaje": 4, "comentario": "...", "creadaEn": "..." }`
   o `null`. Sin el campo, la app ofrece calificar y espera un `409 YA_CALIFICADO`.
+- ✅ `envios[].courier` (desde el 2026-12-09, KAN-215): `{ "courier": "SIMULADO", "codigoSeguimiento": "SIM-…" }`
+  si el envío se creó en el courier al despacharlo, o `null`. Solo en el detalle.
+  **Criterio para pedir el seguimiento:** pedir `GET /ordenes/envios/:id/seguimiento`
+  solo si `courier` no es `null` (y el envío está despachado o entregado). Así
+  no hay `404 SIN_ENVIO_COURIER` por cada envío sin courier (el ecommerce ya
+  lo hace). Sin el campo (backend anterior), pedirlo y tratar el 404 como
+  "sin courier".
+
+**Estado de la orden** (desde el 2026-12-09): `despachada` solo cuando todos sus
+envíos activos salieron (despachado, listo para retiro o entregado). Con un
+envío pendiente y otro ya despachado, la orden queda `en_preparacion`; antes
+figuraba `despachada`.
+
+- ✅ **`pasarela`** en cada orden de `GET /ordenes` y `GET /ordenes/:id` (desde el
+  2026-12-09, aditivo): `"webpay" | "paypal" | "simulada"` o `null`. Es la
+  pasarela con la que se pagó o se inició el pago: la registrada al confirmar o
+  anular y, si no hay, la que se deduce de `referenciaPasarela` (token de 64 hex
+  = Webpay, id de 17 caracteres = PayPal, `sim-<uuid>` = simulada). `null` si el
+  medio no es tarjeta (transferencia, línea de crédito), si no hay pago o si la
+  referencia no se reconoce (ej. `SIM-CM-10009` de datos antiguos): **nunca** se
+  usa la pasarela configurada hoy como respaldo. Las órdenes con tarjeta del
+  seed tienen un token con forma de Webpay y salen como "Tarjeta (Webpay)".
+
+**Medio de pago** (mismo criterio en el ecommerce y la app): con
+`medioPago = "tarjeta"`, según `pasarela`: **"Tarjeta (Webpay)"**,
+**"Tarjeta (PayPal)"** o **"Tarjeta (pago de prueba)"**; sin `pasarela`,
+**"Tarjeta de crédito o débito"**. `transferencia` = "Transferencia
+bancaria"; `linea_credito` = "Línea de crédito Cotizapp".
+
+**Guías de despacho:** el folio es correlativo **por emisor** (cada
+distribuidor emite las suyas, como en el SII), así que dos distribuidores de la
+misma orden pueden tener la misma "N.º 1007". Mostrar la guía con el nombre de
+su distribuidor.
 
 ## ✅ `PATCH /ordenes/envios/:id/estado` — KAN-136
 
@@ -365,6 +496,44 @@ despachado | listo_retiro → entregado`; cancelar desde los dos primeros.
 Errores: `404 ENVIO_NO_ENCONTRADO` (también si es de otro proveedor),
 `409 ORDEN_NO_PAGADA`, `409 ORDEN_REEMBOLSADA`, `409 TRANSICION_INVALIDA`
 (`detalle.permitidas`).
+
+Aditivo (KAN-215, desde el 2026-12-08): al pasar un envío de despacho a
+`despachado`, el backend lo crea en el courier y la respuesta suma
+`"envioCourier": { "integracion": "simulado", "courier": "SIMULADO", "codigoSeguimiento": "SIM-…", "etiquetaUrl": null }`
+(`null` si el courier falló: el estado cambia igual). Las demás transiciones
+responden como antes, sin el campo. La app muestra el código en el aviso al
+despachar y en el detalle de la orden del distribuidor.
+
+## ✅ `GET /ordenes/envios/:id/seguimiento` — KAN-215
+
+Token del comprador dueño, del proveedor del envío o admin. Estado del envío
+en el courier (hoy el simulado; Envíame cuando haya contrato):
+
+```json
+{ "envioId": 21, "ordenId": 11, "courier": "SIMULADO", "codigoSeguimiento": "SIM-…", "etiquetaUrl": null,
+  "creadoEn": "2026-12-08T15:00:00.000Z", "estado": "en_transito", "detalle": "En transito (simulado)", "actualizadoEn": "…" }
+```
+
+`estado`: `creado | retirado | en_transito | en_reparto | entregado | incidencia | desconocido`.
+Errores: `404 ENVIO_NO_ENCONTRADO`, `404 SIN_ENVIO_COURIER` (no se despachó
+por courier). Si el courier no responde, `estado: "desconocido"`. Para no
+pedirlo en vano, mirar antes `envios[].courier` del detalle de la orden (ver
+`GET /ordenes/:id`).
+
+## ✅ `GET /despachos/cotizar` — KAN-215
+
+Cualquier sesión. `?comunaDestino=<id de /comunas>&proveedorId=&bultos=1&pesoKg=`
+(sin `pesoKg`, 10 kg por bulto). **Referencial:** no cambia el costo de
+despacho del checkout, que sigue siendo el del proveedor.
+
+```json
+{ "referencial": true, "integracion": "simulado", "courier": "SIMULADO", "servicio": "normal", "tarifa": 3990, "plazoHoras": 48,
+  "proveedorId": 2, "origen": { "comunaId": 21, "comuna": "Quilicura" }, "destino": { "comunaId": 20, "comuna": "Ñuñoa" },
+  "bultos": 1, "pesoKg": 10 }
+```
+
+Errores: `400 VALIDACION`, `404 PROVEEDOR_SIN_ORIGEN`, `404 COMUNA_NO_ENCONTRADA`,
+`502 COURIER_NO_DISPONIBLE`.
 
 ## ✅ `POST /ordenes/envios/:id/calificacion` — KAN-132, KAN-99
 
@@ -411,7 +580,7 @@ Token proveedor. `?desde&hasta` (default últimos 30 días). Forma de
 }
 ```
 
-**⏳ Campo aditivo `porComuna`** ("clientes potenciales por ubicación"):
+**✅ Campo aditivo `porComuna`** (desde el 2026-12-08, KAN-218) ("clientes potenciales por ubicación"):
 
 ```json
 "porComuna": [{ "comunaId": 20, "comuna": "Ñuñoa", "vistas": 140, "clicks": 31, "cubre": true }]
@@ -421,6 +590,11 @@ Mismas vistas y clicks que `porOferta`, agrupados por
 `evento_analitico.comuna_id` (sin los NULL), ordenado por vistas desc.
 `cubre` = el proveedor tiene `proveedor_cobertura` para esa comuna o su
 región. Sin el campo, la app oculta esa sección.
+
+Los días (`porDia`, `desde`, `hasta` y el "hoy" del rango por defecto) son días
+calendario de Chile (`America/Santiago`), no UTC. `403 FORBIDDEN` si la
+organización del usuario no es proveedor (un comprador también tiene
+`ver_ordenes_propias`).
 
 ## ✅ `POST /eventos/lote` — KAN-134
 
@@ -490,10 +664,125 @@ Token proveedor. Todo lo que la pestaña Alertas necesita en una llamada:
   subido, y `ofertas: { publicadas, borradores }`.
 - Los umbrales (20 cajas, 45 días) son una decisión abierta: ver
   `docs/decisiones/DECISIONES-ABIERTAS.md`.
+- Aditivo (KAN-213): `preciosSobreCompetencia`, lista (vacía si no hay) de
+  mis ofertas publicadas cuyo **precio por unidad** supera al más barato del
+  mismo producto por más del umbral. La oferta se sigue mostrando en el
+  comparador: solo se avisa. No dice qué distribuidor es el más barato.
+
+  ```json
+  "preciosSobreCompetencia": [{
+    "ofertaId": 10, "productoId": 5, "producto": "Harina sin polvos de hornear", "formato": "Saco 25 kg",
+    "unidadesPorCaja": 1, "miPrecio": 22490, "miPrecioPorUnidad": 22490, "precioMasBajoPorUnidad": 20990,
+    "diferenciaPorUnidad": 1500, "diferenciaPct": 7.1, "umbral": 1049, "posicion": 2, "total": 2
+  }]
+  ```
+
+  Regla: solo con competencia visible (`total >= 2`) y si no soy el más
+  barato. Por unidad = caja / unidades por caja (`null` o 0 = 1), redondeado
+  al peso. `umbral = max(1000, floor(precioMasBajoPorUnidad × 5 / 100))`; hay
+  alerta si `diferenciaPorUnidad > umbral` (igual al umbral no avisa).
+  `diferenciaPct = round(diferencia / masBajo × 1000) / 10`. Orden:
+  `diferenciaPct` descendente. Con el seed, solo Los Andes tiene una: la
+  harina ($22.490 contra $20.990, umbral $1.049); su posta negra ($12.490
+  contra $11.490) queda justo en el borde y no avisa. La app la muestra como
+  aviso "Tu precio está sobre la competencia" y la suma al badge.
+
+**Mientras no exista** (el backend responde 404 sin `code`), la app arma una
+versión parcial con endpoints que ya existen y lo avisa en la pantalla:
+
+- `liquidacionesPendientes` y `total`: suma de `montoNeto` de
+  `GET /liquidaciones/mias?estado=pendiente&tamano=100` (pagina si hay más).
+- `enviosPorDespachar`: `total` de `GET /ordenes?estado=por_despachar&tamano=1`.
+- `proximaLiquidacion`: el próximo martes, calculado en la app.
+- Sin `documentos`, `stockBajo` ni `entregadoSinLiquidar` (no hay de dónde
+  sacarlos).
+
+## ✅ `GET /liquidaciones/mias` — KAN-137
+
+Token proveedor (`ver_ordenes_propias` y organización `proveedor`; un
+comprador recibe `403`). `?estado=pendiente|pagada&desde=&hasta=&pagina=&tamano=`
+(máximo 100). `proveedorId` lo pone el backend desde el token.
+
+```json
+{ "items": [{ "id": 3, "proveedorId": 2, "periodoDesde": "2026-10-13", "periodoHasta": "2026-10-19",
+              "montoBruto": 104000, "comision": 6633, "montoNeto": 97367, "estado": "pendiente",
+              "pagadaEn": null, "proveedorNombre": "Los Andes Food Service" }],
+  "pagina": 1, "tamano": 100, "total": 1, "totalPaginas": 1 }
+```
+
+## ✅ `GET /ofertas` · `PATCH /ofertas/:id` — KAN-229 (API de KAN-146)
+
+Token proveedor (`requirePermiso("publicar_precio_stock")`; un comprador
+recibe `403 FORBIDDEN`). Siempre sobre las ofertas de la organización del
+token: una oferta ajena responde `404 OFERTA_NO_ENCONTRADA`, igual que una
+inexistente. Verificado con curl contra el backend local el 2026-12-10.
+
+`GET /ofertas?estado=borrador|publicada|pausada&q=&pagina=&tamano=` (`tamano`
+máximo 100; `q` busca en nombre o SKU sin distinguir mayúsculas ni tildes).
+Orden: `actualizadaEn` desc, luego `id` desc. La app pide `pagina=1&tamano=100`
+y filtra por estado y texto en el teléfono.
+
+```json
+{ "items": [{ "id": 1, "productoId": 1, "proveedorId": 2, "precioUnitario": 49960, "unidadesPorCaja": 4,
+              "cajasDisponibles": 40, "minimoCompra": 1, "plazoHoras": 24, "modalidadEntrega": "ambos",
+              "notasCliente": null, "estado": "publicada", "actualizadaEn": "2026-12-10T12:13:29.000Z",
+              "precioPorUnidad": 12490, "cajasIniciales": 47,
+              "producto": { "id": 1, "sku": "ACE-0001", "ean": null, "nombre": "Aceite vegetal maravilla", "formato": "Bidón 5 L",
+                            "unidad": "L", "contenido": 5, "precioReferencia": 12990, "topeSobreReferenciaPct": 30,
+                            "imagenUrl": "https://cotizapp.duckdns.org/uploads/productos/1/aceite.jpg" } }],
+  "total": 13, "pagina": 1, "tamano": 100 }
+```
+
+`precioUnitario` es el precio de UNA CAJA (KAN-212). `cajasDisponibles` es el
+cupo Cotizapp: `null` = disponible sin cifra (no limita ni se descuenta).
+`producto.imagenUrl` (KAN-229) es la imagen principal del producto (la de menor
+`orden` si ninguna es principal), con el mismo criterio que `imagenUrl` del
+catálogo, o `null` si el producto no tiene imágenes; en ese caso la app muestra
+el ícono. Viene también en la oferta que responde el `PATCH`.
+
+`PATCH /ofertas/:id` con cualquiera de `precioUnitario` (1 a 100.000.000),
+`cajasDisponibles` (0 a 10.000.000 o `null`), `estado` (`publicada` |
+`pausada`), `motivo` (opcional, va al historial). La app manda solo lo que
+cambia. Respuesta `200 { "oferta": <igual que en GET>, "revisionPrecio": null }`.
+
+- Estados: `borrador → publicada ↔ pausada`; una publicada no vuelve a
+  borrador. La app ofrece **Pausar** (publicada), **Reanudar** (pausada) y
+  **Publicar** (borrador).
+- Tope de publicación: si la oferta queda publicada con el precio por unidad
+  sobre `precioReferencia × (1 + tope %)`, `409 PRECIO_SOBRE_TOPE` con
+  `detalle { precioMaximo, precioReferencia, topePct, precioPorUnidad,
+  unidadesPorCaja, precioMaximoPorCaja }` (también al reanudar una pausada
+  cara). Pausada o borrador sí se guarda y `revisionPrecio` trae el caso de
+  moderación abierto (`{ casoId, precioMaximoPorCaja, ... }`).
+- `409 PROVEEDOR_NO_ACTIVO` al publicar con la empresa sin aprobar;
+  `400 VALIDACION` (`"(raiz): Indica al menos un campo a modificar"`,
+  `"cajasDisponibles: Number must be greater than or equal to 0"`).
 
 ## Notas para backend
 
-- `cantidad` del carro está en **cajas** y `planificarOrden` multiplica
-  `precio_unitario × cantidad`, mientras el mockup del proveedor define
-  "precio por unidad" y "unidades por caja". Ver decisión abierta en
-  `docs/decisiones/DECISIONES-ABIERTAS.md`.
+**Prueba contra producción (2026-11-21, `https://cotizapp.duckdns.org/api`)**:
+todas las rutas de la app responden y se parsean, salvo
+`GET /calificaciones/recibidas` (404; la app arma una versión parcial con
+`/proveedor/perfil` y la ficha del catálogo). Además:
+
+- `GET /alertas/proveedor` devuelve `documentos[].estado = "falta"` (documento
+  exigido sin subir), `documentos[].revision` y el tipo `vigencia`: la app ya
+  los muestra.
+- ✅ `GET /ordenes` ordena por `id`, no por `creadaEn`: en "Mis pedidos" una orden
+  del 6 de octubre queda debajo de una del 31 de agosto. Ordenar por
+  `creada_en desc`. Resuelto el 2026-12-08.
+- ✅ `proveedorNombre` en `/ordenes` es la razón social ("Distribuidora Los Andes
+  Ltda.") y en el catálogo es el nombre de fantasía ("Los Andes Food
+  Service"). Usar el nombre de fantasía en ambos. Resuelto el 2026-12-08.
+
+Pendientes que quedan de esa prueba (el resto ya se resolvió en `main`):
+
+- ✅ `GET /auth/me` no devolvía `organizacion`; la app usaba la que guardó al
+  hacer login. Desde el 2026-12-08 la devuelve, como el login.
+- ✅ `GET /estadisticas/proveedor` respondía `200` vacío a un comprador en vez de
+  `403`, y agrupaba por día UTC (KAN-218). Resuelto el 2026-12-08: `403` y días
+  de Chile.
+- ✅ Resuelto en KAN-212: `precio_unitario` es el precio de la caja, `cantidad`
+  y `minimoCompra` van en cajas y la app muestra además el precio por unidad
+  (decisión "El precio de la oferta es el precio por caja" en
+  `docs/decisiones/DECISIONES-CERRADAS.md`).

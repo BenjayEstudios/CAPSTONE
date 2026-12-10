@@ -11,6 +11,9 @@ class AuthFakeDatasource implements AuthDatasource {
   final Duration latencia;
 
   @override
+  Future<Map<String, dynamic>?> yo(String token) async => null;
+
+  @override
   Future<Map<String, dynamic>> login({required String email, required String clave}) async {
     await Future<void>.delayed(latencia);
 

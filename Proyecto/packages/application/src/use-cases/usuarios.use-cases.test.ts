@@ -7,7 +7,7 @@ function mk(id: number, over: Partial<UsuarioAdmin> = {}, admin = false): { u: U
     admin,
     u: {
       id, nombre: `U${id}`, email: `u${id}@t.cl`, rut: null, telefono: null,
-      rol: { id: admin ? 1 : 2, codigo: admin ? "administrador" : "editor", nombre: "R" },
+      rol: { id: admin ? 1 : 2, codigo: admin ? "admin_general" : "editor", nombre: "R" },
       organizacion: { id: 1, razonSocial: "Org", tipo: "interna" },
       ultimoAcceso: new Date(), mfaEstado: "inactivo", estado: "activo", ...over
     }

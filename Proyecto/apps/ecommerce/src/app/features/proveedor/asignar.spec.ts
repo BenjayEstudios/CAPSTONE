@@ -29,7 +29,8 @@ describe("Asignarme un producto (KAN-102)", () => {
     await f.whenStable();
     f.detectChanges();
     const p = f.componentInstance.elegir(CREMA);
-    ctrl.expectOne(`${API}/catalogo/productos/10`).flush({ ofertas: [{ precioUnitario: 5190 }, { precioUnitario: 5390 }] });
+    // Cajas de 12: $5.190 y $5.390 por unidad.
+    ctrl.expectOne(`${API}/catalogo/productos/10`).flush({ ofertas: [{ precioUnitario: 62280, unidadesPorCaja: 12, precioPorUnidad: 5190 }, { precioUnitario: 64680, unidadesPorCaja: 12, precioPorUnidad: 5390 }] });
     await p;
     f.detectChanges();
     return f;
@@ -39,24 +40,29 @@ describe("Asignarme un producto (KAN-102)", () => {
   it("tope y posicion frente a otros", () => {
     expect(precioMaximo(CREMA)).toBe(7137);
     expect(precioMaximo({ precioReferencia: null, topeSobreReferenciaPct: 30 })).toBeNull();
-    expect(posicionFrente(5000, [5190, 5390])).toBe("Serías el más barato de 3: el siguiente cobra $5.190.");
-    expect(posicionFrente(5390, [5190, 5390])).toBe("Quedarías 2.º de 3: el más barato cobra $5.190 ($200 menos).");
-    expect(posicionFrente(5190, [5190])).toBe("Empatarías con el más barato ($5.190) entre 2 distribuidores.");
+    expect(posicionFrente(5000, [5190, 5390])).toBe("Serías el más barato de 3: el siguiente cobra $5.190 por unidad.");
+    expect(posicionFrente(5390, [5190, 5390])).toBe("Quedarías 2.º de 3: el más barato cobra $5.190 por unidad ($200 menos).");
+    expect(posicionFrente(5190, [5190])).toBe("Empatarías con el más barato ($5.190 por unidad) entre 2 distribuidores.");
     expect(posicionFrente(5000, [])).toBe("Serías el único distribuidor de este producto.");
   });
 
-  it("busca en el catalogo maestro, calcula stock, valor, precio por L y posicion, y muestra las condiciones de entrega", async () => {
+  it("busca en el catalogo maestro, calcula precio por unidad, stock, valor, precio por L y posicion, y muestra las condiciones de entrega", async () => {
     const f = await montar();
     const c = f.componentInstance;
-    c.precio.set(5000);
+    // KAN-212: el precio que se publica es el de la caja (12 x $5.000).
+    c.precio.set(60000);
     c.porCaja.set(12);
     c.cajas.set(30);
     f.detectChanges();
     const t = texto(f.nativeElement);
     expect(t).toContain("Crema para batir 35% MG");
+    expect(t).toContain("Precio por caja (CLP)");
+    expect(t).toContain("Mínimo de compra (cajas)");
+    expect(t).toContain("$5.000 c/u");
     expect(t).toContain("360 unidades");
     expect(t).toContain("$1.800.000");
     expect(t).toContain("$5.000/L");
+    expect(t).toContain("Tope de publicación: $7.137 por unidad ($85.644 por caja de 12");
     expect(t).toContain("Serías el más barato de 3");
     expect(t).toContain("Corte de pedidos: 14:00");
     expect(t).toContain("Despacho gratis desde: $150.000");
@@ -66,7 +72,8 @@ describe("Asignarme un producto (KAN-102)", () => {
   it("sobre el tope no deja publicar; como borrador si, y lo avisa", async () => {
     const f = await montar();
     const c = f.componentInstance;
-    c.precio.set(8000);
+    // $96.000 la caja de 12 = $8.000 por unidad, sobre el tope de $7.137.
+    c.precio.set(96000);
     c.cajas.set(30);
     f.detectChanges();
     const boton = f.nativeElement.querySelector("button[type=submit]") as HTMLButtonElement;
@@ -80,8 +87,8 @@ describe("Asignarme un producto (KAN-102)", () => {
     expect(boton.disabled).toBeFalse();
     const p = c.enviar();
     const req = ctrl.expectOne(`${API}/ofertas`);
-    expect(req.request.body).toEqual({ productoId: 10, precioUnitario: 8000, unidadesPorCaja: 12, cajasDisponibles: 30, plazoHoras: 24, modalidadEntrega: "ambos", estado: "borrador" });
-    req.flush({ oferta: { id: 84, productoId: 10, precioUnitario: 8000, estado: "borrador" }, revisionPrecio: { casoId: 4, precioReferencia: 5490, topePct: 30, precioMaximo: 7137 } });
+    expect(req.request.body).toEqual({ productoId: 10, precioUnitario: 96000, unidadesPorCaja: 12, cajasDisponibles: 30, plazoHoras: 24, modalidadEntrega: "ambos", estado: "borrador" });
+    req.flush({ oferta: { id: 84, productoId: 10, precioUnitario: 96000, estado: "borrador" }, revisionPrecio: { casoId: 4, precioReferencia: 5490, topePct: 30, precioMaximo: 7137, precioPorUnidad: 8000, precioMaximoPorCaja: 85644 } });
     await p;
     f.detectChanges();
     expect(texto(f.nativeElement)).toContain("Guardaste Crema para batir 35% MG como borrador");
@@ -91,13 +98,13 @@ describe("Asignarme un producto (KAN-102)", () => {
   it("publica con minimo y notas; un error del backend se explica", async () => {
     const f = await montar();
     const c = f.componentInstance;
-    c.precio.set(5000);
+    c.precio.set(60000);
     c.cajas.set(30);
-    c.minimo.set(24);
+    c.minimo.set(2);
     c.notas.set("  Caja cerrada  ");
     const p = c.enviar();
     const req = ctrl.expectOne(`${API}/ofertas`);
-    expect(req.request.body).toEqual(jasmine.objectContaining({ minimoCompra: 24, notasCliente: "Caja cerrada", estado: "publicada" }));
+    expect(req.request.body).toEqual(jasmine.objectContaining({ precioUnitario: 60000, minimoCompra: 2, notasCliente: "Caja cerrada", estado: "publicada" }));
     req.flush({ error: { code: "OFERTA_DUPLICADA" } }, { status: 409, statusText: "x" });
     await p;
     f.detectChanges();
@@ -108,6 +115,6 @@ describe("Asignarme un producto (KAN-102)", () => {
     const f = await montar();
     await f.componentInstance.enviar();
     f.detectChanges();
-    expect(texto(f.nativeElement)).toContain("Falta el precio, las cajas disponibles.");
+    expect(texto(f.nativeElement)).toContain("Falta el precio por caja, las cajas disponibles.");
   });
 });

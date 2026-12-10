@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { ConteoOfertaDia, EventoAnaliticoRepository, NuevoEventoAnalitico } from "@cotizapp/domain";
-import { estadisticasPlataforma, estadisticasProveedor, registrarEvento, registrarEventosLote } from "./eventos-analiticos.use-cases.js";
+import type { ConteoComuna, ConteoOfertaDia, EventoAnaliticoRepository, NuevoEventoAnalitico, Proveedor } from "@cotizapp/domain";
+import {
+  diaChileDeHora,
+  estadisticasPlataforma,
+  estadisticasProveedor,
+  registrarEvento,
+  registrarEventosLote,
+  resolverRango,
+  resolverRangoChile
+} from "./eventos-analiticos.use-cases.js";
 
 function repo(opts: { falla?: boolean; ofertas?: Array<ConteoOfertaDia & { proveedorId: number }> } = {}) {
   const guardados: NuevoEventoAnalitico[] = [];
@@ -9,19 +17,24 @@ function repo(opts: { falla?: boolean; ofertas?: Array<ConteoOfertaDia & { prove
       if (opts.falla) throw new Error("db caida");
       guardados.push(...e);
     },
+    // Horas UTC; en marzo Chile esta en UTC-3.
     conteoPorDia: async () => [
-      { fecha: "2026-03-01", tipo: "vista_producto", total: 10 },
-      { fecha: "2026-03-01", tipo: "click_oferta", total: 2 },
-      { fecha: "2026-03-02", tipo: "busqueda", total: 5 },
-      { fecha: "2026-03-09", tipo: "vista_producto", total: 99 } // fuera del rango
+      { hora: "2026-03-01T15", tipo: "vista_producto", total: 7 },
+      { hora: "2026-03-02T01", tipo: "vista_producto", total: 3 }, // 22:00 del 1 en Chile: cuenta el dia 1
+      { hora: "2026-03-01T15", tipo: "click_oferta", total: 2 },
+      { hora: "2026-03-02T12", tipo: "busqueda", total: 5 },
+      { hora: "2026-03-01T02", tipo: "busqueda", total: 40 }, // 23:00 del 28/02 en Chile: fuera del rango
+      { hora: "2026-03-09T12", tipo: "vista_producto", total: 99 } // fuera del rango
     ],
     topProductosVistos: async () => [{ productoId: 1, nombre: "Harina", vistas: 10 }],
     topTerminos: async () => [{ termino: "harina", busquedas: 5 }],
     conteoPorOfertaDia: async (_r, proveedorId) =>
-      (opts.ofertas ?? []).filter((o) => o.proveedorId === proveedorId).map(({ proveedorId: _p, ...o }) => o)
+      (opts.ofertas ?? []).filter((o) => o.proveedorId === proveedorId).map(({ proveedorId: _p, ...o }) => o),
+    conteoPorComuna: async (_r, proveedorId) => (proveedorId === 10 ? COMUNAS : [])
   };
   return { r, guardados };
 }
+const COMUNAS: ConteoComuna[] = [{ comunaId: 20, comuna: "Nunoa", vistas: 14, clicks: 3, cubre: true }];
 const ses = "qa-tmp-sesion-1";
 const AHORA = () => new Date("2026-03-03T12:00:00Z");
 
@@ -33,7 +46,8 @@ describe("registrarEvento", () => {
     await reg({ tipo_evento: "click_oferta", sesion_id: ses, producto_id: 3, oferta_id: 5, convirtio: true });
     await reg({ tipo_evento: "busqueda", sesion_id: ses, termino: "  Harina   TRIGO ", resultados: 4 });
     expect(guardados[0]).toMatchObject({ tipoEvento: "vista_producto", usuarioId: 7, productoId: 3, origen: "catalogo", ofertaId: null });
-    expect(guardados[1]).toMatchObject({ ofertaId: 5, convirtio: true, usuarioId: null });
+    // KAN-220: el convirtio del cliente se ignora; lo marca el backend al pagarse una orden.
+    expect(guardados[1]).toMatchObject({ ofertaId: 5, convirtio: false, usuarioId: null });
     expect(guardados[2]).toMatchObject({ termino: "harina trigo", resultados: 4, productoId: null });
   });
   it("rechaza invalidos: campos extra, tipo, largo, faltantes", async () => {
@@ -94,6 +108,11 @@ describe("estadisticasPlataforma", () => {
     expect(res.hasta).toBe("2026-03-03");
     expect(res.porDia).toHaveLength(30);
   });
+  it("hoy es el dia de Chile: a las 22:00 de Chile (01:00 UTC del dia siguiente) sigue siendo hoy", async () => {
+    const { r } = repo();
+    const res = await estadisticasPlataforma({ eventoRepository: r, ahora: () => new Date("2026-03-04T01:00:00Z") })({});
+    expect(res.hasta).toBe("2026-03-03");
+  });
   it("valida rango: invalido, invertido y mayor a 366 dias; 366 es valido", async () => {
     const { r } = repo();
     const f = estadisticasPlataforma({ eventoRepository: r, ahora: AHORA });
@@ -105,25 +124,70 @@ describe("estadisticasPlataforma", () => {
   });
 });
 
+// Organizaciones tipo proveedor (buscarPorId devuelve null para las demas, como el repositorio real).
+const PROVEEDORES = new Set([10, 20]);
+const proveedorRepository = {
+  buscarPorId: async (id: number) => (PROVEEDORES.has(id) ? ({ id, tipo: "proveedor" } as Proveedor) : null)
+};
+
 describe("estadisticasProveedor", () => {
   const ofertas = [
-    { proveedorId: 10, ofertaId: 1, productoId: 3, producto: "Harina", fecha: "2026-03-01", tipo: "vista_producto" as const, total: 8 },
-    { proveedorId: 10, ofertaId: 1, productoId: 3, producto: "Harina", fecha: "2026-03-01", tipo: "click_oferta" as const, total: 2 },
-    { proveedorId: 10, ofertaId: 2, productoId: 4, producto: "Azucar", fecha: "2026-03-02", tipo: "vista_producto" as const, total: 12 },
-    { proveedorId: 20, ofertaId: 9, productoId: 3, producto: "Harina", fecha: "2026-03-01", tipo: "vista_producto" as const, total: 500 }
+    { proveedorId: 10, ofertaId: 1, productoId: 3, producto: "Harina", hora: "2026-03-01T13", tipo: "vista_producto" as const, total: 8 },
+    { proveedorId: 10, ofertaId: 1, productoId: 3, producto: "Harina", hora: "2026-03-02T02", tipo: "click_oferta" as const, total: 2 },
+    { proveedorId: 10, ofertaId: 2, productoId: 4, producto: "Azucar", hora: "2026-03-02T13", tipo: "vista_producto" as const, total: 12 },
+    { proveedorId: 20, ofertaId: 9, productoId: 3, producto: "Harina", hora: "2026-03-01T13", tipo: "vista_producto" as const, total: 500 }
   ];
   it("solo agrega lo del proveedor, por oferta y dia", async () => {
     const { r } = repo({ ofertas });
-    const res = await estadisticasProveedor({ eventoRepository: r, ahora: AHORA })({ desde: "2026-03-01", hasta: "2026-03-02" }, 10);
+    const res = await estadisticasProveedor({ eventoRepository: r, proveedorRepository, ahora: AHORA })({ desde: "2026-03-01", hasta: "2026-03-02" }, 10);
     expect(res.totales).toEqual({ vistas: 20, clicks: 2 });
     expect(res.porOferta.map((o) => o.ofertaId)).toEqual([2, 1]);
     expect(res.porOferta[1]).toMatchObject({ vistas: 8, clicks: 2, conversionVistaClick: 0.25 });
+    // el click de las 23:00 de Chile del dia 1 (02:00 UTC del 2) cae el dia 1
+    expect(res.porDia).toEqual([
+      { fecha: "2026-03-01", vistas: 8, clicks: 2 },
+      { fecha: "2026-03-02", vistas: 12, clicks: 0 }
+    ]);
+    expect(res.porComuna).toEqual(COMUNAS);
     expect(JSON.stringify(res)).not.toMatch(/sesion|usuario/i);
-    const otro = await estadisticasProveedor({ eventoRepository: r, ahora: AHORA })({ desde: "2026-03-01", hasta: "2026-03-02" }, 20);
+    const otro = await estadisticasProveedor({ eventoRepository: r, proveedorRepository, ahora: AHORA })({ desde: "2026-03-01", hasta: "2026-03-02" }, 20);
     expect(otro.totales.vistas).toBe(500);
+    expect(otro.porComuna).toEqual([]);
   });
   it("sin organizacion -> 403", async () => {
     const { r } = repo();
-    await expect(estadisticasProveedor({ eventoRepository: r })({}, NaN)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(estadisticasProveedor({ eventoRepository: r, proveedorRepository })({}, NaN)).rejects.toMatchObject({ statusCode: 403 });
+  });
+  it("organizacion que no es proveedor (un comprador) -> 403 FORBIDDEN, sin leer eventos (KAN-218)", async () => {
+    let leidos = 0;
+    const { r } = repo({ ofertas });
+    const espia = { ...r, conteoPorOfertaDia: async (...a: Parameters<typeof r.conteoPorOfertaDia>) => (leidos++, r.conteoPorOfertaDia(...a)) };
+    await expect(estadisticasProveedor({ eventoRepository: espia, proveedorRepository })({}, 6)).rejects.toMatchObject({
+      statusCode: 403,
+      code: "FORBIDDEN"
+    });
+    expect(leidos).toBe(0);
+  });
+});
+
+describe("rangos: Chile para las estadisticas de visitas, UTC para el panel del proveedor", () => {
+  it("resolverRangoChile va de medianoche de Chile a medianoche de Chile (con horario de verano)", () => {
+    // marzo: UTC-3
+    expect(resolverRangoChile({ desde: "2026-03-01", hasta: "2026-03-02" }).rango).toEqual({
+      desde: new Date("2026-03-01T03:00:00Z"),
+      hastaExclusivo: new Date("2026-03-03T03:00:00Z")
+    });
+    // junio: UTC-4
+    expect(resolverRangoChile({ desde: "2026-06-01", hasta: "2026-06-01" }).rango.desde).toEqual(new Date("2026-06-01T04:00:00Z"));
+  });
+  it("resolverRango sigue en UTC", () => {
+    expect(resolverRango({ desde: "2026-03-01", hasta: "2026-03-02" }).rango).toEqual({
+      desde: new Date("2026-03-01T00:00:00Z"),
+      hastaExclusivo: new Date("2026-03-03T00:00:00Z")
+    });
+  });
+  it("diaChileDeHora", () => {
+    expect(diaChileDeHora("2026-03-02T02")).toBe("2026-03-01");
+    expect(diaChileDeHora("2026-03-02T03")).toBe("2026-03-02");
   });
 });

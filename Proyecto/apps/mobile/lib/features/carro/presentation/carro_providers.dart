@@ -55,10 +55,7 @@ class CarroController extends AsyncNotifier<CarroDetallado> {
   // Desde el comparador. Si la oferta ya está, suma; si no, entra con la
   // cantidad mínima y el precio que se está viendo.
   Future<void> agregar(OfertaProducto oferta, {int? cantidad}) {
-    final minima = ((oferta.minimoCompra ?? 1) / ((oferta.unidadesPorCaja ?? 1) <= 0 ? 1 : oferta.unidadesPorCaja!))
-        .ceil()
-        .clamp(1, 1 << 30);
-    final suma = cantidad ?? minima;
+    final suma = cantidad ?? oferta.cajasMinimas;
     final existente = _items.where((i) => i.ofertaId == oferta.id).firstOrNull;
     return _guardar([
       for (final i in _items)

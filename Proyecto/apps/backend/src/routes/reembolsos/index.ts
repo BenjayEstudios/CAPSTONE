@@ -5,19 +5,21 @@ import { DrizzleDocumentoTributarioRepository, DrizzleModeracionRepository } fro
 import { logger } from "../../lib/logger.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 
-// KAN-120. Punto de extension para devolver el dinero por pasarela (KAN-148): pasar `devolverDinero` aqui.
+// KAN-120. Devolucion del dinero por la pasarela activa (KAN-148): Webpay y PayPal implementan
+// PasarelaPago.devolver; el caso de uso guarda el resultado (ok o error y referencias).
 const deps = (request: FastifyRequest) => ({
   documentoRepository: new DrizzleDocumentoTributarioRepository(request.server.db),
   emisorRut: process.env.SII_EMISOR_RUT || undefined,
   // KAN-155: cada reembolso abre un caso de moderacion.
   moderacionRepository: new DrizzleModeracionRepository(request.server.db),
-  // KAN-148: si la pasarela activa sabe devolver (PayPal), el reembolso tambien devuelve el dinero.
+  // KAN-148: si la pasarela activa sabe devolver (Webpay, PayPal), el reembolso tambien devuelve el dinero.
   devolverDinero: request.server.pasarelaPago?.devolver
     ? async (s: { monto: number; ordenCodigo: string; referenciaPasarela: string | null }) => {
         if (!s.referenciaPasarela) throw new Error("la orden no tiene referencia de pasarela");
-        await request.server.pasarelaPago!.devolver!({ referencia: s.referenciaPasarela, monto: s.monto, ordenCompra: s.ordenCodigo });
+        return request.server.pasarelaPago!.devolver!({ referencia: s.referenciaPasarela, monto: s.monto, ordenCompra: s.ordenCodigo });
       }
     : undefined,
+  pasarelaNombre: request.server.pasarelaPago?.nombre,
   log: (mensaje: string, error?: unknown) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
 });
 const uid = (request: FastifyRequest) => Number(request.auth?.sub);

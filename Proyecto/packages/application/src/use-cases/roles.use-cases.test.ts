@@ -8,7 +8,7 @@ const rol = (id: number, codigo: string, permisos: Rol["permisos"]): Rol => ({
 
 function setup() {
   const roles = [
-    rol(1, "administrador", { cambiar_permisos: "total", crear_producto: "total" }),
+    rol(1, "admin_general", { cambiar_permisos: "total", crear_producto: "total" }),
     rol(2, "editor_catalogo", { crear_producto: "parcial" })
   ];
   const auditoria: RegistroAuditoria[] = [];

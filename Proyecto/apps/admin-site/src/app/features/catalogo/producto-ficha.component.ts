@@ -40,6 +40,8 @@ export class ProductoFichaComponent {
   readonly cargando = signal(false);
   readonly guardando = signal(false);
   readonly subiendo = signal(false);
+  /** Nombres de los ultimos archivos elegidos (el input nativo se oculta: decia "Choose File"). */
+  readonly nombresImagenes = signal("");
   readonly errorGeneral = signal<string | null>(null);
   readonly errorImagenes = signal<string | null>(null);
   readonly erroresCampo = signal<Record<string, string>>({});
@@ -123,6 +125,7 @@ export class ProductoFichaComponent {
   async onArchivos(ev: Event) {
     const input = ev.target as HTMLInputElement;
     const archivos = Array.from(input.files ?? []);
+    this.nombresImagenes.set(archivos.map((a) => a.name).join(", "));
     input.value = "";
     const id = this.id();
     if (!id) return;

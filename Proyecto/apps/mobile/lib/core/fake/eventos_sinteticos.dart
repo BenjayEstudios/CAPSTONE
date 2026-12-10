@@ -86,7 +86,11 @@ List<EventoSeed> eventosSinteticos() {
     ('levadura', 0),
     ('mantequilla', 0),
   ];
-  final publicadas = seedOfertas.where((o) => o.estado == 'publicada').toList();
+  // Las publicadas en el periodo: las de productos archivados después
+  // (KAN-222) seguían publicadas en septiembre-octubre, como en seed.ts.
+  final publicadas = seedOfertas
+      .where((o) => o.estado == 'publicada' || seedProducto(o.productoId).estado == 'archivado')
+      .toList();
 
   final eventos = <EventoSeed>[];
   for (var dia = DateTime.utc(2026, 9, 1);
@@ -131,7 +135,8 @@ List<EventoSeed> eventosSinteticos() {
             origen: busco && v == 0 ? 'busqueda' : elegir(const ['catalogo', 'catalogo', 'directo']));
 
         final delProducto = publicadas.where((o) => o.productoId == productoId).toList()
-          ..sort((a, b) => a.precioUnitario.compareTo(b.precioUnitario));
+          // La más barata por unidad, no por caja (KAN-212), como en seed.ts.
+          ..sort((a, b) => (a.precioUnitario / a.unidadesPorCaja).compareTo(b.precioUnitario / b.unidadesPorCaja));
         if (delProducto.isEmpty || azar() >= 0.35) continue;
         final oferta = azar() < 0.6 ? delProducto.first : elegir(delProducto);
         evento('click_oferta', productoId: productoId, ofertaId: oferta.id, convirtio: azar() < 0.2);

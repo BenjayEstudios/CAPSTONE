@@ -1,7 +1,9 @@
 import { VentaSemana, VentasProveedor } from "../../core/proveedor/panel-proveedor.service";
 
 // Fechas y cifras del dashboard del proveedor (KAN-101), puras para poder
-// probarlas sin reloj. Fechas en 'AAAA-MM-DD' (UTC, como el backend).
+// probarlas sin reloj. Fechas en 'AAAA-MM-DD'. `hoy` llega como la
+// medianoche UTC del dia de Chile (diaChile), asi los getUTC* dan el dia de
+// Chile y los rangos coinciden con el backend y la app (KAN-218).
 
 const DIA_MS = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);

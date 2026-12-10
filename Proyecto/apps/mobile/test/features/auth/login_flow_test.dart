@@ -16,8 +16,8 @@ Widget _app(WidgetTester tester, SesionEnMemoria local) {
 }
 
 Future<void> _ingresar(WidgetTester tester, String email, String clave) async {
-  await tester.enterText(find.widgetWithText(TextFormField, 'Correo'), email);
-  await tester.enterText(find.widgetWithText(TextFormField, 'Clave'), clave);
+  await tester.enterText(find.byKey(const Key('login-correo')), email);
+  await tester.enterText(find.byKey(const Key('login-clave')), clave);
   await tester.tap(find.widgetWithText(FilledButton, 'Ingresar'));
   await tester.pumpAndSettle();
 }
@@ -76,11 +76,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final barra = find.byType(NavigationBar);
-    for (final pestana in ['Resumen', 'Órdenes', 'Reseñas', 'Alertas', 'Cuenta']) {
+    for (final pestana in ['Resumen', 'Órdenes', 'Ofertas', 'Alertas', 'Cuenta']) {
       expect(find.descendant(of: barra, matching: find.text(pestana)), findsOneWidget);
     }
     expect(find.descendant(of: barra, matching: find.text('Carro')), findsNothing);
-    expect(find.text('Hola, Los Andes Food Service'), findsOneWidget);
+    expect(find.text('Los Andes Food Service'), findsOneWidget);
   });
 
   testWidgets('atrás desde otra pestaña vuelve a la primera', (tester) async {
@@ -96,7 +96,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Hola, El Fogón'), findsOneWidget);
+    expect(find.text('Mayor diferencia de precio hoy'), findsOneWidget);
   });
 
   testWidgets('con sesión guardada entra directo sin pasar por el login', (tester) async {

@@ -40,3 +40,7 @@ apps/backend/drizzle/
 
 # OS
 .DS_Store
+
+# Carpeta de revisión del script de fotos de Open Food Facts (KAN-222):
+# fotos descargadas y CSV con aprobaciones, no se versionan.
+fotos-off-revision/

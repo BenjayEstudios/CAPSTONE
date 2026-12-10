@@ -15,28 +15,31 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
   it("ventasPorSemana: una fila por semana del rango, con los montos de las ordenes del seed", async () => {
     const semanas = await repo().ventasPorSemana(LOS_ANDES, RANGO);
     // Calculado a mano desde seedOrdenes: subtotal de los envios de Los
-    // Andes por semana (lunes UTC) de orden.creada_en; la del 21-sep no tuvo.
+    // Andes por semana (lunes, hora de Chile, KAN-218) de orden.creada_en; la del 21-sep no tuvo.
+    // Precio por caja x cajas (KAN-212): p. ej. CM-10003 = 113.880 + 25.900 +
+    // 2 x 13.080 = 165.940, con despacho gratis por pasar los $150.000.
     expect(semanas.map((s) => [s.semana, s.envios, s.ventas, s.despacho])).toEqual([
-      ["2026-08-31", 1, 109000, 4990],
-      ["2026-09-07", 1, 52650, 0],
-      ["2026-09-14", 1, 71340, 4990],
+      ["2026-08-31", 1, 165940, 0],
+      ["2026-09-07", 1, 125860, 0],
+      ["2026-09-14", 1, 84520, 4990],
       ["2026-09-21", 0, 0, 0],
       ["2026-09-28", 1, 47300, 4990],
-      ["2026-10-05", 1, 84710, 4990],
-      ["2026-10-12", 1, 100410, 4990],
-      ["2026-10-19", 1, 32950, 0],
+      ["2026-10-05", 1, 168220, 0],
+      ["2026-10-12", 1, 163840, 0],
+      ["2026-10-19", 1, 79080, 0],
       ["2026-10-26", 0, 0, 0]
     ]);
     for (const s of semanas) expect(s.neto).toBe(s.ventas + s.despacho - s.comision);
-    expect(semanas.find((s) => s.semana === "2026-10-05")!.comision).toBe(6777);
+    expect(semanas.find((s) => s.semana === "2026-10-05")!.comision).toBe(13458);
   });
 
   it("ventasPorProducto: ranking por monto y suma igual al total de la semana", async () => {
     const productos = await repo().ventasPorProducto(LOS_ANDES, RANGO, 3);
     expect(productos).toEqual([
-      { productoId: 1, nombre: "Aceite vegetal maravilla", unidades: 12, ventas: 149880 },
-      { productoId: 2, nombre: "Aceite de oliva extra virgen", unidades: 10, ventas: 94900 },
-      { productoId: 11, nombre: "Huevos blancos extra", unidades: 11, ventas: 72490 }
+      // "unidades" suma la cantidad de las lineas, que va en cajas (KAN-212).
+      { productoId: 2, nombre: "Aceite de oliva extra virgen", unidades: 2, ventas: 227760 },
+      { productoId: 1, nombre: "Aceite vegetal maravilla", unidades: 4, ventas: 199840 },
+      { productoId: 11, nombre: "Huevos blancos extra", unidades: 4, ventas: 158160 }
     ]);
     const todos = await repo().ventasPorProducto(LOS_ANDES, RANGO, 100);
     const semanas = await repo().ventasPorSemana(LOS_ANDES, RANGO);
@@ -64,7 +67,7 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
 
   it("kpisPlataforma: totales de las 11 ordenes pagadas y de los eventos del rango", async () => {
     const kpis = await repo().kpisPlataforma(RANGO);
-    expect(kpis).toMatchObject({ ordenes: 11, gmv: 1831000, ticketPromedio: Math.round(1831000 / 11), proveedoresConVentas: 3, clientesConCompras: 2 });
+    expect(kpis).toMatchObject({ ordenes: 11, gmv: 2439320, ticketPromedio: Math.round(2439320 / 11), proveedoresConVentas: 3, clientesConCompras: 2 });
 
     const [esperado] = await consultar<{ comisiones: string; eventos: number; sinResultados: string }>(
       db(),
@@ -76,6 +79,9 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
     expect(kpis.vistas + kpis.clicks + kpis.busquedas).toBe(esperado!.eventos);
     expect(kpis.busquedasSinResultados).toBe(Number(esperado!.sinResultados));
     expect(kpis.tasaConversion).toBeCloseTo(kpis.conversiones / kpis.clicks, 4);
+    // KAN-220: embudo completo, todas las tasas sobre los mismos conteos.
+    expect(kpis.tasaClick).toBeCloseTo(kpis.clicks / kpis.vistas, 4);
+    expect(kpis.tasaVistaConversion).toBeCloseTo(kpis.conversiones / kpis.vistas, 4);
   });
 
   it("los limites del rango se comparan en UTC, igual que como se guardan las fechas", async () => {
@@ -93,8 +99,22 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
     expect(veces).toEqual([...veces].sort((a, b) => b - a));
   });
 
+  it("resumenBusquedas (KAN-223): busquedas del rango y las sin resultado, que suman lo mismo que los terminos", async () => {
+    const resumen = await repo().resumenBusquedas(RANGO);
+    const [esperado] = await consultar<{ busquedas: number; sinResultados: string }>(
+      db(),
+      sql`SELECT COUNT(*) AS busquedas, SUM(resultados = 0) AS sinResultados FROM evento_analitico WHERE tipo_evento = 'busqueda'`
+    );
+    expect(resumen).toEqual({ busquedas: esperado!.busquedas, sinResultados: Number(esperado!.sinResultados) });
+    expect(resumen.sinResultados).toBeGreaterThan(0);
+    const terminos = await repo().terminosSinResultados(RANGO, 100);
+    expect(terminos.reduce((t, x) => t + x.veces, 0)).toBe(resumen.sinResultados);
+    const vacio = { desde: new Date("2025-01-06T00:00:00Z"), hasta: new Date("2025-01-13T00:00:00Z") };
+    expect(await repo().resumenBusquedas(vacio)).toEqual({ busquedas: 0, sinResultados: 0 });
+  });
+
   it("las subconsultas del embudo y los terminos usan los indices compuestos y podan particiones", async () => {
-    type Plan = { key: string; partitions: string; Extra: string | null };
+    type Plan = { key: string; partitions: string; type: string; Extra: string | null };
     const plan = async (q: ReturnType<typeof sql>) => (await consultar<Plan>(db(), sql`EXPLAIN ${q}`))[0]!;
     const quincena = sql`creado_en >= '2026-10-01' AND creado_en < '2026-10-15'`;
 
@@ -108,15 +128,40 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
 
     const terminos = await plan(sql`SELECT termino FROM evento_analitico WHERE tipo_evento = 'busqueda' AND resultados = 0 AND ${quincena}`);
     expect(terminos).toMatchObject({ key: "ix_evento_analitico_tipo_evento", partitions: "p202610" });
+
+    // Migracion 0004: el rango de fechas es un range scan dentro del indice.
+    expect(terminos).toMatchObject({ type: "range" });
+    const clicks = await plan(sql`SELECT COUNT(*) FROM evento_analitico WHERE oferta_id = 1 AND ${quincena}`);
+    expect(clicks).toMatchObject({ key: "ix_evento_analitico_oferta_id", partitions: "p202610", type: "range" });
+    const ventas = await plan(
+      sql`SELECT COUNT(*), SUM(total) FROM orden WHERE estado_pago = 'pagado' AND creada_en >= '2026-10-01' AND creada_en < '2026-10-08'`
+    );
+    expect(ventas).toMatchObject({ key: "ix_orden_estado_pago", type: "range" });
   });
 
   it("un rango sin datos devuelve ceros y tasas null", async () => {
-    // Lunes a lunes: exactamente una semana.
-    const vacio = { desde: new Date("2025-01-06T00:00:00Z"), hasta: new Date("2025-01-13T00:00:00Z") };
-    expect(await repo().kpisPlataforma(vacio)).toMatchObject({ ordenes: 0, gmv: 0, ticketPromedio: null, tasaConversion: null });
+    // Lunes a lunes en hora de Chile (enero: UTC-3): exactamente una semana.
+    const vacio = { desde: new Date("2025-01-06T03:00:00Z"), hasta: new Date("2025-01-13T03:00:00Z") };
+    expect(await repo().kpisPlataforma(vacio)).toMatchObject({
+      ordenes: 0, gmv: 0, ticketPromedio: null, tasaClick: null, tasaConversion: null, tasaVistaConversion: null
+    });
     expect(await repo().ventasPorSemana(LOS_ANDES, vacio)).toEqual([
       { semana: "2025-01-06", envios: 0, ventas: 0, despacho: 0, comision: 0, neto: 0 }
     ]);
+  });
+
+  it("ventasPorSemana agrupa por semana de Chile: una venta del domingo 23:30 de Chile cae en esa semana, no en la siguiente", async () => {
+    // Domingo 2026-10-25 23:30 en Chile (UTC-3) = lunes 2026-10-26 02:30 UTC.
+    const [{ id }] = await consultar<{ id: number }>(
+      db(),
+      sql`SELECT o.id FROM orden o JOIN orden_envio e ON e.orden_id = o.id WHERE e.proveedor_id = ${LOS_ANDES} AND o.estado_pago = 'pagado' AND e.estado <> 'cancelado' ORDER BY o.id LIMIT 1`
+    );
+    await db().update(orden).set({ creadaEn: new Date("2026-10-26T02:30:00Z") }).where(eq(orden.id, Number(id)));
+    const rango = { desde: new Date("2026-10-19T03:00:00Z"), hasta: new Date("2026-11-02T03:00:00Z") };
+    const semanas = await repo().ventasPorSemana(LOS_ANDES, rango);
+    expect(semanas.map((s) => s.semana)).toEqual(["2026-10-19", "2026-10-26"]);
+    expect(semanas[0]!.envios).toBeGreaterThan(0);
+    expect(semanas[1]!.envios).toBe(0);
   });
 
   it("embudoPorProducto (KAN-107): las cajas vendidas por producto suman lo mismo que ventasPorProducto", async () => {

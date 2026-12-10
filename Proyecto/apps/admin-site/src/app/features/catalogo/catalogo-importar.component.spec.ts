@@ -84,4 +84,17 @@ describe("mensajeErrorImportacion", () => {
     expect(mensajeErrorImportacion({ status: 403 })).toContain("permiso");
     expect(mensajeErrorImportacion({ status: 0 })).toContain("No se pudo procesar");
   });
+  it("el selector de archivo va en español y muestra el nombre del archivo elegido", () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const f = TestBed.createComponent(CatalogoImportarComponent);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const texto = () => el.querySelector(".selector-archivo")!.textContent!.replace(/\s+/g, " ");
+    expect(texto()).toContain("Elegir planilla");
+    expect(texto()).toContain("Ningún archivo elegido");
+    expect((el.querySelector("label[for=archivo]") as HTMLLabelElement).textContent).toContain("Elegir planilla");
+    f.componentInstance.archivo.set(new File(["x"], "catalogo.xlsx"));
+    f.detectChanges();
+    expect(texto()).toContain("catalogo.xlsx");
+  });
 });

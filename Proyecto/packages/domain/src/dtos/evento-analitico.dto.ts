@@ -21,6 +21,8 @@ const clickOferta = z
     sesion_id: sesionId,
     producto_id: idPositivo,
     oferta_id: idPositivo,
+    // Se acepta por compatibilidad, pero se ignora: la conversion la marca el
+    // backend al aprobarse el pago (KAN-220).
     convirtio: z.boolean().optional(),
     comuna_id: z.number().int().positive().max(32767).optional()
   })

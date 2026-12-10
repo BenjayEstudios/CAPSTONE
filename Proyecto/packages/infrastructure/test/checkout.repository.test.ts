@@ -123,7 +123,7 @@ describeDb("Checkout: opciones de entrega, comunas y pago de la orden", (db) => 
     expect(h[0]).toMatchObject({ precioNuevo: expect.any(Number), cambiadoPor: expect.any(String), cambiadoEn: expect.any(Date) });
   });
 
-  it("comparacion (KAN-104): posicion, total y mas bajo coinciden con contar las ofertas visibles", async () => {
+  it("comparacion (KAN-104, KAN-212): posicion, total y mas bajo POR UNIDAD coinciden con las ofertas visibles", async () => {
     const lista = await new DrizzleOfertaRepository(db()).comparacion(ORG.losAndes);
     const [{ publicadas }] = await consultar<{ publicadas: number }>(
       db(),
@@ -131,16 +131,46 @@ describeDb("Checkout: opciones de entrega, comunas y pago de la orden", (db) => 
     );
     expect(lista).toHaveLength(Number(publicadas));
     for (const c of lista) {
-      const [e] = await consultar<{ total: number; baratas: number; minimo: number }>(
+      const visibles = await consultar<{ precio: number; unidades: number | null }>(
         db(),
-        sql`SELECT COUNT(*) AS total, SUM(o.precio_unitario < ${c.miPrecio}) AS baratas, MIN(o.precio_unitario) AS minimo
+        sql`SELECT o.precio_unitario AS precio, o.unidades_por_caja AS unidades
             FROM oferta o JOIN organizacion org ON org.id = o.proveedor_id
             WHERE o.producto_id = ${c.productoId} AND o.estado = 'publicada' AND org.estado = 'activa'`
       );
-      expect([c.total, c.posicion, c.precioMasBajo, c.diferencia]).toEqual([Number(e!.total), Number(e!.baratas) + 1, Number(e!.minimo), c.miPrecio - Number(e!.minimo)]);
+      const porUnidad = visibles.map((v) => Number(v.precio) / (v.unidades && v.unidades > 0 ? v.unidades : 1));
+      const mio = c.miPrecio / c.unidadesPorCaja;
+      const minimo = Math.min(...porUnidad);
+      expect([c.total, c.posicion]).toEqual([visibles.length, porUnidad.filter((x) => x < mio).length + 1]);
+      expect(c.precioMasBajoPorUnidad).toBe(Math.round(minimo));
+      expect(c.precioMasBajo).toBe(c.posicion === 1 ? c.miPrecio : Math.round(minimo * c.unidadesPorCaja));
+      expect(c.diferencia).toBe(c.miPrecio - c.precioMasBajo);
+      expect(c.diferenciaPorUnidad).toBe(c.miPrecioPorUnidad - c.precioMasBajoPorUnidad);
     }
     // Hay al menos un producto donde Los Andes no es el mas barato.
     expect(lista.some((c) => c.posicion > 1 && c.diferencia > 0)).toBe(true);
+  });
+
+  it("comparacion (KAN-213): el seed deja a Los Andes con la harina sobre el umbral y la posta justo en el borde", async () => {
+    const lista = await new DrizzleOfertaRepository(db()).comparacion(ORG.losAndes);
+    const de = (productoId: number) => lista.find((c) => c.productoId === productoId)!;
+    // Harina (5): $22.490 contra $20.990 de Valle Central; umbral max($1.000, 5 % = $1.049) -> alerta.
+    expect(de(5)).toMatchObject({ miPrecioPorUnidad: 22490, precioMasBajoPorUnidad: 20990, diferenciaPorUnidad: 1500, posicion: 2, total: 2 });
+    // Posta negra (12): $12.490 contra $11.490 de FrigoSur; $1.000 = umbral -> sin alerta.
+    expect(de(12)).toMatchObject({ miPrecioPorUnidad: 12490, precioMasBajoPorUnidad: 11490, diferenciaPorUnidad: 1000 });
+    // Ninguna otra oferta de Los Andes pasa los $1.000 por unidad sobre el mas barato.
+    expect(lista.filter((c) => c.diferenciaPorUnidad > 1000).map((c) => c.productoId)).toEqual([5]);
+  });
+
+  it("comparacion (KAN-212): el aceite de Valle Central tiene la caja mas barata pero no la unidad", async () => {
+    const aceite = (lista: Awaited<ReturnType<DrizzleOfertaRepository["comparacion"]>>) => lista.find((c) => c.productoId === 1)!;
+    // Los Andes: caja de 4 a $49.960 ($12.490 c/u). Valle Central: caja de 3 a $38.670 ($12.890 c/u).
+    expect(aceite(await new DrizzleOfertaRepository(db()).comparacion(ORG.losAndes))).toMatchObject({
+      miPrecio: 49960, unidadesPorCaja: 4, posicion: 1, total: 2, precioMasBajo: 49960, diferencia: 0, miPrecioPorUnidad: 12490, diferenciaPorUnidad: 0
+    });
+    expect(aceite(await new DrizzleOfertaRepository(db()).comparacion(ORG.valleCentral))).toMatchObject({
+      miPrecio: 38670, unidadesPorCaja: 3, posicion: 2, total: 2, precioMasBajo: 37470, diferencia: 1200,
+      miPrecioPorUnidad: 12890, precioMasBajoPorUnidad: 12490, diferenciaPorUnidad: 400
+    });
   });
 
   it("productos disponibles traen el contenido del formato (KAN-102)", async () => {
@@ -251,6 +281,16 @@ it("WebpayPlus: crea la transaccion y confirma con las cabeceras de Transbank", 
   });
   expect(llamadas[1]!.init.method).toBe("PUT");
   expect(llamadas[1]!.url).toMatch(/\/transactions\/01ab$/);
+});
+
+it("WebpayPlus.urlFormulario: el formulario del ambiente, y despues el que devolvio Transbank", async () => {
+  const w = new WebpayPlus({
+    codigoComercio: "x", apiKey: "y", baseUrl: "https://webpay3gint.transbank.cl/",
+    fetch: (async () => new Response(JSON.stringify({ token: "01ab", url: "https://otro.transbank.cl/webpayserver/initTransaction" }), { status: 200 })) as unknown as typeof fetch
+  });
+  expect(w.urlFormulario()).toBe("https://webpay3gint.transbank.cl/webpayserver/initTransaction");
+  await w.iniciar({ ordenCompra: "CM-1", sesionId: "orden-1", monto: 1000, urlRetorno: "http://api/pagos/webpay/retorno" });
+  expect(w.urlFormulario()).toBe("https://otro.transbank.cl/webpayserver/initTransaction");
 });
 
 it("WebpayPlus: rechazo (response_code distinto de 0) no lanza; un error HTTP si", async () => {

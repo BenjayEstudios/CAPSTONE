@@ -165,6 +165,23 @@ El contrato sugería registrar la visita en `GET /catalogo/productos/:id`, pero
 las apps ya la mandan por `POST /eventos/lote`: registrarla en los dos lados
 la contaría doble en la analítica del proveedor.
 
+### La conversión la marca el backend al pagarse la orden (KAN-220)
+
+Cerrada el 2026-12-08. El ecommerce mandaba siempre `convirtio: false` y la
+ingesta de eventos es pública, así que el campo no medía nada (en el seed y en
+QA tenía valores sintéticos). Ahora la ingesta ignora lo que mande el cliente y,
+al aprobarse un pago, el backend marca como convertido **el último clic** de
+cada oferta comprada, hecho por **la misma persona** (su usuario, o una sesión
+anónima en la que luego entró a su cuenta), en los **7 días** anteriores a
+crear la orden y hasta el pago.
+
+**Por qué:** solo el backend sabe que hubo compra, y no se puede confiar en un
+dato que cualquiera puede mandar. Último clic y una sola marca por oferta
+evitan contar tres conversiones por una compra. Siete días cubren el "lo vi,
+lo comparé y compré después" sin atribuir compras de semanas más tarde. Las
+compras sin clic registrado (otra pestaña, la app) no se inventan: el
+dashboard muestra al lado las órdenes pagadas del mes para contrastar.
+
 ### Precio sobre el tope: no se publica; como borrador, con caso de moderación
 
 Una oferta **publicada** no puede tener precio sobre
@@ -449,14 +466,25 @@ Era la decisión abierta 12. Se cerró el 2026-12-07 en la
   precio por mayor".
 - Con la regla anterior, una caja de 4 bidones se cobraba como un bidón.
 
-**Qué falta corregir (KAN-212):**
+**Qué se hizo (KAN-212, 2026-12-08,
+[entrada](../cambios/2026-12-08-precio-por-caja.md)):**
 
-- El seed, que hoy carga el precio de un bidón, no el de la caja.
-- La etiqueta "c/u" en mobile.
-- El formulario del proveedor, que pide "precio por unidad".
-- El mínimo de compra, que se compara en unidades.
-- El `precioNormalizado` del catálogo, que debe dividir además por
-  `unidades_por_caja` (`packages/application/src/use-cases/catalogo.use-cases.ts`).
+- El seed, los datos de QA y `DataBase/init/02-seed.sql` cargan el precio de
+  la caja (precio por unidad × unidades por caja) y cantidades en cajas.
+- El **mínimo de compra va en cajas**: se valida `cantidad >= minimo_compra`,
+  igual en el backend, el ecommerce y mobile. Así todo lo que se compra se
+  cuenta en la misma unidad que el precio y el stock.
+- `precio_referencia` del producto sigue siendo **por unidad** (por formato),
+  porque el tamaño de la caja lo decide cada proveedor. El tope de moderación
+  compara el precio por unidad de la caja con la referencia.
+- Todo lo que compara proveedores (comparador, "más barato", orden por precio,
+  "cómo se compara tu precio") usa el precio por unidad, porque dos
+  proveedores pueden vender cajas de distinto tamaño. `precioNormalizado`
+  divide además por `unidades_por_caja`.
+- La API expone `precioPorUnidad` y los rangos por unidad de forma aditiva.
+  Ecommerce, admin-site y mobile muestran "$X por caja (N unidades) · $Y c/u",
+  y el formulario del proveedor pide precio por caja y unidades por caja.
+- No hizo falta cambiar el esquema.
 
 ### Regla de los $1.000: alerta al proveedor, no descarte
 
@@ -478,6 +506,26 @@ Se cerró el 2026-12-07 en la misma reunión. Responde al feedback de Fase 2:
   1,25 % en una caja de $80.000. Combinar fijo y relativo evita las dos
   distorsiones.
 - La alerta se apoya en "cómo se compara tu precio", que ya existe.
+
+**Qué se hizo (KAN-213, 2026-12-08,
+[entrada](../cambios/2026-12-08-alerta-precio-sobre-competencia.md)):**
+
+- Se compara **por unidad** (precio de la caja / unidades por caja), igual
+  que el comparador desde KAN-212. Dos proveedores pueden vender cajas de
+  distinto tamaño, y comparar cajas avisaría (o callaría) por el tamaño y no
+  por el precio. El umbral también es por unidad: el mayor entre $1.000 y
+  5 % del precio por unidad más barato. Con eso, el fijo manda bajo $20.000
+  por unidad y el relativo sobre eso.
+- Hay alerta si la diferencia **supera** el umbral. En el borde (igual) no
+  hay, y tampoco sin competencia o siendo el más barato.
+- El umbral está en `UMBRAL_ALERTA_PRECIO_CLP` y `UMBRAL_ALERTA_PRECIO_PCT`
+  (`packages/application/src/use-cases/alerta-precio.ts`). Se puede cambiar
+  sin tocar código con `ALERTA_PRECIO_UMBRAL_CLP` y `ALERTA_PRECIO_UMBRAL_PCT`
+  en el backend.
+- Aparece en `GET /alertas/proveedor` (`preciosSobreCompetencia`), en
+  `GET /ofertas/comparacion` (`alerta`), en "Requiere atención" y en "Cómo se
+  compara tu precio" del ecommerce, y en la pestaña Alertas de mobile. No
+  revela qué proveedor es el más barato, igual que la comparación.
 
 ### Alcance para la presentación del 12-12 (2026-12-08)
 

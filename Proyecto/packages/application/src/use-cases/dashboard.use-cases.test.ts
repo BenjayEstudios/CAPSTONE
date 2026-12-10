@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { DashboardRepository, ProductoSalud } from "@cotizapp/domain";
-import { detectarDuplicadas, mesActual, mesAnteriorDe, rangoDeMes, resumenDashboard, semanasDelMes, variacionPct } from "./dashboard.use-cases.js";
+import type { AnaliticaRepository, DashboardRepository, ProductoSalud, RangoFechasAnalitica } from "@cotizapp/domain";
+import {
+  dashboardCatalogo, detectarDuplicadas, kpisDashboard, mesActual, mesAnteriorDe, rangoDeMes, resumenDashboard, semanasDelMes, tasaEntre, variacionPct
+} from "./dashboard.use-cases.js";
 
 const p = (id: number, nombre: string, ean: string | null = null, formato: string | null = "1 kg"): ProductoSalud => ({ id, nombre, ean, formato });
 
@@ -32,6 +34,16 @@ describe("fechas", () => {
     expect(variacionPct(150, 100)).toBe(50);
     expect(variacionPct(0, 100)).toBe(-100);
     expect(variacionPct(101, 300)).toBe(-66.3);
+  });
+});
+
+describe("rangoDeMes (KAN-218)", () => {
+  it("va de la medianoche de Chile del dia 1 a la del mes siguiente, con horario de verano e invierno", () => {
+    expect(rangoDeMes("2026-12")).toEqual({ desde: new Date("2026-12-01T03:00:00Z"), hastaExclusivo: new Date("2027-01-01T03:00:00Z") });
+    expect(rangoDeMes("2026-07")).toEqual({ desde: new Date("2026-07-01T04:00:00Z"), hastaExclusivo: new Date("2026-08-01T04:00:00Z") });
+    // Una compra de las 23:33 del 30 de noviembre en Chile (02:33 UTC del 1 de diciembre) es de noviembre.
+    const compra = new Date("2026-12-01T02:33:00Z");
+    expect(compra < rangoDeMes("2026-12").desde && compra >= rangoDeMes("2026-11").desde).toBe(true);
   });
 });
 
@@ -89,5 +101,91 @@ describe("resumenDashboard", () => {
     expect(res.kpis.montoTransado.valor).toBe(0);
     expect(res.semanas.every((s) => s.monto === 0)).toBe(true);
     await expect(resumenDashboard({ dashboardRepository: vacio })({ mes: "2026-1" })).rejects.toMatchObject({ statusCode: 400 });
+  });
+});
+
+describe("dashboardCatalogo (KAN-223)", () => {
+  function analitica(busquedas: number, sinResultados: number) {
+    const llamadas: Array<[string, RangoFechasAnalitica, number?]> = [];
+    const repoAnalitica = {
+      async resumenBusquedas(r: RangoFechasAnalitica) {
+        llamadas.push(["resumen", r]);
+        return { busquedas, sinResultados };
+      },
+      async terminosSinResultados(r: RangoFechasAnalitica, limite?: number) {
+        llamadas.push(["terminos", r, limite]);
+        return [{ termino: "levadura", veces: 3 }, { termino: "mantequilla", veces: 1 }];
+      }
+    } as unknown as AnaliticaRepository;
+    return { repoAnalitica, llamadas };
+  }
+
+  it("salud del catalogo y busquedas sin resultado del mes, sin tocar ordenes", async () => {
+    const { repoAnalitica, llamadas } = analitica(40, 4);
+    const sinOrdenes = repo({
+      totalesMes: async () => { throw new Error("el dashboard de catalogo no lee ordenes"); },
+      montoPorDia: async () => { throw new Error("el dashboard de catalogo no lee ordenes"); },
+      proveedoresPorVolumen: async () => { throw new Error("el dashboard de catalogo no lee ordenes"); }
+    });
+    const res = await dashboardCatalogo({ dashboardRepository: sinOrdenes, analiticaRepository: repoAnalitica })({ mes: "2026-10" });
+    expect(res.mes).toBe("2026-10");
+    expect(res.saludCatalogo).toMatchObject({ sinImagen: 1, sinOfertas: 0, duplicadas: 4 });
+    expect(res.busquedas).toEqual({
+      total: 40,
+      sinResultados: 4,
+      tasaSinResultados: 0.1,
+      terminos: [{ termino: "levadura", veces: 3 }, { termino: "mantequilla", veces: 1 }]
+    });
+    // Mes en hora de Chile (octubre: UTC-3, KAN-218).
+    const rango = { desde: new Date("2026-10-01T03:00:00Z"), hasta: new Date("2026-11-01T03:00:00Z") };
+    expect(llamadas).toEqual([["resumen", rango], ["terminos", rango, 10]]);
+    expect(res).not.toHaveProperty("kpis");
+  });
+
+  it("sin busquedas la tasa es null; mes actual por defecto; mes invalido -> 400", async () => {
+    const { repoAnalitica } = analitica(0, 0);
+    const deps = { dashboardRepository: repo(), analiticaRepository: repoAnalitica, ahora: () => new Date("2026-12-08T12:00:00Z") };
+    const res = await dashboardCatalogo(deps)({});
+    expect(res.mes).toBe("2026-12");
+    expect(res.busquedas.tasaSinResultados).toBeNull();
+    await expect(dashboardCatalogo(deps)({ mes: "2026-13" })).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("tasaEntre redondea a 4 decimales y devuelve null con total 0", () => {
+    expect(tasaEntre(1, 3)).toBe(0.3333);
+    expect(tasaEntre(5, 0)).toBeNull();
+  });
+});
+
+describe("kpisDashboard (KAN-220)", () => {
+  const kpis = {
+    ordenes: 4, gmv: 400000, ticketPromedio: 100000, comisiones: 32000, proveedoresConVentas: 2, clientesConCompras: 3,
+    vistas: 200, clicks: 40, conversiones: 5, tasaClick: 0.2, tasaConversion: 0.125, tasaVistaConversion: 0.025,
+    busquedas: 50, busquedasSinResultados: 10
+  };
+  it("expone kpisPlataforma y los terminos sin resultado del mes, con el embudo de conversion real", async () => {
+    const rangos: RangoFechasAnalitica[] = [];
+    const analiticaRepository = {
+      kpisPlataforma: async (r: RangoFechasAnalitica) => (rangos.push(r), kpis),
+      terminosSinResultados: async (r: RangoFechasAnalitica, limite?: number) => (rangos.push(r), limite === 10 ? [{ termino: "levadura", veces: 6 }] : [])
+    } as unknown as AnaliticaRepository;
+    const res = await kpisDashboard({ analiticaRepository })({ mes: "2026-10" });
+    expect(res.mes).toBe("2026-10");
+    expect(res.embudo).toEqual({
+      vistas: 200, clicks: 40, conversiones: 5, tasaClick: 0.2, tasaConversion: 0.125, tasaVistaConversion: 0.025, tasaVistaOrden: 0.02
+    });
+    expect(res.ventas).toMatchObject({ ordenesPagadas: 4, gmv: 400000, ticketPromedio: 100000 });
+    expect(res.busquedas).toEqual({ total: 50, sinResultados: 10, tasaSinResultados: 0.2, terminos: [{ termino: "levadura", veces: 6 }] });
+    expect(rangos.every((r) => r.desde.toISOString() === "2026-10-01T03:00:00.000Z" && r.hasta.toISOString() === "2026-11-01T03:00:00.000Z")).toBe(true);
+  });
+  it("sin vistas la tasa contra ordenes es null; mes invalido -> 400", async () => {
+    const analiticaRepository = {
+      kpisPlataforma: async () => ({ ...kpis, vistas: 0 }),
+      terminosSinResultados: async () => []
+    } as unknown as AnaliticaRepository;
+    const deps = { analiticaRepository, ahora: () => new Date("2026-12-08T12:00:00Z") };
+    expect((await kpisDashboard(deps)({})).embudo.tasaVistaOrden).toBeNull();
+    expect((await kpisDashboard(deps)({})).mes).toBe("2026-12");
+    await expect(kpisDashboard(deps)({ mes: "2026-00" })).rejects.toMatchObject({ statusCode: 400 });
   });
 });

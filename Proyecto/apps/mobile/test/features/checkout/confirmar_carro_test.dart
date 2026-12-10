@@ -19,12 +19,21 @@ void main() {
         ],
       });
 
-  test('el carro del seed de El Fogón no se puede pagar: pide 24 cajas de leche y hay 20', () {
+  test('el carro del seed de El Fogón se paga; con más cajas de leche que el stock (20), SIN_STOCK', () {
+    // Leche de Los Andes (oferta 17): 21 cajas y quedan 20.
+    carro(elFogon, [(17, 21, 13080)]);
     expect(() => b.confirmarCarro(elFogon, {'direccionId': 6}), fallaCon('SIN_STOCK'));
   });
 
+  test('el carro del seed de El Fogón (en cajas) se puede confirmar', () {
+    final r = b.confirmarCarro(elFogon, {'direccionId': 6});
+    // 2 × $13.080 + 1 × $62.940 + 2 × $25.020 y los tres despachos de la RM.
+    expect(r['total'], 26160 + 62940 + 50040 + 4990 + 6990 + 5990);
+  });
+
   test('confirmar crea la orden pendiente de pago, un envío por proveedor, descuenta stock y vacía el carro', () {
-    carro(dulceHogar, [(1, 2, 12490), (13, 3, 10490), (22, 1, 6590)]); // aceite y huevos Los Andes, queso FrigoSur
+    // Cajas: aceite y huevos Los Andes, queso FrigoSur (precio por caja, KAN-212).
+    carro(dulceHogar, [(1, 2, 49960), (13, 3, 62940), (22, 1, 39540)]);
     final r = b.confirmarCarro(dulceHogar, {
       'direccionId': 7,
       'retiros': [
@@ -37,28 +46,28 @@ void main() {
     expect(r['estado'], 'pendiente_pago');
     final envios = (r['envios'] as List).cast<Map<String, dynamic>>();
     expect(envios.map((e) => (e['proveedorId'], e['modalidad'])), [(2, 'despacho'), (4, 'retiro')]);
-    // Los Andes: 2*12490 + 6590 = 31570 < 150000 -> despacho RM 4990. Retiro: 0.
+    // Los Andes: 2*49960 + 39540 = 139460 < 150000 -> despacho RM 4990. Retiro: 0.
     expect(envios.map((e) => e['costoDespacho']), [4990, 0]);
-    expect(r['total'], 31570 + 4990 + 31470);
+    expect(r['total'], 139460 + 4990 + 3 * 62940);
     expect(b.stock[1], 40 - 2);
     expect(b.obtenerCarro(dulceHogar)['items'], isEmpty);
   });
 
   test('precio distinto al visto: PRECIO_CAMBIO con las líneas en el detalle', () {
-    carro(dulceHogar, [(1, 1, 11990)]);
+    carro(dulceHogar, [(1, 1, 47960)]);
     try {
       b.confirmarCarro(dulceHogar, {'direccionId': 7});
       fail('debía fallar');
     } on ValidationFailure catch (f) {
       expect(f.code, 'PRECIO_CAMBIO');
       expect((f.detalle as Map)['lineas'], [
-        {'ofertaId': 1, 'precioVisto': 11990, 'precioActual': 12490},
+        {'ofertaId': 1, 'precioVisto': 47960, 'precioActual': 49960},
       ]);
     }
   });
 
   test('sin dirección y con despacho: DIRECCION_REQUERIDA', () {
-    carro(dulceHogar, [(1, 1, 12490)]);
+    carro(dulceHogar, [(1, 1, 49960)]);
     expect(() => b.confirmarCarro(dulceHogar, {}), fallaCon('DIRECCION_REQUERIDA'));
   });
 
@@ -86,13 +95,13 @@ void main() {
   });
 
   test('despacho gratis sobre el umbral del proveedor', () {
-    carro(dulceHogar, [(1, 13, 12490)]); // 162370 >= 150000
+    carro(dulceHogar, [(1, 4, 49960)]); // 4 cajas = 199840 >= 150000
     final r = b.confirmarCarro(dulceHogar, {'direccionId': 7});
     expect((r['envios'] as List).single['costoDespacho'], 0);
   });
 
   test('una dirección nueva queda guardada para la organización', () {
-    carro(dulceHogar, [(1, 1, 12490)]);
+    carro(dulceHogar, [(1, 1, 49960)]);
     b.confirmarCarro(dulceHogar, {
       'direccion': {'comunaId': 23, 'calle': 'Av. Providencia', 'numero': '2000'},
     });
@@ -101,7 +110,7 @@ void main() {
   });
 
   test('pago simulado: aprobado deja la orden pagada; rechazado queda pendiente con pago fallido', () {
-    carro(dulceHogar, [(1, 1, 12490)]);
+    carro(dulceHogar, [(1, 1, 49960)]);
     final id = b.confirmarCarro(dulceHogar, {'direccionId': 7})['ordenId'] as int;
     expect(b.iniciarPago(dulceHogar, id, 'tarjeta')['urlPago'], 'fake://pasarela/$id');
 

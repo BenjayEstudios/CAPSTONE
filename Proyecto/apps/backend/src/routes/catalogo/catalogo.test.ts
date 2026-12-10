@@ -6,10 +6,15 @@ import type { FastifyInstance } from "fastify";
 // Rutas publicas del catalogo (KAN-145) con repositorios en memoria.
 const SECRET = "secreto-solo-para-test";
 const zonasPedidas: number[] = [];
+// Precio por caja (KAN-212): Valle Central (3) vende la caja de 3 bidones, Los Andes (2) la de 4.
+const ofertaBase = (id: number, precioUnitario: number, unidadesPorCaja: number, proveedorId: number) => ({
+  id, precioUnitario, unidadesPorCaja, cajasDisponibles: 10, minimoCompra: 1, plazoHoras: 24, modalidadEntrega: "ambos", notasCliente: null,
+  proveedor: { id: proveedorId, nombre: `P${proveedorId}`, entregasATiempoPct: null, despachoGratisDesde: null, costoDespacho: 4990, zona: null }
+});
 const fichaBase = {
   id: 1, sku: "ACE-0001", nombre: "Aceite", marca: null, formato: null, contenido: 5, unidad: "L", categoriaId: 8,
   imagenUrl: null, descripcion: null, precioReferencia: null,
-  categoria: { id: 8, nombre: "Aceites", padre: null }, ofertas: []
+  categoria: { id: 8, nombre: "Aceites", padre: null }, ofertas: [ofertaBase(2, 38670, 3, 3), ofertaBase(1, 49960, 4, 2)]
 };
 
 vi.mock("@cotizapp/infrastructure", async (orig) => ({
@@ -44,6 +49,17 @@ describe("catalogo publico", () => {
     expect(l.statusCode).toBe(200);
     expect(l.json()).toMatchObject({ total: 1, pagina: 1, porPagina: 20 });
     expect((await get("/catalogo/productos/1")).statusCode).toBe(200);
+  });
+
+  it("KAN-212: la ficha compara por precio por unidad y expone precioPorUnidad y el precio por litro", async () => {
+    const r = await get("/catalogo/productos/1");
+    const filas = (r.json().ofertas as Array<{ id: number; precioUnitario: number; unidadesPorCaja: number; precioPorUnidad: number; precioNormalizado: unknown }>)
+      .map((o) => [o.id, o.precioUnitario, o.unidadesPorCaja, o.precioPorUnidad, o.precioNormalizado]);
+    // La caja de Valle Central es mas barata, pero el bidon de Los Andes sale menos.
+    expect(filas).toEqual([
+      [1, 49960, 4, 12490, { valor: 2498, por: "L" }],
+      [2, 38670, 3, 12890, { valor: 2578, por: "L" }]
+    ]);
   });
 
   it("resumen publico para el inicio (la ruta estatica no choca con /:id)", async () => {
