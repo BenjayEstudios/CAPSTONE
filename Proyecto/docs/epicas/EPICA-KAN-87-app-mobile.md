@@ -35,11 +35,6 @@ cuando el backend tenga el endpoint, sin tocar pantallas.
 
 ## Pendiente
 
-- **Validar con Samuel: Reseñas salió de la barra inferior (KAN-229).** La
-  pestaña Ofertas tomó su lugar (Resumen / Órdenes / Ofertas / Alertas /
-  Cuenta) y Reseñas ahora se abre con el botón "Reseñas" del Resumen. Es una
-  decisión tomada al implementar KAN-229, todavía sin validar
-  ([entrada](../cambios/2026-12-10-ofertas-del-proveedor-en-la-app.md)).
 - **KAN-201, integración con la API real:** `POST /auth/login` ya existe y los
   endpoints que usa la app responden con el contrato (verificado el
   2026-11-21, [entrada](../cambios/2026-11-21-mobile-endpoints-verificados-contra-la-api.md),
@@ -74,6 +69,13 @@ especificados). Los campos aditivos que pedía (`porComuna` en
 ## Decisiones de esta épica
 
 - Una sola app para los dos perfiles, no dos apps (lo pide la épica).
+- **Ofertas en la barra inferior, Reseñas como botón del Resumen**
+  (KAN-229, aprobado por Samuel el 2026-12-10). La barra del proveedor es
+  Resumen / Órdenes / Ofertas / Alertas / Cuenta: pausar una oferta es diario
+  y las reseñas se consultan de vez en cuando. Reseñas mantiene su ruta
+  (`/proveedor/calificaciones`); el anillo decorativo del encabezado se apaga
+  en el Resumen para no tapar el botón
+  ([entrada](../cambios/2026-12-10-ofertas-del-proveedor-en-la-app.md)).
 - Los roles internos y las cuentas no activas se rechazan en la app, y desde
   el 2026-11-21 también en el backend: `POST /auth/login` responde 401 a una
   organización interna y `403 USUARIO_NO_ACTIVO` a una no activa.
