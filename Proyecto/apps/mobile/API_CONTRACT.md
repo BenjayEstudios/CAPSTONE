@@ -727,15 +727,18 @@ y filtra por estado y texto en el teléfono.
               "cajasDisponibles": 40, "minimoCompra": 1, "plazoHoras": 24, "modalidadEntrega": "ambos",
               "notasCliente": null, "estado": "publicada", "actualizadaEn": "2026-12-10T12:13:29.000Z",
               "precioPorUnidad": 12490, "cajasIniciales": 47,
-              "producto": { "id": 1, "sku": "ACE-0001", "nombre": "Aceite vegetal maravilla", "formato": "Bidón 5 L",
-                            "unidad": "L", "contenido": 5, "precioReferencia": 12990, "topeSobreReferenciaPct": 30 } }],
+              "producto": { "id": 1, "sku": "ACE-0001", "ean": null, "nombre": "Aceite vegetal maravilla", "formato": "Bidón 5 L",
+                            "unidad": "L", "contenido": 5, "precioReferencia": 12990, "topeSobreReferenciaPct": 30,
+                            "imagenUrl": "https://cotizapp.duckdns.org/uploads/productos/1/aceite.jpg" } }],
   "total": 13, "pagina": 1, "tamano": 100 }
 ```
 
 `precioUnitario` es el precio de UNA CAJA (KAN-212). `cajasDisponibles` es el
-cupo Cotizapp: `null` = disponible sin cifra (no limita ni se descuenta). No
-trae foto del producto: la app muestra un ícono y leería `producto.imagenUrl`
-si el backend la agrega.
+cupo Cotizapp: `null` = disponible sin cifra (no limita ni se descuenta).
+`producto.imagenUrl` (KAN-229) es la imagen principal del producto (la de menor
+`orden` si ninguna es principal), con el mismo criterio que `imagenUrl` del
+catálogo, o `null` si el producto no tiene imágenes; en ese caso la app muestra
+el ícono. Viene también en la oferta que responde el `PATCH`.
 
 `PATCH /ofertas/:id` con cualquiera de `precioUnitario` (1 a 100.000.000),
 `cajasDisponibles` (0 a 10.000.000 o `null`), `estado` (`publicada` |

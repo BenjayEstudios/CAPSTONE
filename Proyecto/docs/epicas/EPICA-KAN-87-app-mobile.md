@@ -31,7 +31,7 @@ cuando el backend tenga el endpoint, sin tocar pantallas.
 | KAN-136 | Órdenes vigentes | [órdenes](../cambios/2026-11-18-mobile-ordenes-vigentes.md) | ✅ `/ordenes`, `PATCH .../estado` |
 | KAN-137 | Alertas que requieren atención | [alertas](../cambios/2026-11-18-mobile-alertas-del-distribuidor.md) | ✅ `/alertas/proveedor` |
 | KAN-138 | Build de release para la demo | [release](../cambios/2026-11-18-mobile-build-de-release.md) | — |
-| KAN-229 | Ofertas del proveedor en la app: ver, pausar, reanudar, cupo y precio | [ofertas](../cambios/2026-12-10-ofertas-del-proveedor-en-la-app.md) | ✅ `GET /ofertas`, `PATCH /ofertas/:id` (probado contra un backend local con la rama integrada) |
+| KAN-229 | Ofertas del proveedor en la app: ver, pausar, reanudar, cupo y precio | [ofertas](../cambios/2026-12-10-ofertas-del-proveedor-en-la-app.md) | ✅ `GET /ofertas`, `PATCH /ofertas/:id` (probado contra un backend local con la rama integrada); `producto.imagenUrl` desde el 2026-12-10 ([entrada](../cambios/2026-12-10-imagen-del-producto-en-mis-ofertas.md)) |
 
 ## Pendiente
 

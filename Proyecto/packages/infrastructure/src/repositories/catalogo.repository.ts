@@ -11,6 +11,7 @@ import type {
 } from "@cotizapp/domain";
 import { consultar, type DbClient } from "../db/client.js";
 import { atribucionImagenPrincipal } from "./atribucion-imagen.js";
+import { imagenPrincipal } from "./imagen-principal.js";
 
 // Implementacion MySQL del catalogo publico (KAN-145). SQL escrito a mano:
 // agrega por producto sobre las ofertas visibles y usa el FULLTEXT
@@ -19,21 +20,6 @@ import { atribucionImagenPrincipal } from "./atribucion-imagen.js";
 
 // mysql2 devuelve DECIMAL como string y JSON ya parseado (u ocasionalmente string).
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
-
-function imagenPrincipal(imagenes: unknown): string | null {
-  let lista: unknown = imagenes;
-  if (typeof lista === "string") {
-    try {
-      lista = JSON.parse(lista);
-    } catch {
-      return null;
-    }
-  }
-  if (!Array.isArray(lista) || lista.length === 0) return null;
-  const imgs = lista as Array<{ url?: string; es_principal?: boolean; orden?: number }>;
-  const elegida = imgs.find((i) => i.es_principal) ?? [...imgs].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))[0];
-  return elegida?.url ?? null;
-}
 
 // Plural simple del espanol, porque FULLTEXT no hace stemming: "quesos" ->
 // "queso", "aceites" -> "aceit", "limones" -> "limon". Con el comodin de

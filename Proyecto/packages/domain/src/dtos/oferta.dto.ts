@@ -117,6 +117,12 @@ export interface OfertaProveedorDto {
     precioReferencia: number | null;
     /** Tope sobre la referencia, en %: para avisar antes de publicar. Aditivo (KAN-103). */
     topeSobreReferenciaPct: number | null;
+    /**
+     * URL de la imagen principal del producto (la de menor orden si ninguna es
+     * principal), o null si no tiene. Aditivo (KAN-229): la app la muestra en
+     * "Mis ofertas". Mismo criterio que imagenUrl del catalogo.
+     */
+    imagenUrl?: string | null;
   };
 }
 

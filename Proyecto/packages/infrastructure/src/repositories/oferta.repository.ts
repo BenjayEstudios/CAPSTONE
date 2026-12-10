@@ -20,6 +20,7 @@ import { ofertaPrecioHistorial } from "../db/schema/oferta-precio-historial.sche
 import { ordenLinea } from "../db/schema/orden-linea.schema.js";
 import { producto } from "../db/schema/producto.schema.js";
 import { usuario } from "../db/schema/usuario.schema.js";
+import { imagenPrincipal } from "./imagen-principal.js";
 
 const patron = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 
@@ -40,16 +41,27 @@ export class DrizzleOfertaRepository implements OfertaRepository {
           unidad: producto.unidad,
           contenido: producto.contenido,
           precioReferencia: producto.precioReferencia,
-          topeSobreReferenciaPct: producto.topeSobreReferenciaPct
+          topeSobreReferenciaPct: producto.topeSobreReferenciaPct,
+          imagenes: producto.imagenes
         }
       })
       .from(oferta)
       .innerJoin(producto, eq(oferta.productoId, producto.id));
   }
 
-  private static aDto(f: { oferta: typeof oferta.$inferSelect; producto: Omit<OfertaProveedorDto["producto"], "contenido"> & { contenido: string | null } }): OfertaProveedorDto {
+  private static aDto(f: {
+    oferta: typeof oferta.$inferSelect;
+    producto: Omit<OfertaProveedorDto["producto"], "contenido" | "imagenUrl"> & { contenido: string | null; imagenes: unknown };
+  }): OfertaProveedorDto {
     const { cajasIniciales, ...o } = f.oferta;
-    return { ...o, precioPorUnidad: precioPorUnidad(o.precioUnitario, o.unidadesPorCaja), cajasIniciales, producto: { ...f.producto, contenido: f.producto.contenido === null ? null : Number(f.producto.contenido) } };
+    const { imagenes, ...p } = f.producto;
+    return {
+      ...o,
+      precioPorUnidad: precioPorUnidad(o.precioUnitario, o.unidadesPorCaja),
+      cajasIniciales,
+      // imagenUrl: imagen principal del producto, mismo criterio que el catalogo (KAN-229).
+      producto: { ...p, contenido: p.contenido === null ? null : Number(p.contenido), imagenUrl: imagenPrincipal(imagenes) }
+    };
   }
 
   async listarDeProveedor(proveedorId: number, f: { estado?: OfertaEstado; q?: string; pagina: number; tamano: number }) {
