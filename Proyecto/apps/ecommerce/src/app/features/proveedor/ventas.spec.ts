@@ -4,7 +4,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { environment } from "../../../environments/environment";
 import { VentaProveedor } from "../../core/proveedor/ventas-proveedor.service";
-import { textoAccion, VentasProveedorComponent } from "./ventas.component";
+import { avisoAvance, textoAccion, VentasProveedorComponent } from "./ventas.component";
 
 const API = environment.apiUrl;
 const venta = (envioId: number, extra: Partial<VentaProveedor> = {}): VentaProveedor => ({
@@ -86,6 +86,23 @@ describe("Órdenes de venta del proveedor (KAN-105)", () => {
     expect(texto(el.querySelector(".mensaje.ok")!)).toContain("CM-10001 · Restaurante El Fogón: en preparación.");
     expect(filas(el)[0]).toContain("Marcar despachado");
     expect(texto(el.querySelector("h2")!)).not.toContain("por despachar");
+  });
+
+  it("al despachar muestra el codigo de seguimiento del courier (KAN-215)", async () => {
+    const f = await montar();
+    const enPrep = venta(1, { estado: "en_preparacion", siguiente: "despachado" });
+    const p = f.componentInstance.avanzar(enPrep);
+    ctrl.expectOne(`${API}/ordenes/envios/1/estado`).flush({
+      id: 1, ordenId: 101, estado: "despachado", ordenEstado: "despachada",
+      envioCourier: { integracion: "simulado", courier: "SIMULADO", codigoSeguimiento: "SIM-ABC-123456", etiquetaUrl: null }
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    ctrl.expectOne(`${API}/proveedor/ventas?pagina=1&tamano=50`).flush({ items: VENTAS, conteo: CONTEO, pagina: 1, tamano: 50, total: 3, totalPaginas: 1 });
+    await p;
+    f.detectChanges();
+    expect(texto((f.nativeElement as HTMLElement).querySelector(".mensaje.ok")!)).toContain("Código de seguimiento del courier: SIM-ABC-123456");
+    expect(avisoAvance({ folio: "CM-1", cliente: "X" }, "Despachado", null)).toBe("CM-1 · X: despachado.");
   });
 
   it("si el envio ya cambio (409) avisa en la fila y recarga", async () => {

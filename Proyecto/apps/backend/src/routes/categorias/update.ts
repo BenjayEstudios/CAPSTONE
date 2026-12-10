@@ -4,7 +4,7 @@ import { actualizarCategoria } from "@cotizapp/application";
 import { DrizzleCategoriaRepository } from "@cotizapp/infrastructure";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 
-// Edita nombre, slug, orden, estado (activa/oculta) y padreId. Solo administrador.
+// Edita nombre, slug, orden, estado (activa/oculta) y padreId. Requiere crear_producto (admin_general y editor_catalogo).
 export const updateCategoriaRoute: RouteOptions = {
   method: "PATCH",
   url: "/categorias/:id",

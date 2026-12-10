@@ -278,12 +278,21 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             titulo: 'Pago',
             child: RadioGroup<MedioPago>(
               groupValue: _medio,
-              onChanged: (v) => setState(() => _medio = v!),
+              onChanged: (v) {
+                if (v != null && v.disponible) setState(() => _medio = v);
+              },
               child: Column(
                 children: [
+                  // Igual que la web: solo la tarjeta se puede elegir; el resto, "próximamente".
                   for (final m in MedioPago.values)
                     if (m != MedioPago.lineaCredito || _empresa)
-                      RadioListTile<MedioPago>(contentPadding: EdgeInsets.zero, value: m, title: Text(m.etiqueta)),
+                      RadioListTile<MedioPago>(
+                        contentPadding: EdgeInsets.zero,
+                        value: m,
+                        enabled: m.disponible,
+                        title: Text(m.etiqueta),
+                        subtitle: m.nota == null ? null : Text(m.nota!),
+                      ),
                 ],
               ),
             ),
@@ -329,7 +338,7 @@ class _Paso extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 13,
-                    backgroundColor: AppColors.magenta,
+                    backgroundColor: AppColors.turquesa,
                     child: Text('$numero', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                   ),
                   const SizedBox(width: 10),
@@ -493,7 +502,7 @@ class _AsiLlega extends StatelessWidget {
                           ? Icons.store_mall_directory_outlined
                           : Icons.local_shipping_outlined,
                       size: 20,
-                      color: AppColors.magenta,
+                      color: AppColors.turquesa,
                     ),
                     const SizedBox(width: 10),
                     Expanded(

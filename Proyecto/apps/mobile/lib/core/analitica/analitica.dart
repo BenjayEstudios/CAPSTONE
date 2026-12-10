@@ -55,8 +55,11 @@ class Analitica {
       _enviar({'tipo_evento': 'vista_producto', 'producto_id': productoId, 'origen': origen});
 
   void busqueda(String termino, {required int resultados}) {
-    final t = termino.trim();
+    var t = termino.trim();
     if (t.isEmpty) return;
+    // El backend acepta hasta 160 caracteres; más largo daría 400 y el
+    // evento se perdería.
+    if (t.length > 160) t = t.substring(0, 160);
     _enviar({'tipo_evento': 'busqueda', 'termino': t, 'resultados': resultados});
   }
 

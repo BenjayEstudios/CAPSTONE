@@ -1,0 +1,148 @@
+<section aria-labelledby="titulo-integraciones">
+  <h2 id="titulo-integraciones">Integraciones</h2>
+  <p class="bajada">
+    Conecta tu sistema (ERP, punto de venta o una planilla con macros) con Cotizapp: actualiza el cupo, el precio y el estado de tus ofertas por la API
+    y recibe un aviso en tu sistema por cada venta pagada. El token lo emite Cotizapp; nunca te pedimos las claves de tu sistema.
+  </p>
+
+  @switch (estado()) {
+    @case ("cargando") { <p class="cargando">Cargando tus integraciones…</p> }
+    @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus integraciones. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
+    @default {
+      <!-- Tokens de API -->
+      <div class="bloque" aria-labelledby="titulo-tokens">
+        <h3 id="titulo-tokens">Tokens de API</h3>
+        <p class="ayuda-bloque">
+          Cada token da acceso a la API de tus ofertas en <code class="codigo">{{ urlApi }}</code>
+          (encabezado <code class="codigo">Authorization: Bearer ctz_…</code>). Crea uno por sistema, así puedes revocarlo sin afectar a los demás.
+        </p>
+
+        @if (tokenNuevo(); as t) {
+          <div class="token-nuevo" role="status">
+            <p class="fuerte">Tu token "{{ t.nombre }}"</p>
+            <p class="advertencia">Cópialo ahora y guárdalo como una clave: no lo volveremos a mostrar. Si lo pierdes, revócalo y crea otro.</p>
+            <div class="copiable">
+              <code class="codigo secreto" data-test="token-completo">{{ t.token }}</code>
+              <button type="button" class="btn btn-primary" (click)="copiar(t.token, 'token')">{{ copiado() === "token" ? "Copiado" : "Copiar" }}</button>
+            </div>
+            <button type="button" class="btn-link" (click)="cerrarTokenNuevo()">Ya lo guardé</button>
+          </div>
+        }
+
+        <form class="fila-form" (ngSubmit)="crearToken()" novalidate>
+          <label class="field"><span>Nombre del token</span>
+            <input class="input" name="nombreToken" maxlength="80" placeholder="Por ejemplo: ERP bodega central" [(ngModel)]="nombreToken" />
+          </label>
+          <button type="submit" class="btn btn-primary" [disabled]="creando()">{{ creando() ? "Creando…" : "Crear token" }}</button>
+        </form>
+        @if (errorTokens(); as e) { <p class="mensaje error" role="alert">{{ e }}</p> }
+        @if (avisoTokens(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
+
+        @if (!tokens().length) {
+          <p class="vacio">Todavía no tienes tokens.</p>
+        } @else {
+          <div class="tabla-contenedor">
+            <table class="tabla tokens">
+              <thead>
+                <tr><th scope="col">Nombre</th><th scope="col">Token</th><th scope="col">Creado</th><th scope="col">Último uso</th><th scope="col">Estado</th><th scope="col"><span class="visualmente-oculto">Acción</span></th></tr>
+              </thead>
+              <tbody>
+                @for (t of tokens(); track t.id) {
+                  <tr [class.revocado]="t.estado === 'revocado'">
+                    <th scope="row">{{ t.nombre }}</th>
+                    <td><code class="codigo">{{ t.prefijo }}…</code></td>
+                    <td class="suave">{{ fecha(t.creadoEn) }}@if (t.creadoPor) { <br /><small>por {{ t.creadoPor }}</small> }</td>
+                    <td class="suave">{{ t.ultimoUsoEn ? fecha(t.ultimoUsoEn) : "Nunca" }}</td>
+                    <td><span class="tag" [attr.data-tono]="t.estado === 'activo' ? 'ok' : 'alerta'">{{ t.estado === "activo" ? "Activo" : "Revocado" }}</span></td>
+                    <td class="accion">
+                      @if (t.estado === "activo") {
+                        @if (porRevocar() === t.id) {
+                          <span class="confirmar">¿Revocar? <button type="button" class="btn-link peligro" (click)="revocar(t)">Sí, revocar</button> · <button type="button" class="btn-link" (click)="porRevocar.set(null)">No</button></span>
+                        } @else {
+                          <button type="button" class="btn-link" (click)="revocar(t)">Revocar</button>
+                        }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+
+      <!-- Webhook -->
+      <div class="bloque" aria-labelledby="titulo-webhook">
+        <h3 id="titulo-webhook">Aviso de cada venta (webhook)</h3>
+        <p class="ayuda-bloque">
+          Cuando una orden con productos tuyos queda pagada, Cotizapp envía un POST con el evento <code class="codigo">venta.pagada</code> a esta URL:
+          folio, tus líneas (SKU, EAN, cajas y precio por caja), subtotal y comuna de despacho. Cada aviso va firmado en
+          <code class="codigo">X-Cotizapp-Firma</code> con el secreto; si tu sistema no responde, reintentamos durante varias horas.
+        </p>
+
+        <form class="fila-form" (ngSubmit)="guardarWebhook()" novalidate>
+          <label class="field url"><span>URL de tu sistema</span>
+            <input class="input" type="url" name="urlWebhook" maxlength="500" placeholder="https://tu-sistema.cl/cotizapp/ventas" [(ngModel)]="urlWebhook" />
+          </label>
+          <label class="check"><input type="checkbox" name="activoWebhook" [(ngModel)]="activoWebhook" /> Activo</label>
+          <button type="submit" class="btn btn-primary" [disabled]="guardando()">{{ guardando() ? "Guardando…" : webhook() ? "Guardar cambios" : "Guardar webhook" }}</button>
+        </form>
+
+        @if (webhook(); as w) {
+          <div class="secreto-fila">
+            <span class="etiqueta">Secreto</span>
+            <code class="codigo secreto" data-test="secreto">{{ verSecreto() ? w.secreto : "whsec_••••••••••••••••" }}</code>
+            <button type="button" class="btn-link" (click)="verSecreto.set(!verSecreto())">{{ verSecreto() ? "Ocultar" : "Mostrar" }}</button>
+            <button type="button" class="btn-link" (click)="copiar(w.secreto, 'secreto')">{{ copiado() === "secreto" ? "Copiado" : "Copiar" }}</button>
+            @if (confirmarRegenerar()) {
+              <span class="confirmar">El secreto actual dejará de servir. <button type="button" class="btn-link peligro" (click)="regenerar()">Sí, regenerar</button> · <button type="button" class="btn-link" (click)="confirmarRegenerar.set(false)">No</button></span>
+            } @else {
+              <button type="button" class="btn-link" (click)="regenerar()">Regenerar</button>
+            }
+          </div>
+          <div class="acciones-webhook">
+            <button type="button" class="btn btn-secondary" [disabled]="probando() || !w.activo" (click)="enviarPrueba()">{{ probando() ? "Enviando…" : "Enviar evento de prueba" }}</button>
+            @if (!w.activo) { <span class="suave">El webhook está desactivado: no enviamos avisos.</span> }
+          </div>
+        }
+        @if (errorWebhook(); as e) { <p class="mensaje error" role="alert">{{ e }}</p> }
+        @if (avisoWebhook(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
+      </div>
+
+      <!-- Entregas -->
+      <div class="bloque" aria-labelledby="titulo-entregas">
+        <div class="titulo-fila">
+          <h3 id="titulo-entregas">Últimos avisos enviados</h3>
+          <button type="button" class="btn-link" (click)="actualizarEntregas()">Actualizar</button>
+        </div>
+        @if (!entregas().length) {
+          <p class="vacio">Todavía no hay avisos. Aparecen aquí cuando se paga una orden con productos tuyos o envías un evento de prueba.</p>
+        } @else {
+          <div class="tabla-contenedor">
+            <table class="tabla entregas">
+              <thead>
+                <tr><th scope="col">Fecha</th><th scope="col">Evento</th><th scope="col">Orden</th><th scope="col">Estado</th><th scope="col" class="num">Intentos</th><th scope="col">Respuesta</th></tr>
+              </thead>
+              <tbody>
+                @for (e of entregas(); track e.id) {
+                  <tr>
+                    <td class="suave">{{ fecha(e.creadaEn) }}</td>
+                    <td><code class="codigo">{{ e.evento }}</code></td>
+                    <td>{{ e.ordenId ?? "—" }}</td>
+                    <td><span class="tag" [attr.data-tono]="entrega(e).tono">{{ entrega(e).texto }}</span></td>
+                    <td class="num">{{ e.intentos }}</td>
+                    <td class="respuesta">
+                      @if (e.ultimoCodigoHttp) { HTTP {{ e.ultimoCodigoHttp }} }
+                      @if (e.ultimoError) { <span class="suave">{{ e.ultimoError }}</span> }
+                      @if (e.estado === "pendiente" && e.proximoIntentoEn) { <br /><small class="suave">Próximo intento: {{ fecha(e.proximoIntentoEn) }}</small> }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+  }
+</section>

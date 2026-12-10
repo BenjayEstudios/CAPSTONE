@@ -10,8 +10,9 @@ el MySQL local del `docker-compose.yml`.
 | `db:generate` | Genera una migración a partir de cambios en `src/db/schema` | Después de tocar un schema |
 | `db:migrate` | Aplica las migraciones pendientes | Al clonar, al traer cambios, en cada deploy |
 | `db:seed` | **Vacía** todas las tablas y carga los datos de prueba | Para rearmar la base de desarrollo o la demo |
-| `db:particiones` | Crea las particiones mensuales de `evento_analitico` que falten | **Una vez al mes**, en cada base |
+| `db:particiones` | Crea las particiones mensuales de `evento_analitico` que falten | **Una vez al mes**, en cada base (en QA lo corre el cron desde el 10-12-2026) |
 | `test` | Tests de integración de los repositorios | Con la base local migrada y con el seed |
+| `bash scripts/generar-schema-init.sh [--probar]` | Regenera `DataBase/init/01-schema.sql` y `02-seed.sql` (arranque del MySQL de Docker) aplicando las migraciones y el seed en una base temporal; `--probar` comprueba que un `db:migrate` encima no aplica nada | **Cada vez que se agrega una migración o cambia el seed** |
 
 ## Lo que no hay que hacer
 
@@ -41,10 +42,15 @@ los 3 siguientes (`-- --meses 6` para otro horizonte). Es idempotente y no
 borra datos.
 
 Si se olvida, no se pierde nada: los eventos caen en `pmax` y solo se deja
-de ganar el pruning por mes. Al momento de escribir esto, la migración deja
-creadas hasta `p202612`, así que **antes de enero de 2027** hay que haberlo
-corrido. Automatizarlo es una
-[decisión abierta](../decisiones/DECISIONES-ABIERTAS.md).
+de ganar el pruning por mes. La migración deja creadas hasta `p202612`, así
+que en una base nueva hay que correrlo **antes de enero de 2027**.
+
+**En QA ya está automatizado:** desde el 2026-12-10 el crontab del droplet lo
+corre el día 1 de cada mes a las 04:00 UTC (`infra/deploy/crontab.ejemplo`),
+y QA tiene particiones hasta `p202703` (verificado por Infraestructura). El
+motivo está en
+[decisiones cerradas](../decisiones/DECISIONES-CERRADAS.md#dbparticiones-mensual-por-cron-en-el-droplet-era-la-abierta-8).
+En Aiven y en las bases locales sigue siendo a mano.
 
 ## Rearmar Aiven
 
@@ -132,3 +138,51 @@ pnpm --filter @cotizapp/infrastructure db:migrate
 pnpm --filter @cotizapp/infrastructure db:seed
 pnpm --filter @cotizapp/infrastructure test
 ```
+
+## Base de QA (droplet de Digital Ocean)
+
+Entornos: **desarrollo** = Aiven (y MySQL local), **QA** = el MySQL del
+droplet `cotizapp-dev` (`167.71.17.12`), que vive en el volumen
+`cotizapp-mysql-data` del `docker-compose.prod.yml`. Las migraciones de QA las
+aplica cada deploy (`infra/deploy/desplegar.sh`); no se corre `db:migrate` a
+mano contra el droplet.
+
+El seed de demo se cargó en QA el 2026-11-20 (mismas cuentas que
+[CUENTAS-DE-PRUEBA.md](CUENTAS-DE-PRUEBA.md)). **Última recarga: 2026-12-10**,
+con el seed solo con alimentos (KAN-222) y los cuatro archivos de
+`datos-qa/`, después de un respaldo en
+`/home/deploy/respaldos/2026-12-10_181408/`. Según verificó Infraestructura,
+quedaron 80 productos visibles (81 publicados), 14 categorías con productos
+(sin "Aseo y desechables") y 53 órdenes de agosto a noviembre. Encima se
+cargaron por SQL tres EAN de prueba para la demo de inventario (ver
+[DEMO-12-12.md](DEMO-12-12.md)). Para recargarlo (**vacía todas
+las tablas de QA**), por SSH como `deploy`:
+
+```bash
+cd /opt/cotizapp/Proyecto/infra
+export IMAGE_TAG="$(docker inspect --format '{{.Config.Image}}' cotizapp-backend-1 | sed 's/.*://')"
+docker compose -f docker-compose.prod.yml run --rm -T --no-deps backend \
+  node packages/infrastructure/dist/db/seed/run.js
+```
+
+El seed viene compilado en la imagen del backend y para él el host `mysql`
+cuenta como local, así que no pide `--allow-remote`. Las claves de las cuentas
+de prueba están en el repo (público): QA nunca debe tener datos reales.
+
+### Datos extra de QA (`datos-qa/`)
+
+Encima del seed, QA tiene más proveedores, compradores, productos, ofertas,
+órdenes de los últimos 3 meses, calificaciones y analítica, para probar y
+hacer demos con un marketplace que se vea con movimiento. Vienen de
+`packages/infrastructure/datos-qa/` (cuatro archivos SQL versionados e
+idempotentes, generados por `generar.ts`); qué carga cada uno, las cuentas
+nuevas y cómo aplicarlos están en su
+[README](../../packages/infrastructure/datos-qa/README.md).
+
+- **Después de recargar el seed hay que volver a aplicarlos**, porque el
+  seed vacía todas las tablas.
+- Antes de aplicarlos, respaldo en `~/respaldos/` del droplet.
+- Son solo `INSERT`; el esquema de QA solo cambia con las migraciones que
+  aplica el deploy.
+- Rango de IDs reservado: 1000-4999 (eventos desde 10000).
+- Nunca aplicarlos en Aiven ni en la base local: son para QA.

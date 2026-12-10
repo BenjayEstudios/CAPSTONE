@@ -24,7 +24,13 @@ class ResultadoPagoPage extends ConsumerStatefulWidget {
 }
 
 class _ResultadoPagoPageState extends ConsumerState<ResultadoPagoPage> {
-  late final _ciclo = AppLifecycleListener(onResume: () => ref.invalidate(ordenProvider(widget.ordenId)));
+  // Al volver del navegador se consulta de nuevo la orden y la lista de
+  // pedidos, para que "Mis pedidos" no siga mostrando "Pendiente de pago".
+  late final _ciclo = AppLifecycleListener(
+    onResume: () => ref
+      ..invalidate(ordenProvider(widget.ordenId))
+      ..invalidate(ordenesProvider),
+  );
   bool _reintentando = false;
 
   @override
@@ -47,6 +53,12 @@ class _ResultadoPagoPageState extends ConsumerState<ResultadoPagoPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Cuando la orden pasa a pagada, la lista de pedidos se refresca sola.
+    ref.listen<AsyncValue<Orden>>(ordenProvider(widget.ordenId), (antes, ahora) {
+      final pagadaAhora = ahora.valueOrNull?.pagoPendiente == false;
+      final pagadaAntes = antes?.valueOrNull?.pagoPendiente == false;
+      if (pagadaAhora && !pagadaAntes) ref.invalidate(ordenesProvider);
+    });
     final orden = ref.watch(ordenProvider(widget.ordenId));
     return Scaffold(
       appBar: AppBar(title: const Text('Tu pedido'), automaticallyImplyLeading: false),
@@ -68,15 +80,15 @@ class _ResultadoPagoPageState extends ConsumerState<ResultadoPagoPage> {
         const Center(
           child: CircleAvatar(
             radius: 40,
-            backgroundColor: Color(0x222E9D5B),
-            child: Icon(Icons.check_rounded, size: 48, color: AppColors.verde),
+            backgroundColor: Color(0x221F7A4D), // exito al 13 %
+            child: Icon(Icons.check_rounded, size: 48, color: AppColors.exito),
           ),
         ),
         const SizedBox(height: 16),
         Text('¡Pago aprobado!', textAlign: TextAlign.center, style: textTheme.headlineSmall),
         const SizedBox(height: 6),
         Text('Folio ${o.codigo}',
-            textAlign: TextAlign.center, style: textTheme.titleMedium?.copyWith(color: AppColors.magenta)),
+            textAlign: TextAlign.center, style: textTheme.titleMedium?.copyWith(color: AppColors.turquesa)),
         const SizedBox(height: 4),
         Text(
           'Pagaste ${formatearClp(o.total)}. Repartimos tu pedido entre ${n == 1 ? '1 proveedor' : '$n proveedores'}:',
@@ -90,7 +102,7 @@ class _ResultadoPagoPageState extends ConsumerState<ResultadoPagoPage> {
               for (final e in o.envios)
                 ListTile(
                   leading: Icon(e.esRetiro ? Icons.store_mall_directory_outlined : Icons.local_shipping_outlined,
-                      color: AppColors.magenta),
+                      color: AppColors.turquesa),
                   title: Text(e.proveedorNombre),
                   subtitle: Text([
                     e.esRetiro ? 'Retiro en bodega' : 'Despacho',
@@ -119,7 +131,7 @@ class _ResultadoPagoPageState extends ConsumerState<ResultadoPagoPage> {
         Center(
           child: CircleAvatar(
             radius: 40,
-            backgroundColor: AppColors.amarillo.withValues(alpha: 0.25),
+            backgroundColor: AppColors.arena.withValues(alpha: 0.25),
             child:
                 Icon(rechazado ? Icons.close_rounded : Icons.hourglass_top_rounded, size: 44, color: AppColors.texto),
           ),

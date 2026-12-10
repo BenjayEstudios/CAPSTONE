@@ -57,9 +57,9 @@
             <li>
               <a [routerLink]="['/producto', p.id]">
                 <span class="nombre">{{ p.nombre }}</span>
-                <span class="rango">{{ clp(p.precioDesde) }} a {{ clp(p.precioHasta) }} · {{ p.ofertas }} distribuidores</span>
+                <span class="rango">{{ clp(p.precioPorUnidadDesde) }} a {{ clp(p.precioPorUnidadHasta) }} por unidad · {{ p.ofertas }} distribuidores</span>
               </a>
-              <span class="monto" [attr.aria-label]="'Diferencia de ' + clp(p.precioHasta - p.precioDesde)">{{ clp(p.precioHasta - p.precioDesde) }}</span>
+              <span class="monto" [attr.aria-label]="'Diferencia de ' + clp(p.precioPorUnidadHasta - p.precioPorUnidadDesde) + ' por unidad'">{{ clp(p.precioPorUnidadHasta - p.precioPorUnidadDesde) }}</span>
             </li>
           } @empty {
             <li class="cargando">Hoy ningún producto tiene más de un distribuidor.</li>

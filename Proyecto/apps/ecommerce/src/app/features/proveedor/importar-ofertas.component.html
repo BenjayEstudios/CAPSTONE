@@ -1,0 +1,80 @@
+<section class="importar" aria-labelledby="titulo-importar">
+  <header class="cabecera">
+    <h3 id="titulo-importar">Importar ofertas desde Excel</h3>
+    <button type="button" class="btn-link" (click)="cerrar.emit()">Cerrar</button>
+  </header>
+
+  <ol class="pasos">
+    <li>Descarga la plantilla. Cada fila es un producto del catálogo, identificado por su <strong>sku</strong> o su <strong>ean</strong>, con tu <strong>precio por caja</strong>, el <strong>mínimo</strong> y las <strong>cajas disponibles</strong>.</li>
+    <li>Si ya ofreces ese producto, la oferta se <strong>actualiza</strong>; si no, se <strong>crea</strong> (con despacho o retiro y 24 horas de plazo, que puedes cambiar después).</li>
+    <li>Sube la planilla y revisa la simulación: no se guarda nada hasta que apliques. Las filas con error se omiten.</li>
+  </ol>
+
+  <div class="controles">
+    <button type="button" class="btn btn-secondary" [disabled]="trabajando() !== null" (click)="descargarPlantilla()">
+      {{ trabajando() === "descargando" ? "Descargando…" : "Descargar plantilla" }}
+    </button>
+    <div class="selector-archivo">
+      <label class="btn btn-secondary" for="archivo-ofertas">Elegir planilla</label>
+      <span class="nombre-archivo">{{ archivo()?.name ?? "Ningún archivo elegido" }}</span>
+      <input #entrada id="archivo-ofertas" class="archivo-oculto" type="file"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="onArchivo(entrada)" />
+    </div>
+    <button type="button" class="btn btn-primary" [disabled]="!archivo() || trabajando() !== null" (click)="simular()">
+      {{ trabajando() === "simulando" ? "Simulando…" : "Simular" }}
+    </button>
+  </div>
+
+  @if (error(); as e) { <p class="mensaje error" role="alert">{{ e }}</p> }
+
+  @if (resultado(); as r) {
+    <div class="resultado" aria-live="polite">
+      @if (r.simulacion) {
+        <p class="nota">Simulación: todavía no se guardó nada.</p>
+      } @else {
+        <p class="mensaje ok" role="status">
+          Importación aplicada: {{ r.resumen.creadas }} ofertas creadas y {{ r.resumen.actualizadas }} actualizadas.@if (r.resumen.errores) { {{ r.resumen.errores }} filas con error no se guardaron. }
+        </p>
+      }
+
+      <ul class="resumen">
+        <li><strong>{{ r.resumen.creadas }}</strong> {{ r.simulacion ? "por crear" : "creadas" }}</li>
+        <li><strong>{{ r.resumen.actualizadas }}</strong> {{ r.simulacion ? "por actualizar" : "actualizadas" }}</li>
+        <li><strong>{{ r.resumen.sinCambios }}</strong> sin cambios</li>
+        <li class="con-error"><strong>{{ r.resumen.errores }}</strong> con error</li>
+      </ul>
+
+      @if (r.simulacion) {
+        <div class="confirmar">
+          <button type="button" class="btn btn-primary" [disabled]="!puedeAplicar()" (click)="aplicar()">
+            {{ trabajando() === "aplicando" ? "Aplicando…" : "Aplicar " + (r.resumen.creadas + r.resumen.actualizadas) + " cambios" }}
+          </button>
+          @if (r.resumen.creadas + r.resumen.actualizadas === 0) { <span class="nota">No hay nada que guardar.</span> }
+          @else if (r.resumen.errores) { <span class="nota">Las {{ r.resumen.errores }} filas con error se omitirán.</span> }
+        </div>
+      }
+
+      @if (r.resumen.errores) {
+        <label class="solo-errores"><input type="checkbox" [checked]="soloErrores()" (change)="soloErrores.set(!soloErrores())" /> Mostrar solo errores</label>
+      }
+
+      <div class="tabla-contenedor">
+        <table class="tabla">
+          <thead>
+            <tr><th scope="col" class="num">Fila</th><th scope="col">Producto</th><th scope="col">Resultado</th><th scope="col">Detalle</th></tr>
+          </thead>
+          <tbody>
+            @for (f of filasVisibles(); track f.fila) {
+              <tr>
+                <td class="num">{{ f.fila }}</td>
+                <td>{{ textoProducto(f) }}</td>
+                <td><span class="tag" [attr.data-accion]="f.accion">{{ etiqueta(f) }}</span></td>
+                <td [class.suave]="!f.error">{{ detalleFila(f) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</section>

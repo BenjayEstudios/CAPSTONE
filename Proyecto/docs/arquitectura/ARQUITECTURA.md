@@ -63,11 +63,26 @@ TypeScript puro.
   global con lista de excepciones. Ni `domain` ni `application` conocen el
   JWT. Detalle en el
   [README](../../README.md#autenticación-y-autorización-en-las-rutas).
+  Cabeceras de seguridad HTTP (CSP de API, HSTS con https, `nosniff`, ...) con
+  `@fastify/helmet` desde `src/plugins/seguridad.ts` (KAN-224); Nginx no
+  agrega las suyas en `/api/`.
+- **Logs**: `src/lib/logger.ts`. En producción (`NODE_ENV=production`) una
+  línea JSON por evento y por request a nivel `LOG_LEVEL` (default `info`);
+  en desarrollo y tests, el formato legible y sin log de requests (KAN-163).
 - **Configuración**: `src/config/env.ts` valida todo con Zod al arrancar
   (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS` como lista separada por coma).
   Lo que falta falla al arrancar, no a mitad de un request.
 - **Errores**: formato único `{ "error": { "code", "message" } }`, que es lo
   que interpreta `apps/mobile`.
+- **Fechas de negocio en hora de Chile** (`America/Santiago`): las
+  estadísticas de visitas (`/estadisticas/plataforma` y
+  `/estadisticas/proveedor`) agrupan por día de Chile en `application`
+  (`resolverRangoChile`, `diaChileDeHora`), porque las bases no tienen las
+  zonas horarias de MySQL; el repositorio entrega conteos por hora UTC. Desde
+  el 2026-12-09 también las ventas por semana y la demanda del panel del
+  proveedor (`/estadisticas/proveedor/ventas`, `/proveedor/demanda`), y el
+  panel web calcula "hoy" como el día de Chile (`shared/hora-chile.ts`): la web
+  y la app muestran las mismas cifras.
 
 Endpoints que existen hoy: `GET /health-check`, `GET /categorias`,
 `POST /categorias` (protegido). Lo que los frontends necesitan y todavía no
@@ -111,42 +126,11 @@ existe está especificado en
   tocar pantallas.
 - Features hoy: `conexion` (diagnóstico), `auth`, `catalogo`.
 
-## Pagos
+## Pagos, courier e integración con proveedores
 
-Consumida solo desde `apps/backend` detrás del puerto `PasarelaPago`
-(`packages/domain/src/services`), con un adaptador por pasarela en
-`packages/infrastructure/src/pagos` y selector `PASARELA` en
-`apps/backend/src/lib/pasarela.ts`:
-
-- `paypal` — `PayPal` (Orders API v2, sandbox). Es la que se usa mientras no
-  exista cuenta empresa de Webpay. PayPal no acepta CLP: se cobra en USD con
-  `PAYPAL_CLP_POR_USD`; el monto en pesos viaja en `custom_id` y es el que se
-  compara con el total de la orden. El navegador va a la URL de aprobación con
-  un GET (`metodo: "GET"` en la respuesta de `POST /ordenes/:id/pago`) y vuelve
-  a `GET /pagos/paypal/retorno`.
-- `webpay` — `WebpayPlus` de Transbank (API REST v1.2), formulario POST con
-  `token_ws` y retorno a `/pagos/webpay/retorno`.
-- `simulada` — aprueba sin pasarela (pruebas e2e; no en producción).
-
-Los datos de tarjeta se ingresan en la pasarela: nunca tocan el backend
-propio. Flujo (KAN-95), descrito para Webpay (con PayPal cambia solo el paso
-de ida y la URL de retorno, que se traduce a la misma forma):
-
-1. `POST /carro/confirmar` crea la orden `pendiente_pago` (un envío por
-   distribuidor) y descuenta stock.
-2. `POST /ordenes/:id/pago` crea la transacción por el total y guarda el
-   token en `orden.referencia_pasarela`; el navegador envía `token_ws` a
-   Webpay con un formulario POST.
-3. Webpay devuelve al comprador a `GET|POST /pagos/webpay/retorno` (público),
-   que confirma (commit), deja la orden `pagada` / `pagado` o `fallido`,
-   emite la boleta o factura y las guías (`emitirDocumentosOrden`) y redirige
-   a `ECOMMERCE_URL/checkout/resultado`.
-
-Ambiente por `WEBPAY_ENTORNO` (`integracion` usa las credenciales públicas
-de prueba) o `PAYPAL_ENTORNO` (`sandbox`). El reparto (split) entre distribuidores es simulado en la base
-propia — no hay split nativo de la pasarela — y se refleja en `liquidacion`.
-La devolución por pasarela de un reembolso queda como punto de extensión
-(`devolverDinero` en `reembolsos.use-cases.ts`, KAN-148).
+La pasarela de pago, el courier, la API para proveedores, las reglas
+compartidas de edición de ofertas y lo que se engancha al pago aprobado
+están en [PAGOS-COURIER-E-INTEGRACIONES.md](PAGOS-COURIER-E-INTEGRACIONES.md).
 
 ## Infraestructura
 
@@ -160,7 +144,10 @@ Un solo droplet de Digital Ocean, todo en contenedores
 - **mysql** 8.4 con volumen `cotizapp-mysql-data`; no publica puertos.
 
 Solo Nginx expone puertos. Toda la config productiva va en un único
-`infra/.env`. El desarrollo usa `docker-compose.yml` (raíz de `Proyecto/`) con
+`infra/.env`. Operación del droplet en `infra/deploy/` (scripts, sin agentes
+extra): `respaldar.sh`/`restaurar.sh` (KAN-160), `endurecer.sh` (ufw,
+fail2ban, SSH solo con llave, unattended-upgrades; KAN-162), `vigilar.sh` por
+cron (KAN-163) y logs de los contenedores en `json-file` con tope. El desarrollo usa `docker-compose.yml` (raíz de `Proyecto/`) con
 bind mounts y hot-reload, y la base compartida de desarrollo está en Aiven.
 CI con GitHub Actions (`ci.yml`); el deploy (`deploy-dev.yml`) existe pero
 está apagado. Detalle y comandos en [infra/README.md](../../infra/README.md).

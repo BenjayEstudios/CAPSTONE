@@ -54,11 +54,19 @@ Comparte el tema del admin-site: azul marino, teal, menta y crema, Manrope, boto
 
 ## Ficha de producto y comparador (KAN-92, KAN-93)
 
-`features/producto/`: `/producto/:id` con el precio más bajo hoy, la diferencia entre el más barato y el más caro, y el comparador en **tabla** (todos los distribuidores por precio unitario) o **lado a lado** (`?vista=lado`, los 3 más baratos). Comprar agrega la oferta al carro con `CarroState.agregar` (`PUT /carro` con lo que ya había más la oferta; las cajas cumplen el mínimo de compra). Registra `vista_producto` (con `?origen=catalogo|busqueda`, si no `directo`) y `click_oferta`.
+`features/producto/`: `/producto/:id` con el precio más bajo hoy, la diferencia por unidad entre el más barato y el más caro, y el comparador en **tabla** (todos los distribuidores por precio por unidad) o **lado a lado** (`?vista=lado`, los 3 más baratos). Cada oferta muestra el precio de la caja, sus unidades y el precio por unidad (KAN-212: el precio de la oferta es el de la caja; se compara por unidad porque las cajas pueden ser de distinto tamaño). Comprar agrega la oferta al carro con `CarroState.agregar` (`PUT /carro` con lo que ya había más la oferta; las cajas cumplen el mínimo de compra). Registra `vista_producto` (con `?origen=catalogo|busqueda`, si no `directo`) y `click_oferta`.
+
+La foto de la ficha es `features/producto/foto-producto.component.ts`.
+- **Lupa:** al pasar el mouse, la zona bajo el cursor se ve ampliada 2,25 veces dentro del mismo recuadro. Solo funciona con mouse (`(hover: hover) and (pointer: fine)`) y se apaga con `prefers-reduced-motion`.
+- **Vista ampliada:** al hacer clic se abre un `<dialog>` modal con la foto grande. Se cierra con la X, con Escape o con un clic fuera. El foco queda atrapado mientras está abierto y vuelve a la foto al cerrar.
+- **Atribución:** `shared/atribucion-imagen` va bajo la foto de la ficha y en la vista ampliada, pero solo cuando la licencia la exige: cuando la atribución trae `licenciaUrl` (las CC BY-SA de Open Food Facts). Las fotos referenciales (Jumbo.cl, Unsplash) no traen `licenciaUrl` y no muestran nada. Bajo la foto solo queda la pista de la lupa.
+  - Cuando se muestra, el texto sale de los datos: "Foto: <fuente> (<autor>) · <licencia>". La fuente es la real (el backend la corrigió en el script `fotos:off`) y enlaza a `urlFuente` si viene; el autor va solo si es distinto de la fuente; la licencia enlaza a `licenciaUrl`.
+
+**Fotos de producto:** en el catálogo, la búsqueda, el carro y la ficha llenan su recuadro (`object-fit: cover` centrado, `position: absolute; inset: 0`), sin margen interno. Las tarjetas del catálogo son cuadradas como las fotos, para no cortar los envases altos.
 
 ## Carro (KAN-94)
 
-`features/carro/`: `/carro` agrupado por distribuidor con plazo, subtotal y despacho; cantidades en cajas con +/– (respeta el mínimo y el stock), quitar, aviso de precios cambiados ("Aceptar los precios nuevos"), ofertas no disponibles, y resumen con despachos, ahorro vs. el más caro y total. `GET /carro` no trae distribuidor, plazo, mínimo ni despacho: salen de la ficha de cada producto. Los montos los calcula `carro.calculo.ts` (`armarCarro`, pura) con las mismas reglas que el checkout del backend. Los cambios pasan por `CarroState` (`PUT /carro` con el carro completo). `shared/compra.ts` tiene `cajasMinimas`, que usan la ficha y el carro.
+`features/carro/`: `/carro` agrupado por distribuidor con plazo, subtotal y despacho; cantidades en cajas con +/– (respeta el mínimo y el stock), quitar, aviso de precios cambiados ("Aceptar los precios nuevos"), ofertas no disponibles, y resumen con despachos, ahorro vs. el más caro y total. `GET /carro` no trae distribuidor, plazo, mínimo ni despacho: salen de la ficha de cada producto. Los montos los calcula `carro.calculo.ts` (`armarCarro`, pura) con las mismas reglas que el checkout del backend. Los cambios pasan por `CarroState` (`PUT /carro` con el carro completo). `shared/compra.ts` tiene las reglas de precio por caja que comparten la ficha, el carro, el checkout y el panel del proveedor (KAN-212): `cajasMinimas` (el mínimo de compra va en cajas), `precioPorUnidad`, `unidadesDeCaja` y `textoPrecioCaja` ("$49.960 por caja (4 unidades) · $12.490 c/u"). `shared/formato.ts` tiene `precioPorMedida` (precio por kg/L de una unidad).
 
 ## Checkout y pago (KAN-95)
 
@@ -94,7 +102,13 @@ Para probar el pago en local usar `http://localhost:4200`: el ambiente de integr
 
 `features/proveedor/productos.component.ts`: pestaña "Mis productos" (`/proveedor/productos`). Tabla de las ofertas (`GET /ofertas`) con filtros; "Editar" abre la fila con precio, cajas y motivo (`PATCH /ofertas/:id`) y el historial de precio y stock (`GET /ofertas/:id/historial`); pausar, reactivar, publicar un borrador o borrarlo. Una publicada no se guarda sobre el tope.
 
+"Importar desde Excel" (KAN-227, `features/proveedor/importar-ofertas.component.ts`, abierto desde la barra de herramientas de "Mis productos"): descarga la plantilla (`GET /ofertas/importar/plantilla`), elige el `.xlsx`, **simula** (`POST /ofertas/importar?simular=true`) mostrando el resultado fila a fila (se crea, se actualiza con qué cambia, sin cambios o el error) y solo entonces deja **aplicar** (`simular=false`). Al aplicar emite `aplicado` y la pantalla recarga la tabla y la comparación.
+
 Arriba de la tabla, "Cómo se compara tu precio" (KAN-104): por cada oferta publicada, posición entre las del mismo producto ("2.º de 5"), diferencia con el más bajo y el precio más bajo (`GET /ofertas/comparacion`). Se recalcula al cambiar precio o estado.
+
+## Inventario (KAN-230)
+
+`features/proveedor/inventario.component.ts`: pestaña "Inventario" (`/proveedor/inventario`), marcada "Plan Empresa · vista previa" (sin cobro ni gating). Un lector de códigos USB o Bluetooth actúa como teclado y manda el código + Enter: el campo de escaneo queda enfocado al cargar y después de cada acción, y un dígito tecleado fuera de un campo vuelve a él. Al leer muestra el producto (`GET /inventario/codigo/:codigo`), su stock y su cupo; se elige entrada, venta en local o ajuste (conteo), la cantidad en cajas (atajos 1, 2, 5, 10, 24; escanear otra vez el mismo producto suma una caja) y se registra (`POST /inventario/movimientos`). Debajo, la tabla de stock con el cupo de la oferta, "Igualar cupo" (stock libre o una cifra menor) y los últimos movimientos. Servicio: `core/proveedor/inventario.service.ts`. Las pestañas con `plan` en `PESTANAS_PROVEEDOR` llevan la insignia del plan.
 
 ## Órdenes de venta (KAN-105)
 
@@ -137,6 +151,13 @@ En el checkout, `checkout.component.ts` usa `coberturas` de `GET /carro/opciones
 - **Por cobrar:** viene de `porCobrar` de `GET /alertas/proveedor`, desglosado y con la próxima liquidación.
 - **Lista:** liquidaciones semanales (`GET /liquidaciones/mias`) con período, bruto, comisión, neto, estado y fecha de pago, de a 20.
 - **Detalle:** "Ver envíos" abre los envíos de cada una (`GET /liquidaciones/mias/:id`).
+
+## Integraciones (KAN-228)
+
+`features/proveedor/integraciones.component.ts`: pestaña "Integraciones" (`/proveedor/integraciones`), con `core/proveedor/integraciones.service.ts`.
+- **Tokens de API:** crear (el token completo se muestra una sola vez, con copiar y advertencia; "Ya lo guardé" lo borra de la pantalla), listar con prefijo, creado, último uso y estado, y revocar con confirmación.
+- **Webhook:** URL (https; que lo sea lo valida el backend), activo, secreto oculto con mostrar/copiar/regenerar (con confirmación) y "Enviar evento de prueba" con el resultado.
+- **Últimos avisos:** entregas con estado (en cola, reintentando, entregada, falló), intentos, respuesta HTTP o error y próximo intento.
 
 El dashboard, Demanda y Documentos toman la fecha del token `RELOJ` (`core/reloj.ts`), que los tests reemplazan.
 

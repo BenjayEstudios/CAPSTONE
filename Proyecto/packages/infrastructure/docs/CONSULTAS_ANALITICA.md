@@ -35,8 +35,10 @@ con `EXPLAIN ANALYZE`, MySQL 8.4, un proveedor y un rango de 3 meses
 (agosto-octubre). Los tiempos son de un portátil con la caché caliente:
 sirven para comparar, no como promesa.
 
-A partir de eso la migración `0005_indices_analitica.sql` cambió cuatro
-índices por compuestos (mismos nombres):
+A partir de eso la migración `0004_indices_evento_analitico.sql` (aplicada
+el 2026-12-08) cambió cuatro índices simples por compuestos. Antes se
+llamaban `evento_analitico_*_idx` y `orden_estado_pago_idx`; los simples se
+borraron porque son prefijo de los nuevos y no respaldan ninguna FK:
 
 | Índice | Antes | Después |
 |---|---|---|
@@ -46,7 +48,9 @@ A partir de eso la migración `0005_indices_analitica.sql` cambió cuatro
 | `ix_orden_estado_pago` | `(estado_pago)` | `(estado_pago, creada_en)` |
 
 `oferta_id` solo se llena en `click_oferta`, así que su índice no necesita
-`tipo_evento`. Como la PK de `evento_analitico` es `(id, creado_en)`, todo
+`tipo_evento`. El mismo índice lo usa la marca de conversión de KAN-220
+(`src/repositories/conversiones.ts`), que entra por
+`ix_evento_analitico_tipo_evento` con el rango de la ventana. Como la PK de `evento_analitico` es `(id, creado_en)`, todo
 índice secundario ya arrastra `creado_en` al final; pero sin ponerlo
 explícito antes, MySQL no puede usarlo como rango.
 
@@ -56,7 +60,7 @@ explícito antes, MySQL no puede usarlo como rango.
 
 ```
 -> Nested loop inner join                                   (8 ms / 13 ms)
-    -> Index lookup on oe using ix_orden_envio_proveedor_estado (proveedor_id=?),
+    -> Index lookup on oe using orden_envio_proveedor_estado_idx (proveedor_id=?),
        with index condition: (oe.estado <> 'cancelado')            rows=2667
     -> Single-row index lookup on o using PRIMARY (id=oe.orden_id)
        + filtro estado_pago y creada_en                      rows=0.3 por envío
@@ -65,7 +69,7 @@ explícito antes, MySQL no puede usarlo como rango.
     -> Single-row index lookup on p using PRIMARY
 ```
 
-Entra por el proveedor (`ix_orden_envio_proveedor_estado`) y busca cada
+Entra por el proveedor (`orden_envio_proveedor_estado_idx`) y busca cada
 orden por PK. Lee **todo el historial** del proveedor (2.667 envíos) para
 quedarse con los del rango (803). No se cambió nada: con decenas de
 proveedores la condición del proveedor es la más selectiva y la consulta

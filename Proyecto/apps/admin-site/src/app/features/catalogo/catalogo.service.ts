@@ -30,12 +30,16 @@ export function construirParams(f: FiltrosProductos): HttpParams {
 }
 
 // Etiqueta "Padre > Hija" para el select de categorias.
+// El backend manda los ids como numero aunque el modelo los tipe como string:
+// se normalizan a string para que el <select> de la ficha encuentre la
+// categoria del producto (que la ficha guarda como string). Sin esto, un
+// producto existente se mostraba con "Selecciona…" y guardar podia perderla.
 export function etiquetasCategorias(cats: CategoriaItem[]): { id: string; etiqueta: string }[] {
-  const porId = new Map(cats.map((c) => [c.id, c]));
+  const porId = new Map(cats.map((c) => [String(c.id), c]));
   return cats
     .map((c) => {
-      const padre = c.padreId ? porId.get(c.padreId) : undefined;
-      return { id: c.id, etiqueta: padre ? `${padre.nombre} > ${c.nombre}` : c.nombre };
+      const padre = c.padreId !== null && c.padreId !== undefined ? porId.get(String(c.padreId)) : undefined;
+      return { id: String(c.id), etiqueta: padre ? `${padre.nombre} > ${c.nombre}` : c.nombre };
     })
     .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, "es"));
 }

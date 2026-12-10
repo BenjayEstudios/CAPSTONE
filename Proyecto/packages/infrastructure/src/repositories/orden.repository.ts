@@ -18,7 +18,9 @@ import type {
   RegistroAuditoria,
   ResultadoPagoOrden
 } from "@cotizapp/domain";
+import { pasarelaDeOrden } from "@cotizapp/domain";
 import type { DbClient } from "../db/client.js";
+import { marcarConversionesDeOrden } from "./conversiones.js";
 import { auditoriaLog } from "../db/schema/auditoria-log.schema.js";
 import { calificacion } from "../db/schema/calificacion.schema.js";
 import { comuna } from "../db/schema/comuna.schema.js";
@@ -44,8 +46,10 @@ export class DrizzleOrdenRepository implements OrdenRepository {
     const ids = ordenes.map((o) => o.id);
     const filtroEnvio = [inArray(ordenEnvio.ordenId, ids)];
     if (alcance.tipo === "proveedor") filtroEnvio.push(eq(ordenEnvio.proveedorId, alcance.proveedorId));
+    // Nombre visible del proveedor: el de fantasia, o la razon social si no
+    // tiene (igual que el catalogo).
     const envios = await db
-      .select({ e: ordenEnvio, proveedorNombre: organizacion.razonSocial })
+      .select({ e: ordenEnvio, proveedorNombre: sql<string>`COALESCE(${organizacion.nombreFantasia}, ${organizacion.razonSocial})` })
       .from(ordenEnvio)
       .innerJoin(organizacion, eq(organizacion.id, ordenEnvio.proveedorId))
       .where(and(...filtroEnvio))
@@ -76,6 +80,24 @@ export class DrizzleOrdenRepository implements OrdenRepository {
           .from(calificacion)
           .where(inArray(calificacion.ordenEnvioId, envios.map((x) => x.e.id)))
       : [];
+    // Envios creados en el courier (KAN-215): se guardan en auditoria_log
+    // (operacion crear_envio_courier, ver DrizzleDespachoRepository). Solo en el detalle.
+    const enviosCourier = conLineas && envios.length
+      ? await db
+          .select({ entidadId: auditoriaLog.entidadId, datos: auditoriaLog.datosDespues })
+          .from(auditoriaLog)
+          .where(and(eq(auditoriaLog.entidad, "orden_envio"), eq(auditoriaLog.accion, "editar"), inArray(auditoriaLog.entidadId, envios.map((x) => x.e.id))))
+          .orderBy(desc(auditoriaLog.id))
+      : [];
+    const courierDe = (envioId: number) => {
+      for (const a of enviosCourier) {
+        const d = (a.datos ?? {}) as { operacion?: unknown; courier?: unknown; codigoSeguimiento?: unknown };
+        if (Number(a.entidadId) === envioId && d.operacion === "crear_envio_courier" && typeof d.codigoSeguimiento === "string") {
+          return { courier: typeof d.courier === "string" ? d.courier : "", codigoSeguimiento: d.codigoSeguimiento };
+        }
+      }
+      return null;
+    };
     const calificacionDe = (envioId: number) => {
       const c = calificaciones.find((x) => x.ordenEnvioId === envioId);
       return c ? { puntaje: c.puntaje, comentario: c.comentario, creadaEn: c.creadaEn } : null;
@@ -95,18 +117,33 @@ export class DrizzleOrdenRepository implements OrdenRepository {
           .where(inArray(direccion.id, dirIds))
       : [];
 
+    // Pasarela registrada al confirmar o anular el pago (la ultima), para pasarelaDeOrden.
+    const pagos = await db
+      .select({ ordenId: auditoriaLog.entidadId, datos: auditoriaLog.datosDespues })
+      .from(auditoriaLog)
+      .where(and(eq(auditoriaLog.entidad, "orden"), eq(auditoriaLog.accion, "editar"), inArray(auditoriaLog.entidadId, ids)))
+      .orderBy(desc(auditoriaLog.id));
+    const pasarelaRegistrada = (ordenId: number): string | null => {
+      for (const p of pagos) {
+        const d = (p.datos ?? {}) as { pasarela?: unknown };
+        if (Number(p.ordenId) === ordenId && typeof d.pasarela === "string") return d.pasarela;
+      }
+      return null;
+    };
+
     return ordenes.map((o): OrdenCompleta => {
       const cli = clientes.find((c) => c.ordenId === o.id);
       const dir = direcciones.find((d) => d.id === o.direccionEntregaId);
       return {
         orden: toOrden(o),
+        pasarela: pasarelaDeOrden(o, pasarelaRegistrada(o.id)),
         envios: envios
           .filter((x) => x.e.ordenId === o.id)
           .map((x): EnvioConLineas => ({
             ...toEnvio(x.e),
             proveedorNombre: x.proveedorNombre,
             lineas: lineas.filter((l) => l.ordenEnvioId === x.e.id).map(toLinea),
-            ...(conLineas ? { puntoRetiro: puntoDe(x.e.puntoRetiroId), calificacion: calificacionDe(x.e.id) } : {})
+            ...(conLineas ? { puntoRetiro: puntoDe(x.e.puntoRetiroId), calificacion: calificacionDe(x.e.id), courier: courierDe(x.e.id) } : {})
           })),
         clienteNombre: cli?.clienteNombre ?? "",
         organizacionNombre: cli?.organizacionNombre ?? "",
@@ -130,6 +167,8 @@ export class DrizzleOrdenRepository implements OrdenRepository {
     const where = condiciones.length ? and(...condiciones) : undefined;
 
     const porProveedor = a.tipo === "proveedor";
+    // Mas recientes primero; id desempata las creadas en el mismo segundo.
+    const masRecientes = [desc(orden.creadaEn), desc(orden.id)];
     const [{ total }] = porProveedor
       ? await this.db.select({ total: count() }).from(orden).innerJoin(ordenEnvio, eq(ordenEnvio.ordenId, orden.id)).where(where)
       : await this.db.select({ total: count() }).from(orden).where(where);
@@ -139,14 +178,14 @@ export class DrizzleOrdenRepository implements OrdenRepository {
           .from(orden)
           .innerJoin(ordenEnvio, eq(ordenEnvio.ordenId, orden.id))
           .where(where)
-          .orderBy(desc(orden.id))
+          .orderBy(...masRecientes)
           .limit(f.tamano)
           .offset((f.pagina - 1) * f.tamano)
       : await this.db
           .select({ o: orden })
           .from(orden)
           .where(where)
-          .orderBy(desc(orden.id))
+          .orderBy(...masRecientes)
           .limit(f.tamano)
           .offset((f.pagina - 1) * f.tamano);
     return { items: await this.completar(this.db, filas.map((x) => x.o), a, false), total };
@@ -301,7 +340,7 @@ export class DrizzleOrdenRepository implements OrdenRepository {
   }
 
   async registrarResultadoPago(ordenId: number, r: ResultadoPagoOrden, auditoria: RegistroAuditoria) {
-    return this.db.transaction(async (tx) => {
+    const aplicado = await this.db.transaction(async (tx) => {
       const [o] = await tx.select().from(orden).where(eq(orden.id, ordenId)).for("update");
       if (!o || o.estado !== "pendiente_pago") return false;
       await tx
@@ -315,6 +354,10 @@ export class DrizzleOrdenRepository implements OrdenRepository {
       await tx.insert(auditoriaLog).values(auditoria);
       return true;
     });
+    // KAN-220: marca los clics que terminaron en esta compra. Es analitica:
+    // va despues del pago confirmado y un fallo no lo revierte.
+    if (aplicado && r.aprobado) await marcarConversionesDeOrden(this.db, ordenId).catch(() => 0);
+    return aplicado;
   }
 
   async buscarEnvio(id: number) {

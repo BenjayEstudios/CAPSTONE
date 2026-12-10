@@ -81,11 +81,30 @@ export interface FiltrosDocumentos {
   tamano: number;
 }
 
+/**
+ * Resultado de devolver el dinero por la pasarela para una nota de credito
+ * (KAN-148). Se guarda en auditoria_log (entidad "orden", accion "editar",
+ * datosDespues.operacion = "devolucion_pasarela"); sin fila = no_integrada.
+ */
+export interface DevolucionRegistrada {
+  resultado: "ok" | "error";
+  pasarela: string | null;
+  /** Referencia de la devolucion en la pasarela (ver DevolucionPasarela.referencia). */
+  referencia: string | null;
+  /** Webpay: REVERSED o NULLIFIED; PayPal: estado del refund. */
+  tipo: string | null;
+  /** Motivo del fallo, si resultado = "error". */
+  error: string | null;
+  creadoEn: Date;
+}
+
 export interface ReembolsoRegistro {
   nota: DocumentoTributario;
   motivo: string | null;
   usuarioId: number | null;
   creadoEn: Date;
+  /** La ultima devolucion registrada para esta nota; null si no se intento (pasarela sin devolucion). */
+  devolucion: DevolucionRegistrada | null;
 }
 
 export interface DocumentoTributarioRepository {
@@ -104,4 +123,6 @@ export interface DocumentoTributarioRepository {
   listar(f: FiltrosDocumentos): Promise<{ items: DocumentoListado[]; total: number }>;
   buscarDetalle(id: number): Promise<DocumentoDetalle | null>;
   listarReembolsos(ordenId: number): Promise<ReembolsoRegistro[]>;
+  /** Guarda el resultado de la devolucion por pasarela (una fila de auditoria_log, fuera de la transaccion del reembolso). */
+  registrarDevolucion(registro: RegistroAuditoria): Promise<void>;
 }

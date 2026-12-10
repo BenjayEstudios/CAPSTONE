@@ -34,11 +34,17 @@
 
             @if (abierto() === d.tipo) {
               <form class="subida" (ngSubmit)="subir(d)" novalidate>
-                <label class="field"><span>Archivo (PDF, JPG o PNG, hasta 5 MB)</span>
-                  <input class="input" type="file" accept="application/pdf,image/jpeg,image/png" [name]="'archivo-' + d.tipo" (change)="elegirArchivo(d.tipo, $event)" />
-                </label>
+                <!-- El boton y el texto del archivo van en español: el input nativo dice "Choose File" segun el idioma del navegador. -->
+                <div class="field"><span>Archivo (PDF, JPG o PNG, hasta 5 MB)</span>
+                  <span class="archivo">
+                    <label class="btn btn-secondary" [for]="'archivo-' + d.tipo">Elegir archivo</label>
+                    <span class="nombre-archivo">{{ subidas[d.tipo].archivo?.name ?? "Ningún archivo elegido" }}</span>
+                  </span>
+                  <input class="visualmente-oculto" type="file" accept="application/pdf,image/jpeg,image/png" [id]="'archivo-' + d.tipo" [name]="'archivo-' + d.tipo" (change)="elegirArchivo(d.tipo, $event)" />
+                </div>
                 <label class="field"><span>Vence el @if (!d.requiereVencimiento) { <small>(opcional)</small> }</span>
-                  <input class="input" type="date" [min]="minimo()" [name]="'vence-' + d.tipo" [(ngModel)]="subidas[d.tipo].venceEn" />
+                  <input class="input" type="date" lang="es-CL" [min]="minimo()" [name]="'vence-' + d.tipo" [(ngModel)]="subidas[d.tipo].venceEn" />
+                  @if (subidas[d.tipo].venceEn) { <small class="fecha-elegida">{{ fecha(subidas[d.tipo].venceEn) }}</small> }
                 </label>
                 <button type="submit" class="btn btn-primary" [disabled]="subiendo() !== null">{{ subiendo() === d.tipo ? "Subiendo…" : "Subir" }}</button>
               </form>

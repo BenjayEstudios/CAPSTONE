@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from "@angular/common/http";
+import { Permisos } from "../../core/models/auth.models";
 import { ProblemaCatalogo, SemanaDashboard } from "../../core/models/dashboard.models";
 
 export { formatoClp } from "../ordenes/ordenes.util";
@@ -90,6 +91,26 @@ export function rangoDelMes(mes: string, hoy: Date = new Date()): { desde: strin
   return { desde: `${a}-${pad(m)}-01`, hasta: `${a}-${pad(m)}-${pad(dia)}` };
 }
 
+/** Tasa en [0, 1] o null: "12,3 %" / "—" (sin datos para calcularla). */
+export function formatoTasa(t: number | null): string {
+  return t === null ? "—" : formatoConversion(t);
+}
+
+/**
+ * Que dashboard ve cada rol (KAN-223), segun la matriz de permisos:
+ * - "plataforma": quien ve todas las ordenes (admin_general, soporte);
+ * - "catalogo": quien gestiona el catalogo sin ver ordenes (editor_catalogo):
+ *   crear_producto, o cargar_imagenes en total, como pide GET /dashboard/catalogo;
+ * - "bienvenida": el resto.
+ */
+export type VistaDashboard = "plataforma" | "catalogo" | "bienvenida";
+export function vistaDashboard(permisos: Permisos | null | undefined): VistaDashboard {
+  const nivel = (c: string) => permisos?.[c] ?? "ninguno";
+  if (nivel("ver_todas_ordenes") !== "ninguno") return "plataforma";
+  if (nivel("crear_producto") !== "ninguno" || nivel("cargar_imagenes") === "total") return "catalogo";
+  return "bienvenida";
+}
+
 /** 0.1234 -> "12,3 %". */
 export function formatoConversion(c: number): string {
   return `${(c * 100).toLocaleString("es-CL", { maximumFractionDigits: 1 })} %`;
@@ -131,6 +152,14 @@ export function geometriaDias(dias: Array<{ fecha: string; valor: number }>, anc
 /** Valor del <input type="month"> para el mes actual (hora local del navegador). */
 export function mesLocalActual(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export function mensajeErrorKpis(err: unknown): string {
+  const e = err as HttpErrorResponse;
+  const msg = e?.error?.error?.message as string | undefined;
+  if (e?.status === 403) return "No tienes permiso para ver los indicadores de conversión.";
+  if (e?.status === 0) return "No hay conexión con el servidor.";
+  return msg ?? "No se pudieron cargar los indicadores de conversión.";
 }
 
 export function mensajeErrorTrafico(err: unknown): string {

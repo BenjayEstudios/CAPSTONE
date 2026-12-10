@@ -50,7 +50,7 @@ describe("RolesService", () => {
 });
 
 describe("roles.util (cambios pendientes)", () => {
-  const a = rol(1, "administrador", { cambiar_permisos: "total", crear_producto: "total" });
+  const a = rol(1, "admin_general", { cambiar_permisos: "total", crear_producto: "total" });
   const e = rol(2, "editor", { crear_producto: "parcial" });
 
   it("nivel por defecto es ninguno y respeta ediciones", () => {

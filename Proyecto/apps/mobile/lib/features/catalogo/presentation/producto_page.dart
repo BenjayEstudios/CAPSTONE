@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/analitica/analitica.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/format/formatos.dart';
+import '../../../core/format/precio_caja.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/estado_views.dart';
@@ -12,6 +13,7 @@ import '../domain/categoria.dart';
 import '../domain/producto.dart';
 import '../../carro/presentation/carro_providers.dart';
 import 'catalogo_providers.dart';
+import 'widgets/atribucion_foto.dart';
 import 'widgets/calificacion_view.dart';
 import 'widgets/visual_categoria.dart';
 
@@ -70,10 +72,11 @@ class _ProductoPageState extends ConsumerState<ProductoPage> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
         Center(child: ImagenProducto(raizId: raiz, imagenUrl: p.imagenUrl, tamano: 140, radio: 28)),
+        if (p.imagenUrl != null) AtribucionFoto(atribucion: p.atribucionImagen),
         const SizedBox(height: 16),
         Text(
           [if (p.categoria.padreNombre != null) p.categoria.padreNombre!, p.categoria.nombre].join(' › '),
-          style: textTheme.labelMedium?.copyWith(color: AppColors.magenta, fontWeight: FontWeight.w700),
+          style: textTheme.labelMedium?.copyWith(color: AppColors.turquesa, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 4),
         Text(p.nombre, style: textTheme.headlineSmall),
@@ -145,17 +148,18 @@ class _ProductoPageState extends ConsumerState<ProductoPage> {
   List<OfertaProducto> _ordenar(List<OfertaProducto> ofertas) {
     final lista = [...ofertas];
     switch (_orden) {
+      // Por precio por unidad, no por caja: las cajas pueden ser de distinto tamaño (KAN-212).
       case OrdenComparador.precio:
-        lista.sort((a, b) => a.precioUnitario.compareTo(b.precioUnitario));
+        lista.sort(compararPorPrecioUnidad);
       case OrdenComparador.plazo:
         lista.sort((a, b) {
           final c = (a.plazoHoras ?? 9999).compareTo(b.plazoHoras ?? 9999);
-          return c != 0 ? c : a.precioUnitario.compareTo(b.precioUnitario);
+          return c != 0 ? c : compararPorPrecioUnidad(a, b);
         });
       case OrdenComparador.calificacion:
         lista.sort((a, b) {
           final c = (b.proveedor.calificacion.promedio ?? 0).compareTo(a.proveedor.calificacion.promedio ?? 0);
-          return c != 0 ? c : a.precioUnitario.compareTo(b.precioUnitario);
+          return c != 0 ? c : compararPorPrecioUnidad(a, b);
         });
     }
     return lista;
@@ -174,7 +178,7 @@ class _ProductoPageState extends ConsumerState<ProductoPage> {
     }
 
     return [
-      if (unicoMejor<int>((x) => x.precioUnitario, menor: true)) 'Más bajo',
+      if (unicoMejor<int>((x) => x.precioPorUnidad, menor: true)) 'Más bajo',
       if (unicoMejor<int>((x) => x.plazoHoras, menor: true)) 'Más rápido',
       if (unicoMejor<double>((x) => x.proveedor.calificacion.promedio, menor: false)) 'Mejor calificado',
     ];
@@ -188,9 +192,11 @@ class _ResumenPrecios extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Precios por unidad (la caja de cada proveedor puede traer distinto número).
     final min = producto.precioMinimo!;
     final max = producto.precioMaximo!;
-    final porUnidad = precioPorUnidad(min, producto.contenido);
+    final barata = producto.ofertaMasBarata!;
+    final porMedida = precioPorMedida(min, producto.contenido);
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -199,7 +205,7 @@ class _ResumenPrecios extends ConsumerWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppColors.tinta, AppColors.tintaClara],
+          colors: AppColors.degradado,
         ),
       ),
       child: Row(
@@ -211,14 +217,16 @@ class _ResumenPrecios extends ConsumerWidget {
                 const Text('Más bajo hoy', style: TextStyle(color: Colors.white70, fontSize: 13)),
                 const SizedBox(height: 2),
                 Text(
-                  formatearClp(min),
+                  '${formatearClp(min)} c/u',
                   style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800),
                 ),
-                if (porUnidad != null)
-                  Text(
-                    formatearPrecioPorUnidad(porUnidad, producto.unidad.abreviatura),
-                    style: const TextStyle(color: Colors.white70),
-                  ),
+                Text(
+                  [
+                    '${formatearClp(barata.precioUnitario)} ${etiquetaCaja(barata.unidadesPorCaja)}',
+                    if (porMedida != null) formatearPrecioPorUnidad(porMedida, producto.unidad.abreviatura),
+                  ].join(' · '),
+                  style: const TextStyle(color: Colors.white70),
+                ),
               ],
             ),
           ),
@@ -226,13 +234,14 @@ class _ResumenPrecios extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: AppColors.amarillo,
+                color: AppColors.arena,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Column(
                 children: [
                   const Text('Ahorras hasta', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                   Text(formatearClp(max - min), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const Text('por unidad', style: TextStyle(fontSize: 11)),
                 ],
               ),
             ),
@@ -252,14 +261,14 @@ class _TarjetaOferta extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
-    final porUnidad = precioPorUnidad(oferta.precioUnitario, producto.contenido);
+    final porMedida = precioPorMedida(oferta.precioPorUnidad, producto.contenido);
     final proveedor = oferta.proveedor;
     final masBajo = insignias.contains('Más bajo');
 
     return Card(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: masBajo ? AppColors.magenta : AppColors.divisor, width: masBajo ? 1.5 : 1),
+        side: BorderSide(color: masBajo ? AppColors.turquesa : AppColors.divisor, width: masBajo ? 1.5 : 1),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -288,17 +297,27 @@ class _TarjetaOferta extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(formatearClp(oferta.precioUnitario),
-                        style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                    if (porUnidad != null)
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      // Precio de la caja (KAN-212) con el precio por unidad al lado.
+                      Text(formatearClp(oferta.precioUnitario),
+                          style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                       Text(
-                        formatearPrecioPorUnidad(porUnidad, producto.unidad.abreviatura),
+                        etiquetaCaja(oferta.unidadesPorCaja),
                         style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave),
                       ),
-                  ],
+                      Text(
+                        [
+                          '${formatearClp(oferta.precioPorUnidad)} c/u',
+                          if (porMedida != null) formatearPrecioPorUnidad(porMedida, producto.unidad.abreviatura),
+                        ].join(' · '),
+                        textAlign: TextAlign.end,
+                        style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -311,8 +330,8 @@ class _TarjetaOferta extends ConsumerWidget {
                   _Dato(icono: Icons.schedule_rounded, texto: 'Entrega ${formatearPlazo(oferta.plazoHoras!)}'),
                 if (oferta.unidadesPorCaja != null)
                   _Dato(icono: Icons.inventory_2_outlined, texto: 'Caja de ${oferta.unidadesPorCaja} un'),
-                if ((oferta.minimoCompra ?? 1) > 1)
-                  _Dato(icono: Icons.shopping_bag_outlined, texto: 'Mínimo ${oferta.minimoCompra} cajas'),
+                if (oferta.cajasMinimas > 1)
+                  _Dato(icono: Icons.shopping_bag_outlined, texto: 'Mínimo ${oferta.cajasMinimas} cajas'),
                 _Dato(
                   icono: oferta.modalidad == ModalidadEntrega.retiro
                       ? Icons.store_mall_directory_outlined
@@ -382,7 +401,16 @@ class _BotonAgregarState extends ConsumerState<_BotonAgregar> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
           content: Text('Agregado al carro: ${widget.oferta.proveedor.nombre}'),
-          action: SnackBarAction(label: 'Ver carro', onPressed: () => router.go(Rutas.compradorCarro)),
+          // Sin persist: false, el aviso con acción queda fijo y tapa otras pantallas.
+          persist: false,
+          duration: const Duration(seconds: 3),
+          action: SnackBarAction(
+            label: 'Ver carro',
+            onPressed: () {
+              mensajero.hideCurrentSnackBar();
+              router.go(Rutas.compradorCarro);
+            },
+          ),
         ));
     } on Failure catch (f) {
       mensajero
@@ -416,9 +444,9 @@ class _Insignia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, icono) = switch (texto) {
-      'Más bajo' => (AppColors.magenta, Icons.trending_down_rounded),
-      'Más rápido' => (AppColors.acento, Icons.bolt_rounded),
-      _ => (const Color(0xFFB98E00), Icons.star_rounded),
+      'Más bajo' => (AppColors.turquesa, Icons.trending_down_rounded),
+      'Más rápido' => (AppColors.turquesa, Icons.bolt_rounded),
+      _ => (AppColors.estrella, Icons.star_rounded),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

@@ -4,10 +4,28 @@ import { CheckoutService } from "../../core/checkout/checkout.service";
 import { DireccionEntrega, DocumentoTributario, EnvioOrden, MedioPago, OrdenDetalle } from "../../core/models/checkout.models";
 import { formatearClp, plazo } from "../../shared/formato";
 import { CalificarEnvioComponent } from "./calificar-envio.component";
+import { SeguimientoCourierComponent } from "./seguimiento-courier.component";
 import { estadoEnvio, PasoSeguimiento, pasosEnvio } from "./estados";
 
+// Medio de pago. Con tarjeta se nombra la pasarela con la que se pago
+// (campo `pasarela` de la orden, el mismo criterio que la app):
+// "Tarjeta (Webpay)", "Tarjeta (PayPal)" o "Tarjeta (pago de prueba)"; sin el
+// dato, "Tarjeta de crédito o débito".
+const PASARELAS: Record<NonNullable<OrdenDetalle["pasarela"]>, string> = {
+  webpay: "Tarjeta (Webpay)",
+  paypal: "Tarjeta (PayPal)",
+  simulada: "Tarjeta (pago de prueba)"
+};
+
+/** Nombre del medio de pago de una orden. */
+export function nombreMedioPago(medio: MedioPago | null, pasarela: OrdenDetalle["pasarela"]): string {
+  if (!medio) return "—";
+  if (medio === "tarjeta" && pasarela) return PASARELAS[pasarela];
+  return MEDIOS[medio];
+}
+
 const MEDIOS: Record<MedioPago, string> = {
-  tarjeta: "Tarjeta / PayPal",
+  tarjeta: "Tarjeta de crédito o débito",
   transferencia: "Transferencia bancaria",
   linea_credito: "Línea de crédito Cotizapp"
 };
@@ -47,7 +65,7 @@ export function entregaEstimada(o: Pick<OrdenDetalle, "pagadoEn">, e: Pick<Envio
 @Component({
   selector: "app-detalle-orden",
   standalone: true,
-  imports: [CalificarEnvioComponent],
+  imports: [CalificarEnvioComponent, SeguimientoCourierComponent],
   templateUrl: "./detalle-orden.component.html",
   styleUrl: "./detalle-orden.component.css"
 })
@@ -69,8 +87,8 @@ export class DetalleOrdenComponent {
   /** Boleta o factura de la orden (sin envio asociado). */
   readonly comprobantes = computed(() => this.documentos().filter((d) => d.ordenEnvioId === null && (d.tipoDte === 33 || d.tipoDte === 39)));
 
-  medio(m: MedioPago | null): string {
-    return m ? MEDIOS[m] : "—";
+  medio(o: Pick<OrdenDetalle, "medioPago" | "pasarela">): string {
+    return nombreMedioPago(o.medioPago, o.pasarela);
   }
 
   estadoEnvio(e: EnvioOrden): string {
@@ -82,6 +100,11 @@ export class DetalleOrdenComponent {
     return this.orden().estadoPago === "pagado" ? pasosEnvio(e) : [];
   }
 
+  /**
+   * Guias del envio. El folio es correlativo por emisor (cada distribuidor
+   * emite las suyas, como en el SII), asi que dos distribuidores pueden tener
+   * la misma "N.º 1007": por eso la guia se nombra con su distribuidor.
+   */
   guiasDe(e: EnvioOrden): DocumentoTributario[] {
     return this.documentos().filter((d) => d.ordenEnvioId === e.id);
   }

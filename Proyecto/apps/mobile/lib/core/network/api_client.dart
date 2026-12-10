@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../features/auth/presentation/sesion_controller.dart';
 import '../config/app_config.dart';
 import '../error/failure.dart';
 
@@ -20,7 +20,9 @@ class ApiClient {
     this.dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) {
         final token = leerToken?.call();
-        if (token != null) options.headers['Authorization'] = 'Bearer $token';
+        if (token != null && !options.headers.containsKey('Authorization')) {
+          options.headers['Authorization'] = 'Bearer $token';
+        }
         handler.next(options);
       },
     ));
@@ -29,8 +31,10 @@ class ApiClient {
   final Dio dio;
   final void Function()? alExpirarSesion;
 
-  Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
-      _enviar(() => dio.get<dynamic>(path, queryParameters: query));
+  // token: para un request con un token que todavía no está en la sesión
+  // (validar la sesión guardada al abrir la app).
+  Future<dynamic> get(String path, {Map<String, dynamic>? query, String? token}) => _enviar(() => dio.get<dynamic>(path,
+      queryParameters: query, options: token == null ? null : Options(headers: {'Authorization': 'Bearer $token'})));
 
   Future<dynamic> post(String path, {Object? body}) => _enviar(() => dio.post<dynamic>(path, data: body));
 
@@ -59,6 +63,8 @@ class ApiClient {
 Failure failureDesdeDio(DioException e) {
   final response = e.response;
   if (response == null) {
+    // El mensaje al usuario es genérico; en debug, la causa real va al log.
+    if (kDebugMode) debugPrint('ApiClient ${e.requestOptions.uri}: ${e.type} ${e.error ?? e.message}');
     return const NetworkFailure('No se pudo conectar con el servidor. Revisa tu conexión.');
   }
 
@@ -81,12 +87,22 @@ Failure failureDesdeDio(DioException e) {
   };
 }
 
-// El token se lee de la sesión en cada request (ref.read dentro del
-// callback, no en el build, para no crear un ciclo entre providers).
+// Lo que el cliente necesita de la sesión, sin depender de ella. La sesión
+// depende del cliente (login, /auth/me), así que el cliente no puede leer
+// sesionProvider: Riverpod lo corta con CircularDependencyError. En cambio,
+// SesionController deja acá el token vigente y cómo expirar la sesión.
+class EnlaceSesion {
+  String? token;
+  void Function()? alExpirar;
+}
+
+final enlaceSesionProvider = Provider<EnlaceSesion>((ref) => EnlaceSesion());
+
 final apiClientProvider = Provider<ApiClient>((ref) {
+  final enlace = ref.watch(enlaceSesionProvider);
   return ApiClient(
     baseUrl: ref.watch(appConfigProvider).apiUrl,
-    leerToken: () => ref.read(sesionProvider).valueOrNull?.token,
-    alExpirarSesion: () => ref.read(sesionProvider.notifier).expirar(),
+    leerToken: () => enlace.token,
+    alExpirarSesion: () => enlace.alExpirar?.call(),
   );
 });

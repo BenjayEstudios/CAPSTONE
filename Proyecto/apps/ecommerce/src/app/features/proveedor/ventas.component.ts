@@ -38,6 +38,16 @@ const ERRORES: Record<string, string> = {
   ENVIO_NO_ENCONTRADO: "No encontramos ese envío."
 };
 
+/**
+ * Aviso despues de avanzar un envio. Al despachar por courier suma el codigo
+ * de seguimiento que devolvio la API (envioCourier, KAN-215), igual que la app
+ * del distribuidor.
+ */
+export function avisoAvance(v: Pick<VentaProveedor, "folio" | "cliente">, estadoTexto: string, codigoSeguimiento: string | null): string {
+  const base = `${v.folio} · ${v.cliente}: ${estadoTexto.toLowerCase()}`;
+  return codigoSeguimiento ? `${base}. Código de seguimiento del courier: ${codigoSeguimiento}.` : `${base}.`;
+}
+
 // /proveedor/ventas (KAN-105): los envios del proveedor, uno por orden, con
 // folio, cliente, comuna, fecha, lineas, cajas, monto y estado. Filtros por
 // estado con su conteo y un boton por fila para avanzar el envio: preparar,
@@ -136,8 +146,8 @@ export class VentasProveedorComponent {
     this.error.set(null);
     this.aviso.set(null);
     try {
-      await this.servicio.cambiarEstado(v.envioId, destino);
-      this.aviso.set(`${v.folio} · ${v.cliente}: ${ESTADOS_ENVIO[destino].texto.toLowerCase()}.`);
+      const r = await this.servicio.cambiarEstado(v.envioId, destino);
+      this.aviso.set(avisoAvance(v, ESTADOS_ENVIO[destino].texto, r.envioCourier?.codigoSeguimiento ?? null));
       await this.recargarSinParpadeo();
     } catch (err) {
       const code = err instanceof HttpErrorResponse ? (err.error as { error?: { code?: string } } | null)?.error?.code : undefined;

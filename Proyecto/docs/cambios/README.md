@@ -10,7 +10,56 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-10 | [Documentos tributarios por proveedor registrados como avance posterior (NO iniciar)](2026-12-10-documentos-tributarios-registrado.md) | KAN-88 | KAN-232 |
+| 2026-12-10 | [Precios por presentación y por volumen registrados como avance posterior (NO iniciar)](2026-12-10-precios-por-presentacion-registrado.md) | KAN-88 | KAN-231 |
+| 2026-12-10 | [QA lista para la demo del 12-12](2026-12-10-qa-lista-para-la-demo.md) | KAN-88 | KAN-225, KAN-160, KAN-163 |
+| 2026-12-10 | [Modo fake de la app solo con alimentos](2026-12-10-modo-fake-de-la-app-solo-con-alimentos.md) | KAN-87 | KAN-222 |
+| 2026-12-10 | [Catálogo de la demo solo con alimentos](2026-12-10-catalogo-de-la-demo-solo-con-alimentos.md) | KAN-88 | KAN-222 |
+| 2026-12-10 | [Fotos que llenan el recuadro, lupa y vista ampliada en la ficha](2026-12-10-fotos-de-producto-lupa-y-vista-ampliada.md) | KAN-85 | — |
+| 2026-12-10 | [Presentación, banco de preguntas y docs al día con KAN-227 a KAN-230](2026-12-10-presentacion-y-docs-con-kan-227-a-230.md) | KAN-203 | KAN-210, KAN-211 |
+| 2026-12-10 | [Imagen del producto en `GET /ofertas`](2026-12-10-imagen-del-producto-en-mis-ofertas.md) | KAN-87 | KAN-229 |
+| 2026-12-10 | [Agentes por módulo en `.claude/agents/`](2026-12-10-agentes-por-modulo.md) | KAN-203 | KAN-211 |
+| 2026-12-10 | [Importar ofertas del proveedor desde Excel](2026-12-10-importar-ofertas-desde-excel.md) | KAN-88 | KAN-227 |
+| 2026-12-10 | [API para proveedores con token propio y aviso de cada venta](2026-12-10-api-para-proveedores-con-token.md) | KAN-88 | KAN-228 |
+| 2026-12-10 | [Ofertas del proveedor en la app: pausar, reanudar, cupo y precio](2026-12-10-ofertas-del-proveedor-en-la-app.md) | KAN-87 | KAN-229 |
+| 2026-12-10 | [Módulo de inventario con lector de códigos de barras (MVP)](2026-12-10-modulo-de-inventario.md) | KAN-88 | KAN-230 |
+| 2026-12-10 | [Incorporación de proveedores, planes y escalado](2026-12-10-incorporacion-de-proveedores-planes-y-escalado.md) | KAN-202, KAN-88, KAN-87 | KAN-210, KAN-227 a KAN-230 |
+| 2026-12-09 | [Informe final ajustado con el feedback de la Fase 2](2026-12-09-informe-final-ajustado.md) | KAN-203 | KAN-209 |
+| 2026-12-09 | [Tarifa de Webpay e IVA revisados, y banco de preguntas al día](2026-12-09-webpay-iva-y-banco-de-preguntas.md) | KAN-202, KAN-203 | KAN-204, KAN-205, KAN-210 |
+| 2026-12-09 | [Proyección de ganancias a 36 meses (propuesta)](2026-12-09-proyeccion-de-ganancias.md) | KAN-202 | KAN-205 |
+| 2026-12-09 | [Tablero de Metabase armado con un script](2026-12-09-tablero-de-metabase.md) | KAN-88 | KAN-221 |
+| 2026-12-09 | [Presentación, guion y carta Gantt al día con lo implementado](2026-12-09-presentacion-y-gantt-al-dia.md) | KAN-203 | KAN-207, KAN-210 |
+| 2026-12-09 | [Últimos detalles del recorrido: pasarela de órdenes viejas y admin-site](2026-12-09-ultimos-detalles-del-recorrido.md) | KAN-88, KAN-86 | — |
+| 2026-12-09 | [Correcciones del recorrido: admin-site y app mobile](2026-12-09-correcciones-del-recorrido-app.md) | KAN-86, KAN-87 | — |
+| 2026-12-09 | [Correcciones del recorrido del sistema: web, backend y seed](2026-12-09-correcciones-del-recorrido-web.md) | KAN-85, KAN-88 | KAN-212, KAN-215, KAN-218, KAN-120, KAN-113 |
+| 2026-12-08 | [Integración del trabajo nocturno en `noche-integrada`](2026-12-08-integracion-trabajo-nocturno.md) | KAN-85 a KAN-88 | KAN-148, 160, 162, 163, 208, 211, 212, 213, 215, 217, 218, 220 a 225 |
+| 2026-12-08 | [Alerta al proveedor cuando su precio supera al más barato](2026-12-08-alerta-precio-sobre-competencia.md) | KAN-88 | KAN-213 |
+| 2026-12-08 | [Monitoreo y logs](2026-12-08-monitoreo-y-logs.md) | KAN-88 | KAN-163 |
+| 2026-12-08 | [Hardening del droplet](2026-12-08-hardening-del-droplet.md) | KAN-88 | KAN-162 |
+| 2026-12-08 | [Respaldos de MySQL y de los archivos subidos](2026-12-08-respaldos-de-mysql-y-archivos.md) | KAN-88 | KAN-160 |
+| 2026-12-08 | [Fotos de productos desde Open Food Facts (`fotos:off`)](2026-12-08-fotos-de-productos-desde-open-food-facts.md) | KAN-88 | KAN-222 |
+| 2026-12-08 | [Cabeceras de seguridad en la API (`@fastify/helmet`)](2026-12-08-cabeceras-de-seguridad-en-la-api.md) | KAN-88 | KAN-224 |
+| 2026-12-08 | [Estado real de la épica KAN-86 (página administradora)](2026-12-08-estado-real-de-la-epica-kan-86.md) | KAN-86 | KAN-211 |
+| 2026-12-08 | [Esquema de arranque de Docker regenerado desde las migraciones](2026-12-08-esquema-de-arranque-de-docker.md) | KAN-88 | KAN-225 |
+| 2026-12-08 | [Matriz de objetivos y evidencias, y guía de la demo del 12-12](2026-12-08-matriz-de-evidencias-y-guia-de-la-demo.md) | — | KAN-208, KAN-225 |
+| 2026-12-08 | [Índices compuestos de `evento_analitico` y `orden` (migración 0004)](2026-12-08-indices-evento-analitico.md) | KAN-88 | — (índices de KAN-143) |
+| 2026-12-08 | [Metabase como herramienta de BI (local)](2026-12-08-metabase.md) | KAN-88 | KAN-221 |
+| 2026-12-08 | [Conversión real y KPIs de la plataforma en el dashboard del administrador](2026-12-08-conversion-real-en-kpis.md) | KAN-88 | KAN-220 |
+| 2026-12-08 | [Rol `admin_general` en todo el código y dashboard del editor de catálogo](2026-12-08-rol-admin-general-y-dashboard-del-editor.md) | KAN-88 | KAN-223 |
+| 2026-12-08 | [Seguimiento del courier en la app y el ecommerce, y APK contra QA](2026-12-08-seguimiento-de-envios-en-apps.md) | KAN-87, KAN-85, KAN-88 | KAN-215, KAN-132, KAN-201, KAN-138 |
+| 2026-12-08 | [Courier preparado vía Envíame, con adaptador simulado](2026-12-08-courier-via-enviame.md) | KAN-88 | KAN-215 |
+| 2026-12-08 | [Devolución del dinero por Webpay al reembolsar](2026-12-08-devolucion-por-webpay.md) | KAN-88 | KAN-148, KAN-120 |
+| 2026-12-08 | [Pago con Webpay desde la app mobile y vuelta a la app](2026-12-08-pago-webpay-desde-mobile.md) | KAN-88, KAN-87 | KAN-148, KAN-131 |
+| 2026-12-08 | [Estadísticas del proveedor: `porComuna`, días de Chile y 403 al comprador](2026-12-08-estadisticas-por-comuna-y-dia-de-chile.md) | KAN-88 | KAN-218 |
+| 2026-12-08 | [Correcciones de la API para mobile: orden de `/ordenes`, nombre del proveedor y `/auth/me`](2026-12-08-correcciones-api-para-mobile.md) | KAN-88 | — |
+| 2026-12-08 | [Aprobar un proveedor cierra su caso de moderación](2026-12-08-aprobar-proveedor-cierra-caso.md) | KAN-88 | KAN-217 |
+| 2026-12-08 | [Precio por mayor: el precio de la oferta es el precio por caja](2026-12-08-precio-por-caja.md) | KAN-88 | KAN-212 |
+| 2026-12-08 | [Mobile: diseño Laguna y app lista para la API real, integrados en `main`](2026-12-08-mobile-laguna-y-api-real-integrados.md) | KAN-87 | KAN-201 |
 | 2026-12-08 | [Modelo de negocio, carta Gantt y alcance para la presentación final](2026-12-08-modelo-de-negocio-y-planificacion-fase-3.md) | KAN-202, KAN-203 | KAN-204, KAN-206, KAN-207, KAN-219 |
+| 2026-11-21 | [Mobile: prueba contra la API de QA](2026-11-21-mobile-prueba-con-la-api-productiva.md) | KAN-87 | KAN-201 |
+| 2026-11-21 | [Mobile: lista para pasar a la API real](2026-11-21-mobile-lista-para-la-api-real.md) | KAN-87 | KAN-126, KAN-131, KAN-132, KAN-133, KAN-137 |
+| 2026-11-21 | [Mobile: diseño Laguna](2026-11-21-mobile-diseno-laguna.md) | KAN-87 | — |
+| 2026-11-21 | [HTTPS activo en QA (`cotizapp.duckdns.org`)](2026-11-21-https-activo-en-qa.md) | KAN-88 | KAN-159 |
 | 2026-11-21 | [HTTPS con Let's Encrypt (código)](2026-11-21-https-con-lets-encrypt.md) | KAN-88 | KAN-159 |
 | 2026-11-21 | [Integración del rediseño "Laguna" en el admin-site](2026-11-21-integracion-rediseno-laguna-admin-site.md) | KAN-86 | — |
 | 2026-11-21 | [Ecommerce con el tema Laguna del admin-site](2026-11-21-ecommerce-tema-laguna.md) | KAN-88 | — |
@@ -18,6 +67,7 @@ qué, y qué archivos toca.
 | 2026-11-21 | [Calificaciones recibidas, devolución por PayPal y datos de prueba](2026-11-21-calificaciones-recibidas-devolucion-paypal-y-datos-de-prueba.md) | KAN-88 | KAN-200, KAN-148 |
 | 2026-11-21 | [Pago con PayPal (sandbox) y job de vigencia de documentos](2026-11-21-paypal-sandbox-y-vigencia-de-documentos.md) | KAN-88 | KAN-148, KAN-150 |
 | 2026-11-21 | [Correos de compra y caso de moderación en reembolsos; Fastify se mantiene](2026-11-21-correos-de-compra-y-caso-de-reembolso.md) | KAN-88 | KAN-155, KAN-156, KAN-169 |
+| 2026-11-20 | [Datos de prueba para la base de QA](2026-11-20-datos-de-qa.md) | KAN-88 | — |
 | 2026-11-20 | [Material para las pruebas de usabilidad](2026-11-20-material-pruebas-de-usabilidad.md) | KAN-88 | KAN-165 |
 | 2026-11-20 | [Pruebas end-to-end del flujo de compra](2026-11-20-pruebas-e2e-flujo-de-compra.md) | KAN-88 | KAN-164 |
 | 2026-11-20 | [CI: fallos intermitentes por la caché de Turborepo](2026-11-20-ci-fallos-intermitentes-tsbuildinfo.md) | — | — |

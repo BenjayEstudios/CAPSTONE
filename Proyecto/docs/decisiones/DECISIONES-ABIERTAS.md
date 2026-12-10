@@ -27,16 +27,12 @@ Ya está decidido que son `mysqldump` programados con copia fuera del
 droplet. Falta el destino (Spaces, otro proveedor, máquina del equipo), la
 retención y probar una restauración end-to-end.
 
-## 8. Automatizar `db:particiones`
-
-**Aplica en:** KAN-143 / KAN-163
-
-`pnpm db:particiones` hay que correrlo una vez al mes en cada base. Si nadie
-lo hace no se pierden datos (caen en `pmax`), pero se pierde el pruning.
-Desde KAN-161 el paso de migraciones de cada deploy también asegura las
-particiones (mes actual + 3), pero los deploys no tienen fecha fija: falta la
-corrida mensual garantizada. Opciones: cron en el droplet o job programado en
-GitHub Actions (KAN-163).
+Desde 2026-12-08 (KAN-160) están `infra/deploy/respaldar.sh` (copia fuera
+lista para `rclone`, `rsync` o `scp`, apagada) y `restaurar.sh --prueba`
+(simulacro de restauración). Opciones con su costo:
+[infra/deploy/README.md](../../infra/deploy/README.md#copia-fuera-del-droplet-decisión-abierta-6).
+Retención local por defecto: 7 días. Falta que el equipo elija el destino y
+la retención allá, y correr el simulacro en el droplet.
 
 ## 13. Umbrales de las alertas del proveedor
 
@@ -91,8 +87,10 @@ prototipo es KAN-216.
 - Confirmarlo con el equipo y crear los tickets en Jira.
 - Proveedor y costo del LLM, y dónde vive la API key (secreto del droplet,
   nunca en el repo).
-- Si Metabase cabe en la RAM del droplet (su JVM pide ~1 GB) o corre solo en
-  local para la demo.
+- ~~Si Metabase cabe en la RAM del droplet o corre solo en local.~~ Resuelto
+  el 2026-12-08 (KAN-221): **corre solo en local**, con el perfil `bi` del
+  compose de desarrollo; en el droplet de 1 GB no cabe su JVM. Guía en
+  [METABASE.md](../desarrollo/METABASE.md).
 
 ## 15. "Marca propia" en la búsqueda
 
@@ -179,3 +177,150 @@ con URLs firmadas que expiren. La otra es un endpoint
 `GET /proveedor/documentos/:id/archivo` que revise que quien lo pide sea el
 proveedor dueño o un admin. Cualquiera de las dos se resuelve al implementar
 el adaptador de DigitalOcean Spaces (ver `apps/backend/src/lib/storage.ts`).
+
+## 20. Precios por presentación y por volumen (KAN-231)
+
+> **⚠ No implementar hasta que el equipo cierre esta decisión; avance
+> posterior a la presentación del 12-12. El modelo vigente es KAN-212 (un
+> precio por caja).** En Jira, KAN-231 tiene las etiquetas
+> `post-presentacion` y `no-iniciar`.
+
+**Aplica en:** KAN-231 (épica KAN-88) · **Afecta:** modelo de datos,
+carro, checkout, órdenes, liquidaciones, comparador, alertas, importación
+por Excel, API para proveedores, inventario, web y app
+
+**Hoy (KAN-212).** Cada proveedor tiene una sola oferta por producto, con un
+precio: el de la caja.
+
+- La unicidad la imponen el índice `oferta_producto_proveedor_uq` de
+  `oferta.schema.ts` y el caso de uso `prepararNuevaOferta`
+  (`packages/application/src/use-cases/ofertas.use-cases.ts`), que responde
+  `409 OFERTA_DUPLICADA` a una segunda oferta.
+- El precio por unidad no se guarda: es `precioPorUnidad()` en
+  `packages/domain/src/dtos/oferta.dto.ts`, el precio de la caja dividido por
+  las unidades por caja y redondeado al peso.
+- Con ese mismo cálculo, sin redondear, se ordena el comparador
+  (`catalogo.use-cases.ts`) y se evalúa el tope de publicación
+  (`sobreTope`).
+
+**El problema.** Los mayoristas venden por unidad y por caja con precios
+propios, y a veces con escalas por volumen. La caja no cuesta exactamente N
+veces la unidad: esa diferencia es su forma de hacer ofertas. Hoy no se puede
+publicar "1 unidad a $12.990 y caja de 4 a $48.960" para el mismo producto.
+
+**Propuesta a validar:**
+
+- presentaciones por oferta (unidad, caja de N, pallet), cada una con su
+  precio, mínimo y cupo;
+- escalas opcionales por volumen;
+- el comparador usa el precio por unidad efectivo según la cantidad pedida;
+- el tope de publicación se evalúa por presentación.
+
+**Opciones:**
+
+| Opción | Qué permite | Costo |
+|---|---|---|
+| A. Solo presentaciones | Unidad y caja (y pallet) con precio, mínimo y cupo propios | Tabla nueva de presentaciones; el carro y la orden apuntan a una presentación |
+| B. Solo escalas por volumen | Un precio por caja que baja desde cierta cantidad | Tabla de escalas por oferta; precio efectivo calculado al armar el carro. No resuelve vender por unidad |
+| C. Ambas | Presentaciones y, dentro de cada una, escalas | Lo más flexible y lo más caro de construir y de explicar al proveedor |
+
+**Cómo migrar las ofertas existentes.** Cada oferta de hoy pasaría a ser una
+presentación "caja de N" (o "unidad" si no tiene unidades por caja), con su
+precio, mínimo y cupo actuales. Así el catálogo y los precios no cambian el
+día de la migración. Las órdenes pasadas no se tocan: `orden_linea` ya guarda
+el nombre, el formato, el precio y la cantidad de cada compra. Los carros
+abiertos (`carro.items`, JSON con `oferta_id`) habría que convertirlos o
+vaciarlos al migrar.
+
+**Impacto a revisar antes de decidir:**
+
+- **Datos:** modelo, migración nueva y DBML.
+- **Compra:** carro y checkout, porque la cantidad deja de ser siempre en
+  cajas; órdenes y liquidaciones, por el subtotal por proveedor.
+- **Comparador y alertas:** el comparador, la alerta de $1.000 o 5 %
+  (KAN-213) y el tope de moderación, todo por precio unitario efectivo.
+- **Carga de ofertas:** la importación por Excel (KAN-227: una fila por
+  presentación) y la API `/integracion/v1` (KAN-228).
+- **Inventario** (KAN-230): el stock va en cajas, y vender unidades sueltas
+  lo cambia.
+- **Pantallas:** las del ecommerce y de la app que muestran o editan ofertas.
+
+## 21. Documentos tributarios por proveedor (KAN-232)
+
+> **⚠ No implementar hasta que el equipo cierre esta decisión y la valide un
+> contador; avance posterior a la presentación del 12-12. El modelo vigente es
+> el simulado actual (un documento por el total con el RUT de la
+> plataforma).** En Jira, KAN-232 tiene las etiquetas `post-presentacion` y
+> `no-iniciar`.
+
+**Aplica en:** KAN-232 (épica KAN-88; los DTE simulados son de KAN-153) ·
+**Afecta:** emisión de documentos, órdenes, reembolsos y notas de crédito,
+liquidaciones, admin-site, ecommerce y app
+
+**Hoy (simulado, sin SII).** Al pagarse una orden, `emitirDocumentosOrden`
+se invoca desde `apps/backend/src/routes/pagos/index.ts` (línea 54).
+`documentosFaltantes`, en
+`packages/application/src/use-cases/documentos-tributarios.use-cases.ts`
+(líneas 62 a 92), emite:
+
+- **una** boleta (39) o factura (33) **por el total de la orden**, con
+  emisor = RUT de la plataforma (`SII_EMISOR_RUT`; por defecto `76000000-0`,
+  `EMISOR_RUT_POR_DEFECTO`, línea 19);
+- una guía de despacho (52) por envío, con emisor = RUT del proveedor.
+
+El admin-site ya muestra los documentos de cada orden
+(`features/ordenes`, con el badge "Simulado" en
+`ordenes-list.component.html`, línea 98). `GET /documentos-tributarios`
+filtra hoy solo por orden y tipo (`?ordenId=&tipo=`), más el PDF de cada
+documento.
+
+**El problema.** Ese esquema equivale a que Cotizapp le vende al comprador.
+El modelo de negocio ([COMO-GANA-DINERO.md](../negocio/COMO-GANA-DINERO.md))
+es de intermediario: Cotizapp cobra un 8 % + IVA de comisión, que factura al
+proveedor, y le liquida el resto cada semana
+([split simulado](DECISIONES-CERRADAS.md#split-simulado-en-la-base-propia)).
+Tributariamente no calzan. No hay una decisión cerrada previa sobre los
+DTE. El alcance del proyecto deja fuera la facturación electrónica real ante
+el SII (diapositiva 3 de la presentación; comentario de KAN-153 en el caso de
+uso).
+
+**Modelos:**
+
+| Modelo | Quién emite al comprador | Qué factura Cotizapp | Comentario |
+|---|---|---|---|
+| **A. Intermediario (recomendado)** | Cada proveedor emite su factura al RUT del comprador, que así tiene crédito fiscal | La comisión, al proveedor | El comprador ve un comprobante consolidado, no tributario, con todas sus facturas. Calza con el modelo de negocio |
+| B. Comisionista | Cotizapp, con un solo documento | Una liquidación-factura a cada proveedor | Cotizapp asume la responsabilidad tributaria de la venta |
+| C. Revendedor | Cotizapp, como vendedor | — (compra al proveedor y revende) | Cotizapp sería dueña de la mercadería: otro negocio, con margen en vez de comisión |
+
+**Por definir: cómo llega la factura del proveedor** (modelo A):
+
+- Cotizapp la emite **por cuenta del proveedor**, con un servicio de
+  facturación electrónica.
+- O el proveedor la **sube** como PDF o XML y Cotizapp la asocia a su envío.
+
+**Lo que debe gestionar el admin** (requisito de Samuel: Cotizapp tiene
+acceso a todo desde el admin):
+
+- **Por orden:** el comprobante consolidado, la factura de cada proveedor,
+  las guías y las notas de crédito.
+- **En general:**
+  - filtros por proveedor, comprador y período (hoy solo por orden y tipo);
+  - el estado de cada documento ante el SII;
+  - las facturas de comisión;
+  - PDF y XML de cada documento;
+  - exportación para el contador.
+
+**Impacto:**
+
+- **Datos:** modelo de documentos (emisor por proveedor, comprobante
+  consolidado, facturas de comisión) y su migración.
+- **Emisión:** `emitirDocumentosOrden` y el retorno del pago.
+- **Reembolsos:** las notas de crédito van por proveedor.
+- **Liquidaciones:** la factura de comisión sale de la liquidación semanal.
+- **Pantallas:** las del admin-site, Mis pedidos en el ecommerce y en la app,
+  y el panel del proveedor.
+- **Integración real con el SII o con un servicio de facturación:** hoy está
+  fuera del alcance.
+
+**Antes de implementar:** validar el modelo con un contador. En particular,
+el IVA de la comisión y del despacho, y quién emite la guía.

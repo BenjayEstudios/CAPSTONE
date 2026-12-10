@@ -8,6 +8,7 @@ import '../../domain/orden.dart';
 import '../estado_chip.dart';
 import '../ordenes_providers.dart';
 import 'calificar_sheet.dart';
+import 'seguimiento_courier.dart';
 
 // Detalle de un pedido (KAN-132): un bloque por envío/proveedor con su
 // seguimiento, líneas y montos, y la calificación cuando ya se entregó.
@@ -80,7 +81,7 @@ class _Encabezado extends ConsumerWidget {
             const SizedBox(height: 8),
             Text(
               [
-                if (orden.medioPago != null) orden.medioPago!.etiqueta,
+                if (orden.medioPago != null) orden.etiquetaPago,
                 if (orden.requiereFactura) 'con factura',
               ].join(' · '),
               style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave),
@@ -124,7 +125,7 @@ class _TarjetaEnvio extends StatelessWidget {
             Row(
               children: [
                 Icon(envio.esRetiro ? Icons.store_mall_directory_outlined : Icons.local_shipping_outlined,
-                    color: AppColors.magenta),
+                    color: AppColors.turquesa),
                 const SizedBox(width: 8),
                 Expanded(
                     child: Text(envio.proveedorNombre,
@@ -148,6 +149,7 @@ class _TarjetaEnvio extends StatelessWidget {
             if (!cancelado && !orden.pagoPendiente) ...[
               const SizedBox(height: 14),
               _Seguimiento(envio: envio),
+              SeguimientoCourier(envio: envio),
             ],
             const Divider(height: 24),
             for (final l in envio.lineas)
@@ -157,8 +159,14 @@ class _TarjetaEnvio extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${l.cantidad} ×  ', style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    // La cantidad va en cajas y el precio de la línea es por caja (KAN-212).
                     Expanded(
-                      child: Text([l.nombreProducto, if (l.formato != null) l.formato!].join(' · '),
+                      child: Text(
+                          [
+                            l.nombreProducto,
+                            if (l.formato != null) l.formato!,
+                            '${formatearClp(l.precioUnitario)} por caja',
+                          ].join(' · '),
                           style: textTheme.bodyMedium),
                     ),
                     Text(formatearClp(l.totalLinea)),
@@ -223,7 +231,7 @@ class _Seguimiento extends StatelessWidget {
                 Container(
                   height: 6,
                   decoration: BoxDecoration(
-                    color: i <= actual ? AppColors.verde : AppColors.superficie,
+                    color: i <= actual ? AppColors.exito : AppColors.superficie,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -262,7 +270,7 @@ class _TuCalificacion extends StatelessWidget {
             const Text('Tu calificación  ', style: TextStyle(fontWeight: FontWeight.w600)),
             for (var i = 1; i <= 5; i++)
               Icon(i <= calificacion.puntaje ? Icons.star_rounded : Icons.star_outline_rounded,
-                  size: 18, color: AppColors.amarillo),
+                  size: 18, color: AppColors.estrella),
           ],
         ),
         if (calificacion.comentario != null) ...[

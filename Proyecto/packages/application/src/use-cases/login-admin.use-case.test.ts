@@ -18,7 +18,7 @@ function crearCtx(over: {
       ...over.usuario
     },
     rol: {
-      id: 1, codigo: "administrador", nombre: "Administrador", descripcion: null, esSistema: true,
+      id: 1, codigo: "admin_general", nombre: "Administrador", descripcion: null, esSistema: true,
       permisos: { crear_producto: "total" }, permisosActualizadoPor: null, permisosActualizadoEn: null
     },
     organizacion: { id: 3, tipo: over.tipoOrg ?? "interna", estado: "activa" }
@@ -46,10 +46,10 @@ describe("loginAdmin", () => {
     const r = await loginAdmin({ usuarioRepository: repo, firmarToken, ahora: () => fecha })({
       email: "Admin@Test.cl", clave: CLAVE
     });
-    expect(JSON.parse((r as { token: string }).token)).toEqual({ sub: "7", organizacionId: 3, rol: "administrador" });
+    expect(JSON.parse((r as { token: string }).token)).toEqual({ sub: "7", organizacionId: 3, rol: "admin_general" });
     expect((r as { usuario: unknown }).usuario).toEqual({
       id: 7, nombre: "Admin", email: "admin@test.cl", organizacionId: 3,
-      rol: "administrador", permisos: { crear_producto: "total" }
+      rol: "admin_general", permisos: { crear_producto: "total" }
     });
     expect(accesos).toEqual([{ id: 7, fecha }]);
   });
@@ -95,7 +95,15 @@ describe("loginAdmin", () => {
 describe("obtenerSesionUsuario", () => {
   it("devuelve el usuario", async () => {
     const { repo } = repoEnMemoria(crearCtx());
-    expect((await obtenerSesionUsuario({ usuarioRepository: repo })(7)).rol).toBe("administrador");
+    expect((await obtenerSesionUsuario({ usuarioRepository: repo })(7)).rol).toBe("admin_general");
+  });
+  it("incluye la organizacion como el login: { id, nombre, tipo } (aditivo)", async () => {
+    const ctx = crearCtx({ tipoOrg: "proveedor" });
+    ctx.organizacion = { ...ctx.organizacion, nombre: "Los Andes Food Service" };
+    const { repo } = repoEnMemoria(ctx);
+    const s = await obtenerSesionUsuario({ usuarioRepository: repo })(7);
+    expect(s).toMatchObject({ id: 7, email: "admin@test.cl", rol: "admin_general", permisos: { crear_producto: "total" } });
+    expect(s.organizacion).toEqual({ id: 3, nombre: "Los Andes Food Service", tipo: "proveedor" });
   });
   it("suspendido o inexistente -> 401", async () => {
     const { repo } = repoEnMemoria(crearCtx({ usuario: { estado: "suspendido" } }));

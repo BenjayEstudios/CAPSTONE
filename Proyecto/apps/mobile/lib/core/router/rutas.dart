@@ -18,6 +18,8 @@ abstract final class Rutas {
 
   static const proveedor = '/proveedor';
   static const proveedorOrdenes = '/proveedor/ordenes';
+  static const proveedorOfertas = '/proveedor/ofertas';
+  // Reseñas cuelga del Resumen (KAN-229 le dio su pestaña a Ofertas).
   static const proveedorCalificaciones = '/proveedor/calificaciones';
   static const proveedorAlertas = '/proveedor/alertas';
   static const proveedorCuenta = '/proveedor/cuenta';
@@ -52,6 +54,16 @@ abstract final class Rutas {
 
   // Detalle de una orden del distribuidor (KAN-136).
   static String ordenProveedor(int id) => '$proveedorOrdenes/$id';
+
+  // Ruta con la ubicación a retomar después de restaurar la sesión o de
+  // ingresar (enlaces profundos, ver redireccion.dart).
+  static String conDestino(String ruta, String destino) =>
+      Uri(path: ruta, queryParameters: {'destino': destino}).toString();
+
+  // Enlace profundo a una ruta de la app (esquema registrado en
+  // AndroidManifest.xml). Flutter entrega a go_router solo el path, así que
+  // el host "app" es de relleno.
+  static String enlace(String ruta) => 'cotizapp://app$ruta';
 
   static String inicioDe(Perfil perfil) => switch (perfil) {
         Perfil.comprador => comprador,

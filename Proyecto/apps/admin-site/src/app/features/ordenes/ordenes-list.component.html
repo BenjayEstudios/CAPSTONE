@@ -143,7 +143,7 @@
             </h4>
             <small>{{ e.modalidad === "retiro" ? "Retiro" : "Despacho" }} · plazo {{ plazo(e.plazoHoras) }}</small>
             <table class="lineas">
-              <thead><tr><th>Producto</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Total</th></tr></thead>
+              <thead><tr><th>Producto</th><th class="num">Cajas</th><th class="num">Precio por caja</th><th class="num">Total</th></tr></thead>
               <tbody>
                 @for (l of e.lineas ?? []; track l.id) {
                   <tr>

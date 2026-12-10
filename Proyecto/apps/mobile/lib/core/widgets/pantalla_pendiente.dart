@@ -40,11 +40,11 @@ class PantallaPendiente extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: LinearGradient(colors: [
-                        AppColors.magenta.withValues(alpha: 0.14),
-                        AppColors.acento.withValues(alpha: 0.14),
+                        AppColors.turquesa.withValues(alpha: 0.14),
+                        AppColors.aqua.withValues(alpha: 0.14),
                       ]),
                     ),
-                    child: Icon(icono, size: 44, color: AppColors.magenta),
+                    child: Icon(icono, size: 44, color: AppColors.turquesa),
                   ),
                   const SizedBox(height: 20),
                   Text(descripcion, style: textTheme.titleMedium, textAlign: TextAlign.center),
@@ -58,7 +58,7 @@ class PantallaPendiente extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: AppColors.amarillo.withValues(alpha: 0.2),
+                      color: AppColors.arena.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text('Próximamente · $ticket',

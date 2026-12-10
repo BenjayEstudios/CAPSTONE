@@ -1,0 +1,38 @@
+:host { display: block; }
+
+/* La foto llena el recuadro (cover centrado) y toma sus esquinas. */
+.foto { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; margin: 0; border: 1px solid var(--color-divider); border-radius: var(--radius-lg);
+  overflow: hidden; background: var(--color-surface); cursor: zoom-in; font: inherit; color: inherit; }
+.foto img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; transition: transform .12s ease-out; }
+.foto:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+
+.pista { margin: 8px 0 0; font-size: 12.5px; color: var(--color-text-soft); }
+.pista .tactil { display: none; }
+@media not ((hover: hover) and (pointer: fine)) {
+  .pista .con-mouse { display: none; }
+  .pista .tactil { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .foto img { transition: none; }
+  .pista .con-mouse { display: none; }
+  .pista .tactil { display: inline; }
+}
+
+/* Vista ampliada: <dialog> modal a pantalla completa sobre marino oscuro. */
+.vista-ampliada { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0;
+  padding: clamp(56px, 7vw, 72px) clamp(12px, 4vw, 48px) clamp(16px, 3vw, 32px); background: transparent; color: #fff; overflow: auto;
+  /* La atribucion usa --color-text-soft: sobre el fondo oscuro va clara. */
+  --color-text-soft: #c9dfe6; }
+.vista-ampliada[open] { display: grid; place-items: center; }
+.vista-ampliada::backdrop { background: rgba(4, 22, 33, .94); }
+
+.lienzo { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 100%; }
+.lienzo img { display: block; max-width: min(100%, 1100px); max-height: calc(100vh - 170px); width: auto; height: auto; object-fit: contain;
+  border-radius: var(--radius-lg); background: #fff; box-shadow: 0 18px 48px rgba(0, 0, 0, .35); }
+.lienzo figcaption { text-align: center; font-size: 14px; color: #e8f3f5; }
+.lienzo .nombre { font-family: var(--font-heading); font-weight: 700; }
+
+.cerrar { position: fixed; top: 14px; right: 14px; width: 48px; height: 48px; display: grid; place-items: center; padding: 0;
+  border: 1px solid rgba(255, 255, 255, .35); border-radius: var(--radius-pill); background: rgba(255, 255, 255, .12); color: #fff; cursor: pointer; }
+.cerrar:hover { background: rgba(255, 255, 255, .22); }
+.cerrar:focus-visible { outline: 3px solid var(--color-menta); outline-offset: 2px; }

@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from "@angular/common/http";
+import { DevolucionReembolso } from "../../core/models/reembolsos.models";
 
 export type ModoReembolso = "total" | "parcial";
 
@@ -19,6 +20,13 @@ export function validarReembolso(modo: ModoReembolso, montoTexto: string, motivo
   if (monto < 1) return { error: "El monto debe ser mayor a 0.", errorMotivo };
   if (monto > saldo) return { error: "El monto excede el saldo reembolsable.", errorMotivo };
   return { monto, errorMotivo };
+}
+
+/** Texto corto del resultado de la devolucion por pasarela, para la tabla y el aviso (KAN-148). */
+export function textoDevolucion(d: Pick<DevolucionReembolso, "resultado" | "referencia" | "error"> | undefined | null): string {
+  if (!d || d.resultado === "no_integrada") return "No integrada: devolver el dinero a mano";
+  if (d.resultado === "ok") return d.referencia ? `Devuelto por la pasarela (ref. ${d.referencia})` : "Devuelto por la pasarela";
+  return `Falló: ${d.error ?? "error de la pasarela"}. Devolver a mano`;
 }
 
 export function mensajeErrorReembolsos(err: unknown): string {

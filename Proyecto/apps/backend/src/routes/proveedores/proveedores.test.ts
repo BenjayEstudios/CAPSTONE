@@ -19,17 +19,42 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
     }
   },
   DrizzleProveedorRepository: class {
-    async buscarPorId() {
-      return null; // ninguna organizacion tipo proveedor existe
+    // Solo la 6 es proveedor (en revision, con sus tres documentos aprobados).
+    async buscarPorId(id: number) {
+      return id === 6 ? { ...proveedor6 } : null;
     }
     async listar() {
       return { items: [], total: 0 };
     }
+    async listarDocumentos() {
+      return ["carpeta_tributaria", "resolucion_sanitaria", "vigencia"].map((tipo, i) => ({
+        id: i + 1, proveedorId: 6, tipo, url: "u", venceEn: null, vigencia: "al_dia", revisionEstado: "aprobado",
+        motivoRechazo: null, revisadoPor: null, revisadoEn: null
+      }));
+    }
+    async cambiarEstado(id: number, estado: string) {
+      return { ...proveedor6, id, estado };
+    }
+  },
+  DrizzleModeracionRepository: class {
+    async buscarAbierto(tipo: string, entidad: string, entidadId: number) {
+      return casoAlta.estado === "abierto" && tipo === "alta_proveedor" && entidad === "organizacion" && entidadId === 6 ? { ...casoAlta } : null;
+    }
+    async buscarPorId(id: number) {
+      return id === casoAlta.id ? { ...casoAlta } : null;
+    }
+    async cambiar(_id: number, cambio: { estado?: string }) {
+      Object.assign(casoAlta, { estado: cambio.estado });
+      return { ...casoAlta };
+    }
   }
 }));
 
+const proveedor6 = { id: 6, tipo: "proveedor", razonSocial: "Prov 6", estado: "en_revision", comisionPct: null };
+const casoAlta = { id: 40, tipo: "alta_proveedor", entidad: "organizacion", entidadId: 6, estado: "abierto", asignadoA: null };
+
 const bearer = (sub: string) => ({
-  authorization: `Bearer ${jwt.sign({ sub, organizacionId: 1, rol: "administrador" }, SECRET)}`
+  authorization: `Bearer ${jwt.sign({ sub, organizacionId: 1, rol: "admin_general" }, SECRET)}`
 });
 
 beforeAll(async () => {
@@ -57,6 +82,12 @@ describe("rutas de proveedores", () => {
     const res = await app.inject({ method: "POST", url: "/proveedores/5/aprobar", headers: bearer("1"), payload: {} });
     expect(res.statusCode).toBe(404);
     expect(res.json().error.code).toBe("PROVEEDOR_NO_ENCONTRADO");
+  });
+  it("aprobar un proveedor resuelve su caso alta_proveedor abierto (KAN-217)", async () => {
+    const res = await app.inject({ method: "POST", url: "/proveedores/6/aprobar", headers: bearer("1"), payload: {} });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: 6, estado: "activa" });
+    expect(casoAlta.estado).toBe("resuelto");
   });
   it("motivo faltante al rechazar -> 400; id invalido -> 400 VALIDACION", async () => {
     const a = await app.inject({ method: "POST", url: "/proveedores/5/rechazar", headers: bearer("1"), payload: {} });

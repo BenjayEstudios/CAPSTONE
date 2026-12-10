@@ -22,7 +22,7 @@ class ConexionPage extends ConsumerWidget {
     final resultado = estado.when(
       loading: () => const _Resultado(
         icono: Icons.wifi_tethering_rounded,
-        color: AppColors.acento,
+        color: AppColors.turquesa,
         titulo: 'Probando conexión…',
         detalle: 'Consultando GET /health-check',
         cargando: true,
@@ -30,7 +30,7 @@ class ConexionPage extends ConsumerWidget {
       data: (e) => e.ok
           ? _Resultado(
               icono: Icons.check_circle_rounded,
-              color: AppColors.verde,
+              color: AppColors.exito,
               titulo: 'Backend conectado',
               detalle: e.horaServidor != null
                   ? 'Hora del servidor: ${formatearFechaHora(e.horaServidor!)}'
@@ -38,7 +38,7 @@ class ConexionPage extends ConsumerWidget {
             )
           : const _Resultado(
               icono: Icons.report_outlined,
-              color: AppColors.amarillo,
+              color: AppColors.aviso,
               titulo: 'El backend respondió, pero no está ok',
               detalle: 'GET /health-check no devolvió status "ok".',
             ),
@@ -100,19 +100,19 @@ class ConexionPage extends ConsumerWidget {
       // 404 o una respuesta que no es JSON: hay otro servicio en ese puerto.
       NotFoundFailure() => const _Resultado(
           icono: Icons.help_outline_rounded,
-          color: AppColors.amarillo,
+          color: AppColors.aviso,
           titulo: 'Responde otro servicio',
           detalle: 'En esa dirección hay un servidor, pero no es el backend de Cotizapp. Revisa API_URL o el puerto.',
         ),
       Failure(:final message) => _Resultado(
           icono: Icons.report_outlined,
-          color: AppColors.amarillo,
+          color: AppColors.aviso,
           titulo: 'El backend respondió con error',
           detalle: message,
         ),
       _ => const _Resultado(
           icono: Icons.report_outlined,
-          color: AppColors.amarillo,
+          color: AppColors.aviso,
           titulo: 'No se pudo comprobar la conexión',
           detalle: 'Ocurrió un error inesperado.',
         ),
@@ -179,13 +179,13 @@ class _Nota extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.acento.withValues(alpha: 0.08),
+        color: AppColors.turquesa.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline_rounded, color: AppColors.acento, size: 20),
+          const Icon(Icons.info_outline_rounded, color: AppColors.turquesa, size: 20),
           const SizedBox(width: 10),
           Expanded(child: Text(texto, style: const TextStyle(height: 1.35))),
         ],

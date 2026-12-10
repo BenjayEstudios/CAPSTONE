@@ -17,8 +17,8 @@ void main() {
   testWidgets('el inicio muestra categorías y los productos con mayor diferencia', (tester) async {
     await _entrarComoComprador(tester);
 
-    expect(find.text('Categorías'), findsOneWidget);
     expect(find.text('Abarrotes'), findsOneWidget);
+    expect(find.text('Aseo y desechables'), findsNothing); // categoría oculta (KAN-222)
     expect(find.text('Mayor diferencia de precio hoy'), findsOneWidget);
     expect(find.text('Harina sin polvos de hornear'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -38,6 +38,11 @@ void main() {
     expect(find.text('Los Andes Food Service'), findsOneWidget);
     expect(find.text('Más bajo'), findsOneWidget);
     expect(find.text('4,7'), findsOneWidget);
+    // Precio por caja con el precio por unidad al lado (KAN-212): gana Los
+    // Andes por unidad aunque la caja de 3 de Valle Central sea más barata.
+    expect(find.text(r'$12.490 c/u'), findsOneWidget);
+    expect(find.text('por caja (4 un.)'), findsOneWidget);
+    expect(find.text(r'$12.490 c/u · $2.498/L'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // Ordenar por plazo deja primero a Los Andes (24 h) y sigue sin errores.
@@ -56,7 +61,8 @@ void main() {
 
     await tester.tap(find.text('Busca aceite, harina, queso…'));
     await tester.pumpAndSettle();
-    expect(find.text('17 productos'), findsOneWidget);
+    // 16: los guantes de nitrilo están archivados (KAN-222).
+    expect(find.text('16 productos'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'queso');
     await tester.pump(const Duration(milliseconds: 400)); // debounce
@@ -77,10 +83,12 @@ void main() {
 
     await tester.tap(find.text('Entrega 24 h'));
     await tester.pumpAndSettle();
-    expect(find.text('15 productos'), findsOneWidget);
+    expect(find.text('14 productos'), findsOneWidget);
 
     await tester.tap(find.text('Filtros (1)'));
     await tester.pumpAndSettle();
+    // La categoría oculta no se ofrece como filtro (KAN-222).
+    expect(find.text('Aseo y desechables'), findsNothing);
     await tester.tap(find.text('Bebidas'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Aplicar'));

@@ -35,7 +35,11 @@ export class AnaliticaService {
     void this.enviar({ tipo_evento: "vista_producto", producto_id: productoId, origen });
   }
 
-  /** KAN-92: clic en una oferta (Comprar). convirtio = false: todavia no hay compra. */
+  /**
+   * KAN-92: clic en una oferta (Comprar). convirtio = false: todavia no hay compra.
+   * Si la persona termina pagando esa oferta, el backend marca este clic como
+   * convertido al aprobarse el pago (KAN-220); el navegador no lo decide.
+   */
   clickOferta(productoId: number, ofertaId: number): void {
     void this.enviar({ tipo_evento: "click_oferta", producto_id: productoId, oferta_id: ofertaId, convirtio: false });
   }

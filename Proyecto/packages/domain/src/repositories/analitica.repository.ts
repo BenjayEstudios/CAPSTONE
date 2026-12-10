@@ -2,6 +2,7 @@ import type {
   EmbudoProducto,
   KpisPlataforma,
   PotencialesComuna,
+  ResumenBusquedas,
   StockDelMes,
   RangoFechasAnalitica,
   TerminoSinResultados,
@@ -28,4 +29,6 @@ export interface AnaliticaRepository {
   // Panel admin
   kpisPlataforma(rango: RangoFechasAnalitica): Promise<KpisPlataforma>;
   terminosSinResultados(rango: RangoFechasAnalitica, limite?: number): Promise<TerminoSinResultados[]>;
+  // Panel del editor de catalogo (KAN-223): solo eventos de busqueda.
+  resumenBusquedas(rango: RangoFechasAnalitica): Promise<ResumenBusquedas>;
 }

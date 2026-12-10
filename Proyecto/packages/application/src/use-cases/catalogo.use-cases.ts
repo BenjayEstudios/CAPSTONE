@@ -1,6 +1,8 @@
 import {
   fichaCatalogoQuerySchema,
   listarCatalogoQuerySchema,
+  precioPorUnidad,
+  unidadesDeCaja,
   type CalificacionRepository,
   type CatalogoRepository,
   type CategoriaConConteoDto,
@@ -71,14 +73,25 @@ export function resumenCatalogo(deps: { catalogoRepository: CatalogoRepository; 
   };
 }
 
-/** Precio por kg, L o unidad: precio unitario / contenido, redondeado al peso. */
-export function precioNormalizado(precioUnitario: number, contenido: number | null, unidad: ProductoUnidad): PrecioNormalizadoDto | null {
+/**
+ * Precio por kg, L o unidad de contenido: precio de la caja / unidades por
+ * caja / contenido, redondeado al peso (KAN-212). Un bidon de 5 L en caja de
+ * 4 a $49.960 -> $2.498/L.
+ */
+export function precioNormalizado(
+  precioCaja: number,
+  unidadesPorCaja: number | null,
+  contenido: number | null,
+  unidad: ProductoUnidad
+): PrecioNormalizadoDto | null {
   if (!contenido || contenido <= 0) return null;
-  return { valor: Math.round(precioUnitario / contenido), por: unidad };
+  return { valor: Math.round(precioCaja / unidadesDeCaja(unidadesPorCaja) / contenido), por: unidad };
 }
 
 // GET /catalogo/productos/:id (KAN-145): ficha con el comparador. Las
-// ofertas van por precio unitario ascendente (desempate: precio por kg/L).
+// ofertas van por precio por unidad ascendente, no por precio de caja: dos
+// proveedores pueden vender cajas de distinto tamano (KAN-212). Desempate:
+// la caja mas barata y despues el id.
 // organizacionId (opcional) = comprador logueado: su zona decide la tarifa
 // de despacho; sin comprador o sin direccion, la RM.
 export function obtenerFichaCatalogo(deps: {
@@ -98,13 +111,15 @@ export function obtenerFichaCatalogo(deps: {
       return { promedio: r?.promedio ?? null, cantidad: r?.cantidad ?? 0 };
     };
 
+    const exacto = (o: { precioUnitario: number; unidadesPorCaja: number | null }) => o.precioUnitario / unidadesDeCaja(o.unidadesPorCaja);
     const ofertas = ficha.ofertas
       .map((o) => ({
         ...o,
-        precioNormalizado: precioNormalizado(o.precioUnitario, ficha.contenido, ficha.unidad),
+        precioPorUnidad: precioPorUnidad(o.precioUnitario, o.unidadesPorCaja),
+        precioNormalizado: precioNormalizado(o.precioUnitario, o.unidadesPorCaja, ficha.contenido, ficha.unidad),
         proveedor: { ...o.proveedor, calificacion: calificacionDe(o.proveedor.id) }
       }))
-      .sort((a, b) => a.precioUnitario - b.precioUnitario || (a.precioNormalizado?.valor ?? 0) - (b.precioNormalizado?.valor ?? 0));
+      .sort((a, b) => exacto(a) - exacto(b) || a.precioUnitario - b.precioUnitario || a.id - b.id);
     return { ...ficha, ofertas };
   };
 }

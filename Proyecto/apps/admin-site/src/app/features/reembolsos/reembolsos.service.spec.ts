@@ -3,7 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
 import { ReembolsosService } from "./reembolsos.service";
-import { mensajeErrorReembolsos, validarReembolso } from "./reembolsos.util";
+import { mensajeErrorReembolsos, textoDevolucion, validarReembolso } from "./reembolsos.util";
+import { textoEstadoOrdenPago } from "../ordenes/ordenes.util";
 
 const base = environment.apiUrl;
 
@@ -48,6 +49,19 @@ describe("reembolsos.util", () => {
     expect(validarReembolso("parcial", "0", "m", 5000).error).toBeTruthy();
     expect(validarReembolso("parcial", "5001", "m", 5000).error).toContain("excede");
     expect(validarReembolso("parcial", "12,5", "m", 5000).error).toBeTruthy();
+  });
+  it("textoDevolucion muestra el resultado de la devolucion por pasarela (KAN-148)", () => {
+    expect(textoDevolucion({ resultado: "ok", referencia: "123456", error: null })).toBe("Devuelto por la pasarela (ref. 123456)");
+    expect(textoDevolucion({ resultado: "ok", referencia: null, error: null })).toBe("Devuelto por la pasarela");
+    expect(textoDevolucion({ resultado: "error", referencia: null, error: "Webpay 422: monto" })).toBe("Falló: Webpay 422: monto. Devolver a mano");
+    expect(textoDevolucion({ resultado: "no_integrada", referencia: null, error: null })).toContain("a mano");
+    expect(textoDevolucion(undefined)).toContain("No integrada");
+  });
+  it("estado de la orden y del pago con las etiquetas del admin (no el codigo crudo)", () => {
+    expect(textoEstadoOrdenPago("en_preparacion", "pagado")).toBe("En preparación · Pagado");
+    expect(textoEstadoOrdenPago("reembolsada", "reembolsado")).toBe("Reembolsada · Reembolsado");
+    expect(textoEstadoOrdenPago("pendiente_pago", "autorizado")).toBe("Pendiente de pago · Pago pendiente");
+    expect(textoEstadoOrdenPago("otro", "raro")).toBe("otro · raro");
   });
   it("mapea errores del servidor", () => {
     expect(mensajeErrorReembolsos({ status: 409, error: { error: { code: "MONTO_EXCEDE_SALDO", message: "excede $10" } } })).toBe("excede $10");

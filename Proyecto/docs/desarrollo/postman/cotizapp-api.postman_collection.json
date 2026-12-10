@@ -94,6 +94,14 @@
     {
       "key": "liquidacionId",
       "value": "1"
+    },
+    {
+      "key": "tokenApi",
+      "value": ""
+    },
+    {
+      "key": "tokenApiId",
+      "value": "1"
     }
   ],
   "item": [
@@ -2170,6 +2178,403 @@
               ]
             },
             "description": "Sin `mes`, el mes actual."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Integraciones del proveedor (KAN-228)",
+      "description": "Panel: tokens de API y webhook, con el JWT del proveedor (`{{tokenProveedor}}`, permiso `publicar_precio_stock` total). API `/integracion/v1`: con el token de API (`{{tokenApi}}`, lo guarda **Crear token de API**), nunca con el JWT. Detalle en `docs/desarrollo/API-PARA-PROVEEDORES.md`.",
+      "item": [
+        {
+          "name": "Crear token de API",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/proveedor/integracion/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proveedor",
+                "integracion",
+                "tokens"
+              ]
+            },
+            "description": "201 con el token completo (`ctz_...`), que se devuelve UNA sola vez: lo guarda en `{{tokenApi}}`. Máximo 10 activos (409 LIMITE_TOKENS).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"ERP bodega central\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.token) {",
+                  "  pm.collectionVariables.set('tokenApi', r.token);",
+                  "  console.log('token de API guardado en {{tokenApi}} (solo se muestra esta vez)');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar tokens",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/proveedor/integracion/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proveedor",
+                "integracion",
+                "tokens"
+              ]
+            },
+            "description": "Sin el secreto: nombre, prefijo, fechas y estado.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Revocar token",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/proveedor/integracion/tokens/{{tokenApiId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proveedor",
+                "integracion",
+                "tokens",
+                "{{tokenApiId}}"
+              ]
+            },
+            "description": "204. Ajeno o ya revocado: 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ver webhook",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/proveedor/integracion/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proveedor",
+                "integracion",
+                "webhook"
+              ]
+            },
+            "description": "`{ webhook: null }` si no hay.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Configurar webhook",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/proveedor/integracion/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proveedor",
+                "integracion",
+                "webhook"
+              ]
+            },
+            "description": "Crea o cambia la URL (https; http solo con WEBHOOK_PERMITIR_RED_LOCAL=true en desarrollo). El secreto se genera la primera vez.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://erp.ejemplo.cl/cotizapp/ventas\",\n  \"activo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Regenerar secreto del webhook",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/proveedor/integracion/webhook/secreto",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proveedor",
+                "integracion",
+                "webhook",
+                "secreto"
+              ]
+            },
+            "description": "El secreto anterior deja de firmar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Enviar evento de prueba",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/proveedor/integracion/webhook/prueba",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proveedor",
+                "integracion",
+                "webhook",
+                "prueba"
+              ]
+            },
+            "description": "Envía `prueba` en el momento (un intento) y devuelve la entrega.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Últimas entregas del webhook",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/proveedor/integracion/webhook/entregas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proveedor",
+                "integracion",
+                "webhook",
+                "entregas"
+              ]
+            },
+            "description": "Las 20 más recientes.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "API v1 · ¿De quién es el token?",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/integracion/v1/yo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "integracion",
+                "v1",
+                "yo"
+              ]
+            },
+            "description": "Organización y prefijo del token.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenApi}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "API v1 · Mis ofertas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/integracion/v1/ofertas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "integracion",
+                "v1",
+                "ofertas"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "publicada",
+                  "disabled": true,
+                  "description": "borrador | publicada | pausada"
+                },
+                {
+                  "key": "q",
+                  "value": "aceite",
+                  "disabled": true,
+                  "description": "nombre o SKU"
+                },
+                {
+                  "key": "pagina",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "tamano",
+                  "value": "50",
+                  "disabled": true,
+                  "description": "1-100, default 50"
+                }
+              ]
+            },
+            "description": "Con SKU y EAN. tamano hasta 100 (default 50).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenApi}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "API v1 · Actualizar ofertas en lote",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/integracion/v1/ofertas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "integracion",
+                "v1",
+                "ofertas"
+              ]
+            },
+            "description": "Hasta 100 cambios. Cada uno identifica la oferta con UNO de ofertaId, sku o ean, y cambia cajasDisponibles (null = sin cifra), precioPorCaja y/o estado (publicada | pausada). 200 con el resultado de cada uno.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ofertas\": [\n    {\n      \"sku\": \"ACE-0001\",\n      \"cajasDisponibles\": 20,\n      \"motivo\": \"Cupo de diciembre\"\n    },\n    {\n      \"ofertaId\": 3,\n      \"precioPorCaja\": 112900\n    },\n    {\n      \"ean\": \"7801234567890\",\n      \"estado\": \"pausada\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenApi}}",
+                  "type": "string"
+                }
+              ]
+            }
           }
         }
       ]

@@ -80,12 +80,12 @@ comisión.
 
 ## Diapositiva 4: Cuándo ganamos dinero (≈ 50 s)
 
-**Título:** ⬜ pendiente. Se completa con los supuestos validados de KAN-205,
-por ejemplo: "Punto de equilibrio en el mes N en el escenario base".
+**Título (propuesta, KAN-205):** "Escenario base: cubrimos los costos del
+mes en el mes 15 y recuperamos la inversión en el mes 26".
 
-**Figura:** el gráfico del resultado acumulado a 36 meses, con los tres
-escenarios y el punto de equilibrio marcado. Es el mismo del artifact
-"Supuestos de la proyección".
+**Figura:** [proyeccion-de-ganancias.png](proyeccion-de-ganancias.png). Es
+el resultado acumulado a 36 meses, con los tres escenarios, la inversión
+máxima y el mes en que se recupera.
 
 **Qué decir:**
 
@@ -94,8 +94,16 @@ escenarios y el punto de equilibrio marcado. Es el mismo del artifact
 - La inversión máxima y el mes en que se recupera.
 - Los supuestos son explícitos y están en el repo.
 
-**Cifras ⬜:** se llenan cuando el equipo guarde los supuestos. No usar los
-valores propuestos como si estuvieran decididos.
+**Cifras:** están en [PROYECCION-DE-GANANCIAS.md](PROYECCION-DE-GANANCIAS.md).
+
+- **Escenario base:** inversión máxima de unos $20 M y resultado acumulado de
+  +$59 M al mes 36.
+- **Pesimista:** no recupera la inversión en 36 meses.
+- **Optimista:** la recupera en el mes 16.
+
+Son **supuestos propuestos**. Si el equipo no los valida antes del sábado,
+presentarlos como "escenario de trabajo", nunca como decididos. Lo que más
+mueve el resultado son los sueldos: sin ellos, la inversión baja a $4,3 M.
 
 ## Banco de preguntas de la comisión
 
@@ -105,13 +113,21 @@ valores propuestos como si estuvieran decididos.
 | 2 | Si el proveedor ya tiene sus clientes, ¿por qué pagaría? | Paga solo por lo que vende, y lo que gana son clientes nuevos que hoy no lo encuentran. Los primeros 6 meses no paga nada. |
 | 3 | ¿Por qué no le cobran al comprador? | Es el lado difícil de atraer y es muy sensible al precio. Si le cobramos, no llega, y sin compradores el proveedor no tiene por qué estar. |
 | 4 | ¿Cómo compiten con Mercado Libre? | Mercado Libre Negocios es generalista. Nosotros nos especializamos en alimentos: carro multiproveedor con un solo pago, precio por caja comparado por unidad, y una comisión de 8 % sin cargo fijo por unidad. |
-| 5 | ¿Cuánto les cuesta Webpay y quién lo paga? | Lo absorbe Cotizapp: cerca de 2,29 % + IVA del total con crédito ⚠ (tarifa por confirmar), o sea, alrededor del 30 % de la comisión. Por eso nuestro margen neto es de 5,6 % del subtotal. |
-| 6 | ¿El 8 % incluye IVA? ¿Cómo se factura? | No: es 8 % + IVA. La comisión es un servicio afecto y Cotizapp le emite factura al proveedor por ella, no por el total de la venta. ⚠ Confirmar con un contador. |
+| 5 | ¿Cuánto les cuesta Webpay y quién lo paga? | Lo absorbe Cotizapp: 2,29 % + IVA del total con crédito y 1,49 % con débito (tarifa para comercios nuevos desde septiembre de 2026), o sea, alrededor del 30 % de la comisión. Por eso nuestro margen neto es de 5,6 % del subtotal. |
+| 6 | ¿El 8 % incluye IVA? ¿Cómo se factura? | No: es 8 % + IVA. La comisión es un servicio afecto y Cotizapp le emite factura al proveedor por ella, no por el total de la venta. Desde 2023 toda comisión está gravada con IVA (SII, Circular 50 de 2022). |
 | 7 | ¿La predicción es inteligencia artificial? | Es analítica predictiva con métodos simples y explicables: medias móviles, estacionalidad e intervalos entre compras, sobre el historial de precios y órdenes. No usamos ML porque nuestros datos son de prueba, y lo decimos. Con 3 meses de datos reales la validaríamos midiendo el error (MAPE). |
 | 8 | ¿Por qué no integraron Blue Express de verdad? | Su API es privada, requiere contrato y no tiene ambiente de pruebas. Además no lleva refrigerados ni pallets. Dejamos la integración preparada sobre Envíame, un agregador que sí tiene API abierta e incluye a Blue Express, lista para conectar con credenciales. |
 | 9 | ¿Por qué precio por caja? | El mayorista vende por caja. Mostramos además el precio por unidad para comparar formatos distintos. Corregimos el error que nos marcaron: antes una caja se cobraba como una unidad. |
 | 10 | ¿Por qué alerta y no excluir al proveedor caro? | Excluirlo reduce la oferta justo cuando el marketplace la necesita. Le avisamos cuando queda sobre el mayor entre $1.000 y 5 % del más barato. El umbral combina fijo y relativo, porque $1.000 en un producto de $2.490 es un 40 %. |
-| 11 | ¿Cuándo son rentables? | ⬜ Pendiente de KAN-205: punto de equilibrio e inversión máxima del escenario base. |
+| 11 | ¿Cuándo son rentables? | En el escenario base, el mes cubre sus costos desde el mes 15 y la inversión, unos $20 M sobre todo en sueldos, se recupera en el mes 26. En el pesimista no se recupera en 36 meses; por eso lo crítico es captar proveedores al principio. Son supuestos explícitos y están en el repo (KAN-205). |
+| 12 | Si el proveedor también vende en su local, ¿cómo saben su stock? | No necesitamos todo su inventario, solo el **cupo** que nos asigna: cada venta online lo descuenta y lo del local sale del resto. **Ya funciona:** el cupo es opcional por oferta, el proveedor lo ajusta o pausa la oferta con un toque desde la app (KAN-229), y quien quiere lleva un inventario simple en el panel que iguala el cupo al stock real (KAN-230). Falta lo del contrato: un plazo para confirmar pedidos. Ver [INCORPORACION-DE-PROVEEDORES.md](INCORPORACION-DE-PROVEEDORES.md). |
+| 13 | ¿Y si ya tiene un sistema de inventario? | Él se conecta a nosotros, no al revés. **Ya existen** dos niveles: un Excel exportado de su sistema para crear o actualizar ofertas, con simulación antes de aplicar (KAN-227), y una API con un token que emitimos nosotros, con aviso firmado de cada venta por webhook (KAN-228). Nunca le pedimos las claves de su sistema y del token guardamos solo el hash. Falta el archivo programado; conectores directos, solo para los ERP que usen varios proveedores. Probado con datos de prueba, sin proveedores reales todavía. |
+| 14 | ¿Por qué un proveedor poco digital se cambiaría? | No tiene que cambiar nada para empezar: elige productos del catálogo maestro, la primera carga la hacemos nosotros, empieza con 10 productos y en la app tiene pocas acciones (ver sus ofertas, pausar, reanudar, cambiar precio o cupo). Para quien quiera, **ya hay** un módulo de inventario con lector de códigos USB o Bluetooth en el panel web: es una vista previa del plan Empresa, sin cobro todavía, y la cámara del celular como lector está pendiente. |
+| 15 | ¿Qué pasa con la seguridad de sus datos? | Son suyos y lo dirá el contrato (por redactar): solo se usan para operar el marketplace, no se muestran a otros proveedores, en el BI van agregados y anónimos, y si se va puede exportarlos y borrarlos. Lo técnico ya se cumple en la integración: el token solo ve sus ofertas, se puede revocar y queda en la auditoría, y el aviso de venta no lleva datos personales del comprador. |
+| 16 | ¿Cómo escala si crece? | Hoy es un droplet. Por etapas: agrandarlo, base administrada con réplicas, imágenes en Spaces y varias copias del backend con balanceador. El backend no guarda sesión en memoria, así que no hay que rehacerlo. Ver [ESCALADO.md](../arquitectura/ESCALADO.md). |
+| 17 | ¿Qué pasa al terminar los 6 meses? | El proveedor empieza a pagar la comisión y elige su plan: básico, solo comisión (incluye importar ofertas por Excel), o premium. Estamos evaluando un plan Empresa con API, integraciones e inventario ([PLANES-DEL-PROVEEDOR.md](PLANES-DEL-PROVEEDOR.md)): el inventario ya se muestra como vista previa, pero los planes no existen en el sistema y no hay cobro ni bloqueo por plan. |
+| 18 | ¿Y si el proveedor vende por unidad y por caja a precios distintos? | Hoy publica el precio por caja, que es como vende el mayorista, y el sistema calcula el precio por unidad para comparar. El siguiente paso, ya registrado (**KAN-231**, después de la presentación), es permitir varias presentaciones con precio propio y descuentos por volumen, porque los mayoristas usan esa diferencia para hacer ofertas. Ver la [decisión abierta](../decisiones/DECISIONES-ABIERTAS.md#20-precios-por-presentación-y-por-volumen-kan-231). |
+| 19 | ¿Cómo manejan las boletas y facturas si un comprador compra a varios proveedores? | Hoy los documentos tributarios están simulados, sin conexión con el SII. El diseño es de intermediario: cada proveedor factura su venta al RUT del comprador, Cotizapp factura su comisión al proveedor, el comprador ve un comprobante consolidado con todas sus facturas y Cotizapp las gestiona desde el admin. Se validará con un contador antes de operar (**KAN-232**, después de la presentación). Ver la [decisión abierta](../decisiones/DECISIONES-ABIERTAS.md#21-documentos-tributarios-por-proveedor-kan-232). |
 
 ## Ensayo
 
@@ -119,6 +135,14 @@ valores propuestos como si estuvieran decididos.
 - **Quién presenta:** sin definir (ver [acta](ACTA-REUNION-2026-12-07.md)).
   La nota es individual, así que conviene que quien presente domine las
   respuestas 1, 4, 5 y 7.
-- **Antes del sábado hay que confirmar:**
-  - la tarifa de Webpay en publico.transbank.cl/tarifas;
-  - el tratamiento del IVA con un contador o con la FAQ del SII.
+- **Revisado el 2026-12-10:** las respuestas 12 a 15 y 17 pasan de hoja de
+  ruta a lo implementado en KAN-227 a KAN-230 (mismo ajuste que las
+  preguntas 32 a 36 de `Fase 3/Cotizapp-Preguntas-Comision.pdf`).
+  La 18 (precios por presentación, KAN-231) es la 37 del banco y la 19
+  (documentos tributarios, KAN-232) es la 38.
+- **Revisado el 2026-12-09:**
+  - **IVA de la comisión:** confirmado en la Circular 50 del SII.
+  - **Tarifa de Webpay:** dos fuentes secundarias recientes coinciden. Si
+    alguien puede, que la mire a mano en publico.transbank.cl/tarifas, que
+    no acepta consultas automáticas. Con la tarifa anterior (2,35 % y
+    1,75 %), la inversión se recupera en el mes 27 en vez del 26.

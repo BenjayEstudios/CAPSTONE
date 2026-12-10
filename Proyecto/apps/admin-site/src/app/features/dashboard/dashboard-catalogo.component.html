@@ -1,0 +1,34 @@
+<header class="cabecera">
+  <p class="sub">Catálogo maestro: fichas por completar y lo que los compradores buscan sin encontrar.</p>
+  <div class="field">
+    <label for="dc-mes">Mes de las búsquedas</label>
+    <app-selector-mes idCampo="dc-mes" [max]="mesMax" [valor]="datos()?.mes ?? mesMax" (cambio)="onMes($event)" />
+  </div>
+</header>
+
+@if (error()) {
+  <p class="mensaje" role="alert">
+    {{ error() }} <button type="button" class="btn btn-secondary" (click)="cargar()">Reintentar</button>
+  </p>
+} @else if (!datos()) {
+  <p class="estado" role="status">Cargando dashboard…</p>
+} @else {
+  @let d = datos()!;
+  <div [class.cargando]="cargando()" [attr.aria-busy]="cargando()">
+    <section class="kpis" aria-label="Indicadores del catálogo">
+      <article class="kpi kpi-destacado"><h3>Sin imagen</h3><p class="valor">{{ d.saludCatalogo.sinImagen }}</p></article>
+      <article class="kpi"><h3>Sin ofertas publicadas</h3><p class="valor">{{ d.saludCatalogo.sinOfertas }}</p></article>
+      <article class="kpi"><h3>Posibles duplicadas</h3><p class="valor">{{ d.saludCatalogo.duplicadas }}</p></article>
+      <article class="kpi">
+        <h3>Búsquedas sin resultado</h3>
+        <p class="valor">{{ tasa(d.busquedas.tasaSinResultados) }}</p>
+        <p class="var igual"><span class="previo">{{ d.busquedas.sinResultados }} de {{ d.busquedas.total }} en {{ etiquetaMes(d.mes) }}</span></p>
+      </article>
+    </section>
+
+    <div class="dos-col">
+      <app-salud-catalogo [salud]="d.saludCatalogo" />
+      <app-busquedas-sin-resultado [busquedas]="d.busquedas" />
+    </div>
+  </div>
+}

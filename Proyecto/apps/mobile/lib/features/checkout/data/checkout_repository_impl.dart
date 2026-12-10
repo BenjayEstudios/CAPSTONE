@@ -1,4 +1,5 @@
 import '../../../core/network/parseo.dart';
+import '../../../core/router/rutas.dart';
 import '../../ordenes/domain/orden.dart';
 import '../domain/checkout.dart';
 import '../domain/checkout_repository.dart';
@@ -61,11 +62,20 @@ class CheckoutRepositoryImpl implements CheckoutRepository {
 
   @override
   Future<InicioPago> iniciarPago(int ordenId, MedioPago medio) async {
-    final j = await _datasource.iniciarPago(ordenId, {'medioPago': medio.codigo, 'urlRetorno': urlRetornoPago});
-    return parsear(() => InicioPago(ordenId: j['ordenId'] as int, urlPago: j['urlPago'] as String));
+    final j =
+        await _datasource.iniciarPago(ordenId, {'medioPago': medio.codigo, 'urlRetorno': urlRetornoPago(ordenId)});
+    return parsear(() => InicioPago(
+          ordenId: j['ordenId'] as int,
+          urlPago: j['urlPago'] as String,
+          metodo: j['metodo'] as String?,
+          token: j['token'] as String?,
+        ));
   }
 }
 
-// Adónde vuelve la pasarela. La app no registra este esquema todavía: el
-// usuario vuelve a mano y la pantalla de resultado consulta la orden.
-const urlRetornoPago = 'cotizapp://pago';
+// Marca el pago como iniciado desde la app: con un urlRetorno que empieza con
+// cotizapp://app/, el retorno de la pasarela responde una página con el
+// resultado y el botón "Volver a Cotizapp", que abre la pantalla de resultado
+// de esa orden (el backend arma ese enlace, no usa este valor). Si el usuario
+// vuelve a mano, la misma pantalla consulta al volver a la app.
+String urlRetornoPago(int ordenId) => Rutas.enlace(Rutas.resultadoPago(ordenId));

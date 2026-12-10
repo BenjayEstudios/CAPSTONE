@@ -34,7 +34,7 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
       return { id: 1, usuarioId, estado: "abierto", items, actualizadoEn: new Date() };
     }
     async ofertasPorIds() {
-      return [{ id: 1, productoId: 1, proveedorId: 2, productoNombre: "A", formato: null, productoPublicado: true, ofertaPublicada: true, precioUnitario: 1000, cajasDisponibles: 5, unidadesPorCaja: 1, minimoCompra: null, plazoHoras: 48, modalidadEntrega: "ambos" }];
+      return [{ id: 1, productoId: 1, proveedorId: 2, productoNombre: "A", formato: null, productoPublicado: true, ofertaPublicada: true, precioUnitario: 12000, cajasDisponibles: 5, unidadesPorCaja: 12, minimoCompra: 2, plazoHoras: 48, modalidadEntrega: "ambos" }];
     }
     async confirmar() {
       throw Object.assign(new Error("stock"), { statusCode: 409, code: "SIN_STOCK", detalle: { lineas: [{ ofertaId: 1 }] } });
@@ -136,9 +136,13 @@ describe("rutas de carro", () => {
     expect(g.json().items).toEqual([]);
     const bad = await app.inject({ method: "PUT", url: "/carro", headers: bearer("5"), payload: { items: [{ ofertaId: 1, cantidad: 0, precioVisto: 1 }] } });
     expect(bad.statusCode).toBe(400);
-    const ok = await app.inject({ method: "PUT", url: "/carro", headers: bearer("5"), payload: { items: [{ ofertaId: 1, cantidad: 2, precioVisto: 1000 }] } });
+    const ok = await app.inject({ method: "PUT", url: "/carro", headers: bearer("5"), payload: { items: [{ ofertaId: 1, cantidad: 2, precioVisto: 12000 }] } });
     expect(ok.statusCode).toBe(200);
     expect(ok.json().items[0].disponible).toBe(true);
+  });
+  it("KAN-212: el carro trae el precio de la caja, sus unidades, el precio por unidad y el minimo en cajas", async () => {
+    const ok = await app.inject({ method: "PUT", url: "/carro", headers: bearer("5"), payload: { items: [{ ofertaId: 1, cantidad: 2, precioVisto: 12000 }] } });
+    expect(ok.json().items[0]).toMatchObject({ cantidad: 2, precioActual: 12000, unidadesPorCaja: 12, precioPorUnidad: 1000, minimoCompra: 2 });
   });
   it("POST /carro/confirmar propaga 409 con detalle por linea", async () => {
     const r = await app.inject({ method: "POST", url: "/carro/confirmar", headers: bearer("5"), payload: {} });

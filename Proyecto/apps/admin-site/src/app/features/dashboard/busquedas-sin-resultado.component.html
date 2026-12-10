@@ -1,0 +1,22 @@
+<section class="panel" aria-labelledby="t-sin-resultado">
+  <h3 id="t-sin-resultado">Búsquedas sin resultado</h3>
+  @let b = busquedas();
+  <ul class="contadores">
+    <li><strong>{{ b.sinResultados.toLocaleString("es-CL") }}</strong> de {{ b.total.toLocaleString("es-CL") }} búsquedas</li>
+    <li><strong>{{ tasa(b.tasaSinResultados) }}</strong> sin resultado</li>
+  </ul>
+  @if (b.terminos.length === 0) {
+    <p class="estado">Todas las búsquedas del período encontraron productos.</p>
+  } @else {
+    <p class="nota">Lo que se busca y el catálogo no tiene: candidatos a nuevas fichas o sinónimos.</p>
+    <ol class="ranking">
+      @for (t of b.terminos; track t.termino) {
+        <li>
+          <span class="termino">{{ t.termino }}</span>
+          <span class="cifra">{{ t.veces.toLocaleString("es-CL") }}</span>
+          <span class="barra-rel" [style.width.%]="(t.veces / maxVeces()) * 100"></span>
+        </li>
+      }
+    </ol>
+  }
+</section>

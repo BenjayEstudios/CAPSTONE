@@ -24,20 +24,25 @@ describeDb("DrizzleCatalogoRepository", (db) => {
 
   it("lista solo productos con ofertas visibles: deja fuera borradores, pausadas y proveedores en revision", async () => {
     const { items, total } = await repo().listar(filtros());
-    expect(total).toBe(17);
-    // Palta: Valle Central (publicada, 4790) y Las Palmas (borrador y en revision, 7490): solo cuenta la primera.
-    expect(items.find((i) => i.nombre === "Palta Hass calibre 18")).toMatchObject({ ofertas: 1, precioDesde: 4790, precioHasta: 4790 });
-    // Bebida cola: la oferta pausada de Valle Central (3190) no cuenta, solo la publicada.
+    // 17 fichas en el seed, menos los guantes de nitrilo (ASE-0001), archivados (KAN-222).
+    expect(total).toBe(16);
+    // Precios por caja (KAN-212). Palta: Valle Central (publicada, caja de 10 a 47.900) y Las Palmas
+    // (borrador y en revision, 74.900): solo cuenta la primera.
+    expect(items.find((i) => i.nombre === "Palta Hass calibre 18")).toMatchObject({
+      ofertas: 1, precioDesde: 47900, precioHasta: 47900, precioPorUnidadDesde: 4790, precioPorUnidadHasta: 4790
+    });
+    // Bebida cola: la oferta pausada de Valle Central (19.140) no cuenta, solo la publicada.
     const cola = items.find((i) => i.nombre === "Bebida cola")!;
     expect(cola.ofertas).toBe(1);
-    expect([cola.precioDesde, cola.precioHasta]).not.toContain(3190);
+    expect([cola.precioDesde, cola.precioHasta]).not.toContain(19140);
     const tomate = items.find((i) => i.nombre === "Tomate larga vida")!;
-    expect(tomate).toMatchObject({ ofertas: 1, precioDesde: 1390, precioHasta: 1390 }); // la de Las Palmas no cuenta
+    expect(tomate).toMatchObject({ ofertas: 1, precioDesde: 25020, precioHasta: 25020, precioPorUnidadDesde: 1390 }); // la de Las Palmas no cuenta
+    // Aceite: la caja de Valle Central (3 bidones, 38.670) es la mas barata, pero por unidad gana Los Andes (4 bidones, 49.960).
     const aceite = items.find((i) => i.sku === "ACE-0001")!;
     expect(aceite).toEqual({
       id: 1, sku: "ACE-0001", nombre: "Aceite vegetal maravilla", marca: "Belmont", formato: "Bidón 5 L", contenido: 5,
-      unidad: "L", categoriaId: 8, imagenUrl: null, precioDesde: 12490, precioHasta: 12890, ofertas: 2, plazoMinHoras: 24,
-      proveedorMasBarato: { id: ORG.losAndes, nombre: "Los Andes Food Service" }
+      unidad: "L", categoriaId: 8, imagenUrl: null, precioDesde: 38670, precioHasta: 49960, precioPorUnidadDesde: 12490, precioPorUnidadHasta: 12890,
+      ofertas: 2, plazoMinHoras: 24, proveedorMasBarato: { id: ORG.losAndes, nombre: "Los Andes Food Service" }
     });
   });
 
@@ -51,9 +56,9 @@ describeDb("DrizzleCatalogoRepository", (db) => {
 
   it("los filtros de plazo y caja son por oferta y recalculan los precios", async () => {
     const { items } = await repo().listar(filtros({ plazoMaxHoras: 24, q: "aceite vegetal" }));
-    expect(items[0]).toMatchObject({ ofertas: 1, precioDesde: 12490, precioHasta: 12490 }); // Valle Central (48 h) no cuenta
+    expect(items[0]).toMatchObject({ ofertas: 1, precioDesde: 49960, precioHasta: 49960, precioPorUnidadDesde: 12490 }); // Valle Central (48 h) no cuenta
     const chica = await repo().listar(filtros({ maxUnidadesPorCaja: 6 }));
-    expect(chica.total).toBeLessThan(17);
+    expect(chica.total).toBeLessThan(16);
   });
 
   it("KAN-91: proveedor mas barato, retiro, sin minimo y marcas para refinar", async () => {
@@ -82,17 +87,36 @@ describeDb("DrizzleCatalogoRepository", (db) => {
     expect((await repo().listar(filtros({ maxMinimoCompra: 6 }))).items.map((i) => i.id)).toContain(1);
   });
 
-  it("orden=diferencia solo trae productos con 2+ ofertas, de mayor a menor diferencia", async () => {
+  it("orden=diferencia solo trae productos con 2+ ofertas, de mayor a menor diferencia por unidad (KAN-212)", async () => {
     const { items } = await repo().listar(filtros({ orden: "diferencia", porPagina: 5 }));
     expect(items.every((i) => i.ofertas >= 2)).toBe(true);
-    const difs = items.map((i) => i.precioHasta - i.precioDesde);
+    const difs = items.map((i) => i.precioPorUnidadHasta - i.precioPorUnidadDesde);
     expect(difs).toEqual([...difs].sort((a, b) => b - a));
+  });
+
+  it("orden=precio va por precio por unidad, no por caja (KAN-212)", async () => {
+    const { items } = await repo().listar(filtros({ orden: "precio" }));
+    const desde = items.map((i) => i.precioPorUnidadDesde);
+    expect(desde).toEqual([...desde].sort((a, b) => a - b));
   });
 
   it("pagina y cuenta el total sin la pagina", async () => {
     const p2 = await repo().listar(filtros({ pagina: 2, porPagina: 5 }));
-    expect(p2.total).toBe(17);
+    expect(p2.total).toBe(16);
     expect(p2.items).toHaveLength(5);
+  });
+
+  it("KAN-222: un producto archivado no sale en el listado, la busqueda, la ficha ni el resumen", async () => {
+    // Su categoria (Aseo y desechables) queda oculta: GET /categorias no la devuelve.
+    const [cat] = await consultar<{ estado: string }>(db(), sql`SELECT estado FROM categoria WHERE id = 7`);
+    expect(cat!.estado).toBe("oculta");
+    expect((await repo().listar(filtros())).items.map((i) => i.sku)).not.toContain("ASE-0001");
+    expect(await nombres({ q: "guantes" })).toEqual([]);
+    expect(await repo().obtenerFicha(17, RM)).toBeNull();
+    expect((await repo().resumen()).productosPorCategoria.find((c) => c.categoriaId === 7)).toBeUndefined(); // Aseo y desechables
+    // Archivado y no borrado: la orden historica que lo compro sigue apuntando a el.
+    const [linea] = await consultar<{ n: number }>(db(), sql`SELECT COUNT(*) AS n FROM orden_linea WHERE producto_id = 17`);
+    expect(Number(linea!.n)).toBeGreaterThan(0);
   });
 
   it("una categoria oculta saca sus productos del listado y de la ficha", async () => {
@@ -107,7 +131,8 @@ describeDb("DrizzleCatalogoRepository", (db) => {
       sku: "ACE-0001", precioReferencia: 12990, contenido: 5,
       categoria: { id: 8, nombre: "Aceites", padre: { id: 1, nombre: "Abarrotes" } }
     });
-    expect(f!.ofertas.map((o) => [o.precioUnitario, o.proveedor.id])).toEqual([[12490, ORG.losAndes], [12890, ORG.valleCentral]]);
+    // Ordenadas por precio por unidad: la caja de Los Andes es mas cara, pero el bidon sale mas barato (KAN-212).
+    expect(f!.ofertas.map((o) => [o.precioUnitario, o.unidadesPorCaja, o.proveedor.id])).toEqual([[49960, 4, ORG.losAndes], [38670, 3, ORG.valleCentral]]);
     expect(f!.ofertas[0]!.proveedor).toEqual({
       id: ORG.losAndes, nombre: "Los Andes Food Service", entregasATiempoPct: 96.5, despachoGratisDesde: 150000, costoDespacho: 4990,
       zona: { comuna: "Quilicura", region: "Metropolitana de Santiago" }

@@ -120,15 +120,28 @@ class RepoMem implements DocumentoTributarioRepository {
   async buscarDetalle(): Promise<DocumentoDetalle | null> {
     return null;
   }
+  devoluciones: RegistroAuditoria[] = [];
+  falloRegistroDevolucion = false;
+  async registrarDevolucion(a: RegistroAuditoria) {
+    if (this.falloRegistroDevolucion) throw new Error("db caida");
+    this.devoluciones.push(a);
+  }
   async listarReembolsos(id: number) {
     return this.docs
       .filter((d) => d.ordenId === id && d.tipoDte === 61)
-      .map((nota) => ({
-        nota,
-        motivo: (this.audit.find((a) => (a.datosDespues as { notaCreditoId: number }).notaCreditoId === nota.id)?.datosDespues as { motivo: string } | undefined)?.motivo ?? null,
-        usuarioId: 1,
-        creadoEn: nota.emitidoEn
-      }));
+      .map((nota) => {
+        const dev = [...this.devoluciones].reverse().find((a) => (a.datosDespues as { notaCreditoId: number }).notaCreditoId === nota.id);
+        const dd = dev?.datosDespues as { resultado: "ok" | "error"; pasarela: string | null; referenciaDevolucion: string | null; tipo: string | null; error: string | null } | undefined;
+        return {
+          nota,
+          motivo: (this.audit.find((a) => (a.datosDespues as { notaCreditoId: number }).notaCreditoId === nota.id)?.datosDespues as { motivo: string } | undefined)?.motivo ?? null,
+          usuarioId: 1,
+          creadoEn: nota.emitidoEn,
+          devolucion: dd
+            ? { resultado: dd.resultado, pasarela: dd.pasarela, referencia: dd.referenciaDevolucion, tipo: dd.tipo, error: dd.error, creadoEn: new Date() }
+            : null
+        };
+      });
   }
 }
 
@@ -286,6 +299,76 @@ describe("reembolsos", () => {
     expect(r.devolucionPasarela).toBe("ok");
     const sin = await crearReembolso(deps(repo))(7, 1, { monto: 100, motivo: "x" });
     expect(sin.devolucionPasarela).toBe("no_integrada");
+    expect(sin.items.find((i) => i.id === sin.notaCredito.id)!.devolucion).toMatchObject({ resultado: "no_integrada", referencia: null });
+  });
+
+  it("devolucion ok (KAN-148): guarda resultado, referencias y pasarela despues de confirmar el reembolso", async () => {
+    const repo = nuevoRepo(orden(1));
+    let estadoAlDevolver: string | undefined;
+    const r = await crearReembolso({
+      ...deps(repo),
+      pasarelaNombre: "webpay",
+      devolverDinero: async () => {
+        // La nota y el estado ya estan confirmados cuando se llama a la pasarela.
+        estadoAlDevolver = repo.ordenes.get(1)!.estadoPago;
+        expect(repo.docs.some((d) => d.tipoDte === 61)).toBe(true);
+        return { referencia: "123456", tipo: "NULLIFIED" };
+      }
+    })(7, 1, { motivo: "total" });
+    expect(estadoAlDevolver).toBe("reembolsado");
+    expect(r.devolucionPasarela).toBe("ok");
+    expect(repo.devoluciones).toHaveLength(1);
+    expect(repo.devoluciones[0]).toMatchObject({
+      usuarioId: 7,
+      entidad: "orden",
+      entidadId: 1,
+      accion: "editar",
+      datosDespues: {
+        operacion: "devolucion_pasarela",
+        notaCreditoId: r.notaCredito.id,
+        monto: 10000,
+        resultado: "ok",
+        pasarela: "webpay",
+        referenciaPasarela: "ref",
+        referenciaDevolucion: "123456",
+        tipo: "NULLIFIED",
+        error: null
+      }
+    });
+    expect(r.items.find((i) => i.id === r.notaCredito.id)!.devolucion).toMatchObject({ resultado: "ok", referencia: "123456", tipo: "NULLIFIED" });
+  });
+
+  it("devolucion fallida: el reembolso queda confirmado y la devolucion queda error con el motivo, para reintentarla", async () => {
+    const repo = nuevoRepo(orden(1));
+    const logs: string[] = [];
+    const r = await crearReembolso({
+      ...deps(repo),
+      pasarelaNombre: "webpay",
+      devolverDinero: async () => {
+        throw new Error("Webpay 422: Invalid value for parameter: amount");
+      },
+      log: (m) => logs.push(m)
+    })(7, 1, { monto: 4000, motivo: "parcial" });
+    expect(r.devolucionPasarela).toBe("error");
+    expect(r).toMatchObject({ reembolsado: 4000, saldo: 6000 });
+    expect(repo.docs.filter((d) => d.tipoDte === 61)).toHaveLength(1);
+    expect(repo.ordenes.get(1)!.estadoPago).toBe("pagado");
+    expect(repo.devoluciones[0]!.datosDespues).toMatchObject({
+      resultado: "error",
+      referenciaDevolucion: null,
+      error: "Webpay 422: Invalid value for parameter: amount"
+    });
+    expect(r.items[0]!.devolucion).toMatchObject({ resultado: "error", error: "Webpay 422: Invalid value for parameter: amount" });
+    expect(logs).toEqual(["No se pudo devolver el dinero del reembolso de la orden 1 por la pasarela"]);
+  });
+
+  it("si no se puede guardar el resultado, el reembolso responde igual y se registra en el log", async () => {
+    const repo = nuevoRepo(orden(1));
+    repo.falloRegistroDevolucion = true;
+    const logs: string[] = [];
+    const r = await crearReembolso({ ...deps(repo), devolverDinero: async () => ({ referencia: "R1" }), log: (m) => logs.push(m) })(7, 1, { monto: 100, motivo: "x" });
+    expect(r.devolucionPasarela).toBe("ok");
+    expect(logs).toEqual(["No se pudo registrar el resultado de la devolucion de la orden 1"]);
   });
 
   it("listar y buscar por codigo", async () => {

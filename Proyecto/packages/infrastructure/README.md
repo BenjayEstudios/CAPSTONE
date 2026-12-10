@@ -16,7 +16,13 @@ src/
 │   └── migrar/            # paso de migraciones del deploy (sin drizzle-kit)
 ├── repositories/           # implementaciones concretas (Drizzle) de las
 │                            interfaces de @cotizapp/domain/repositories
+├── pagos/                  # adaptadores de PasarelaPago (Webpay Plus, PayPal, simulada, en memoria)
+├── courier/                # adaptadores de ServicioCourier (KAN-215): simulado y Envíame
+│                            (esqueleto sin probar contra la red)
+├── webhook/                # EmisorWebhook (KAN-228): fetch con timeout, solo https y sin red local; y uno en memoria
 test/                         # tests de integración (vitest) contra el seed local
+scripts/fotos-off/            # fotos de productos desde Open Food Facts (pnpm fotos:off, KAN-222)
+scripts/generar-schema-init.sh  # regenera DataBase/init/01-schema.sql (migraciones) y 02-seed.sql (db:seed)
 docs/                         # CONSULTAS_ANALITICA.md (planes con EXPLAIN) + volumen.sql
 drizzle.config.ts            # config de drizzle-kit (schema, migraciones, dialecto mysql)
 migrations/                   # migraciones SQL generadas por drizzle-kit
@@ -33,7 +39,25 @@ pnpm db:generate   # genera una migración a partir de cambios en db/schema
 pnpm db:migrate    # aplica migraciones pendientes contra DATABASE_URL
 pnpm db:seed       # VACÍA todas las tablas y carga datos de prueba
 pnpm db:particiones  # crea las particiones mensuales de evento_analitico que falten
+bash scripts/generar-schema-init.sh --probar  # regenera DataBase/init/01-schema.sql y 02-seed.sql (tras una migracion o cambio del seed)
+pnpm fotos:off     # fotos de productos desde Open Food Facts (por defecto --prueba)
 ```
+
+`scripts/generar-schema-init.sh` crea una base temporal en el MySQL local de
+Docker, le aplica las migraciones con `db:migrate`, vuelca el esquema
+(`mysqldump --no-data`) más las filas de `__drizzle_migrations` en
+`DataBase/init/01-schema.sql` y borra la base temporal; nunca toca la base
+`cotizapp`. Con `--probar` carga el resultado en otra base temporal y corre el
+migrador del deploy y `db:migrate` encima, que no deben aplicar nada.
+Además corre `db:seed` en la base temporal y vuelca sus datos en
+`DataBase/init/02-seed.sql`, así que un volumen nuevo arranca con las cuentas
+de prueba. Se vuelve a correr al cambiar una migración o el seed.
+
+`fotos:off` (KAN-222) no toca la base directamente: habla con la API
+(login de admin) y con Open Food Facts. Uso, revisión de fotos y licencia en
+[docs/desarrollo/FOTOS-DE-PRODUCTOS.md](../../docs/desarrollo/FOTOS-DE-PRODUCTOS.md).
+Sus tests (`scripts/fotos-off/fotos-off.test.ts`) simulan `fetch`: no usan
+red ni MySQL.
 
 **No usar `drizzle-kit push`**: hay DDL que drizzle-kit no conoce y que
 `push` borraría al comparar el schema contra la base — el FULLTEXT de
@@ -95,7 +119,15 @@ reemplaza** la corrida mensual (los deploys no tienen fecha fija).
 `src/db/seed/` carga un escenario coherente para desarrollar y hacer demos:
 7 organizaciones (Cotizapp interna, 4 proveedores — uno en revisión — y 2
 clientes), 9 usuarios, 17 productos en 15 categorías, 34 ofertas (cada
-producto con 1-3 proveedores a precios distintos, para el comparador), 11
+producto con 1-3 proveedores a precios distintos, para el comparador; el
+precio de la oferta es el de **una caja** y las cantidades de carro y órdenes
+van en cajas, KAN-212). El catálogo de la demo es solo de alimentos
+(KAN-222): las fichas de las categorías de `CATEGORIAS_ARCHIVADAS`
+(`src/db/seed/catalogo.ts`; hoy solo "Aseo y desechables", o sea los guantes
+ASE-0001) quedan **archivadas**, sus ofertas **pausadas** y la categoría
+**oculta** (`GET /categorias` no la devuelve), sin borrarse,
+porque las órdenes históricas las referencian; quedan 16 productos y 30
+ofertas visibles. 11
 órdenes multiproveedor (septiembre-octubre 2026: 9 entregadas, 1 en
 preparación, 1 recién pagada) con sus envíos, líneas, cortes de liquidación
 semanales y DTE, 16 calificaciones de envíos entregados (Los Andes 4,67 · 6,
@@ -163,11 +195,15 @@ diciendo por qué. `check-types` también revisa `test/` (`test/tsconfig.json`).
 Depende de `@cotizapp/domain` (implementa sus interfaces). `domain` nunca
 depende de este paquete.
 
-## Seed (`db:seed`)
+## Seed del administrador (`db:seed:admin`)
 
-Crea, de forma idempotente, la organizacion `interna`, el rol `administrador`
-(`es_sistema=1`, todos los permisos del catalogo en nivel `total`) y un usuario
-administrador. Las credenciales NO viven en el repo; se pasan por entorno:
+`src/seed/seed.ts` no es el seed de demo (ese es `db:seed`, en `src/db/seed/`).
+Crea, de forma idempotente y **sin borrar nada**, la organizacion `interna`, el
+rol `admin_general` (`es_sistema=1`, todos los permisos del catalogo en nivel
+`total`) y un usuario administrador; sirve para una base sin datos de demo. Si
+encuentra el rol con el codigo antiguo `administrador` (versiones anteriores
+del script), lo renombra a `admin_general` (KAN-223). Las credenciales NO viven
+en el repo; se pasan por entorno:
 
 | Variable | Obligatoria | Descripcion |
 | --- | --- | --- |
@@ -180,5 +216,5 @@ Si falta alguna obligatoria el script termina con codigo 1 sin crear nada.
 Si el usuario ya existe no se modifica. Ejemplo (desde `packages/infrastructure`):
 
 ```bash
-SEED_ADMIN_EMAIL=admin@ejemplo.cl SEED_ADMIN_PASSWORD='<clave>' pnpm db:seed
+SEED_ADMIN_EMAIL=admin@ejemplo.cl SEED_ADMIN_PASSWORD='<clave>' pnpm db:seed:admin
 ```

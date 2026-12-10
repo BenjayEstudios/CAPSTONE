@@ -1,12 +1,14 @@
 import {
   aprobarProveedorSchema,
   motivoProveedorSchema,
+  type ModeracionRepository,
   type ProveedorEstado,
   type ProveedorRepository,
   type RegistroAuditoria
 } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
 import { validar } from "../validacion.js";
+import { resolverCasoModeracion } from "./moderacion.use-cases.js";
 import { documentosFaltantes, exigirProveedor } from "./proveedor-reglas.js";
 
 type Operacion = "aprobar" | "rechazar" | "suspender";
@@ -57,10 +59,41 @@ async function ejecutar(
   return { id: actualizado.id, estado: actualizado.estado, comisionPct: actualizado.comisionPct };
 }
 
-export function aprobarProveedor(deps: { proveedorRepository: ProveedorRepository }) {
+export const NOTA_CIERRE_ALTA = "Proveedor aprobado desde su ficha: caso cerrado automaticamente.";
+
+/**
+ * Aprobar deja la organizacion activa y, si hay un caso de moderacion
+ * alta_proveedor ABIERTO para ella, lo resuelve con la misma operacion que
+ * POST /moderacion/casos/:id/resolver (nota + auditoria "resolver_caso" a
+ * nombre de quien aprueba) para que no quede colgado en la cola (KAN-217).
+ * La aprobacion ya quedo guardada: si cerrar el caso falla, se registra con
+ * `log` y la respuesta sigue siendo la de la aprobacion.
+ */
+export function aprobarProveedor(deps: {
+  proveedorRepository: ProveedorRepository;
+  /** Sin el, solo se cambia el estado (comportamiento previo a KAN-217). */
+  moderacionRepository?: ModeracionRepository;
+  ahora?: () => Date;
+  log?: (mensaje: string, error?: unknown) => void;
+}) {
   return async (id: number, input: unknown, usuarioId: number) => {
     const dto = validar(aprobarProveedorSchema, input ?? {});
-    return ejecutar(deps.proveedorRepository, "aprobar", id, usuarioId, null, dto.comisionPct);
+    const resultado = await ejecutar(deps.proveedorRepository, "aprobar", id, usuarioId, null, dto.comisionPct);
+    if (deps.moderacionRepository) {
+      try {
+        const caso = await deps.moderacionRepository.buscarAbierto("alta_proveedor", "organizacion", id);
+        if (caso) {
+          await resolverCasoModeracion({ moderacionRepository: deps.moderacionRepository, ahora: deps.ahora })(
+            { id: caso.id },
+            { nota: NOTA_CIERRE_ALTA },
+            usuarioId
+          );
+        }
+      } catch (err) {
+        deps.log?.(`No se pudo cerrar el caso de alta del proveedor ${id}`, err);
+      }
+    }
+    return resultado;
   };
 }
 

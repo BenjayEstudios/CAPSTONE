@@ -26,6 +26,36 @@ export function agregarAlCarro(deps: { carroRepository: CarroRepository }) {
 Quien arma `deps` (con la implementación real del repositorio) es el
 composition root de `apps/backend` (`src/server/app.ts`), no este paquete.
 
+## Importaciones desde Excel
+
+Las cargas masivas (`importar-productos.use-case.ts`, catálogo maestro;
+`importar-ofertas.use-case.ts`, ofertas del proveedor, KAN-227) reciben filas
+ya traducidas por `apps/backend` (este paquete no sabe de `.xlsx`) y leen las
+celdas con `use-cases/planilla.ts` (`textoDeCelda`, `numeroDeCelda`,
+`normalizarEncabezado`). Para no duplicar reglas, cada fila pasa por las
+mismas validaciones que la operación unitaria, separadas en un paso que
+valida sin escribir y otro que guarda: `validarNuevoProducto` /
+`validarCambiosProducto` para productos, y `prepararNuevaOferta` /
+`guardarNuevaOferta`, `prepararCambiosOferta` / `guardarCambiosOferta` para
+ofertas (`crearOferta` y `actualizarOferta` son esos dos pasos seguidos). Así
+la simulación (`simular=true`) valida exactamente lo que aplicaría.
+
+Las reglas de editar una oferta viven en un solo lugar,
+`prepararCambiosValidados` (valida sin escribir), y `guardarCambiosOferta`
+escribe el cambio, su historial y, si se le pasa, una fila de `auditoria_log`
+en la misma transacción. Sobre esos dos pasos se arman `actualizarOferta`
+(`PATCH /ofertas/:id` y, con `opciones.auditoria`, "Igualar cupo" del
+inventario, KAN-230),
+`prepararCambiosOferta` (la importación, KAN-227) y `aplicarCambiosOferta`
+(la API de integración, KAN-228).
+
+## Primitivas inyectadas
+
+`application` no importa `node:crypto` ni JWT: las primitivas llegan en
+`deps` desde `apps/backend` (recuperación de clave, 2FA y, desde KAN-228,
+`CriptoIntegracion` para los tokens de API y la firma HMAC del webhook en
+`integracion.use-cases.ts` / `aviso-venta.use-cases.ts`).
+
 ## Dependencias
 
 Depende solo de `@cotizapp/domain` (entidades, DTOs, interfaces de

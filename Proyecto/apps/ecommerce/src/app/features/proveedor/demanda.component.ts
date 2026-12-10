@@ -2,11 +2,12 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { DemandaProveedor, PanelProveedorService } from "../../core/proveedor/panel-proveedor.service";
 import { formatearEntero } from "../../shared/formato";
 import { RELOJ } from "../../core/reloj";
+import { diaChile } from "../../shared/hora-chile";
 
 const DIA_MS = 86_400_000;
 const CORTA = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", timeZone: "UTC" });
 
-/** Primer dia (yyyy-mm-dd, UTC) de una ventana de `dias` que termina hoy. */
+/** Primer dia (yyyy-mm-dd) de una ventana de `dias` que termina hoy; `hoy` = diaChile(ahora). */
 export function desdeHace(dias: number, hoy: Date): string {
   return new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate()) - (dias - 1) * DIA_MS).toISOString().slice(0, 10);
 }
@@ -66,7 +67,7 @@ export class DemandaProveedorComponent {
   async cargar(): Promise<void> {
     this.estado.set("cargando");
     try {
-      this.datos.set(await this.panel.demanda(desdeHace(this.dias(), this.hoy())));
+      this.datos.set(await this.panel.demanda(desdeHace(this.dias(), diaChile(this.hoy()))));
       this.estado.set("ok");
     } catch {
       this.estado.set("error");

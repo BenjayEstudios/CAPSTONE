@@ -217,14 +217,16 @@ La seguridad se resuelve en dos capas, ambas en `apps/backend` (ni `domain` ni
    `Authorization` contra `JWT_SECRET`, y si es válido deja los claims en
    `request.auth` (`{ sub, organizacionId, rol }`). Si falta o es inválido,
    corta con 401 antes de llegar al handler.
-2. **¿Tenés permiso?** — [`requireRol(...roles)`](apps/backend/src/plugins/auth.ts)
-   es otro `preHandler` que se compone con `requireAuth`: revisa
-   `request.auth.rol` contra la lista de roles permitidos para esa ruta. Si
-   no calza, corta con 403.
+2. **¿Tenés permiso?** — [`requirePermiso(...codigos)`](apps/backend/src/plugins/auth.ts)
+   es otro `preHandler` que se compone con `requireAuth`: lee el rol del
+   usuario **desde la base** (no del JWT) y revisa su matriz `rol.permisos`
+   (`ninguno|parcial|total`). Si ningún permiso pedido alcanza, corta con 403.
+   `requireRol(...roles)` sigue disponible, pero ninguna ruta lo usa.
 
 Ejemplo real: [`categorias/list.ts`](apps/backend/src/routes/categorias/list.ts)
 queda público (catálogo visible sin login); [`categorias/create.ts`](apps/backend/src/routes/categorias/create.ts)
-requiere estar logueado *y* tener rol `administrador`:
+requiere estar logueado *y* el permiso `crear_producto` (lo tienen los roles
+`admin_general` y `editor_catalogo`):
 
 ```ts
 // list.ts — sin preHandler: publica
@@ -238,7 +240,7 @@ export const listCategoriasRoute: RouteOptions = {
 export const createCategoriaRoute: RouteOptions = {
   method: "POST",
   url: "/categorias",
-  preHandler: [requireAuth, requireRol("administrador")],
+  preHandler: [requireAuth, requirePermiso("crear_producto")],
   handler: async (request, reply) => { /* ... */ }
 };
 ```
@@ -254,14 +256,9 @@ mismo `JWT_SECRET` del `.env`:
 # sin token -> 401
 curl -i -X POST http://localhost:8000/categorias -d '{}'
 
-# con token de rol equivocado -> 403
-# con token de rol "administrador" -> 201 (crea la categoria)
+# con token de un usuario sin crear_producto (p. ej. soporte) -> 403
+# con token de admin_general o editor_catalogo -> 201 (crea la categoria)
 ```
-
-Más adelante, cuando exista el caso de uso de `login` (que arma y firma el
-JWT a partir de la tabla `usuario`), `requireRol` se puede volver más
-granular leyendo la matriz de permisos JSON de la tabla `rol` del DBML, en
-vez de comparar el código de rol a mano.
 
 ## Scripts raíz
 

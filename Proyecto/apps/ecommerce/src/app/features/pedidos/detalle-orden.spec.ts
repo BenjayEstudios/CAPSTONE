@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
 import { DocumentoTributario, OrdenDetalle } from "../../core/models/checkout.models";
-import { DetalleOrdenComponent, entregaEstimada, nombreDocumento, textoDireccion } from "./detalle-orden.component";
+import { DetalleOrdenComponent, entregaEstimada, nombreDocumento, nombreMedioPago, textoDireccion } from "./detalle-orden.component";
 
 const API = environment.apiUrl;
 const linea = (ofertaId: number, nombreProducto: string, cantidad: number, precioUnitario: number) => ({
@@ -41,7 +41,7 @@ describe("Detalle consolidado de la orden (KAN-96)", () => {
     const el = montar().nativeElement as HTMLElement;
     const resumen = texto(el.querySelector(".resumen-orden")!);
     expect(resumen).toContain("CM-10007");
-    expect(resumen).toContain("Tarjeta / PayPal");
+    expect(resumen).toContain("Tarjeta de crédito o débito");
     expect(resumen).toContain("Total pagado$170.110");
     expect(resumen).toContain("Boleta electrónica N.º 1 (PDF)");
   });
@@ -55,7 +55,8 @@ describe("Detalle consolidado de la orden (KAN-96)", () => {
     expect(despacho).toContain("Entregado");
     expect(despacho).toContain("Aceite vegetal");
     expect(despacho).toContain("Total de este distribuidor$118.570");
-    expect(despacho).toContain("Guía de despacho N.º 1007 (PDF)");
+    // El folio es por emisor: la guia lleva el nombre del distribuidor.
+    expect(despacho).toContain("Guía de despacho N.º 1007 de Comercial Valle Central SpA (PDF)");
     expect(retiro).toContain("Retiro en Planta Renca");
     expect(retiro).toContain("Av. Jorge Hirmas 2440, Renca · Lun a Vie 07:30-16:00");
     expect(retiro).toContain("Listo para retirar a más tardar el");
@@ -88,5 +89,14 @@ describe("Detalle consolidado de la orden (KAN-96)", () => {
     expect(nombreDocumento({ tipoDte: 33, tipoNombre: "FACTURA", folio: 5 })).toBe("Factura electrónica N.º 5");
     expect(entregaEstimada({ pagadoEn: "2026-11-20T12:00:00.000Z" }, { plazoHoras: 24 })?.toISOString()).toBe("2026-11-21T12:00:00.000Z");
     expect(entregaEstimada({ pagadoEn: null }, { plazoHoras: 24 })).toBeNull();
+  });
+  it("medio de pago con la pasarela de la orden (mismo criterio que la app)", () => {
+    expect(nombreMedioPago("tarjeta", "webpay")).toBe("Tarjeta (Webpay)");
+    expect(nombreMedioPago("tarjeta", "paypal")).toBe("Tarjeta (PayPal)");
+    expect(nombreMedioPago("tarjeta", "simulada")).toBe("Tarjeta (pago de prueba)");
+    expect(nombreMedioPago("tarjeta", null)).toBe("Tarjeta de crédito o débito");
+    expect(nombreMedioPago("tarjeta", undefined)).toBe("Tarjeta de crédito o débito");
+    expect(nombreMedioPago("transferencia", null)).toBe("Transferencia bancaria");
+    expect(nombreMedioPago(null, null)).toBe("—");
   });
 });

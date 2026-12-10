@@ -56,6 +56,17 @@ describeDb("DrizzleOfertaRepository", (db) => {
     expect((await historial(o.id)).map((h) => h.motivo)).toEqual(["Creacion de la oferta", "Alza"]);
   });
 
+  it("actualizar con auditoria la escribe junto al cambio (igualar cupo, KAN-230)", async () => {
+    const o = await repo().crear(nueva(), alta());
+    await repo().actualizar(o.id, { cajasDisponibles: 12 }, null, {
+      usuarioId: USUARIO_LOS_ANDES, entidad: "oferta", entidadId: o.id, accion: "editar",
+      datosAntes: { cajasDisponibles: 30 }, datosDespues: { operacion: "igualar_cupo_inventario", cajasDisponibles: 12 }
+    });
+    const filas = await consultar<{ n: number }>(db(), sql`SELECT COUNT(*) AS n FROM auditoria_log WHERE entidad = 'oferta' AND entidad_id = ${o.id}`);
+    expect(Number(filas[0]!.n)).toBe(1);
+    await db().execute(sql`DELETE FROM auditoria_log WHERE entidad = 'oferta' AND entidad_id = ${o.id}`);
+  });
+
   it("productos disponibles excluye los ya ofertados por el proveedor y los no publicados", async () => {
     const antes = await repo().productosDisponibles(LOS_ANDES, { pagina: 1, tamano: 50 });
     expect(antes.items.map((p) => p.id)).toContain(TOMATE);
@@ -85,10 +96,17 @@ describeDb("DrizzleOfertaRepository", (db) => {
     expect(await repo().tieneVentas(vendida!.oferta_id)).toBe(true);
   });
 
-  it("moderacion describe una oferta como producto · proveedor · precio", async () => {
-    const o = await repo().crear(nueva({ precioUnitario: 1990 }), alta());
+  it("moderacion describe una oferta como producto · proveedor · precio por caja (KAN-212)", async () => {
+    const o = await repo().crear(nueva({ precioUnitario: 19900 }), alta());
     expect(await new DrizzleModeracionRepository(db()).resolverEntidad("oferta", o.id)).toEqual({
-      entidad: "oferta", id: o.id, etiqueta: "Tomate larga vida · Los Andes Food Service · $1.990"
+      entidad: "oferta", id: o.id, etiqueta: "Tomate larga vida · Los Andes Food Service · $19.900 por caja (10 un.)"
     });
+  });
+
+  it("KAN-212: la oferta trae el precio por unidad de la caja", async () => {
+    const o = await repo().crear(nueva({ precioUnitario: 14500 }), alta());
+    expect(o).toMatchObject({ precioUnitario: 14500, unidadesPorCaja: 10, precioPorUnidad: 1450 });
+    const sinUnidades = await repo().actualizar(o.id, { unidadesPorCaja: null }, null);
+    expect(sinUnidades.precioPorUnidad).toBe(14500);
   });
 });

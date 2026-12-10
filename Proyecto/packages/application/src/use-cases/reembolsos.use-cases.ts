@@ -2,6 +2,7 @@ import {
   buscarReembolsoQuerySchema,
   crearReembolsoSchema,
   type ContextoEmision,
+  type DevolucionRegistrada,
   type DocumentoTributarioRepository,
   type ModeracionRepository
 } from "@cotizapp/domain";
@@ -22,6 +23,12 @@ import { desglosarIva, emitirDocumentosOrden, presentarDocumento, urlPdf } from 
  * PUNTO DE EXTENSION (KAN-148, pasarela de pago): si se entrega `devolverDinero`, se invoca DESPUES de confirmar
  * la transaccion con el monto y la referencia de la pasarela de la orden para devolver el dinero al cliente.
  * Sin hook, el reembolso solo registra el documento y el estado (devolucionPasarela = "no_integrada").
+ *
+ * Orden y consistencia: la nota de credito y el estado de la orden se confirman primero (una transaccion);
+ * despues se llama a la pasarela. Si la pasarela falla, el reembolso queda registrado y la devolucion queda
+ * "error" para reintentarla a mano: nunca se revierte la nota ni se deja la orden a medias. El resultado
+ * (ok o error, la referencia de la transaccion y la de la devolucion) se guarda en auditoria_log
+ * (operacion "devolucion_pasarela") y sale en cada item del historial (`devolucion`).
  */
 export interface SolicitudDevolucion {
   ordenId: number;
@@ -30,12 +37,15 @@ export interface SolicitudDevolucion {
   referenciaPasarela: string | null;
   notaCreditoId: number;
 }
-export type DevolverDinero = (s: SolicitudDevolucion) => Promise<void>;
+/** Lo que devuelve la pasarela; void = sin referencia. Lanza si la devolucion falla. */
+export type DevolverDinero = (s: SolicitudDevolucion) => Promise<{ referencia: string | null; tipo?: string | null } | void>;
 
 interface Deps {
   documentoRepository: DocumentoTributarioRepository;
   emisorRut?: string;
   devolverDinero?: DevolverDinero;
+  /** Nombre de la pasarela que devuelve ("webpay", "paypal"), para el registro. */
+  pasarelaNombre?: string;
   /** KAN-155: si se entrega, cada reembolso abre un caso de moderacion "reembolso" para revisarlo. */
   moderacionRepository?: ModeracionRepository;
   log?: (mensaje: string, error?: unknown) => void;
@@ -70,9 +80,16 @@ async function resumen(deps: Deps, ordenId: number) {
       motivo: r.motivo,
       usuarioId: r.usuarioId,
       creadoEn: r.creadoEn,
-      pdfUrl: urlPdf(r.nota.id)
+      pdfUrl: urlPdf(r.nota.id),
+      devolucion: presentarDevolucion(r.devolucion ?? null)
     }))
   };
+}
+
+/** Devolucion por pasarela de una nota: sin registro = "no_integrada" (no se intento). */
+function presentarDevolucion(d: DevolucionRegistrada | null) {
+  if (!d) return { resultado: "no_integrada" as const, pasarela: null, referencia: null, tipo: null, error: null, creadoEn: null };
+  return { resultado: d.resultado, pasarela: d.pasarela, referencia: d.referencia, tipo: d.tipo, error: d.error, creadoEn: d.creadoEn };
 }
 
 export function listarReembolsosOrden(deps: Deps) {
@@ -172,19 +189,49 @@ export function crearReembolso(deps: Deps) {
       }
     }
 
+    // Despues de confirmar: devolver el dinero por la pasarela y guardar el resultado.
     let devolucionPasarela: "no_integrada" | "ok" | "error" = "no_integrada";
     if (deps.devolverDinero) {
+      let referenciaDevolucion: string | null = null;
+      let tipo: string | null = null;
+      let error: string | null = null;
       try {
-        await deps.devolverDinero({
+        const r = await deps.devolverDinero({
           ordenId,
           ordenCodigo: previo.orden.codigo,
           monto: nota.total,
           referenciaPasarela: previo.orden.referenciaPasarela,
           notaCreditoId: nota.id
         });
+        referenciaDevolucion = r?.referencia ?? null;
+        tipo = r?.tipo ?? null;
         devolucionPasarela = "ok";
-      } catch {
+      } catch (err) {
         devolucionPasarela = "error";
+        error = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+        deps.log?.(`No se pudo devolver el dinero del reembolso de la orden ${ordenId} por la pasarela`, err);
+      }
+      try {
+        await deps.documentoRepository.registrarDevolucion({
+          usuarioId,
+          entidad: "orden",
+          entidadId: ordenId,
+          accion: "editar",
+          datosAntes: null,
+          datosDespues: {
+            operacion: "devolucion_pasarela",
+            notaCreditoId: nota.id,
+            monto: nota.total,
+            resultado: devolucionPasarela,
+            pasarela: deps.pasarelaNombre ?? null,
+            referenciaPasarela: previo.orden.referenciaPasarela,
+            referenciaDevolucion,
+            tipo,
+            error
+          }
+        });
+      } catch (err) {
+        deps.log?.(`No se pudo registrar el resultado de la devolucion de la orden ${ordenId}`, err);
       }
     }
     return { ...(await resumen(deps, ordenId)), notaCredito: presentarDocumento(nota, previo.orden.codigo), devolucionPasarela };

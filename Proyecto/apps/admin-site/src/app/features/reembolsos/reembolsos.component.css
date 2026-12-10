@@ -23,3 +23,4 @@
 .estado { padding: 12px 0; color: color-mix(in srgb, var(--color-text) 70%, transparent); }
 .mensaje { padding: 10px 12px; font-size: 14px; border: 1px solid color-mix(in srgb, var(--color-accent-2) 35%, transparent); border-radius: var(--radius-md); background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
 .exito { padding: 10px 12px; font-size: 14px; border: 1px solid color-mix(in srgb, var(--color-ok) 35%, transparent); border-radius: var(--radius-md); background: var(--color-ok-100); color: var(--color-ok-800); max-width: 760px; }
+.devolucion-error { color: var(--color-accent-2-800); }

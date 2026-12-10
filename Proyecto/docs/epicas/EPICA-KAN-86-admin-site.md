@@ -1,7 +1,8 @@
 # KAN-86 — Página administradora
 
-**Estado:** ⏳ Pendiente · **Responsable:** Sebastián Ramírez ·
-**App:** `apps/admin-site`
+**Estado:** ✅ Listo (los 15 tickets finalizados en Jira) · **Responsable:**
+Sebastián Ramírez · **App:** `apps/admin-site` · **Estado revisado contra el
+código:** 2026-12-08 (KAN-211)
 
 Panel interno del equipo Cotizapp: estado de la plataforma, moderación,
 aprobación de proveedores, catálogo maestro, órdenes, reembolsos, usuarios y
@@ -9,30 +10,52 @@ roles, liquidaciones y auditoría.
 
 ## Lo que hay hoy
 
-- Scaffold Angular 18 (puerto 4300) con la misma estructura que
-  `ecommerce` y la vista de status.
-- Lint y tests mínimos, aún sin commitear (igual que en ecommerce).
-- **No** se sirve todavía en producción (KAN-168).
+- Angular 18 (puerto 4300), una carpeta por módulo en
+  `src/app/features/` (tabla en su
+  [README](../../apps/admin-site/src/app/features/README.md)), con rutas
+  lazy y `permisoGuard` en `app.routes.ts`. El menú del shell muestra cada
+  módulo según la matriz de permisos del rol, no el nombre del rol.
+- Login con segundo factor TOTP para cuentas internas
+  ([2FA](../cambios/2026-11-18-2fa-totp-para-internos.md)).
+- En producción en su propio subdominio
+  (<https://admin.cotizapp.duckdns.org>,
+  [entrada](../cambios/2026-11-18-admin-site-en-produccion.md), KAN-168 en
+  KAN-88), con el
+  [rediseño Laguna](../cambios/2026-11-21-integracion-rediseno-laguna-admin-site.md).
+- 22 archivos de test, 156 tests en verde (Karma + Jasmine, 2026-12-08).
 
 ## Tickets
 
-| Ticket | Historia | Estado |
-|---|---|---|
-| KAN-166 | Estructura base de la app | 🔄 Scaffold listo; faltan guards, interceptor y sesión |
-| KAN-167 | Shell y navegación del panel | ⏳ |
-| KAN-112 | Acceso al panel de administración | ⏳ |
-| KAN-113 | Dashboard estado de la plataforma | ⏳ |
-| KAN-114 | Cola de moderación | ⏳ |
-| KAN-115 | Aprobación y suspensión de proveedores | ⏳ |
-| KAN-116 | Catálogo maestro: listado | ⏳ |
-| KAN-117 | Crear y editar ficha de producto | ⏳ |
-| KAN-118 | Gestión de categorías | ⏳ (`GET/POST /categorias` existen) |
-| KAN-119 | Órdenes de la plataforma | ⏳ |
-| KAN-120 | Reembolsos | ⏳ |
-| KAN-121 | Gestión de usuarios | ⏳ |
-| KAN-122 | Roles y permisos (matriz) | ⏳ |
-| KAN-123 | Liquidaciones a proveedores | ⏳ |
-| KAN-124 | Registro de auditoría | ⏳ |
+Cada fila dice dónde está en el código y el commit que lo introdujo (todos
+de Sebastián, 23 y 24 de octubre de 2026), más los cambios posteriores.
+
+| Ticket | Historia | Estado | Dónde |
+|---|---|---|---|
+| KAN-166 | Estructura base de la app | ✅ | `core/` (cliente API, `SessionState`, guards e interceptor con specs); commit `d5cf41f` |
+| KAN-167 | Shell y navegación del panel | ✅ | `features/shell`, `core/navigation/modulos.config.ts` (menú por permiso); `d5cf41f` |
+| KAN-112 | Acceso al panel de administración | ✅ | `features/login` (ingreso con segundo paso), `core/auth`; `d5cf41f`, `b2002b3`; TOTP desde el [2026-11-18](../cambios/2026-11-18-2fa-totp-para-internos.md) |
+| KAN-113 | Dashboard estado de la plataforma | ✅ | `features/dashboard`; `b2002b3`. Desde el 2026-12-08 elige el dashboard por permisos, con uno de catálogo para el editor ([KAN-223](../cambios/2026-12-08-rol-admin-general-y-dashboard-del-editor.md)) y el embudo de conversión real ([KAN-220](../cambios/2026-12-08-conversion-real-en-kpis.md)) |
+| KAN-114 | Cola de moderación | ✅ | `features/moderacion`; `b2002b3` |
+| KAN-115 | Aprobación y suspensión de proveedores | ✅ | `features/proveedores` (revisión de documentos, aprobar y suspender); `de400fc` |
+| KAN-116 | Catálogo maestro: listado | ✅ | `features/catalogo` (listado e importación masiva); `fbbee83` |
+| KAN-117 | Crear y editar ficha de producto | ✅ | `features/catalogo` (ficha con galería de imágenes); `0bde4e2` |
+| KAN-118 | Gestión de categorías | ✅ | `features/categorias` (árbol de dos niveles); `fbbee83` |
+| KAN-119 | Órdenes de la plataforma | ✅ | `features/ordenes`; `b2002b3` |
+| KAN-120 | Reembolsos | ✅ | `features/reembolsos`: búsqueda por folio, reembolso total o parcial con nota de crédito, historial y PDF (API `POST/GET /ordenes/:id/reembolsos`, `GET /reembolsos/buscar`); `b2002b3`; [caso de moderación por reembolso](../cambios/2026-11-21-correos-de-compra-y-caso-de-reembolso.md). Desde el 2026-12-08 muestra la devolución por la pasarela ([entrada](../cambios/2026-12-08-devolucion-por-webpay.md)) |
+| KAN-121 | Gestión de usuarios | ✅ | `features/usuarios`; `b2002b3` |
+| KAN-122 | Roles y permisos (matriz) | ✅ | `features/roles` (matriz rol × permiso editable); `952b06f` |
+| KAN-123 | Liquidaciones a proveedores | ✅ | `features/liquidaciones`; `b2002b3` |
+| KAN-124 | Registro de auditoría | ✅ | `features/auditoria` (diff antes/después); `952b06f` |
+
+La API de cada pantalla está en `apps/backend/src/routes/` (mismos nombres de
+módulo) y quedó en los commits `2a44311` y `d726f39` (KAN-88).
+
+## Pendiente
+
+- `features/en-construccion` ya no se usa en ninguna ruta: todos los
+  módulos del menú tienen pantalla propia. Se puede borrar.
+- No hubo entradas en [../cambios/](../cambios/README.md) por ticket de esta
+  épica en octubre; la trazabilidad está en los commits de la tabla.
 
 ## Dependencias
 
@@ -41,4 +64,4 @@ seed son `admin_general`, `editor_catalogo` y `soporte`.
 
 ## Referencias
 
-Mockup `Mockups/CompraMejor Administrador.html`.
+Mockup `Fase 2/3.Evidencias Proyecto/2. Documentos de Diseño/Mockups/Administrador.dc.html`.

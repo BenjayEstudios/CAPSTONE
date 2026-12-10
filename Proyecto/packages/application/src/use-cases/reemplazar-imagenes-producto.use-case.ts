@@ -1,8 +1,17 @@
-import { reemplazarImagenesSchema, type ProductoImagen, type ProductoRepository } from "@cotizapp/domain";
+import { reemplazarImagenesSchema, type AtribucionImagen, type ProductoImagen, type ProductoRepository } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
 import { validar } from "../validacion.js";
 import { auditoriaEditarProducto } from "./producto-auditoria.js";
 import { validarImagenes } from "./producto-reglas.js";
+
+// Quita las claves opcionales vacias para no guardar null/undefined en el JSON.
+function sinVacios(a: AtribucionImagen): AtribucionImagen {
+  const r: AtribucionImagen = { fuente: a.fuente, licencia: a.licencia };
+  if (a.autor) r.autor = a.autor;
+  if (a.licenciaUrl) r.licenciaUrl = a.licenciaUrl;
+  if (a.urlFuente) r.urlFuente = a.urlFuente;
+  return r;
+}
 
 // Reemplaza la lista de imagenes (solo metadatos; no hay subida de archivos
 // hasta decidir el storage). Si el producto esta publicado debe quedar con
@@ -35,6 +44,10 @@ export function reemplazarImagenesProducto(deps: {
         };
         if (img.ancho !== undefined) nueva.ancho = img.ancho;
         if (img.alto !== undefined) nueva.alto = img.alto;
+        // Atribucion (KAN-222): la que venga; sin el campo, la que ya tenia
+        // la misma URL (el admin-site no la conoce y no debe borrarla); null la quita.
+        const atribucion = img.atribucion === undefined ? previa?.atribucion : (img.atribucion ?? undefined);
+        if (atribucion) nueva.atribucion = sinVacios(atribucion);
         return nueva;
       });
 

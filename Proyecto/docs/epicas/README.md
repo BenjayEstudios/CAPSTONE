@@ -1,7 +1,12 @@
 # Épicas — Cotizapp
 
-El plan del proyecto vive en Jira, en cuatro épicas. Un archivo por épica,
-con su alcance, el estado de cada ticket y lo pendiente.
+El plan del proyecto vive en Jira (proyecto KAN): 7 épicas y 141 tickets al
+2026-12-10, contando KAN-231 y KAN-232, que se registraron ese día para
+después de la presentación. La presentación, el guion y la Gantt dicen 139,
+la cifra sin esos dos. Las cuatro épicas de producto (KAN-85 a KAN-88) tienen un archivo
+cada una, con su alcance, el estado de cada ticket y lo pendiente. Las de
+documentación y de Fase 3 se siguen en las carpetas que se indican en la
+tabla.
 
 Se llaman épicas y no fases porque así está armado el backlog, y porque
 "Fase" ya es el nombre de las etapas del ramo (`Fase1/`).
@@ -12,12 +17,21 @@ cambia el resumen, esta tabla. La entrada de qué se hizo va en
 
 ## Estado general
 
-| Épica | Contenido | Responsable | Estado |
-|---|---|---|---|
-| [KAN-85](EPICA-KAN-85-ecommerce-web.md) | Ecommerce web: sitio de compra del cliente y panel web del proveedor | Benjamín González | ✅ Todos sus tickets listos: el lado del cliente (cuenta, inicio, catálogo, búsqueda, ficha con comparador, carro, checkout con Webpay, confirmación, mis pedidos y calificaciones, KAN-89 a 99) y el panel del proveedor (alta, dashboard, publicar oferta, mis productos, cómo se compara tu precio, órdenes de venta, clientes, demanda, perfil de empresa, cobertura, documentos y liquidaciones, KAN-100 a 111) |
-| [KAN-86](EPICA-KAN-86-admin-site.md) | Página administradora | Sebastián Ramírez | ⏳ Pendiente (scaffold con lint y tests) |
-| [KAN-87](EPICA-KAN-87-app-mobile.md) | App mobile para comprador y distribuidor | Samuel Alarcón | 🔄 Los 14 tickets listos contra fakes y APK de demo; falta la integración real (bloqueada por `POST /auth/login`) |
-| [KAN-88](EPICA-KAN-88-plataforma.md) | Plataforma: BD, API, infraestructura, pagos, QA | Equipo | 🔄 BD casi completa e infra servible; API sin empezar |
+Revisado el 2026-12-10 contra Jira, los archivos de cada épica y las
+entradas de [../cambios/](../cambios/README.md). "En revisión" es el estado
+de Jira para lo implementado que espera la revisión del equipo antes de
+cerrarse. El código de esos tickets ya está en `dev` y en QA desde el
+2026-12-10 (PR #27 y #29).
+
+| Épica | Contenido | Responsable | Tickets en Jira | Estado |
+|---|---|---|---|---|
+| [KAN-85](EPICA-KAN-85-ecommerce-web.md) | Ecommerce web: sitio de compra del cliente y panel web del proveedor | Benjamín González | 23, todos finalizados | ✅ Cliente (KAN-89 a 99: cuenta, catálogo, búsqueda, ficha con comparador, carro, checkout con Webpay, confirmación, mis pedidos y calificaciones) y panel del proveedor (KAN-100 a 111: alta, dashboard, ofertas, cómo se compara tu precio, órdenes, clientes, demanda, perfil, cobertura, documentos y liquidaciones). Las pantallas nuevas del panel (Importar desde Excel, Inventario e Integraciones) son tickets de KAN-88 |
+| [KAN-86](EPICA-KAN-86-admin-site.md) | Página administradora | Sebastián Ramírez | 15, todos finalizados | ✅ Login con 2FA, shell por permisos, dashboard, moderación, proveedores, catálogo maestro, categorías, órdenes, reembolsos, usuarios, roles y permisos, liquidaciones y auditoría; en `admin.cotizapp.duckdns.org` |
+| [KAN-87](EPICA-KAN-87-app-mobile.md) | App mobile para comprador y distribuidor | Samuel Alarcón | 16: 14 finalizados y 2 en revisión | 🔄 Pantallas de KAN-125 a 138 listas. En revisión: KAN-201 (la app usa la API real y hay APK contra QA; falta firmarlo y probar el pago en un teléfono) y KAN-229 (pestaña Ofertas: pausar, reanudar, cupo y precio; Reseñas pasa a un botón del Resumen) |
+| [KAN-88](EPICA-KAN-88-plataforma.md) | Plataforma: BD, API, infraestructura, pagos, QA | Equipo | 49: 29 finalizados, 13 en revisión, 1 en curso y 6 por hacer | 🔄 Base y API completas (KAN-139 a 156; falta Webpay en producción, KAN-148). QA desplegado y lista para la demo el 2026-12-10 (KAN-225, en curso hasta repetir la checklist el 11 y el 12-12; [entrada](../cambios/2026-12-10-qa-lista-para-la-demo.md)): PR #27 y #29, migraciones hasta `0006`, catálogo solo con alimentos y crontab activo (respaldos, vigilancia, `job:webhooks` y particiones). En revisión: respaldos y monitoreo (activos en QA; faltan el simulacro de restauración, la copia fuera y la rotación de logs), hardening (`endurecer.sh` sin correr), correcciones de Fase 2 (KAN-212, 213, 215, 218), Metabase, fotos de productos, cabeceras de seguridad y la incorporación de proveedores (KAN-227 Excel de ofertas, KAN-228 API con token y webhook, KAN-230 inventario MVP). Por hacer: KAN-165 (sesiones con usuarios piloto), KAN-214, KAN-216 (prototipo de predicción) y KAN-226 (vencer órdenes impagas). Después de la presentación: KAN-231 (precios por presentación y por volumen), **NO iniciar: requiere decisión** ([decisión abierta 20](../decisiones/DECISIONES-ABIERTAS.md#20-precios-por-presentación-y-por-volumen-kan-231)), y KAN-232 (documentos tributarios por proveedor), **⚠ NO iniciar: requiere decisión y contador** ([decisión abierta 21](../decisiones/DECISIONES-ABIERTAS.md#21-documentos-tributarios-por-proveedor-kan-232)) |
+| KAN-170 | Documentación de la evaluación 2 (Fase 2) | Equipo | 26, todos finalizados | ✅ Entregables de la Fase 2; sin archivo de épica |
+| KAN-202 | Modelo de negocio y planificación (feedback de Fase 2) | Equipo | 5: 1 finalizado, 1 en revisión, 2 en curso y 1 por hacer | 🔄 Gantt (KAN-207) finalizada; proyección de ganancias (KAN-205) en revisión; cómo gana dinero (KAN-204) y Canvas (KAN-219) en curso; predicción por kiosco (KAN-206) por hacer. Documentos en [../negocio/](../negocio/README.md) |
+| KAN-203 | Documentación y presentación de Fase 3 | Equipo | 7: 1 finalizado, 1 en revisión, 4 en curso y 1 por hacer | 🔄 Matriz de evidencias (KAN-208) finalizada; informe ajustado (KAN-209) en revisión; presentación (KAN-210), docs al día (KAN-211) y actas 010 y 011 en curso; acta 012 por hacer. Entregables en `Fase 3/`, evidencias en [../evidencias/](../evidencias/README.md) |
 
 Leyenda: ✅ listo · 🔄 en curso o parcial · ⏳ pendiente.
 
@@ -26,17 +40,25 @@ Leyenda: ✅ listo · 🔄 en curso o parcial · ⏳ pendiente.
 Planificación del proyecto completo: Fase 1 y Fase 2 con lo realizado
 (fechado con git y [../cambios/](../cambios/README.md)), y Fase 3 con lo
 planificado en Jira hasta la presentación del 12-12-2026, con hitos.
-Actualizada al 2026-12-08.
+Actualizada al 2026-12-10: incluye la incorporación de proveedores (KAN-227
+a KAN-230), KAN-226 (después de la presentación) y los estados de Jira de ese
+día.
 
 | Archivo | Para qué |
 |---|---|
 | [GANTT-COTIZAPP.xlsx](GANTT-COTIZAPP.xlsx) | **Fuente editable.** Hoja `Tareas` con fechas, estado y fuente de cada fila, más dos Gantt que se dibujan solas desde ella: una por semana (todo el proyecto) y otra por día (Fase 3). |
 | [GANTT-COTIZAPP.png](GANTT-COTIZAPP.png) | Imagen para el informe y la presentación. |
 | [GANTT-COTIZAPP.pdf](GANTT-COTIZAPP.pdf) | La misma Gantt en PDF. |
+| [generar_gantt.py](generar_gantt.py) | Dibuja la imagen y el PDF desde la hoja `Tareas` del Excel (instrucciones en su encabezado). |
 
-La imagen y el PDF se generaron desde la página "Carta Gantt Cotizapp" y
-**no se actualizan solos**: si cambian las fechas en el Excel, hay que volver
-a exportarlos.
+La imagen y el PDF **no se actualizan solos**: si cambian las fechas o los
+estados en el Excel, hay que correr `generar_gantt.py` y volver a exportarlos
+con Chrome. Los conteos de tickets y commits del encabezado están arriba del
+script y se cambian a mano.
+
+Estado **En revisión** = listo pero sin cerrar: falta la revisión del equipo
+(documentos) o el merge del PR (código). Es el mismo estado de Jira; hasta el
+2026-12-09 la Gantt lo llamaba "Entregado".
 
 ## Numeración
 

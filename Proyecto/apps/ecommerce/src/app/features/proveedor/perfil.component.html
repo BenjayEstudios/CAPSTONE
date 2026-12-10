@@ -115,11 +115,7 @@
             <aside class="cuenta" aria-labelledby="titulo-cuenta">
               <h3 id="titulo-cuenta">Estado de la cuenta</h3>
               <p>
-                @switch (p.estado) {
-                  @case ("activa") { <span class="tag" data-tono="ok">Verificada</span> }
-                  @case ("en_revision") { <span class="tag" data-tono="aviso">En revisión</span> }
-                  @default { <span class="tag" data-tono="aviso">Suspendida</span> }
-                }
+                @if (verificacion(); as v) { <span class="tag" [attr.data-tono]="v.tono">{{ v.texto }}</span> }
               </p>
               <dl>
                 <div><dt>Proveedor desde</dt><dd>{{ desde() }}</dd></div>

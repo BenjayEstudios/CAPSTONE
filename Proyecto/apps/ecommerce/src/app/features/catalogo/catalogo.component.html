@@ -37,7 +37,7 @@
       <legend>Mínimo de compra</legend>
       <label class="opcion"><input type="radio" name="minimo" [checked]="!filtros().maxMinimoCompra" (change)="filtrar({ minimo: null })" /> Cualquiera</label>
       <label class="opcion"><input type="radio" name="minimo" [checked]="filtros().maxMinimoCompra === 1" (change)="filtrar({ minimo: 1 })" /> Sin mínimo</label>
-      <label class="opcion"><input type="radio" name="minimo" [checked]="filtros().maxMinimoCompra === 6" (change)="filtrar({ minimo: 6 })" /> Hasta 6 unidades</label>
+      <label class="opcion"><input type="radio" name="minimo" [checked]="filtros().maxMinimoCompra === 6" (change)="filtrar({ minimo: 6 })" /> Hasta 6 cajas</label>
     </fieldset>
 
     @if (hayFiltros()) {
@@ -92,8 +92,8 @@
                 <p class="etiqueta">{{ nombreCategoria(prod.categoriaId) }}</p>
                 <h2><a [routerLink]="['/producto', prod.id]" [queryParams]="{ origen: 'catalogo' }">{{ prod.nombre }}</a></h2>
                 <p class="formato">{{ prod.formato }}@if (prod.marca) { · {{ prod.marca }} }</p>
-                <p class="precio"><span class="desde">Desde</span> {{ clp(prod.precioDesde) }}</p>
-                <p class="detalle">{{ porUnidad(prod.precioDesde, prod.contenido, prod.unidad) }} · entrega desde {{ plazo(prod.plazoMinHoras) }}</p>
+                <p class="precio"><span class="desde">Desde</span> {{ clp(prod.precioPorUnidadDesde) }} <span class="desde">c/u</span></p>
+                <p class="detalle">{{ porMedida(prod.precioPorUnidadDesde, prod.contenido, prod.unidad) }} · por caja · entrega desde {{ plazo(prod.plazoMinHoras) }}</p>
                 <a [routerLink]="['/producto', prod.id]" [queryParams]="{ origen: 'catalogo' }" class="btn btn-primary btn-block">
                   Comparar {{ prod.ofertas }} {{ prod.ofertas === 1 ? "distribuidor" : "distribuidores" }}
                 </a>
@@ -109,7 +109,7 @@
                   <th scope="col">Formato</th>
                   <th scope="col">Categoría</th>
                   <th scope="col" class="num">Distrib.</th>
-                  <th scope="col" class="num">Desde</th>
+                  <th scope="col" class="num">Desde (c/u)</th>
                   <th scope="col" class="num">Por kg/L</th>
                   <th scope="col">Entrega desde</th>
                   <th scope="col"><span class="visualmente-oculto">Acción</span></th>
@@ -122,8 +122,8 @@
                     <td>{{ prod.formato }}</td>
                     <td>{{ nombreCategoria(prod.categoriaId) }}</td>
                     <td class="num">{{ prod.ofertas }}</td>
-                    <td class="num fuerte">{{ clp(prod.precioDesde) }}</td>
-                    <td class="num suave">{{ porUnidad(prod.precioDesde, prod.contenido, prod.unidad) }}</td>
+                    <td class="num fuerte">{{ clp(prod.precioPorUnidadDesde) }}</td>
+                    <td class="num suave">{{ porMedida(prod.precioPorUnidadDesde, prod.contenido, prod.unidad) }}</td>
                     <td class="suave">{{ plazo(prod.plazoMinHoras) }}</td>
                     <td><a [routerLink]="['/producto', prod.id]" [queryParams]="{ origen: 'catalogo' }" class="btn btn-secondary">Comparar</a></td>
                   </tr>

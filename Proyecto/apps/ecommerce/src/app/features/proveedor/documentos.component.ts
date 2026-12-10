@@ -2,6 +2,7 @@ import { HttpErrorResponse } from "@angular/common/http";
 import { Component, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { RELOJ } from "../../core/reloj";
+import { fechaChile } from "../../shared/hora-chile";
 import { DocumentoExigido, PanelProveedorService, TipoDocumento } from "../../core/proveedor/panel-proveedor.service";
 
 const FECHA = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -71,7 +72,7 @@ export class DocumentosProveedorComponent {
   readonly vigencia = textoVigencia;
   readonly revision = textoRevision;
   readonly fecha = (iso: string) => FECHA.format(new Date(`${iso}T00:00:00Z`));
-  readonly minimo = () => this.hoy().toISOString().slice(0, 10);
+  readonly minimo = () => fechaChile(this.hoy());
 
   constructor() {
     void this.cargar();

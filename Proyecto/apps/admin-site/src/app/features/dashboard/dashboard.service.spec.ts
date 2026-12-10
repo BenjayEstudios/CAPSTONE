@@ -4,7 +4,7 @@ import { TestBed } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
 import { DashboardService } from "./dashboard.service";
 import {
-  claseVariacion, etiquetaMes, etiquetaSemana, formatoConversion, geometriaDias, geometriaGrafico, maximoEscala, mensajeErrorDashboard,
+  claseVariacion, etiquetaMes, etiquetaSemana, formatoConversion, formatoTasa, geometriaDias, geometriaGrafico, maximoEscala, mensajeErrorDashboard,
   mensajeErrorTrafico, mesLocalActual, rangoDelMes, textoVariacion
 } from "./dashboard.util";
 
@@ -29,6 +29,18 @@ describe("DashboardService", () => {
     svc.resumen("2026-03").subscribe((r) => (mes = r.mes));
     http.expectOne(`${base}/dashboard/resumen?mes=2026-03`).flush({ mes: "2026-03" });
     expect(mes).toBe("2026-03");
+  });
+  it("pide el dashboard de catalogo con y sin mes (KAN-223)", () => {
+    svc.catalogo().subscribe();
+    http.expectOne(`${base}/dashboard/catalogo`).flush({});
+    svc.catalogo("2026-10").subscribe();
+    http.expectOne(`${base}/dashboard/catalogo?mes=2026-10`).flush({});
+  });
+  it("pide los KPIs de conversion con y sin mes (KAN-220)", () => {
+    svc.kpis().subscribe();
+    http.expectOne(`${base}/dashboard/kpis`).flush({});
+    svc.kpis("2026-10").subscribe();
+    http.expectOne(`${base}/dashboard/kpis?mes=2026-10`).flush({});
   });
   it("pide el trafico del rango", () => {
     svc.trafico("2026-03-01", "2026-03-31").subscribe();
@@ -83,6 +95,8 @@ describe("dashboard.util", () => {
     expect(rangoDelMes("2028-02", new Date(2026, 5, 10)).hasta).toBe("2028-02-29");
   });
   it("formatea la conversion", () => {
+    expect(formatoTasa(null)).toBe("—");
+    expect(formatoTasa(0.25)).toBe("25 %");
     expect(formatoConversion(0)).toBe("0 %");
     expect(formatoConversion(0.1234)).toBe("12,3 %");
   });

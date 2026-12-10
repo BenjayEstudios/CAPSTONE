@@ -1,13 +1,15 @@
 import { FichaProducto, OfertaFicha } from "../../core/models/catalogo.models";
 import { ItemCarro } from "../../core/state/carro.state";
-import { cajasMinimas } from "../../shared/compra";
+import { cajasMinimas, unidadesDeCaja } from "../../shared/compra";
 import { formatearClp } from "../../shared/formato";
 
 // Arma el carro que se muestra (KAN-94) a partir de GET /carro y de la ficha
 // de cada producto, que trae lo que el carro no: nombre del distribuidor,
 // plazo, minimo, despacho a la comuna del comprador y el precio mas caro.
-// Los montos siguen a planificarOrden del backend: subtotal = precio x cajas,
-// despacho por distribuidor, gratis desde despacho_gratis_desde.
+// Los montos siguen a planificarOrden del backend: subtotal = precio de la
+// caja x cajas, despacho por distribuidor, gratis desde despacho_gratis_desde.
+// El ahorro se compara por unidad (KAN-212): las cajas pueden ser de distinto
+// tamano segun el distribuidor.
 
 export interface LineaCarro {
   ofertaId: number;
@@ -17,16 +19,19 @@ export interface LineaCarro {
   imagenUrl: string | null;
   proveedorId: number | null;
   precioVisto: number;
+  /** Precio de una caja. */
   precioActual: number | null;
+  /** En cajas. */
   cantidad: number;
   unidadesPorCaja: number | null;
+  /** En cajas. */
   minimoCompra: number | null;
   /** Cajas minimas para cumplir el minimo de compra; el "–" no baja de aqui. */
   minCajas: number;
   cajasDisponibles: number | null;
   plazoHoras: number | null;
   subtotal: number;
-  /** Lo que se ahorra frente al distribuidor mas caro del mismo producto. */
+  /** Lo que se ahorra frente al distribuidor mas caro del mismo producto, por unidad x unidades compradas. */
   ahorro: number;
   disponible: boolean;
   precioCambio: boolean;
@@ -68,7 +73,11 @@ function ofertaEnFicha(ficha: FichaProducto | undefined, ofertaId: number): Ofer
 function armarLinea(i: ItemCarro, ficha: FichaProducto | undefined): LineaCarro {
   const o = ofertaEnFicha(ficha, i.ofertaId);
   const precio = i.precioActual ?? i.precioVisto;
-  const masCaro = ficha?.ofertas.length ? Math.max(...ficha.ofertas.map((x) => x.precioUnitario)) : precio;
+  const unidades = unidadesDeCaja(o?.unidadesPorCaja);
+  const miPorUnidad = precio / unidades;
+  const masCaroPorUnidad = ficha?.ofertas.length
+    ? Math.max(...ficha.ofertas.map((x) => x.precioUnitario / unidadesDeCaja(x.unidadesPorCaja)))
+    : miPorUnidad;
   const minCajas = o ? cajasMinimas(o) : 1;
   return {
     ofertaId: i.ofertaId,
@@ -86,7 +95,7 @@ function armarLinea(i: ItemCarro, ficha: FichaProducto | undefined): LineaCarro 
     cajasDisponibles: i.cajasDisponibles,
     plazoHoras: o?.plazoHoras ?? null,
     subtotal: i.disponible ? precio * i.cantidad : 0,
-    ahorro: i.disponible ? Math.max(0, masCaro - precio) * i.cantidad : 0,
+    ahorro: i.disponible ? Math.round(Math.max(0, masCaroPorUnidad - miPorUnidad) * unidades * i.cantidad) : 0,
     disponible: i.disponible,
     precioCambio: i.disponible && i.precioActual !== null && i.precioActual !== i.precioVisto,
     sinStock: i.disponible && i.cajasDisponibles !== null && i.cantidad > i.cajasDisponibles,

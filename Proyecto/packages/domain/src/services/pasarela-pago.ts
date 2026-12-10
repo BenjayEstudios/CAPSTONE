@@ -50,10 +50,28 @@ export interface SolicitudDevolucionPasarela {
   ordenCompra: string;
 }
 
+/** Lo que responde la pasarela al devolver (KAN-148). */
+export interface DevolucionPasarela {
+  /**
+   * Referencia de la devolucion en la pasarela: Webpay, el codigo de
+   * autorizacion de la anulacion (una reversa no trae); PayPal, el id del
+   * refund. null si no entrega una.
+   */
+  referencia: string | null;
+  /** Webpay: REVERSED o NULLIFIED; PayPal: estado del refund (COMPLETED, PENDING). */
+  tipo: string | null;
+}
+
 export interface PasarelaPago {
   /** Nombre corto para la auditoria ("webpay"). */
   readonly nombre: string;
   iniciar(solicitud: SolicitudPago): Promise<PagoIniciado>;
+  /**
+   * Solo pasarelas con metodo "POST": la URL del formulario al que se envia
+   * token_ws (la misma `url` de iniciar), para rearmar ese POST sin guardarla
+   * (GET /pagos/webpay/ir, la app mobile). null si no la conoce.
+   */
+  urlFormulario?(token: string): string | null;
   /**
    * Confirma (Webpay: commit) la transaccion cuando el comprador vuelve. Un
    * rechazo de la tarjeta no lanza: devuelve aprobado = false. Lanza solo si
@@ -65,5 +83,5 @@ export interface PasarelaPago {
    * pasarela que no lo implementa deja el reembolso solo en nuestra base
    * (devolucionPasarela = "no_integrada"). Lanza si la pasarela lo rechaza.
    */
-  devolver?(solicitud: SolicitudDevolucionPasarela): Promise<void>;
+  devolver?(solicitud: SolicitudDevolucionPasarela): Promise<DevolucionPasarela>;
 }

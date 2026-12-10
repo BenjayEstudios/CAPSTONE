@@ -11,7 +11,9 @@ import {
   OfertasProveedorService,
   precioMaximo
 } from "../../core/proveedor/ofertas-proveedor.service";
+import { cajas as textoCajas, precioPorUnidad, unidadesDeCaja } from "../../shared/compra";
 import { formatearClp, formatearEntero, plazo } from "../../shared/formato";
+import { ImportarOfertasComponent } from "./importar-ofertas.component";
 
 /** Ofertas publicadas con este numero de cajas o menos se marcan como stock bajo (igual que el panel). */
 export const STOCK_BAJO = 20;
@@ -33,11 +35,22 @@ export function textoPosicion(c: Pick<ComparacionOferta, "posicion" | "total">):
   return `${c.posicion}.º de ${c.total}`;
 }
 
-/** "eres el más bajo", "eres el único" o "+$200 sobre el más bajo". */
-export function textoDiferencia(c: Pick<ComparacionOferta, "total" | "diferencia" | "posicion">): string {
+const PCT = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+
+/**
+ * KAN-213: aviso cuando el precio por unidad supera al mas barato por mas del
+ * umbral. La oferta se sigue mostrando en el comparador.
+ */
+export function textoAlertaPrecio(c: Pick<ComparacionOferta, "alerta" | "diferenciaPorUnidad">): string | null {
+  if (!c.alerta) return null;
+  return `Supera al más barato por ${formatearClp(c.diferenciaPorUnidad)} por unidad (${PCT.format(c.alerta.diferenciaPct)} %), sobre el umbral de ${formatearClp(c.alerta.umbral)}. Tu oferta se sigue mostrando, pero puede quedar atrás.`;
+}
+
+/** "eres el más bajo", "eres el único" o "+$400 por unidad sobre el más bajo" (se compara por unidad, KAN-212). */
+export function textoDiferencia(c: Pick<ComparacionOferta, "total" | "diferenciaPorUnidad" | "posicion">): string {
   if (c.total === 1) return "eres el único que lo publica";
-  if (c.diferencia === 0) return c.posicion === 1 ? "eres el más bajo" : "empatas con el más bajo";
-  return `+${formatearClp(c.diferencia)} sobre el más bajo`;
+  if (c.diferenciaPorUnidad === 0) return c.posicion === 1 ? "eres el más bajo" : "empatas con el más bajo";
+  return `+${formatearClp(c.diferenciaPorUnidad)} por unidad sobre el más bajo`;
 }
 
 /** "Precio $12.990 → $12.490 · Cajas 40 → 34" */
@@ -63,11 +76,12 @@ const ERRORES: Record<string, string> = {
 // estado), con filtros. Editar precio y stock (con motivo), pausar y
 // reactivar, publicar un borrador o borrarlo. Cada cambio de precio o stock
 // queda en oferta_precio_historial (lo hace el backend en la misma
-// transaccion) y se ve en "Historial" de la oferta.
+// transaccion) y se ve en "Historial" de la oferta. "Importar desde Excel"
+// (KAN-227) crea o actualiza ofertas en masa y al aplicar recarga la tabla.
 @Component({
   selector: "app-mis-productos",
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, ImportarOfertasComponent],
   templateUrl: "./productos.component.html",
   styleUrl: "./productos.component.css"
 })
@@ -83,13 +97,17 @@ export class MisProductosComponent {
 
   // Edicion (una oferta a la vez).
   readonly editando = signal<number | null>(null);
+  /** Precio de la caja y unidades que trae (KAN-212). */
   readonly precio = signal<number | null>(null);
+  readonly porCaja = signal<number | null>(null);
   readonly cajas = signal<number | null>(null);
   readonly motivo = signal("");
   readonly historial = signal<CambioOferta[] | null>(null);
   readonly guardando = signal<number | null>(null);
   readonly error = signal<{ ofertaId: number; texto: string } | null>(null);
   readonly aviso = signal<string | null>(null);
+  /** Panel "Importar desde Excel" abierto (KAN-227). */
+  readonly importando = signal(false);
 
   readonly clp = formatearClp;
   readonly entero = formatearEntero;
@@ -98,6 +116,7 @@ export class MisProductosComponent {
   readonly textoCambio = textoCambio;
   readonly textoPosicion = textoPosicion;
   readonly textoDiferencia = textoDiferencia;
+  readonly textoAlertaPrecio = textoAlertaPrecio;
   readonly fecha = (iso: string) => FECHA.format(new Date(iso));
 
   readonly filtros: Array<{ estado: EstadoOferta | null; etiqueta: string }> = [
@@ -144,10 +163,27 @@ export class MisProductosComponent {
     }
   }
 
+  /** "$12.490 c/u · $2.498/L": el precio de la caja dividido por sus unidades (y por el contenido). */
   unitario(o: OfertaProveedor): string {
+    const porUnidad = precioPorUnidad(o.precioUnitario, o.unidadesPorCaja);
     const c = o.producto.contenido;
-    if (!c) return "—";
-    return `${formatearClp(Math.round(o.precioUnitario / c))}/${o.producto.unidad === "unidad" ? "u" : o.producto.unidad}`;
+    const medida = c ? ` · ${formatearClp(Math.round(o.precioUnitario / unidadesDeCaja(o.unidadesPorCaja) / c))}/${o.producto.unidad === "unidad" ? "u" : o.producto.unidad}` : "";
+    return `${formatearClp(porUnidad)} c/u${medida}`;
+  }
+
+  /** "4 un." por caja. */
+  porCajaTexto(o: OfertaProveedor): string {
+    return `${unidadesDeCaja(o.unidadesPorCaja)} un.`;
+  }
+
+  minimo(o: OfertaProveedor): string {
+    return o.minimoCompra ? textoCajas(o.minimoCompra) : "—";
+  }
+
+  /** Precio por unidad de lo que se esta editando. */
+  precioUnidadEditado(): string {
+    const p = this.precio();
+    return p ? `${formatearClp(precioPorUnidad(p, this.porCaja()))} c/u` : "—";
   }
 
   unidades(o: OfertaProveedor): string {
@@ -159,14 +195,22 @@ export class MisProductosComponent {
     return `${plazo(o.plazoHoras)} · ${MODALIDAD[o.modalidadEntrega]}`;
   }
 
+  /** Tope por unidad de la ficha. */
   tope(o: OfertaProveedor): number | null {
     return precioMaximo(o.producto);
+  }
+
+  /** El tope llevado a la caja que se esta editando. */
+  topeCaja(o: OfertaProveedor): number | null {
+    const t = this.tope(o);
+    return t === null ? null : t * unidadesDeCaja(this.porCaja());
   }
 
   async editar(o: OfertaProveedor): Promise<void> {
     if (this.editando() === o.id) return this.cerrar();
     this.editando.set(o.id);
     this.precio.set(o.precioUnitario);
+    this.porCaja.set(o.unidadesPorCaja);
     this.cajas.set(o.cajasDisponibles);
     this.motivo.set("");
     this.error.set(null);
@@ -185,15 +229,16 @@ export class MisProductosComponent {
     this.error.set(null);
   }
 
-  /** Se publica (o queda publicada) sobre el tope: el backend lo rechazaria. */
+  /** Se publica (o queda publicada) con el precio por unidad sobre el tope: el backend lo rechazaria. */
   sobreTope(o: OfertaProveedor): boolean {
     const t = this.tope(o);
-    return t !== null && (this.precio() ?? 0) > t && o.estado === "publicada";
+    return t !== null && (this.precio() ?? 0) / unidadesDeCaja(this.porCaja()) > t && o.estado === "publicada";
   }
 
   async guardar(o: OfertaProveedor): Promise<void> {
     const cambios: CambiosOferta = {};
     if (this.precio() !== null && this.precio() !== o.precioUnitario) cambios.precioUnitario = this.precio()!;
+    if (this.porCaja() && this.porCaja() !== o.unidadesPorCaja) cambios.unidadesPorCaja = this.porCaja()!;
     if (this.cajas() !== null && this.cajas() !== o.cajasDisponibles) cambios.cajasDisponibles = this.cajas()!;
     if (!Object.keys(cambios).length) return this.cerrar();
     if (this.motivo().trim()) cambios.motivo = this.motivo().trim();
@@ -236,9 +281,9 @@ export class MisProductosComponent {
     try {
       const r = await this.servicio.actualizar(o.id, cambios);
       this.ofertas.update((l) => l.map((x) => (x.id === o.id ? { ...x, ...r.oferta, producto: x.producto } : x)));
-      this.aviso.set(r.revisionPrecio ? `${ok} El precio supera el tope: el equipo de Cotizapp lo revisará.` : ok);
-      // Un cambio de precio o de estado mueve la posicion frente a los demas.
-      if (cambios.precioUnitario !== undefined || cambios.estado !== undefined) void this.compararPrecios();
+      this.aviso.set(r.revisionPrecio ? `${ok} El precio por unidad supera el tope: el equipo de Cotizapp lo revisará.` : ok);
+      // Un cambio de precio, de unidades por caja o de estado mueve la posicion frente a los demas.
+      if (cambios.precioUnitario !== undefined || cambios.unidadesPorCaja !== undefined || cambios.estado !== undefined) void this.compararPrecios();
       if (this.editando() === o.id) {
         if (cambios.precioUnitario !== undefined || cambios.cajasDisponibles !== undefined) {
           this.historial.set(await this.servicio.historial(o.id).catch(() => this.historial()));

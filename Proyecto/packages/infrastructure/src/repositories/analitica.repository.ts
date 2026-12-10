@@ -3,6 +3,7 @@ import type {
   AnaliticaRepository,
   EmbudoProducto,
   PotencialesComuna,
+  ResumenBusquedas,
   StockDelMes,
   KpisPlataforma,
   RangoFechasAnalitica,
@@ -23,11 +24,16 @@ const DIA = 24 * 60 * 60 * 1000;
 // sql`` lo formatea mysql2 en hora local: se pasa ya como texto UTC.
 const utc = (d: Date): string => d.toISOString().slice(0, 19).replace("T", " ");
 
-// Lunes 00:00 UTC de la semana de una fecha (misma regla que el SQL:
-// DATE(x) - WEEKDAY(x), con los datetime guardados en UTC).
-function lunesUtc(fecha: Date): Date {
-  const d = new Date(Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), fecha.getUTCDate()));
-  return new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * DIA);
+// Semanas en hora de Chile (America/Santiago, con horario de verano), el
+// criterio del proyecto (KAN-218): MySQL no tiene las zonas horarias cargadas,
+// asi que el SQL agrupa por hora UTC y aca cada hora se pasa a su dia de Chile.
+const diaChile = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" });
+/** Dia calendario de Chile (AAAA-MM-DD) de un instante. */
+export const fechaChileDe = (instante: Date): string => diaChile.format(instante);
+/** Lunes (AAAA-MM-DD) de la semana de un dia calendario. */
+export function lunesDe(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  return new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * DIA).toISOString().slice(0, 10);
 }
 
 // Que cuenta como venta: envio no cancelado de una orden pagada, fechado
@@ -44,12 +50,12 @@ const ventaDelProveedor = (proveedorId: number, rango: RangoFechasAnalitica) => 
 export class DrizzleAnaliticaRepository implements AnaliticaRepository {
   constructor(private readonly db: DbClient) {}
 
-  // Plan: ix_orden_envio_proveedor_estado -> orden por PRIMARY.
+  // Plan: orden_envio_proveedor_estado_idx -> orden por PRIMARY.
   async ventasPorSemana(proveedorId: number, rango: RangoFechasAnalitica): Promise<VentaSemanal[]> {
-    const filas = await consultar<{ semana: string; envios: number; ventas: string; despacho: string; comision: string }>(
+    const filas = await consultar<{ hora: string; envios: number; ventas: string; despacho: string; comision: string }>(
       this.db,
       sql`
-        SELECT DATE_FORMAT(DATE(o.creada_en) - INTERVAL WEEKDAY(o.creada_en) DAY, '%Y-%m-%d') AS semana,
+        SELECT DATE_FORMAT(o.creada_en, '%Y-%m-%dT%H') AS hora,
                COUNT(*) AS envios,
                SUM(oe.subtotal) AS ventas,
                SUM(COALESCE(oe.costo_despacho, 0)) AS despacho,
@@ -57,24 +63,27 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
         FROM orden_envio oe
         JOIN orden o ON o.id = oe.orden_id
         WHERE ${ventaDelProveedor(proveedorId, rango)}
-        GROUP BY semana`
+        GROUP BY hora`
     );
-    const porSemana = new Map(filas.map((f) => [f.semana, f]));
+    // Cada hora UTC a la semana (lunes, hora de Chile) de su dia de Chile.
+    const porSemana = new Map<string, { envios: number; ventas: number; despacho: number; comision: number }>();
+    for (const f of filas) {
+      const semana = lunesDe(fechaChileDe(new Date(`${f.hora}:00:00.000Z`)));
+      const t = porSemana.get(semana) ?? { envios: 0, ventas: 0, despacho: 0, comision: 0 };
+      porSemana.set(semana, { envios: t.envios + n(f.envios), ventas: t.ventas + n(f.ventas), despacho: t.despacho + n(f.despacho), comision: t.comision + n(f.comision) });
+    }
 
-    // Una fila por semana del rango, con ceros donde no hubo ventas.
+    // Una fila por semana del rango (dias de Chile), con ceros donde no hubo ventas.
     const semanas: VentaSemanal[] = [];
-    for (let lunes = lunesUtc(rango.desde); lunes < rango.hasta; lunes = new Date(lunes.getTime() + 7 * DIA)) {
-      const semana = lunes.toISOString().slice(0, 10);
-      const f = porSemana.get(semana);
-      const ventas = n(f?.ventas);
-      const despacho = n(f?.despacho);
-      const comision = n(f?.comision);
-      semanas.push({ semana, envios: n(f?.envios), ventas, despacho, comision, neto: ventas + despacho - comision });
+    const ultimoDia = fechaChileDe(new Date(rango.hasta.getTime() - 1));
+    for (let lunes = lunesDe(fechaChileDe(rango.desde)); lunes <= ultimoDia; lunes = lunesDe(new Date(Date.parse(`${lunes}T00:00:00Z`) + 7 * DIA).toISOString().slice(0, 10))) {
+      const f = porSemana.get(lunes) ?? { envios: 0, ventas: 0, despacho: 0, comision: 0 };
+      semanas.push({ semana: lunes, ...f, neto: f.ventas + f.despacho - f.comision });
     }
     return semanas;
   }
 
-  // Plan: ix_orden_envio_proveedor_estado -> orden por PRIMARY -> orden_linea
+  // Plan: orden_envio_proveedor_estado_idx -> orden por PRIMARY -> orden_linea
   // por su FK (orden_envio_id) -> producto por PRIMARY.
   async ventasPorProducto(proveedorId: number, rango: RangoFechasAnalitica, limite = 10): Promise<VentaProducto[]> {
     const filas = await consultar<{ productoId: number; nombre: string; unidades: string; ventas: string }>(
@@ -258,7 +267,8 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
       this.db,
       sql`
         SELECT COUNT(*) AS ordenes,
-               SUM(o.total) AS gmv,
+               -- GMV neto de reembolsos parciales (notas de credito), igual que el monto transado del dashboard.
+               SUM(o.total - COALESCE((SELECT SUM(d.total) FROM documento_tributario d WHERE d.orden_id = o.id AND d.tipo_dte = 61), 0)) AS gmv,
                SUM(o.comision_total) AS comisiones,
                COUNT(DISTINCT o.organizacion_id) AS clientes,
                (SELECT COUNT(DISTINCT oe.proveedor_id)
@@ -282,7 +292,9 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
 
     const ordenes = n(ventas?.ordenes);
     const gmv = n(ventas?.gmv);
+    const vistas = n(eventos?.vistas);
     const clicks = n(eventos?.clicks);
+    // Conversiones reales (KAN-220): clics marcados al pagarse la orden.
     const conversiones = n(eventos?.conversiones);
     return {
       ordenes,
@@ -291,13 +303,30 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
       comisiones: n(ventas?.comisiones),
       proveedoresConVentas: n(ventas?.proveedores),
       clientesConCompras: n(ventas?.clientes),
-      vistas: n(eventos?.vistas),
+      vistas,
       clicks,
       conversiones,
+      tasaClick: tasa(clicks, vistas),
       tasaConversion: tasa(conversiones, clicks),
+      tasaVistaConversion: tasa(conversiones, vistas),
       busquedas: n(eventos?.busquedas),
       busquedasSinResultados: n(eventos?.sinResultados)
     };
+  }
+
+  // Dashboard del editor de catalogo (KAN-223). Mismo acceso que
+  // terminosSinResultados: indice de tipo_evento y solo las particiones del
+  // rango.
+  async resumenBusquedas(rango: RangoFechasAnalitica): Promise<ResumenBusquedas> {
+    const [fila] = await consultar<{ busquedas: number; sinResultados: string | null }>(
+      this.db,
+      sql`
+        SELECT COUNT(*) AS busquedas, SUM(resultados = 0) AS sinResultados
+        FROM evento_analitico
+        WHERE tipo_evento = 'busqueda'
+          AND creado_en >= ${utc(rango.desde)} AND creado_en < ${utc(rango.hasta)}`
+    );
+    return { busquedas: n(fila?.busquedas), sinResultados: n(fila?.sinResultados) };
   }
 
   // Plan: range scan en ix_evento_analitico_tipo_evento (tipo_evento,
