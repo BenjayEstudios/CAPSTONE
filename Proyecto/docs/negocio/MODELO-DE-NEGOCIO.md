@@ -95,7 +95,9 @@ mejor**.
   interruptor en la página de supuestos de la proyección.
 - La nota de la reunión habla de que el proveedor "tiene acceso a un
   inventario" con el premium. En esta propuesta, el manejo de stock es básico.
-  ¿Se refería a otra cosa?
+  ¿Se refería a otra cosa? Una respuesta posible es el módulo de inventario
+  de [INCORPORACION-DE-PROVEEDORES.md](INCORPORACION-DE-PROVEEDORES.md), en
+  un plan Empresa ([PLANES-DEL-PROVEEDOR.md](PLANES-DEL-PROVEEDOR.md)).
 
 ## Por qué este modelo y no otro
 

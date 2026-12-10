@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-10 | [Incorporación de proveedores, planes y escalado](2026-12-10-incorporacion-de-proveedores-planes-y-escalado.md) | KAN-202, KAN-88 | KAN-210 |
 | 2026-12-09 | [Informe final ajustado con el feedback de la Fase 2](2026-12-09-informe-final-ajustado.md) | KAN-203 | KAN-209 |
 | 2026-12-09 | [Tarifa de Webpay e IVA revisados, y banco de preguntas al día](2026-12-09-webpay-iva-y-banco-de-preguntas.md) | KAN-202, KAN-203 | KAN-204, KAN-205, KAN-210 |
 | 2026-12-09 | [Proyección de ganancias a 36 meses (propuesta)](2026-12-09-proyeccion-de-ganancias.md) | KAN-202 | KAN-205 |

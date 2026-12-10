@@ -1,0 +1,130 @@
+# Incorporación de proveedores
+
+Cómo se suma un proveedor a Cotizapp sin que tenga que rehacer su
+inventario, y cómo se resuelven el stock, la seguridad de sus datos y la
+gestión del cambio. **Es una estrategia propuesta, por validar con el
+equipo**, conversada el 2026-12-09. Lo que ya existe en el sistema se marca
+como tal; lo demás es hoja de ruta.
+
+## El problema
+
+- **Proveedores sin inventario digital:** llevan el stock en papel, en una
+  planilla o de memoria, y además venden en su local.
+- **Proveedores con inventario digital:** usan un ERP o un punto de venta,
+  cada uno distinto.
+- **El miedo del proveedor:** que sea tedioso cargar su catálogo, que tenga
+  que "hacer un inventario nuevo" y que sus datos comerciales queden expuestos.
+- **Lo que no sirve:** hacer scraping del sitio del proveedor todos los días.
+  No es genuino: no sabríamos cuándo vendió algo por fuera, así que no hay
+  trazabilidad del stock. Tampoco se toman fotos ni fichas de retailers (Líder
+  y similares): tienen derechos de autor y sus términos lo prohíben.
+
+## La idea central: el cupo Cotizapp
+
+**No necesitamos conocer todo el inventario del proveedor, solo lo que nos
+asigna.** El proveedor separa una cantidad para vender por Cotizapp (por
+ejemplo, 20 cajas de leche). Cada venta online descuenta de ese cupo; lo que
+vende en su local sale del resto de su bodega.
+
+- **Ya existe:** el stock de una oferta es opcional (`cajasDisponibles`
+  nulo = "disponible" sin cifra) y se descuenta al confirmar cada orden.
+- **Falta:** pausar y reanudar una oferta con un toque desde la app, y un
+  recordatorio periódico ("¿sigues teniendo estas 5 ofertas?").
+- **El riesgo que queda**, vender algo que ya no tiene, se cubre con el
+  contrato: un plazo para confirmar el pedido, devolución automática al
+  comprador si lo rechaza y efecto en su reputación. Hoy el sistema no tiene
+  ese paso de confirmación; es hoja de ruta.
+
+> **Para la comisión:** "No le pedimos digitalizar su negocio para empezar.
+> Nos asigna un cupo y con eso vendemos sin sobreventa."
+
+## Proveedor sin inventario digital
+
+1. **Elige productos del catálogo maestro** en vez de crearlos: nombre,
+   formato y foto ya están. Solo pone precio por caja, mínimo y cupo
+   (ya existe, KAN-212).
+2. **Carga asistida la primera vez:** el equipo de Cotizapp carga su lista de
+   precios (foto, PDF o Excel) y el proveedor la revisa.
+3. **Empieza con sus 10 productos más vendidos**, no con todo el catálogo.
+4. **Después, si quiere, el módulo de inventario** (abajo).
+
+## Proveedor con inventario digital
+
+**No estudiamos su sistema: él se conecta al nuestro.** El token lo emite
+Cotizapp; nunca le pedimos las claves de su ERP. Escalera de integración,
+de menor a mayor esfuerzo:
+
+| Nivel | Cómo | Estado |
+|---|---|---|
+| 1. Excel | Exporta de su sistema y lo sube. Casi todo ERP exporta Excel. | Existe la importación de **productos** (`POST /productos/importar`); falta la de **ofertas** (precio, cupo) |
+| 2. Archivo programado | Su sistema deja el archivo en una URL o carpeta y Cotizapp lo lee cada día | Hoja de ruta |
+| 3. API con token | Su informático o su proveedor de software envía stock y precios; Cotizapp le avisa cada venta | Aviso por correo existe; API con token propio del proveedor y webhook, hoja de ruta |
+| 4. Conector | Integración directa con los ERP más usados (por ejemplo Bsale, que tiene API pública) | Solo si varios proveedores usan el mismo |
+
+El "estudio de sus sistemas" se reduce a una pregunta en el registro: **¿qué
+sistema usa?** Con esas respuestas se decide qué conector vale la pena.
+
+> **Para la comisión:** "Ofrecemos niveles, desde un Excel hasta una API, y
+> nunca entramos a su sistema: el proveedor decide qué publica."
+
+## Módulo de inventario como servicio pagado (fase 2)
+
+Para quien no tiene sistema, un inventario simple dentro de la misma
+plataforma: mismo backend, mismo catálogo maestro. Registra también las
+ventas del local, así el cupo puede igualarse al stock real.
+
+- **Lector de códigos de barras:** uno USB o Bluetooth funciona como un
+  teclado y es barato; sin hardware, la cámara del celular en la app.
+- **El catálogo ya tiene el campo EAN** (`producto.ean`, único) y la búsqueda
+  ya lo acepta, así que escanear encuentra el producto. Falta cargar los
+  códigos: los productos de prueba no los tienen.
+- **Se vende como parte de un plan pagado**, ver
+  [PLANES-DEL-PROVEEDOR.md](PLANES-DEL-PROVEEDOR.md). Responde la nota de la
+  reunión del 07-12 sobre "acceso a un inventario" con el premium.
+- **No es requisito de entrada.** El marketplace funciona sin él.
+
+## Gestión del cambio
+
+El mayor riesgo es que el proveedor no se lleve bien con la tecnología.
+
+- **Pocas acciones en la app:** pausar, reanudar, cambiar precio y ver
+  pedidos. Lo demás puede esperar.
+- **Primera carga hecha por nosotros** y capacitación presencial de unos
+  30 minutos.
+- **Videos cortos y soporte por WhatsApp.**
+- **Un encargado por negocio:** a menudo un hijo o un empleado.
+- **Piloto con 3 a 5 proveedores** antes de abrir, midiendo cuántos siguen
+  actualizando sus ofertas al mes.
+
+## Seguridad de sus datos: contrato y privacidad
+
+**Términos y condiciones del proveedor** (por redactar):
+
+- Sus datos de inventario y ventas **son suyos**. Cotizapp los usa solo para
+  operar el marketplace.
+- Nunca se muestran a otros proveedores. La comparación de precios ya oculta
+  quién es el más barato.
+- En el BI y la analítica solo aparecen agregados y anónimos.
+- Si se va, puede exportarlos y pedir que se borren.
+- También fija el cupo comprometido, el plazo de confirmación, la comisión y
+  los 6 meses de gracia.
+
+**Política de privacidad para compradores:** sus datos personales caen bajo
+la Ley 21.719, que reemplaza a la 19.628 y debería estar vigente desde
+diciembre de 2026 (verificar la fecha). La falta de esta política ya está
+reconocida en el banco de preguntas (pregunta 20).
+
+## Cómo convencerlo
+
+- **Vende más sin construir una tienda:** clientes que hoy no lo encuentran.
+- **Paga solo si vende**, y los primeros 6 meses no paga.
+- **Cobro asegurado** y liquidación semanal.
+- **Sabe cómo está su precio** frente a la competencia.
+- **Entrar no cuesta trabajo:** cupo, catálogo maestro y carga asistida.
+
+## Qué falta decidir
+
+- Si el equipo adopta el cupo como política y lo pone en el contrato.
+- Quién hace la carga asistida y cuánto cuesta por proveedor.
+- El plazo para confirmar un pedido y qué pasa si no se confirma.
+- Qué plan incluye el módulo de inventario y la API.
