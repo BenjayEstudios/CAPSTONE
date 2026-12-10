@@ -10,8 +10,10 @@ directamente sin arrastrar dependencias de servidor.
 src/
 ├── entities/       # entidades de dominio (ej. Organizacion, Producto, Oferta, Carro, Orden)
 ├── dtos/            # DTOs y schemas zod para entrada/salida de casos de uso
-└── repositories/     # interfaces de repositorio (puertos), implementadas
-                        por @cotizapp/infrastructure
+├── repositories/     # interfaces de repositorio (puertos), implementadas
+│                       por @cotizapp/infrastructure
+└── services/          # puertos de servicios externos: PasarelaPago, ServicioCorreo,
+                        ServicioCourier, AlmacenArchivos, EmisorWebhook (KAN-228)
 ```
 
 Las entidades reflejan el modelo de `DataBase/dbDiagram.sql` (organizacion,

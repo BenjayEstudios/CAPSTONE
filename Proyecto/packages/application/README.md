@@ -26,6 +26,13 @@ export function agregarAlCarro(deps: { carroRepository: CarroRepository }) {
 Quien arma `deps` (con la implementación real del repositorio) es el
 composition root de `apps/backend` (`src/server/app.ts`), no este paquete.
 
+## Primitivas inyectadas
+
+`application` no importa `node:crypto` ni JWT: las primitivas llegan en
+`deps` desde `apps/backend` (recuperación de clave, 2FA y, desde KAN-228,
+`CriptoIntegracion` para los tokens de API y la firma HMAC del webhook en
+`integracion.use-cases.ts` / `aviso-venta.use-cases.ts`).
+
 ## Dependencias
 
 Depende solo de `@cotizapp/domain` (entidades, DTOs, interfaces de

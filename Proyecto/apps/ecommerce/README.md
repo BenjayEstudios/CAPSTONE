@@ -138,6 +138,13 @@ En el checkout, `checkout.component.ts` usa `coberturas` de `GET /carro/opciones
 - **Lista:** liquidaciones semanales (`GET /liquidaciones/mias`) con período, bruto, comisión, neto, estado y fecha de pago, de a 20.
 - **Detalle:** "Ver envíos" abre los envíos de cada una (`GET /liquidaciones/mias/:id`).
 
+## Integraciones (KAN-228)
+
+`features/proveedor/integraciones.component.ts`: pestaña "Integraciones" (`/proveedor/integraciones`), con `core/proveedor/integraciones.service.ts`.
+- **Tokens de API:** crear (el token completo se muestra una sola vez, con copiar y advertencia; "Ya lo guardé" lo borra de la pantalla), listar con prefijo, creado, último uso y estado, y revocar con confirmación.
+- **Webhook:** URL (https; que lo sea lo valida el backend), activo, secreto oculto con mostrar/copiar/regenerar (con confirmación) y "Enviar evento de prueba" con el resultado.
+- **Últimos avisos:** entregas con estado (en cola, reintentando, entregada, falló), intentos, respuesta HTTP o error y próximo intento.
+
 El dashboard, Demanda y Documentos toman la fecha del token `RELOJ` (`core/reloj.ts`), que los tests reemplazan.
 
 ## Tests

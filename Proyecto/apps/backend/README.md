@@ -308,6 +308,18 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Solo corre contra una base local y con `NODE_ENV` distinto de `production`. Usa la API real (el backend debe estar arriba, `API_URL` por defecto `http://localhost:8000`) con el administrador de `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (sin 2FA). Los pagos no pasan por PayPal: se ejecutan los casos de uso del retorno con una pasarela en memoria que se audita como `paypal-prueba`.
 - Es de una sola vez: si ya existen las cuentas `qa-*`, no hace nada.
 
+### Webhooks de aviso de venta (KAN-228)
+
+- `pnpm --filter=@cotizapp/backend job:webhooks` (`src/jobs/webhooks.ts`): envía las entregas de `proveedor_webhook_entrega` cuyo próximo intento venció, con backoff exponencial (1, 2, 4... min, tope 6 h) hasta 10 intentos. Imprime `{"procesadas","entregadas","reprogramadas","fallidas","errores"}`; sale con 1 si hubo errores de base.
+- **Programarlo cada minuto** (no hay scheduler): `* * * * * cd /app/apps/backend && node dist/jobs/webhooks.js >> /var/log/webhooks.log 2>&1`. Es seguro en paralelo con el backend (la toma de cada entrega es un UPDATE condicional).
+
+## API para proveedores (KAN-228)
+
+- **Panel** (JWT + `publicar_precio_stock` total, `REQUISITO_INTEGRACIONES`), en `src/routes/integracion/{tokens,webhook}.ts`: `GET|POST /proveedor/integracion/tokens`, `DELETE /proveedor/integracion/tokens/:id`, `GET|PUT /proveedor/integracion/webhook`, `POST /proveedor/integracion/webhook/secreto`, `POST /proveedor/integracion/webhook/prueba`, `GET /proveedor/integracion/webhook/entregas`. Crear devuelve el token completo una vez (`Cache-Control: no-store`).
+- **API** (`src/routes/integracion/api-v1.ts`, prefijo `/integracion/v1`): `GET /yo`, `GET /ofertas`, `PATCH /ofertas` (lote). Guardias: límite por IP, `requireTokenProveedor` (`src/plugins/auth.ts`: token `ctz_...` buscado por SHA-256, revocado 401, suspendido 403) y límite por token (`crearLimitadorTasa({ clave })`, `INTEGRACION_RATE_LIMIT_MAX`/`_WINDOW_SEC`).
+- **Aviso de venta**: `src/lib/integracion.ts` (`avisarVentaPagada`) se llama en `alPagar` del retorno de la pasarela, después de los correos: encola y lanza el primer envío sin esperarlo; nunca lanza. Emisor: `EmisorWebhookFetch` (`WEBHOOK_TIMEOUT_MS`; `WEBHOOK_PERMITIR_RED_LOCAL=true` solo en desarrollo, prohibido con `NODE_ENV=production`). Primitivas criptográficas (`criptoIntegracion`) inyectadas a `application`.
+- Contrato y ejemplos: `docs/desarrollo/API-PARA-PROVEEDORES.md`. Tests: `src/routes/integracion/integracion.test.ts`.
+
 ## Dashboard (KAN-113)
 
 `GET /dashboard/resumen?mes=YYYY-MM` (permiso `ver_todas_ordenes`, solo lectura; mes por defecto = actual en America/Santiago).

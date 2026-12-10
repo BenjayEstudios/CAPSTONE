@@ -197,6 +197,20 @@ al pasar a `despachado` y da seguimiento (`GET /ordenes/envios/:id/seguimiento`)
 Los envíos del courier se guardan en `auditoria_log` (sin tabla propia por
 ahora). Decisión y alcance: [LOGISTICA-BLUE-EXPRESS.md](../negocio/LOGISTICA-BLUE-EXPRESS.md).
 
+## API para proveedores (KAN-228)
+
+Segunda puerta de entrada, solo para sistemas de proveedores:
+`/integracion/v1` se autentica con un **token de API** que Cotizapp emite
+desde el panel (`requireTokenProveedor` en `src/plugins/auth.ts`, busca por
+SHA-256 y fija `request.integracion` con la organización del token), no con
+el JWT, y tiene límite por token (`crearLimitadorTasa` con `clave`). Edita
+ofertas con las mismas reglas que el panel (`aplicarCambiosOferta`). El aviso
+de venta usa el mismo patrón de puerto que la pasarela: `EmisorWebhook` en
+`packages/domain/src/services`, `EmisorWebhookFetch` en
+`packages/infrastructure/src/webhook`, encolado al aprobar el pago (después
+de los correos, sin lanzar) y reintentos en `job:webhooks`. Contrato en
+[../desarrollo/API-PARA-PROVEEDORES.md](../desarrollo/API-PARA-PROVEEDORES.md).
+
 ## Infraestructura
 
 Un solo droplet de Digital Ocean, todo en contenedores

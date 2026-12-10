@@ -58,7 +58,7 @@ de menor a mayor esfuerzo:
 |---|---|---|
 | 1. Excel | Exporta de su sistema y lo sube. Casi todo ERP exporta Excel. | Existe la importación de **productos** (`POST /productos/importar`); falta la de **ofertas** (precio, cupo): KAN-227 |
 | 2. Archivo programado | Su sistema deja el archivo en una URL o carpeta y Cotizapp lo lee cada día | Hoja de ruta |
-| 3. API con token | Su informático o su proveedor de software envía stock y precios; Cotizapp le avisa cada venta | Aviso por correo existe; API con token propio del proveedor y webhook: KAN-228 |
+| 3. API con token | Su informático o su proveedor de software envía stock y precios; Cotizapp le avisa cada venta | **Existe** (KAN-228): token desde el panel, `/integracion/v1` para cupo, precio y estado, y webhook `venta.pagada` firmado ([API-PARA-PROVEEDORES.md](../desarrollo/API-PARA-PROVEEDORES.md)); además del aviso por correo |
 | 4. Conector | Integración directa con los ERP más usados (por ejemplo Bsale, que tiene API pública) | Solo si varios proveedores usan el mismo |
 
 El "estudio de sus sistemas" se reduce a una pregunta en el registro: **¿qué

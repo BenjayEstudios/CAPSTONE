@@ -122,7 +122,11 @@ MySQL. Full ER model (DBML) in `DataBase/dbDiagram.sql` — the Drizzle schema u
 
 Consumed only from `apps/backend` behind the `PasarelaPago` port (card data never touches our own backend); adapters in `packages/infrastructure/src/pagos`, selected with `PASARELA=paypal|webpay|simulada`. `paypal` (Orders API v2 sandbox; charges in USD via `PAYPAL_CLP_POR_USD`, needs `PAYPAL_CLIENT_ID/SECRET`) is what is used while there is no Webpay business account; `webpay` is Webpay Plus; both flows are tested end to end. PayPal and Webpay also refund through `devolver` when a refund is issued (after the credit note is committed; the result is stored in `auditoria_log` as `devolucion_pasarela`). No native split from the gateway — the payout split across distributors is simulated in our own DB (`liquidacion` table). Settlement amounts: net = (subtotal + shipping) − commission, NULL commission = 0.
 
-Backend jobs (no scheduler wired; run by hand or cron): `pnpm --filter=@cotizapp/backend job:liquidaciones` (weekly payouts), `job:vigencia-documentos` (provider document validity, daily) and `job:datos-de-prueba` (loads varied test orders/payments into a local DB; refuses non-local databases).
+Backend jobs (no scheduler wired; run by hand or cron): `pnpm --filter=@cotizapp/backend job:liquidaciones` (weekly payouts), `job:vigencia-documentos` (provider document validity, daily) `job:datos-de-prueba` (loads varied test orders/payments into a local DB; refuses non-local databases) and `job:webhooks` (KAN-228: sends pending provider sale webhooks with exponential backoff; cron every minute).
+
+### Provider integration API (KAN-228)
+
+`/integracion/v1` (routes in `src/routes/integracion/`) authenticates with a provider **API token** (`Bearer ctz_...`, issued from the provider panel, stored only as SHA-256) via the `requireTokenProveedor` preHandler — not the JWT — and sets `request.integracion` (the token's organization). Rate limited per token. Offer edits reuse `aplicarCambiosOferta` (same rules as `PATCH /ofertas/:id`). When an order is paid, `alPagar` in the payment return also enqueues a signed `venta.pagada` webhook per provider (`src/lib/integracion.ts`, never throws, does not wait for the network). Contract in `docs/desarrollo/API-PARA-PROVEEDORES.md`.
 
 ### Testing notes
 
