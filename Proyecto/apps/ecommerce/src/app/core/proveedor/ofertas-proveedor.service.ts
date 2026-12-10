@@ -111,6 +111,33 @@ export interface CambiosOferta {
   motivo?: string;
 }
 
+/** POST /ofertas/importar (KAN-227): resultado de una fila de la planilla. */
+export type AccionImportacionOferta = "crear" | "actualizar" | "sin_cambios" | "error";
+
+export interface FilaImportacionOferta {
+  fila: number;
+  sku: string | null;
+  ean: string | null;
+  producto?: string;
+  accion: AccionImportacionOferta;
+  ofertaId?: number;
+  estado?: EstadoOferta;
+  /** "precio $12.990 -> $12.490", "cajas 40 -> sin cifra". */
+  cambios?: string[];
+  aviso?: string;
+  /** El precio por unidad supera el tope de la ficha: queda (o quedaria) en revision. */
+  revisionPrecio?: boolean;
+  error?: { codigo: string; mensaje: string };
+}
+
+export interface ResultadoImportacionOfertas {
+  /** true = solo se valido; no se guardo nada. */
+  simulacion: boolean;
+  totalFilas: number;
+  resumen: { creadas: number; actualizadas: number; sinCambios: number; errores: number };
+  filas: FilaImportacionOferta[];
+}
+
 /** GET /proveedor/cobertura: valen para todas las ofertas del proveedor. */
 export interface CondicionesEntrega {
   horaCorte: string | null;
@@ -160,6 +187,18 @@ export class OfertasProveedorService {
 
   historial(id: number): Promise<CambioOferta[]> {
     return firstValueFrom(this.api.get<{ items: CambioOferta[] }>(`/ofertas/${id}/historial`)).then((r) => r.items);
+  }
+
+  /** Plantilla .xlsx de la importacion de ofertas (KAN-227). */
+  plantillaImportacion(): Promise<Blob> {
+    return firstValueFrom(this.api.getBlob("/ofertas/importar/plantilla"));
+  }
+
+  /** simular=true solo valida; false aplica (crea la oferta del producto o actualiza la que ya existe). */
+  importar(archivo: File, simular: boolean): Promise<ResultadoImportacionOfertas> {
+    const fd = new FormData();
+    fd.append("archivo", archivo);
+    return firstValueFrom(this.api.post<ResultadoImportacionOfertas>(`/ofertas/importar?simular=${simular}`, fd));
   }
 
   condicionesEntrega(): Promise<CondicionesEntrega> {

@@ -24,21 +24,30 @@ export function precioPorUnidad(precioCaja: number, unidadesPorCaja: number | nu
   return Math.round(precioCaja / unidadesDeCaja(unidadesPorCaja));
 }
 
-const entero = (min: number, max: number) => z.number().int().min(min).max(max);
+/** Rangos [min, max] de los campos enteros de una oferta. Los usa tambien la importacion desde Excel (KAN-227). */
+export const LIMITES_OFERTA = {
+  precioUnitario: [1, 100_000_000],
+  unidadesPorCaja: [1, 10_000],
+  cajasDisponibles: [0, 10_000_000],
+  minimoCompra: [1, 10_000],
+  plazoHoras: [1, 720]
+} as const satisfies Record<string, readonly [number, number]>;
+
+const entero = ([min, max]: readonly [number, number]) => z.number().int().min(min).max(max);
 const camposOferta = {
-  precioUnitario: entero(1, 100_000_000),
-  unidadesPorCaja: entero(1, 10_000).nullable().optional(),
-  cajasDisponibles: entero(0, 10_000_000).nullable().optional(),
+  precioUnitario: entero(LIMITES_OFERTA.precioUnitario),
+  unidadesPorCaja: entero(LIMITES_OFERTA.unidadesPorCaja).nullable().optional(),
+  cajasDisponibles: entero(LIMITES_OFERTA.cajasDisponibles).nullable().optional(),
   // Minimo de compra en CAJAS, la misma unidad que la cantidad del carro (KAN-212).
-  minimoCompra: entero(1, 10_000).nullable().optional(),
-  plazoHoras: entero(1, 720).nullable().optional(),
+  minimoCompra: entero(LIMITES_OFERTA.minimoCompra).nullable().optional(),
+  plazoHoras: entero(LIMITES_OFERTA.plazoHoras).nullable().optional(),
   modalidadEntrega: z.enum(MODALIDADES_ENTREGA),
   notasCliente: z.string().trim().max(240).nullable().optional()
 };
 
 // POST /ofertas. estado: "publicada" (default) o "borrador" para dejarla lista sin mostrarla.
 export const crearOfertaSchema = z.object({
-  productoId: entero(1, Number.MAX_SAFE_INTEGER),
+  productoId: entero([1, Number.MAX_SAFE_INTEGER]),
   ...camposOferta,
   estado: z.enum(["borrador", "publicada"]).default("publicada")
 });

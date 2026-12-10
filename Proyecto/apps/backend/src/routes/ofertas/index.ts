@@ -9,6 +9,7 @@ import {
   type DepsOfertas, historialMiOferta, compararMisPrecios } from "@cotizapp/application";
 import { DrizzleModeracionRepository, DrizzleOfertaRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
 import { umbralAlertaPrecio } from "../../lib/umbral-alerta-precio.js";
+import { importarOfertasRoute, plantillaOfertasRoute } from "./importar.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 
 // Ofertas del proveedor (KAN-146). Siempre sobre las de la organizacion de
@@ -91,4 +92,8 @@ const deleteRoute: RouteOptions = {
   }
 };
 
-export const ofertaRoutes: RouteOptions[] = [listRoute, disponiblesRoute, getRoute, createRoute, updateRoute, deleteRoute, historialRoute, comparacionRoute];
+export const ofertaRoutes: RouteOptions[] = [
+  listRoute, disponiblesRoute, getRoute, createRoute, updateRoute, deleteRoute, historialRoute, comparacionRoute,
+  // Importar desde Excel (KAN-227).
+  importarOfertasRoute, plantillaOfertasRoute
+];

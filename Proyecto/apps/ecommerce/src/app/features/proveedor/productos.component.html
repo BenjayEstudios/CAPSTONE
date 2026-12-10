@@ -8,10 +8,17 @@
         <button type="button" class="chip" [class.activo]="filtro() === f.estado" [attr.aria-pressed]="filtro() === f.estado" (click)="filtro.set(f.estado)">{{ f.etiqueta }}</button>
       }
     </div>
-    <label class="buscar"><span class="visualmente-oculto">Buscar en mis productos</span>
-      <input class="input" type="search" placeholder="Buscar por nombre o SKU" [ngModel]="q()" (ngModelChange)="q.set($event)" />
-    </label>
+    <div class="derecha">
+      <label class="buscar"><span class="visualmente-oculto">Buscar en mis productos</span>
+        <input class="input" type="search" placeholder="Buscar por nombre o SKU" [ngModel]="q()" (ngModelChange)="q.set($event)" />
+      </label>
+      <button type="button" class="btn btn-secondary" [attr.aria-expanded]="importando()" (click)="importando.set(!importando())">Importar desde Excel</button>
+    </div>
   </div>
+
+  @if (importando()) {
+    <app-importar-ofertas (aplicado)="cargar()" (cerrar)="importando.set(false)" />
+  }
 
   @if (aviso(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
 
