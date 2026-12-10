@@ -58,6 +58,8 @@ class _Encabezado extends ConsumerWidget {
     final organizacion = ref.watch(sesionProvider).valueOrNull?.usuario.organizacion.nombre ?? '';
     return EncabezadoLaguna(
       conSol: true,
+      // El anillo decorativo caía sobre la estrella del botón Reseñas.
+      conAnillo: false,
       capasOndas: const [AppColors.turquesaClaro, AppColors.aqua, AppColors.fondo],
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
       child: Column(
@@ -81,15 +83,20 @@ class _Encabezado extends ConsumerWidget {
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               // Reseñas (KAN-135) dejó de ser pestaña con KAN-229: se abre desde acá.
+              // Fondo petróleo opaco con borde aqua: la burbuja grande del
+              // encabezado no se transparenta y contrasta con el degradado.
               TextButton.icon(
                 onPressed: () => context.go(Rutas.proveedorCalificaciones),
                 icon: const Icon(Icons.star_rounded, size: 18),
                 label: const Text('Reseñas'),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.aqua,
-                  backgroundColor: Colors.white.withValues(alpha: 0.1),
-                  shape: const StadiumBorder(),
+                  backgroundColor: AppColors.petroleo,
+                  shape: const StadiumBorder(side: BorderSide(color: AppColors.aqua, width: 1.2)),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  minimumSize: const Size(0, 40),
                 ),
               ),
             ],

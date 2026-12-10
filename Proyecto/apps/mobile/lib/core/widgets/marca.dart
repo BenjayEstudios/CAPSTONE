@@ -167,17 +167,21 @@ class SolArena extends StatelessWidget {
 
 // Encabezado Laguna: degradado petróleo → turquesa, círculos decorativos y
 // ondas que lo funden con el fondo. Respeta el área segura de arriba.
+// conAnillo=false quita el anillo chico de arriba a la derecha, que cae justo
+// donde va una acción alineada a la derecha del título (Reseñas del Resumen).
 class EncabezadoLaguna extends StatelessWidget {
   const EncabezadoLaguna({
     super.key,
     required this.child,
     this.conSol = false,
+    this.conAnillo = true,
     this.capasOndas = const [AppColors.aqua, AppColors.fondo],
     this.padding = const EdgeInsets.fromLTRB(20, 16, 20, 0),
   });
 
   final Widget child;
   final bool conSol;
+  final bool conAnillo;
   final List<Color> capasOndas;
   final EdgeInsets padding;
 
@@ -196,7 +200,7 @@ class EncabezadoLaguna extends StatelessWidget {
         clipBehavior: Clip.hardEdge,
         children: [
           const Positioned(right: -40, top: -40, child: _Burbuja(tamano: 150)),
-          const Positioned(right: 96, top: 40, child: _Burbuja(tamano: 12, anillo: true)),
+          if (conAnillo) const Positioned(right: 96, top: 40, child: _Burbuja(tamano: 12, anillo: true)),
           if (conSol) const Positioned(right: -50, bottom: 24, child: SolArena(tamano: 170)),
           Column(
             mainAxisSize: MainAxisSize.min,
