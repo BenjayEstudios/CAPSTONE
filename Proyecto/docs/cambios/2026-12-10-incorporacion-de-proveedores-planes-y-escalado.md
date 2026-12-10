@@ -37,6 +37,18 @@ dos de los tres consejos finales. Ahora el PDF se genera desde el texto de la
 versión original (commit 69384d1), con todos los cambios aplicados de nuevo,
 y la comparación del texto confirma que no se perdió nada más.
 
+**Tickets de hoja de ruta creados en Jira**, todos en "Por hacer", para
+después del 12-12:
+
+| Ticket | Épica | Qué |
+|---|---|---|
+| KAN-227 | KAN-88 | Importar ofertas desde Excel (precio, mínimo y cupo) |
+| KAN-228 | KAN-88 | API para proveedores con token propio y aviso de cada venta |
+| KAN-229 | KAN-87 | App móvil del proveedor: ver ofertas, pausar, reanudar y ajustar cupo |
+| KAN-230 | KAN-88 | Módulo de inventario con lector de códigos (plan Empresa) |
+
+No se agregaron a la carta Gantt, que cubre la entrega de Fase 3.
+
 ## Por qué
 
 Samuel planteó dos dudas sobre los proveedores:
@@ -57,3 +69,5 @@ Tampoco se toman fotos de retailers, por sus derechos de autor.
   `MODELO-DE-NEGOCIO.md` y `README.md`
 - `Proyecto/docs/arquitectura/ESCALADO.md` y `README.md`
 - `Fase 3/Cotizapp-Preguntas-Comision.pdf`
+- `Proyecto/docs/epicas/EPICA-KAN-88-plataforma.md` y
+  `EPICA-KAN-87-app-mobile.md`

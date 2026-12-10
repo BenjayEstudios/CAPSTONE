@@ -91,6 +91,14 @@ proveedor en revisión → matriz de permisos y 2FA") y la tecnología emergente
     siempre.
   - **Propuesta:** estado "cancelada" (migración 0005) y un job que venza las
     órdenes impagas pasadas N horas y devuelva el stock.
+- **Hoja de ruta de incorporación de proveedores (después del 12-12).**
+  Estrategia en
+  [../negocio/INCORPORACION-DE-PROVEEDORES.md](../negocio/INCORPORACION-DE-PROVEEDORES.md):
+  - **KAN-227:** importar ofertas desde Excel (precio, mínimo y cupo), sobre
+    `POST /productos/importar`.
+  - **KAN-228:** API para proveedores con token propio y aviso de cada venta
+    por webhook.
+  - **KAN-230:** módulo de inventario con lector de códigos, como plan pagado.
 - Commitear lo de KAN-140, KAN-142, KAN-143, el catálogo mobile y los tests/lint de
   Angular, que están en el working tree de `dev-smy`.
 - Traer `main` a `dev-smy` (trae el compose secuencial de Sebastián).

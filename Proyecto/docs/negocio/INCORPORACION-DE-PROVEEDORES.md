@@ -28,8 +28,8 @@ vende en su local sale del resto de su bodega.
 
 - **Ya existe:** el stock de una oferta es opcional (`cajasDisponibles`
   nulo = "disponible" sin cifra) y se descuenta al confirmar cada orden.
-- **Falta:** pausar y reanudar una oferta con un toque desde la app, y un
-  recordatorio periódico ("¿sigues teniendo estas 5 ofertas?").
+- **Falta:** pausar y reanudar una oferta con un toque desde la app
+  (KAN-229; el panel web ya lo hace), y un recordatorio periódico ("¿sigues teniendo estas 5 ofertas?").
 - **El riesgo que queda**, vender algo que ya no tiene, se cubre con el
   contrato: un plazo para confirmar el pedido, devolución automática al
   comprador si lo rechaza y efecto en su reputación. Hoy el sistema no tiene
@@ -56,9 +56,9 @@ de menor a mayor esfuerzo:
 
 | Nivel | Cómo | Estado |
 |---|---|---|
-| 1. Excel | Exporta de su sistema y lo sube. Casi todo ERP exporta Excel. | Existe la importación de **productos** (`POST /productos/importar`); falta la de **ofertas** (precio, cupo) |
+| 1. Excel | Exporta de su sistema y lo sube. Casi todo ERP exporta Excel. | Existe la importación de **productos** (`POST /productos/importar`); falta la de **ofertas** (precio, cupo): KAN-227 |
 | 2. Archivo programado | Su sistema deja el archivo en una URL o carpeta y Cotizapp lo lee cada día | Hoja de ruta |
-| 3. API con token | Su informático o su proveedor de software envía stock y precios; Cotizapp le avisa cada venta | Aviso por correo existe; API con token propio del proveedor y webhook, hoja de ruta |
+| 3. API con token | Su informático o su proveedor de software envía stock y precios; Cotizapp le avisa cada venta | Aviso por correo existe; API con token propio del proveedor y webhook: KAN-228 |
 | 4. Conector | Integración directa con los ERP más usados (por ejemplo Bsale, que tiene API pública) | Solo si varios proveedores usan el mismo |
 
 El "estudio de sus sistemas" se reduce a una pregunta en el registro: **¿qué
@@ -69,7 +69,7 @@ sistema usa?** Con esas respuestas se decide qué conector vale la pena.
 
 ## Módulo de inventario como servicio pagado (fase 2)
 
-Para quien no tiene sistema, un inventario simple dentro de la misma
+Para quien no tiene sistema (KAN-230), un inventario simple dentro de la misma
 plataforma: mismo backend, mismo catálogo maestro. Registra también las
 ventas del local, así el cupo puede igualarse al stock real.
 

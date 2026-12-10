@@ -34,6 +34,11 @@ cuando el backend tenga el endpoint, sin tocar pantallas.
 
 ## Pendiente
 
+- **KAN-229, ofertas del proveedor en la app (después del 12-12):** ver sus
+  ofertas, pausarlas, reanudarlas y ajustar el cupo y el precio. El backend ya
+  lo soporta (`PATCH /ofertas/:id`, estado `pausada`) y el panel web ya
+  pausa. Motivo en
+  [../negocio/INCORPORACION-DE-PROVEEDORES.md](../negocio/INCORPORACION-DE-PROVEEDORES.md).
 - **KAN-201, integración con la API real:** `POST /auth/login` ya existe y los
   endpoints que usa la app responden con el contrato (verificado el
   2026-11-21, [entrada](../cambios/2026-11-21-mobile-endpoints-verificados-contra-la-api.md),
