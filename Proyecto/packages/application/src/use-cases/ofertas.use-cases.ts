@@ -13,12 +13,12 @@ import {
   type OfertaProveedorDto,
   type OfertaRepository,
   type ProductoParaOfertar,
+  type RegistroAuditoria,
   type ResultadoOfertaDto,
   type RevisionPrecioDto,
   type UsuarioConContexto,
   type UsuarioRepository,
-  type OrganizacionEstado,
-  type RegistroAuditoria
+  type OrganizacionEstado
 } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
 import { validar } from "../validacion.js";
@@ -355,13 +355,19 @@ export async function aplicarCambiosOferta(
   return guardarCambiosOferta(deps, await prepararCambiosValidados(deps, ctx, actorId, antes, c, motivo), actorId, auditoria);
 }
 
+/** Para quien reutiliza la edicion de ofertas desde otro modulo (igualar cupo del inventario, KAN-230). */
+export interface OpcionesActualizarOferta {
+  /** Fila de auditoria_log que se escribe en la misma transaccion que el cambio. */
+  auditoria?: AuditoriaCambioOferta;
+}
+
 // PATCH /ofertas/:id. Estados: borrador -> publicada <-> pausada (una oferta
 // publicada no vuelve a borrador). Cambio de precio o de cajas -> historial.
 export function actualizarOferta(deps: DepsOfertas) {
-  return async (usuarioId: number, params: unknown, input: unknown): Promise<ResultadoOfertaDto> => {
+  return async (usuarioId: number, params: unknown, input: unknown, opciones: OpcionesActualizarOferta = {}): Promise<ResultadoOfertaDto> => {
     const ctx = await proveedorDeSesion(deps, usuarioId);
     const antes = await miOferta(deps, ctx, validar(idParamSchema, params).id);
-    return guardarCambiosOferta(deps, await prepararCambiosOferta(deps, ctx, usuarioId, antes, input), usuarioId);
+    return guardarCambiosOferta(deps, await prepararCambiosOferta(deps, ctx, usuarioId, antes, input), usuarioId, opciones.auditoria);
   };
 }
 

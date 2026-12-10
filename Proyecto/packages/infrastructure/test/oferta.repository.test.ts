@@ -56,6 +56,17 @@ describeDb("DrizzleOfertaRepository", (db) => {
     expect((await historial(o.id)).map((h) => h.motivo)).toEqual(["Creacion de la oferta", "Alza"]);
   });
 
+  it("actualizar con auditoria la escribe junto al cambio (igualar cupo, KAN-230)", async () => {
+    const o = await repo().crear(nueva(), alta());
+    await repo().actualizar(o.id, { cajasDisponibles: 12 }, null, {
+      usuarioId: USUARIO_LOS_ANDES, entidad: "oferta", entidadId: o.id, accion: "editar",
+      datosAntes: { cajasDisponibles: 30 }, datosDespues: { operacion: "igualar_cupo_inventario", cajasDisponibles: 12 }
+    });
+    const filas = await consultar<{ n: number }>(db(), sql`SELECT COUNT(*) AS n FROM auditoria_log WHERE entidad = 'oferta' AND entidad_id = ${o.id}`);
+    expect(Number(filas[0]!.n)).toBe(1);
+    await db().execute(sql`DELETE FROM auditoria_log WHERE entidad = 'oferta' AND entidad_id = ${o.id}`);
+  });
+
   it("productos disponibles excluye los ya ofertados por el proveedor y los no publicados", async () => {
     const antes = await repo().productosDisponibles(LOS_ANDES, { pagina: 1, tamano: 50 });
     expect(antes.items.map((p) => p.id)).toContain(TOMATE);

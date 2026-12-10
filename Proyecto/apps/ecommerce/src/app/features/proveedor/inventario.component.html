@@ -1,0 +1,164 @@
+<section aria-labelledby="titulo-inventario">
+  <h2 id="titulo-inventario">Inventario <span class="plan">Plan Empresa · vista previa</span></h2>
+  <p class="bajada">
+    Lleva tu stock en cajas con un lector de códigos de barras (USB o Bluetooth) o tipeando el código. Registra lo que llega, lo que vendes en tu
+    local y tus conteos, y deja tu cupo de Cotizapp igual a lo que de verdad tienes. Es opcional: para vender en Cotizapp no lo necesitas.
+  </p>
+
+  <div class="escaner">
+    <form class="lector" (submit)="$event.preventDefault(); escanear()">
+      <label for="campo-codigo" class="etiqueta">Escanea o escribe el código</label>
+      <div class="fila-lector">
+        <input
+          #campoCodigo
+          id="campo-codigo"
+          class="input codigo"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="7801234567890"
+          aria-describedby="ayuda-lector"
+          [value]="codigo()"
+          (input)="codigo.set($any($event.target).value)"
+        />
+        <button type="submit" class="btn btn-secondary" [disabled]="buscando() || !codigo().trim()">{{ buscando() ? "Buscando…" : "Buscar" }}</button>
+      </div>
+      <p id="ayuda-lector" class="ayuda">El lector manda el código y Enter. Escanear otra vez el mismo producto suma una caja.</p>
+    </form>
+
+    @if (aviso(); as a) {
+      <p class="mensaje" [class.ok]="a.tono === 'ok'" [class.error]="a.tono === 'error'" [attr.role]="a.tono === 'error' ? 'alert' : 'status'">{{ a.texto }}</p>
+    }
+
+    @if (noEncontrado(); as c) {
+      <div class="mensaje error no-encontrado" role="alert">
+        <strong>El código {{ c }} no está en el catálogo maestro de Cotizapp.</strong>
+        <p>Revisa que se haya leído completo. Si el producto sí está en el catálogo, pide al equipo de Cotizapp que le cargue este código en su ficha; si no está, pídeles que lo agreguen.</p>
+      </div>
+    }
+
+    @if (actual(); as a) {
+      <form class="movimiento" (submit)="$event.preventDefault(); registrar()" aria-labelledby="producto-leido">
+        <div class="producto">
+          <h3 id="producto-leido">{{ a.producto.nombre }}</h3>
+          <p class="suave">{{ a.producto.formato ?? "—" }}@if (a.producto.marca) { · {{ a.producto.marca }} } · EAN {{ a.producto.ean ?? "sin código" }}</p>
+          <dl class="cifras">
+            <div><dt>En bodega</dt><dd>{{ a.cajas === null ? "No está en tu inventario" : a.cajas + " cajas" }}</dd></div>
+            <div><dt>Cupo Cotizapp</dt><dd>{{ a.oferta ? (a.oferta.cajasDisponibles ?? "sin cifra") : "sin oferta" }}</dd></div>
+          </dl>
+        </div>
+
+        <fieldset class="tipos">
+          <legend class="etiqueta">Movimiento</legend>
+          @for (t of tipos; track t) {
+            <button type="button" class="chip" [class.activa]="tipo() === t" [attr.aria-pressed]="tipo() === t" (click)="elegirTipo(t)">{{ etiqueta[t] }}</button>
+          }
+        </fieldset>
+
+        <div class="field">
+          <label for="campo-cantidad">{{ tipo() === "ajuste" ? "Cajas contadas" : "Cajas" }}</label>
+          <div class="fila-cantidad">
+            <input id="campo-cantidad" class="input cantidad" type="number" min="0" inputmode="numeric" [value]="cantidad()" (input)="fijarCantidad($any($event.target).value)" />
+            @for (n of atajos; track n) {
+              <button type="button" class="chip" [class.activa]="cantidad() === n" (click)="fijarCantidad(n)">{{ n }}</button>
+            }
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="campo-nota">Nota (opcional)</label>
+          <input id="campo-nota" class="input" maxlength="160" placeholder="Factura, boleta, motivo del ajuste…" [value]="nota()" (input)="nota.set($any($event.target).value)" />
+        </div>
+
+        <p class="resultado">
+          @if ((stockResultante() ?? -1) >= 0) {
+            Quedarán <strong>{{ stockResultante() }}</strong> {{ stockResultante() === 1 ? "caja" : "cajas" }} en bodega.
+          } @else {
+            <span class="error">No tienes tantas cajas: si el conteo real es otro, registra un ajuste.</span>
+          }
+        </p>
+
+        <div class="acciones">
+          <button type="submit" class="btn btn-primary" [disabled]="!puedeRegistrar()">{{ registrando() ? "Registrando…" : "Registrar" }}</button>
+          <button type="button" class="btn btn-secondary" (click)="cancelar()">Cancelar</button>
+        </div>
+      </form>
+    }
+  </div>
+
+  @switch (estado()) {
+    @case ("cargando") { <p class="cargando">Cargando tu inventario…</p> }
+    @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tu inventario. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
+    @default {
+      <h3 class="subtitulo">Stock y cupo de Cotizapp</h3>
+      @if (!stock().length) {
+        <p class="vacio">Tu inventario está vacío. Escanea un producto y registra una entrada o un conteo para empezar.</p>
+      } @else {
+        <div class="tabla-contenedor">
+          <table class="tabla stock">
+            <thead>
+              <tr>
+                <th scope="col">Producto</th><th scope="col" class="num">En bodega</th><th scope="col" class="num">Reservadas</th>
+                <th scope="col" class="num">Cupo Cotizapp</th><th scope="col">Comparación</th><th scope="col"><span class="oculto-visual">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of stock(); track s.producto.id) {
+                <tr>
+                  <th scope="row">
+                    <span class="nombre">{{ s.producto.nombre }}</span>
+                    <small>{{ s.producto.formato ?? "—" }} · EAN {{ s.producto.ean ?? "sin código" }}</small>
+                  </th>
+                  <td class="num fuerte">{{ s.cajas }}</td>
+                  <td class="num suave">{{ s.reservadas }}</td>
+                  <td class="num">{{ s.oferta ? (s.oferta.cajasDisponibles ?? "sin cifra") : "—" }}</td>
+                  <td><span class="tag" [attr.data-tono]="cupo(s).tono">{{ cupo(s).texto }}</span></td>
+                  <td class="acciones-fila">
+                    @if (editandoCupo() === s.producto.id) {
+                      <form class="editor-cupo" (submit)="$event.preventDefault(); igualarCupo(s)">
+                        <label class="oculto-visual" [attr.for]="'cupo-' + s.producto.id">Cupo para {{ s.producto.nombre }}</label>
+                        <input [id]="'cupo-' + s.producto.id" class="input" type="number" min="0" [max]="s.cupoLibre" [value]="cupoPropuesto()" (input)="fijarCupoPropuesto($any($event.target).value)" />
+                        <button type="submit" class="btn btn-primary" [disabled]="igualando() || cupoPropuesto() > (s.cupoLibre ?? 0)">Guardar</button>
+                        <button type="button" class="btn-link" (click)="editandoCupo.set(null)">Cancelar</button>
+                      </form>
+                    } @else {
+                      <button type="button" class="btn btn-secondary" (click)="seleccionar(s)">Registrar</button>
+                      @if (s.oferta) {
+                        <button type="button" class="btn btn-secondary" [disabled]="s.diferencia === 0" (click)="abrirCupo(s)" title="Deja el cupo en tu stock libre o en una cifra menor">Igualar cupo</button>
+                      }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="ayuda">Stock libre = en bodega menos lo reservado por órdenes de Cotizapp por pagar. «Igualar cupo» deja tu oferta en esa cifra (o en una menor) para no vender lo que ya no tienes.</p>
+      }
+
+      <h3 class="subtitulo">Últimos movimientos</h3>
+      @if (!movimientos().length) {
+        <p class="vacio">Todavía no hay movimientos.</p>
+      } @else {
+        <div class="tabla-contenedor">
+          <table class="tabla historial">
+            <thead>
+              <tr><th scope="col">Fecha</th><th scope="col">Producto</th><th scope="col">Movimiento</th><th scope="col" class="num">Cajas</th><th scope="col" class="num">Quedaron</th><th scope="col">Detalle</th></tr>
+            </thead>
+            <tbody>
+              @for (m of movimientos(); track m.id) {
+                <tr>
+                  <td class="suave">{{ fecha(m.creadoEn) }}</td>
+                  <th scope="row">{{ m.producto }}</th>
+                  <td><span class="tag" [attr.data-tipo]="m.tipo">{{ etiqueta[m.tipo] }}</span></td>
+                  <td class="num fuerte">{{ signo(m.cantidad) }}</td>
+                  <td class="num">{{ m.cajasResultantes }}</td>
+                  <td class="suave">{{ m.usuario ?? "Cotizapp" }}@if (m.nota) { · {{ m.nota }} }</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</section>

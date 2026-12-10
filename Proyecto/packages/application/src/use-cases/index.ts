@@ -52,3 +52,4 @@ export * from "./vigencia-documentos.use-case.js";
 export * from "./despachos.use-cases.js";
 export * from "./integracion.use-cases.js";
 export * from "./aviso-venta.use-cases.js";
+export * from "./inventario.use-cases.js";

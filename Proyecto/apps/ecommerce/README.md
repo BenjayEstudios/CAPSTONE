@@ -98,6 +98,10 @@ Para probar el pago en local usar `http://localhost:4200`: el ambiente de integr
 
 Arriba de la tabla, "Cómo se compara tu precio" (KAN-104): por cada oferta publicada, posición entre las del mismo producto ("2.º de 5"), diferencia con el más bajo y el precio más bajo (`GET /ofertas/comparacion`). Se recalcula al cambiar precio o estado.
 
+## Inventario (KAN-230)
+
+`features/proveedor/inventario.component.ts`: pestaña "Inventario" (`/proveedor/inventario`), marcada "Plan Empresa · vista previa" (sin cobro ni gating). Un lector de códigos USB o Bluetooth actúa como teclado y manda el código + Enter: el campo de escaneo queda enfocado al cargar y después de cada acción, y un dígito tecleado fuera de un campo vuelve a él. Al leer muestra el producto (`GET /inventario/codigo/:codigo`), su stock y su cupo; se elige entrada, venta en local o ajuste (conteo), la cantidad en cajas (atajos 1, 2, 5, 10, 24; escanear otra vez el mismo producto suma una caja) y se registra (`POST /inventario/movimientos`). Debajo, la tabla de stock con el cupo de la oferta, "Igualar cupo" (stock libre o una cifra menor) y los últimos movimientos. Servicio: `core/proveedor/inventario.service.ts`. Las pestañas con `plan` en `PESTANAS_PROVEEDOR` llevan la insignia del plan.
+
 ## Órdenes de venta (KAN-105)
 
 `features/proveedor/ventas.component.ts`: pestaña "Órdenes" (`/proveedor/ventas`). Tabla de los envíos del proveedor (`GET /proveedor/ventas`): folio, cliente, comuna, fecha, líneas, cajas, monto y estado, con filtros por estado y su conteo, y "Ver más" de a 50. Cada fila tiene el botón del siguiente paso (Preparar → Marcar despachado o listo para retiro → Marcar entregado), que llama a `PATCH /ordenes/envios/:id/estado` y recarga. Servicio: `core/proveedor/ventas-proveedor.service.ts`.

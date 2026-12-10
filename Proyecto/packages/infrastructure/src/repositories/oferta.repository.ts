@@ -1,7 +1,6 @@
 import { and, asc, count, desc, eq, like, notExists, or, sql, type SQL } from "drizzle-orm";
 import { precioPorUnidad } from "@cotizapp/domain";
 import type {
-  RegistroAuditoria,
   CambioPrecioStock,
   DatosOferta,
   NuevaOferta,
@@ -10,13 +9,14 @@ import type {
   OfertaRepository,
   ProductoDisponibleDto,
   ProductoParaOfertar,
+  RegistroAuditoria,
   CambioOfertaDto,
   ComparacionOfertaBase
 } from "@cotizapp/domain";
 import { consultar, type DbClient } from "../db/client.js";
+import { auditoriaLog } from "../db/schema/auditoria-log.schema.js";
 import { oferta } from "../db/schema/oferta.schema.js";
 import { ofertaPrecioHistorial } from "../db/schema/oferta-precio-historial.schema.js";
-import { auditoriaLog } from "../db/schema/auditoria-log.schema.js";
 import { ordenLinea } from "../db/schema/orden-linea.schema.js";
 import { producto } from "../db/schema/producto.schema.js";
 import { usuario } from "../db/schema/usuario.schema.js";
@@ -157,7 +157,12 @@ export class DrizzleOfertaRepository implements OfertaRepository {
     return (await this.buscarPorId(id)) as OfertaProveedorDto;
   }
 
-  async actualizar(id: number, cambios: Partial<DatosOferta>, historial: CambioPrecioStock | null, auditoria?: RegistroAuditoria): Promise<OfertaProveedorDto> {
+  async actualizar(
+    id: number,
+    cambios: Partial<DatosOferta>,
+    historial: CambioPrecioStock | null,
+    auditoria?: RegistroAuditoria
+  ): Promise<OfertaProveedorDto> {
     await this.db.transaction(async (tx) => {
       await tx
         .update(oferta)

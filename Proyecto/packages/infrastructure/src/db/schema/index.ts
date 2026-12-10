@@ -27,3 +27,5 @@ export * from "./calificacion.schema.js";
 export * from "./proveedor-api-token.schema.js";
 export * from "./proveedor-webhook.schema.js";
 export * from "./proveedor-webhook-entrega.schema.js";
+export * from "./inventario-stock.schema.js";
+export * from "./inventario-movimiento.schema.js";

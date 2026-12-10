@@ -1,0 +1,58 @@
+h2 { font-size: clamp(24px, 3vw, 30px); margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.plan { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--color-crema); color: var(--tinta); }
+.bajada { margin: 6px 0 18px; font-size: 14px; color: var(--color-text-soft); max-width: 78ch; }
+.cargando, .suave { color: var(--color-text-soft); }
+.vacio { padding: 18px 0; color: var(--color-text-soft); }
+.subtitulo { font-size: 18px; margin: 28px 0 10px; }
+.oculto-visual { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.escaner { display: grid; gap: 14px; padding: 18px; background: var(--color-card); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+.lector { display: grid; gap: 6px; }
+.fila-lector { display: flex; gap: 10px; }
+.codigo { font-size: 20px; letter-spacing: .08em; font-variant-numeric: tabular-nums; min-height: 52px; max-width: 420px; }
+.no-encontrado p { margin: 6px 0 0; }
+
+.movimiento { display: grid; gap: 14px; padding-top: 14px; border-top: 1px solid var(--color-divider); }
+.producto h3 { margin: 0; font-size: 20px; }
+.producto p { margin: 2px 0 0; font-size: 13px; }
+.cifras { display: flex; gap: 28px; margin: 10px 0 0; flex-wrap: wrap; }
+.cifras dt { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-soft); }
+.cifras dd { margin: 2px 0 0; font-family: var(--font-heading); font-weight: 700; font-size: 18px; }
+
+.tipos { display: flex; gap: 8px; flex-wrap: wrap; border: 0; padding: 0; margin: 0; }
+.tipos legend { margin-bottom: 6px; }
+.chip { min-height: 36px; padding: 6px 14px; font: inherit; font-size: 14px; color: var(--color-text); background: #fff; border: 1px solid var(--color-divider); border-radius: var(--radius-pill); cursor: pointer; }
+.chip:hover { border-color: color-mix(in srgb, var(--color-primary) 40%, transparent); }
+.chip.activa { background: var(--color-primary); border-color: var(--color-primary); color: #fff; font-weight: 600; }
+.fila-cantidad { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cantidad { width: 110px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.resultado { margin: 0; font-size: 14px; }
+.resultado .error { color: var(--color-accent-2-800); }
+.acciones { display: flex; gap: 10px; }
+
+.tabla-contenedor { overflow-x: auto; background: var(--color-card); border: 1px solid var(--color-divider); }
+.tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tabla.stock { min-width: 860px; }
+.tabla.historial { min-width: 720px; }
+.tabla th, .tabla td { text-align: left; padding: 10px; border-bottom: 1px solid var(--color-divider); vertical-align: middle; }
+.tabla thead th { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-soft); font-weight: 600; }
+.tabla tbody th { font-weight: 400; }
+.tabla small { display: block; font-size: 12px; color: var(--color-text-soft); }
+.nombre { display: block; font-family: var(--font-heading); font-weight: 600; }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fuerte { font-family: var(--font-heading); font-weight: 600; }
+.acciones-fila { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.acciones-fila .btn { min-height: 34px; padding: 4px 14px; font-size: 13px; }
+.editor-cupo { display: flex; gap: 8px; align-items: center; }
+.editor-cupo .input { width: 90px; min-height: 34px; }
+
+.tag { font-size: 11.5px; font-weight: 600; padding: 2px 8px; white-space: nowrap; background: var(--color-surface); color: var(--color-text-soft); border-radius: var(--radius-pill); }
+.tag[data-tono="ok"], .tag[data-tipo="entrada"] { background: var(--color-accent-100); color: var(--color-accent-800); }
+.tag[data-tono="aviso"] { background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
+.tag[data-tipo="venta_cotizapp"] { background: var(--color-crema); color: var(--tinta); }
+.ayuda { margin-top: 8px; }
+
+@media (max-width: 640px) {
+  .fila-lector { flex-direction: column; }
+  .codigo { max-width: none; }
+}
