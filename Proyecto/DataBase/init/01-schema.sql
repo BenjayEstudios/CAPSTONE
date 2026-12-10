@@ -31,7 +31,7 @@ CREATE TABLE `__drizzle_migrations` (
   `created_at` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `id` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -187,6 +187,45 @@ CREATE TABLE `evento_analitico` (
  PARTITION p202701 VALUES LESS THAN ('2027-02-01') ENGINE = InnoDB,
  PARTITION p202702 VALUES LESS THAN ('2027-03-01') ENGINE = InnoDB,
  PARTITION pmax VALUES LESS THAN (MAXVALUE) ENGINE = InnoDB) */;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `inventario_movimiento` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `proveedor_id` bigint NOT NULL,
+  `producto_id` bigint NOT NULL,
+  `tipo` enum('entrada','venta_local','venta_cotizapp','ajuste') NOT NULL,
+  `cantidad` int NOT NULL,
+  `cajas_resultantes` int unsigned NOT NULL,
+  `nota` varchar(160) DEFAULT NULL,
+  `orden_id` bigint DEFAULT NULL,
+  `usuario_id` bigint DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `inventario_movimiento_orden_uq` (`orden_id`,`tipo`,`proveedor_id`,`producto_id`),
+  KEY `inventario_movimiento_producto_id_producto_id_fk` (`producto_id`),
+  KEY `inventario_movimiento_usuario_id_usuario_id_fk` (`usuario_id`),
+  KEY `ix_inventario_movimiento_proveedor` (`proveedor_id`,`creado_en`),
+  CONSTRAINT `inventario_movimiento_orden_id_orden_id_fk` FOREIGN KEY (`orden_id`) REFERENCES `orden` (`id`),
+  CONSTRAINT `inventario_movimiento_producto_id_producto_id_fk` FOREIGN KEY (`producto_id`) REFERENCES `producto` (`id`),
+  CONSTRAINT `inventario_movimiento_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`),
+  CONSTRAINT `inventario_movimiento_usuario_id_usuario_id_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `inventario_stock` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `proveedor_id` bigint NOT NULL,
+  `producto_id` bigint NOT NULL,
+  `cajas` int unsigned NOT NULL DEFAULT '0',
+  `actualizado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `inventario_stock_proveedor_producto_uq` (`proveedor_id`,`producto_id`),
+  KEY `inventario_stock_producto_id_producto_id_fk` (`producto_id`),
+  CONSTRAINT `inventario_stock_producto_id_producto_id_fk` FOREIGN KEY (`producto_id`) REFERENCES `producto` (`id`),
+  CONSTRAINT `inventario_stock_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -421,6 +460,29 @@ CREATE TABLE `producto` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `proveedor_api_token` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `organizacion_id` bigint NOT NULL,
+  `nombre` varchar(80) NOT NULL,
+  `prefijo` varchar(16) NOT NULL,
+  `token_hash` char(64) NOT NULL,
+  `creado_por` bigint NOT NULL,
+  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `ultimo_uso_en` datetime DEFAULT NULL,
+  `revocado_en` datetime DEFAULT NULL,
+  `revocado_por` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `ux_proveedor_api_token_hash` (`token_hash`),
+  KEY `proveedor_api_token_creado_por_usuario_id_fk` (`creado_por`),
+  KEY `proveedor_api_token_revocado_por_usuario_id_fk` (`revocado_por`),
+  KEY `ix_proveedor_api_token_organizacion` (`organizacion_id`,`revocado_en`),
+  CONSTRAINT `proveedor_api_token_creado_por_usuario_id_fk` FOREIGN KEY (`creado_por`) REFERENCES `usuario` (`id`),
+  CONSTRAINT `proveedor_api_token_organizacion_id_organizacion_id_fk` FOREIGN KEY (`organizacion_id`) REFERENCES `organizacion` (`id`),
+  CONSTRAINT `proveedor_api_token_revocado_por_usuario_id_fk` FOREIGN KEY (`revocado_por`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `proveedor_cobertura` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `proveedor_id` bigint NOT NULL,
@@ -454,6 +516,49 @@ CREATE TABLE `proveedor_documento` (
   KEY `proveedor_documento_vence_en_idx` (`vence_en`),
   CONSTRAINT `proveedor_documento_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`),
   CONSTRAINT `proveedor_documento_revisado_por_usuario_id_fk` FOREIGN KEY (`revisado_por`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `proveedor_webhook` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `organizacion_id` bigint NOT NULL,
+  `url` varchar(500) NOT NULL,
+  `secreto` varchar(80) NOT NULL,
+  `activo` tinyint NOT NULL DEFAULT '1',
+  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `actualizado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `actualizado_por` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `ux_proveedor_webhook_organizacion` (`organizacion_id`),
+  KEY `proveedor_webhook_actualizado_por_usuario_id_fk` (`actualizado_por`),
+  CONSTRAINT `proveedor_webhook_actualizado_por_usuario_id_fk` FOREIGN KEY (`actualizado_por`) REFERENCES `usuario` (`id`),
+  CONSTRAINT `proveedor_webhook_organizacion_id_organizacion_id_fk` FOREIGN KEY (`organizacion_id`) REFERENCES `organizacion` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `proveedor_webhook_entrega` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `organizacion_id` bigint NOT NULL,
+  `evento` varchar(40) NOT NULL,
+  `orden_id` bigint DEFAULT NULL,
+  `payload` mediumtext NOT NULL,
+  `estado` enum('pendiente','enviando','entregada','fallida') NOT NULL DEFAULT 'pendiente',
+  `intentos` smallint unsigned NOT NULL DEFAULT '0',
+  `proximo_intento_en` datetime DEFAULT NULL,
+  `ultimo_intento_en` datetime DEFAULT NULL,
+  `ultimo_codigo_http` smallint unsigned DEFAULT NULL,
+  `ultimo_error` varchar(300) DEFAULT NULL,
+  `entregada_en` datetime DEFAULT NULL,
+  `creada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `ux_proveedor_webhook_entrega_evento` (`organizacion_id`,`evento`,`orden_id`),
+  KEY `proveedor_webhook_entrega_orden_id_orden_id_fk` (`orden_id`),
+  KEY `ix_proveedor_webhook_entrega_cola` (`estado`,`proximo_intento_en`),
+  KEY `ix_proveedor_webhook_entrega_organizacion` (`organizacion_id`,`creada_en`),
+  CONSTRAINT `proveedor_webhook_entrega_orden_id_orden_id_fk` FOREIGN KEY (`orden_id`) REFERENCES `orden` (`id`),
+  CONSTRAINT `proveedor_webhook_entrega_organizacion_id_organizacion_id_fk` FOREIGN KEY (`organizacion_id`) REFERENCES `organizacion` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -525,4 +630,4 @@ CREATE TABLE `usuario` (
 
 
 -- Historial de migraciones (hash = sha256 del .sql, created_at = "when" del journal).
-INSERT INTO `__drizzle_migrations` VALUES (1,'741c85e785cb1de8f8a2ab1d13d42614b781399c1b6d004a9902c908ae51a81b',1792849833888),(2,'44fb077543cf17c6b413d5ec7d3d1a05a1eba86b828288bd458c8cc6284a61f8',1795050941215),(3,'2ecd379d1022812668f469fc9dc0e09833ab8e442c86ec2eb28725affc556bf0',1795207945231),(4,'609047699f032810a670909201e768d06fc28a3461bdd9d2eb6d8a749bd94b81',1795234906889),(5,'3abd806b3b3dc260eee02eb52e6159c83bbb2f6cadbb247af9a2e201a970428d',1796781995180);
+INSERT INTO `__drizzle_migrations` VALUES (1,'741c85e785cb1de8f8a2ab1d13d42614b781399c1b6d004a9902c908ae51a81b',1792849833888),(2,'44fb077543cf17c6b413d5ec7d3d1a05a1eba86b828288bd458c8cc6284a61f8',1795050941215),(3,'2ecd379d1022812668f469fc9dc0e09833ab8e442c86ec2eb28725affc556bf0',1795207945231),(4,'609047699f032810a670909201e768d06fc28a3461bdd9d2eb6d8a749bd94b81',1795234906889),(5,'3abd806b3b3dc260eee02eb52e6159c83bbb2f6cadbb247af9a2e201a970428d',1796781995180),(6,'4b51db45f859d9b40fc201dd406e1cc80eb5f4cc264597ef195917ab2d7773cd',1796904237416),(7,'1ed14fe0afa3f67d003c82bd7447467bcede681f37af517a9630924a2078c324',1796905793647);
