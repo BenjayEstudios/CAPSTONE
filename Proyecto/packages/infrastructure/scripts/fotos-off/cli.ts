@@ -14,6 +14,7 @@
 // COTIZAPP_CLAVE (+ COTIZAPP_CODIGO_MFA), OFF_USER_AGENT (opcional).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { AtribucionImagenDto } from "@cotizapp/domain";
 import { ApiCotizapp, type ProductoSinFoto } from "./api-cotizapp.js";
 import { escribirCsv, leerCsv } from "./csv.js";
 import { buscarCandidato, ClienteOff, LICENCIA_IMAGENES, URL_LICENCIA } from "./open-food-facts.js";
@@ -30,6 +31,9 @@ export const COLUMNAS_REVISION = [
   "ancho",
   "alto",
   "archivo",
+  // Opcional: quién publica la foto ("Open Food Facts", "Jumbo.cl",
+  // "Unsplash"). Si falta, solo una fila de OFF la deduce.
+  "fuente",
   "licencia",
   "autor",
   "atribucion",
@@ -38,9 +42,44 @@ export const COLUMNAS_REVISION = [
   "aprobada"
 ] as const;
 
-export const COLUMNAS_APLICADAS = ["producto_id", "sku", "nombre", "url_cotizapp", "imagen_url", "licencia", "autor", "atribucion", "pagina_off", "aplicada_en"] as const;
+export const COLUMNAS_APLICADAS = ["producto_id", "sku", "nombre", "url_cotizapp", "imagen_url", "fuente", "licencia", "autor", "atribucion", "pagina_off", "aplicada_en"] as const;
 
 const APROBADA = new Set(["si", "sí", "s", "x", "yes", "y", "1"]);
+
+const FUENTE_OFF = "Open Food Facts";
+
+/** true si la fila viene de Open Food Facts (código OFF o página en openfoodfacts.org). */
+function esDeOff(f: Record<string, string | undefined>): boolean {
+  if ((f.off_codigo ?? "").trim()) return true;
+  try {
+    const host = new URL(f.pagina_off ?? "").hostname;
+    return host === "openfoodfacts.org" || host.endsWith(".openfoodfacts.org");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Atribución que viaja con la imagen (KAN-222), tomada de la fila de
+ * revision.csv. "Open Food Facts" y CC BY-SA 3.0 son solo el respaldo de las
+ * filas de OFF: una foto de otra fuente (Jumbo.cl, Unsplash) nunca queda
+ * atribuida a OFF ni con el enlace a CC BY-SA. Devuelve un error si la fila no
+ * trae fuente o licencia y no es de OFF.
+ */
+export function atribucionDeFila(f: Record<string, string | undefined>): AtribucionImagenDto | { error: string } {
+  const deOff = esDeOff(f);
+  const fuente = (f.fuente ?? "").trim() || (deOff ? FUENTE_OFF : "");
+  const licencia = (f.licencia ?? "").trim() || (deOff ? LICENCIA_IMAGENES : "");
+  if (!fuente) return { error: "sin fuente (columna fuente vacía y la fila no es de Open Food Facts)" };
+  if (!licencia) return { error: "sin licencia" };
+  return {
+    fuente,
+    autor: (f.autor ?? "").trim() || null,
+    licencia,
+    licenciaUrl: /^CC BY-SA\b/i.test(licencia) ? URL_LICENCIA : null,
+    urlFuente: (f.pagina_off ?? "").trim() || null
+  };
+}
 
 type Modo = "prueba" | "descargar" | "aplicar";
 
@@ -124,6 +163,7 @@ async function buscar(modo: "prueba" | "descargar", dir: string, limite: number,
           imagen_url: c.imagenUrl,
           ancho: c.ancho,
           alto: c.alto,
+          fuente: FUENTE_OFF,
           licencia: c.licencia,
           autor: c.autor,
           atribucion: c.atribucion,
@@ -177,6 +217,11 @@ async function aplicar(dir: string, limite: number, deps: Dependencias, api: Api
       deps.log(`Fila inválida (producto ${f.producto_id}, archivo ${archivo}): se omite.`);
       continue;
     }
+    const atribucion = atribucionDeFila(f);
+    if ("error" in atribucion) {
+      deps.log(`#${id}: ${atribucion.error}; se omite.`);
+      continue;
+    }
     try {
       const p = await api.producto(id);
       if (p.imagenes.length > 0) {
@@ -184,14 +229,7 @@ async function aplicar(dir: string, limite: number, deps: Dependencias, api: Api
         continue;
       }
       const subida = await api.subirArchivo(id, archivo, readFileSync(path.join(dir, archivo)));
-      // La atribucion CC BY-SA viaja con la imagen y se muestra bajo la foto (KAN-222).
-      const atribucion = {
-        fuente: "Open Food Facts",
-        autor: f.autor || null,
-        licencia: f.licencia || LICENCIA_IMAGENES,
-        licenciaUrl: URL_LICENCIA,
-        urlFuente: f.pagina_off || null
-      };
+      // La atribucion viaja con la imagen y se muestra bajo la foto (KAN-222).
       await api.registrarImagenes(id, [
         { url: subida.url, textoAlt: p.nombre, esPrincipal: true, orden: 0, ancho: subida.ancho, alto: subida.alto, atribucion }
       ]);
@@ -201,7 +239,8 @@ async function aplicar(dir: string, limite: number, deps: Dependencias, api: Api
         nombre: p.nombre,
         url_cotizapp: subida.url,
         imagen_url: f.imagen_url ?? "",
-        licencia: f.licencia ?? "",
+        fuente: atribucion.fuente,
+        licencia: atribucion.licencia,
         autor: f.autor ?? "",
         atribucion: f.atribucion ?? "",
         pagina_off: f.pagina_off ?? "",
@@ -213,7 +252,7 @@ async function aplicar(dir: string, limite: number, deps: Dependencias, api: Api
     }
   }
   writeFileSync(archivoAplicadas, escribirCsv(COLUMNAS_APLICADAS, aplicadas));
-  deps.log(`Atribuciones de lo subido en ${archivoAplicadas} (guárdalo: la licencia CC BY-SA exige mostrarlas).`);
+  deps.log(`Atribuciones de lo subido en ${archivoAplicadas} (guárdalo: las licencias, como CC BY-SA, exigen mostrarlas).`);
 }
 
 export async function ejecutar(argv: string[], deps: Dependencias): Promise<void> {

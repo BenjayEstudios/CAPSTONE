@@ -14,7 +14,7 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import bcrypt from "bcryptjs";
-import { comunaId, productos as productosSeed, ROL } from "../src/db/seed/catalogo.js";
+import { CATEGORIAS_ARCHIVADAS, comunaId, estadoProducto, productos as productosSeed, ROL } from "../src/db/seed/catalogo.js";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const HOY = new Date("2026-11-20T12:00:00Z");
@@ -468,12 +468,12 @@ function generar02() {
     const pref = PREFIJO[categoriaId]!;
     const n = (contadorSku.get(pref) ?? 0) + 1;
     contadorSku.set(pref, n);
-    const borrador = i === 19 || i === 64; // queso de cabra y semola: fichas en borrador
+    const borrador = i === 19 || i === 64; // queso de cabra y azucar flor: fichas en borrador
     return {
       fila: {
         id: 1000 + i, categoria_id: categoriaId, sku: `${pref}-1${String(n).padStart(3, "0")}`, ean: ean(i), nombre, marca, formato, contenido, unidad,
         descripcion: `${nombre}${marca ? ` ${marca}` : ""}, formato ${formato.toLowerCase()}. Para uso en cocina profesional.`,
-        precio_referencia: ref, tope_sobre_referencia_pct: 30, imagenes: null, estado: borrador ? "borrador" : "publicado",
+        precio_referencia: ref, tope_sobre_referencia_pct: 30, imagenes: null, estado: borrador ? "borrador" : estadoProducto(categoriaId),
         creado_por: USR_SEED.editor, creado_en: new Date(DESDE.getTime() - (20 - (i % 20)) * DIA)
       } as Fila,
       rubro, ref, nombre, formato, publicado: !borrador
@@ -560,6 +560,28 @@ function generar02() {
     historial.push({ id: 1000 + historial.length, oferta_id: o.id, precio_anterior: null, precio_nuevo: null, cajas_anteriores: 8, cajas_nuevas: 0, motivo: "Quiebre de stock, oferta pausada", cambiado_por: USUARIO_DE_PROVEEDOR[o.proveedorId]!, cambiado_en: new Date(HOY.getTime() - 4 * DIA) });
   }
 
+  // Catalogo solo con alimentos (KAN-222): las fichas que no son alimentos
+  // quedan archivadas (arriba; la categoria ya viene oculta desde el seed, aca
+  // no se tocan categorias) y todas sus ofertas, tambien las que compiten
+  // sobre productos del seed, se escriben pausadas. El arreglo `ofertas` se
+  // queda con el estado que tenian en el periodo de las ordenes y la
+  // analitica (agosto-noviembre), que es lo que usan generar03 y generar04.
+  const categoriaDe = (productoId: number) =>
+    productoId >= 1000 ? PRODUCTOS[productoId - 1000]![0] : productosSeed.find((x) => x.id === productoId)!.categoriaId;
+  const archivadas: Fila[] = [];
+  for (const f of filasOferta) {
+    if (!CATEGORIAS_ARCHIVADAS.has(categoriaDe(f.producto_id as number))) continue;
+    f.estado = "pausada";
+    archivadas.push(f);
+  }
+  const archivados = productos.filter((p) => p.fila.estado === "archivado");
+  const auditoriaArchivo: Fila[] = archivados.map((p, i) => ({
+    id: 1030 + i, usuario_id: USR_SEED.editor, entidad: "producto", entidad_id: p.fila.id, accion: "editar",
+    datos_antes: { sku: p.fila.sku, estado: "publicado" },
+    datos_despues: { sku: p.fila.sku, estado: "archivado", motivo: "Catálogo solo de alimentos; sus ofertas quedan pausadas" },
+    ip: null, creado_en: new Date(HOY.getTime() - 1 * DIA)
+  }));
+
   const ofertaCaraDef = ofertas.find((o) => o.id === ofertaCara)!;
   const moderacion: Fila[] = [
     { id: 1001, tipo: "precio_fuera_rango", entidad: "oferta", entidad_id: ofertaCara, detalle: `Precio por unidad $${ofertaCaraDef.porUnidad.toLocaleString("es-CL")} (caja de ${ofertaCaraDef.unidades} a $${ofertaCaraDef.precio.toLocaleString("es-CL")}) supera en más de 30% la referencia de $${caraProducto.ref.toLocaleString("es-CL")} (${caraProducto.nombre})`, estado: "abierto", asignado_a: USR_SEED.soporte, creado_en: new Date(HOY.getTime() - 6 * DIA), resuelto_en: null },
@@ -567,7 +589,7 @@ function generar02() {
   ];
   const auditoria: Fila[] = productos.filter((_, i) => i % 12 === 0).map((p, i) => ({
     id: 1010 + i, usuario_id: USR_SEED.editor, entidad: "producto", entidad_id: p.fila.id, accion: "crear", datos_antes: null,
-    datos_despues: { sku: p.fila.sku, estado: p.fila.estado }, ip: null, creado_en: p.fila.creado_en
+    datos_despues: { sku: p.fila.sku, estado: p.publicado ? "publicado" : "borrador" }, ip: null, creado_en: p.fila.creado_en
   }));
 
   archivo("02-productos-y-ofertas.sql", "Datos de QA 02: fichas de producto y ofertas de los proveedores", [
@@ -575,9 +597,10 @@ function generar02() {
     insert("oferta", filasOferta),
     insert("oferta_precio_historial", historial),
     insert("moderacion_caso", moderacion),
-    insert("auditoria_log", auditoria)
+    insert("auditoria_log", [...auditoria, ...auditoriaArchivo])
   ]);
-  return { productos, ofertas: ofertas.filter((o) => o.estado === "publicada") };
+  console.log(`archivados: ${archivados.length} productos, ${archivadas.length} ofertas pausadas`);
+  return { productos, ofertas: ofertas.filter((o) => o.estado === "publicada"), archivadas: new Set(archivadas.map((f) => f.id as number)) };
 }
 
 // --------------------------------------------- 03: ordenes y lo que cuelga
@@ -599,7 +622,7 @@ function inicioSemana(d: Date): Date {
 // entregas de proveedores del seed no caen ahi, para no repetir cortes.
 const SEMANAS_SEED = { desde: new Date("2026-08-31T00:00:00Z"), hasta: new Date("2026-10-19T00:00:00Z") };
 
-function generar03(ofertas: Oferta[], puntos: Fila[]) {
+function generar03(ofertas: Oferta[], puntos: Fila[], archivadas: ReadonlySet<number>) {
   const porProveedor = new Map<number, Oferta[]>();
   for (const o of ofertas) porProveedor.set(o.proveedorId, [...(porProveedor.get(o.proveedorId) ?? []), o]);
 
@@ -780,9 +803,10 @@ function generar03(ofertas: Oferta[], puntos: Fila[]) {
     resuelto_en: new Date((reembolsada.creada_en as Date).getTime() + 3 * DIA)
   }];
 
-  // Dos carros abiertos de compradores nuevos.
+  // Dos carros abiertos de compradores nuevos. Un carro abierto es de hoy:
+  // nunca lleva ofertas pausadas por producto archivado (KAN-222).
   const carros: Fila[] = [1005, 1007].map((usuarioId, i) => {
-    const items = ofertas.filter((_, k) => k % 23 === i * 5).slice(0, 3).map((o, k) => ({ oferta_id: o.id, cantidad: [2, 1, 3][k], precio_visto: o.precio }));
+    const items = ofertas.filter((o, k) => k % 23 === i * 5 && !archivadas.has(o.id)).slice(0, 3).map((o, k) => ({ oferta_id: o.id, cantidad: [2, 1, 3][k], precio_visto: o.precio }));
     return { id: 1000 + i, usuario_id: usuarioId, estado: "abierto", items, actualizado_en: new Date(HOY.getTime() - (i + 1) * 5 * HORA) };
   });
 
@@ -858,7 +882,7 @@ function generar04(productos: { fila: Fila; publicado: boolean }[], ofertas: Ofe
 // --------------------------------------------------------------------- main
 
 const { puntos } = generar01();
-const { productos, ofertas } = generar02();
-const resumen = generar03(ofertas, puntos);
+const { productos, ofertas, archivadas } = generar02();
+const resumen = generar03(ofertas, puntos, archivadas);
 const eventos = generar04(productos, ofertas);
 console.log({ productos: productos.length, ofertasPublicadas: ofertas.length, ...resumen, eventos });

@@ -121,7 +121,13 @@ reemplaza** la corrida mensual (los deploys no tienen fecha fija).
 clientes), 9 usuarios, 17 productos en 15 categorías, 34 ofertas (cada
 producto con 1-3 proveedores a precios distintos, para el comparador; el
 precio de la oferta es el de **una caja** y las cantidades de carro y órdenes
-van en cajas, KAN-212), 11
+van en cajas, KAN-212). El catálogo de la demo es solo de alimentos
+(KAN-222): las fichas de las categorías de `CATEGORIAS_ARCHIVADAS`
+(`src/db/seed/catalogo.ts`; hoy solo "Aseo y desechables", o sea los guantes
+ASE-0001) quedan **archivadas**, sus ofertas **pausadas** y la categoría
+**oculta** (`GET /categorias` no la devuelve), sin borrarse,
+porque las órdenes históricas las referencian; quedan 16 productos y 30
+ofertas visibles. 11
 órdenes multiproveedor (septiembre-octubre 2026: 9 entregadas, 1 en
 preparación, 1 recién pagada) con sus envíos, líneas, cortes de liquidación
 semanales y DTE, 16 calificaciones de envíos entregados (Los Andes 4,67 · 6,

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "../schema/index.js";
-import { categorias, comunaId, comunas, productos, ROL, roles } from "./catalogo.js";
+import { categorias, comunaId, comunas, estadoCategoria, estadoProducto, productos, ROL, roles } from "./catalogo.js";
 
 type Db = MySql2Database<typeof schema>;
 
@@ -100,6 +100,16 @@ const OFERTAS: [number, ProveedorId, number, number, ("borrador" | "publicada" |
   [17, ORG.losAndes, 75900, 10]
 ];
 
+// Catalogo solo con alimentos (KAN-222): la oferta de un producto archivado
+// queda pausada. Las ordenes y la analitica de septiembre-octubre son de
+// cuando todavia estaba publicada (ver eventosSinteticos).
+const archivado = (productoId: number) => estadoProducto(fichaDe(productoId).categoriaId) === "archivado";
+function fichaDe(id: number) {
+  const p = productos.find((x) => x.id === id);
+  if (!p) throw new Error(`No existe el producto ${id} en el catalogo del seed`);
+  return p;
+}
+
 const ofertas = OFERTAS.map(([productoId, proveedorId, precioUnitario, unidadesPorCaja, estado], i) => {
   const id = i + 1;
   const cajasIniciales = 30 + ((id * 17) % 70);
@@ -114,7 +124,7 @@ const ofertas = OFERTAS.map(([productoId, proveedorId, precioUnitario, unidadesP
     minimoCompra: 1, // en cajas (KAN-212)
     plazoHoras: PROVEEDOR[proveedorId].plazoHoras,
     modalidadEntrega: PROVEEDOR[proveedorId].modalidad,
-    estado: estado ?? "publicada"
+    estado: archivado(productoId) ? ("pausada" as const) : (estado ?? "publicada")
   };
 });
 
@@ -192,7 +202,7 @@ export async function seed(db: Db) {
     ).map(([id, organizacionId, rolId, nombre, email, estado]) => ({ id, organizacionId, rolId, nombre, email, estado, hashClave }))
   );
 
-  await db.insert(schema.categoria).values(categorias.map((c) => ({ ...c, estado: "activa" as const })));
+  await db.insert(schema.categoria).values(categorias.map((c) => ({ ...c, estado: estadoCategoria(c.id) })));
   await db.insert(schema.producto).values(productos.map((p) => ({ ...p, creadoPor: USR.editor })));
 
   await db.insert(schema.puntoRetiro).values([
@@ -283,7 +293,19 @@ export async function seed(db: Db) {
       datosAntes: { estado: "en_revision" },
       datosDespues: { estado: "activa" }
     })),
-    { usuarioId: USR.editor, entidad: "producto", entidadId: 1, accion: "crear" as const, datosDespues: { sku: "ACE-0001", estado: "publicado" } }
+    { usuarioId: USR.editor, entidad: "producto", entidadId: 1, accion: "crear" as const, datosDespues: { sku: "ACE-0001", estado: "publicado" } },
+    // KAN-222: lo que no es alimento sale del catalogo de la demo.
+    ...productos
+      .filter((p) => p.estado === "archivado")
+      .map((p) => ({
+        usuarioId: USR.editor,
+        entidad: "producto",
+        entidadId: p.id,
+        accion: "editar" as const,
+        datosAntes: { sku: p.sku, estado: "publicado" },
+        datosDespues: { sku: p.sku, estado: "archivado", motivo: "Catálogo solo de alimentos; sus ofertas quedan pausadas" },
+        creadoEn: new Date("2026-10-23T12:00:00Z")
+      }))
   ]);
 
   await db.insert(schema.moderacionCaso).values([
@@ -675,7 +697,9 @@ function eventosSinteticos(): (typeof schema.eventoAnalitico.$inferInsert)[] {
     ["aceite", 2], ["arroz", 1], ["queso", 2], ["pollo", 1], ["leche", 1], ["huevos", 1], ["palta", 1],
     ["harina integral", 0], ["leche sin lactosa", 0], ["levadura", 0], ["mantequilla", 0]
   ];
-  const publicadas = ofertas.filter((o) => o.estado === "publicada");
+  // Las publicadas en el periodo: las de productos archivados despues
+  // (KAN-222) seguian publicadas en septiembre-octubre.
+  const publicadas = ofertas.filter((o) => o.estado === "publicada" || archivado(o.productoId));
 
   const eventos: (typeof schema.eventoAnalitico.$inferInsert)[] = [];
   for (let dia = new Date("2026-09-01T00:00:00Z"); dia < new Date("2026-10-23T00:00:00Z"); dia = new Date(dia.getTime() + DIA)) {

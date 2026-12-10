@@ -159,6 +159,19 @@ export const categorias = [
 // NULL hasta que se defina el almacenamiento (KAN-157).
 type Unidad = "kg" | "L" | "unidad";
 
+// Catalogo de la demo solo con alimentos (KAN-222): estas categorias quedan
+// ocultas (GET /categorias no las devuelve, asi que tampoco salen vacias en la
+// app ni en el menu), sus fichas archivadas y sus ofertas pausadas, para que
+// no aparezcan en el catalogo, la busqueda, los comparadores ni los conteos de
+// la portada. No se borran porque las ordenes historicas las referencian. Lo
+// usan el seed y datos-qa/generar.ts. Para volver a venderlas basta con sacar
+// la categoria de este conjunto y recargar.
+export const CATEGORIAS_ARCHIVADAS: ReadonlySet<number> = new Set([7]); // Aseo y desechables
+export const estadoCategoria = (categoriaId: number) =>
+  CATEGORIAS_ARCHIVADAS.has(categoriaId) ? ("oculta" as const) : ("activa" as const);
+export const estadoProducto = (categoriaId: number) =>
+  CATEGORIAS_ARCHIVADAS.has(categoriaId) ? ("archivado" as const) : ("publicado" as const);
+
 export const productos = (
   [
     [1, 8, "ACE-0001", "Aceite vegetal maravilla", "Belmont", "Bidón 5 L", "5", "L", 12990],
@@ -190,5 +203,5 @@ export const productos = (
   unidad: unidad as Unidad,
   precioReferencia,
   topeSobreReferenciaPct: 30,
-  estado: "publicado" as const
+  estado: estadoProducto(categoriaId)
 }));

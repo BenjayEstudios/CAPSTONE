@@ -77,8 +77,26 @@ admin-site.
 `revision.csv` (UTF-8, separado por comas) trae una fila por producto sin
 foto: `producto_id`, `sku`, `ean`, `nombre`, `busqueda` (`codigo`, `nombre` o
 vacío), `off_codigo`, `off_nombre`, `imagen_url`, `ancho`, `alto`,
-`archivo` (en la carpeta de revisión), `licencia`, `autor`, `atribucion`,
-`pagina_off`, `motivo` (si no hubo candidato o hubo error) y `aprobada`.
+`archivo` (en la carpeta de revisión), `fuente`, `licencia`, `autor`,
+`atribucion`, `pagina_off`, `motivo` (si no hubo candidato o hubo error) y
+`aprobada`. Las columnas se leen por nombre, así que el orden no importa.
+
+**Fotos que no son de OFF** (desde el 2026-12-10). El mismo CSV sirve para
+fotos conseguidas a mano, por ejemplo las de la demo sacadas de Jumbo.cl y
+Unsplash. Cada fila lleva su propia atribución:
+
+- `fuente`: quién publica la foto (`Jumbo.cl`, `Unsplash`). Es opcional:
+  si falta, se usa "Open Food Facts" solo cuando la fila es de OFF, es decir,
+  cuando trae `off_codigo` o su `pagina_off` está en `openfoodfacts.org`.
+  Una fila que no es de OFF y viene sin `fuente` **no se sube**: la consola
+  lo avisa (`sin fuente`).
+- `licencia`: la de la fila (`Imagen referencial, solo demo`,
+  `Licencia Unsplash`). "CC BY-SA 3.0" se usa solo como respaldo en filas de
+  OFF. Sin licencia la fila no se sube.
+- El enlace a la licencia (`licenciaUrl`) va solo si la licencia es CC BY-SA.
+  En cualquier otro caso es `null` y el ecommerce no muestra enlace.
+- `urlFuente` es siempre la `pagina_off` de la fila: la página del producto
+  en OFF, Jumbo o Unsplash.
 
 Solo cuentan las filas con `aprobada` = `si` (también `sí`, `s`, `x`, `yes`,
 `1`) y un `archivo`. Qué revisar: que sea **el mismo producto** (marca,
@@ -109,6 +127,10 @@ En OFF los datos son ODbL y las **imágenes son CC BY-SA 3.0**
   { "fuente": "Open Food Facts", "autor": "<usuario>", "licencia": "CC BY-SA 3.0",
     "licenciaUrl": "https://creativecommons.org/...", "urlFuente": "https://world.openfoodfacts.org/product/<ean>" }
   ```
+
+  Para una fila de la demo queda, por ejemplo,
+  `{ "fuente": "Jumbo.cl", "autor": "Jumbo.cl", "licencia": "Imagen referencial, solo demo", "licenciaUrl": null, "urlFuente": "https://www.jumbo.cl/.../p" }`
+  (ver "Fotos que no son de OFF").
 
   Queda dentro del JSON `producto.imagenes`, sin migración. El dominio lo
   valida (`atribucionImagenSchema`, URL solo http/https). Si un PUT llega sin
@@ -150,4 +172,8 @@ borrar la foto en el admin-site y repetir `--aplicar` con el mismo CSV).
 `scripts/fotos-off/fotos-off.test.ts`, con `fetch` simulado (ni OFF ni la API
 reales): elección de la foto, ancho mínimo, atribución, límite de tasa,
 User-Agent, que `--prueba` no descargue ni suba nada, el CSV de revisión, que
-`--aplicar` suba solo las aprobadas y no pise una foto existente.
+`--aplicar` suba solo las aprobadas y no pise una foto existente, y la
+atribución de cada fila. Una fila de OFF queda con "Open Food Facts" y
+CC BY-SA aunque no traiga `fuente`. Una de demo (Jumbo.cl, Unsplash) queda
+con su fuente, su licencia y sin enlace a CC BY-SA. Una que no es de OFF y no
+trae fuente no se sube.

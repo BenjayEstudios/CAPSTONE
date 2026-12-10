@@ -24,7 +24,8 @@ describeDb("DrizzleCatalogoRepository", (db) => {
 
   it("lista solo productos con ofertas visibles: deja fuera borradores, pausadas y proveedores en revision", async () => {
     const { items, total } = await repo().listar(filtros());
-    expect(total).toBe(17);
+    // 17 fichas en el seed, menos los guantes de nitrilo (ASE-0001), archivados (KAN-222).
+    expect(total).toBe(16);
     // Precios por caja (KAN-212). Palta: Valle Central (publicada, caja de 10 a 47.900) y Las Palmas
     // (borrador y en revision, 74.900): solo cuenta la primera.
     expect(items.find((i) => i.nombre === "Palta Hass calibre 18")).toMatchObject({
@@ -57,7 +58,7 @@ describeDb("DrizzleCatalogoRepository", (db) => {
     const { items } = await repo().listar(filtros({ plazoMaxHoras: 24, q: "aceite vegetal" }));
     expect(items[0]).toMatchObject({ ofertas: 1, precioDesde: 49960, precioHasta: 49960, precioPorUnidadDesde: 12490 }); // Valle Central (48 h) no cuenta
     const chica = await repo().listar(filtros({ maxUnidadesPorCaja: 6 }));
-    expect(chica.total).toBeLessThan(17);
+    expect(chica.total).toBeLessThan(16);
   });
 
   it("KAN-91: proveedor mas barato, retiro, sin minimo y marcas para refinar", async () => {
@@ -101,8 +102,21 @@ describeDb("DrizzleCatalogoRepository", (db) => {
 
   it("pagina y cuenta el total sin la pagina", async () => {
     const p2 = await repo().listar(filtros({ pagina: 2, porPagina: 5 }));
-    expect(p2.total).toBe(17);
+    expect(p2.total).toBe(16);
     expect(p2.items).toHaveLength(5);
+  });
+
+  it("KAN-222: un producto archivado no sale en el listado, la busqueda, la ficha ni el resumen", async () => {
+    // Su categoria (Aseo y desechables) queda oculta: GET /categorias no la devuelve.
+    const [cat] = await consultar<{ estado: string }>(db(), sql`SELECT estado FROM categoria WHERE id = 7`);
+    expect(cat!.estado).toBe("oculta");
+    expect((await repo().listar(filtros())).items.map((i) => i.sku)).not.toContain("ASE-0001");
+    expect(await nombres({ q: "guantes" })).toEqual([]);
+    expect(await repo().obtenerFicha(17, RM)).toBeNull();
+    expect((await repo().resumen()).productosPorCategoria.find((c) => c.categoriaId === 7)).toBeUndefined(); // Aseo y desechables
+    // Archivado y no borrado: la orden historica que lo compro sigue apuntando a el.
+    const [linea] = await consultar<{ n: number }>(db(), sql`SELECT COUNT(*) AS n FROM orden_linea WHERE producto_id = 17`);
+    expect(Number(linea!.n)).toBeGreaterThan(0);
   });
 
   it("una categoria oculta saca sus productos del listado y de la ficha", async () => {

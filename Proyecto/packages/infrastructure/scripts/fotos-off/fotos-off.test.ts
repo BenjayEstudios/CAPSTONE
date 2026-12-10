@@ -1,10 +1,10 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { reemplazarImagenesSchema } from "@cotizapp/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ApiCotizapp } from "./api-cotizapp.js";
-import { ejecutar } from "./cli.js";
+import { atribucionDeFila, COLUMNAS_REVISION, ejecutar } from "./cli.js";
 import { escribirCsv, leerCsv } from "./csv.js";
 import { carpetaOff, ClienteOff, elegirImagen, Limitador, type ProductoOff } from "./open-food-facts.js";
 
@@ -96,6 +96,38 @@ describe("Open Food Facts: elegir la foto", () => {
     expect(await off.porCodigo("1")).toBeNull();
     expect(agentes).toEqual(["Cotizapp-FotosProductos/1.0 (proyecto academico)"]);
     await expect(off.descargar("https://evil.example/x.jpg")).rejects.toThrow(/fuera de images.openfoodfacts.org/);
+  });
+});
+
+describe("atribución de cada fila de revision.csv", () => {
+  const CC = "https://creativecommons.org/licenses/by-sa/3.0/deed.es";
+
+  it("fila de Open Food Facts: fuente y CC BY-SA aunque no venga la columna fuente", () => {
+    const off = { off_codigo: "7801234567890", licencia: "", autor: "contribuidor-off", pagina_off: "https://world.openfoodfacts.org/product/7801234567890" };
+    expect(atribucionDeFila(off)).toEqual({
+      fuente: "Open Food Facts", autor: "contribuidor-off", licencia: "CC BY-SA 3.0", licenciaUrl: CC,
+      urlFuente: "https://world.openfoodfacts.org/product/7801234567890"
+    });
+    // Sin off_codigo también se reconoce por la página.
+    expect(atribucionDeFila({ pagina_off: "https://world.openfoodfacts.org/product/1", licencia: "CC BY-SA 3.0" })).toMatchObject({ fuente: "Open Food Facts", licenciaUrl: CC });
+  });
+
+  it("fila de demo (Jumbo.cl, Unsplash): su fuente y su licencia, sin enlace a CC BY-SA", () => {
+    expect(atribucionDeFila({ fuente: "Jumbo.cl", licencia: "Imagen referencial, solo demo", autor: "Jumbo.cl", pagina_off: "https://www.jumbo.cl/x/p" })).toEqual({
+      fuente: "Jumbo.cl", autor: "Jumbo.cl", licencia: "Imagen referencial, solo demo", licenciaUrl: null, urlFuente: "https://www.jumbo.cl/x/p"
+    });
+    expect(atribucionDeFila({ fuente: "Unsplash", licencia: "Licencia Unsplash", autor: "John Vid", pagina_off: "https://unsplash.com/photos/a" })).toMatchObject({
+      fuente: "Unsplash", licencia: "Licencia Unsplash", licenciaUrl: null
+    });
+  });
+
+  it("fila que no es de OFF sin fuente o sin licencia: error, nunca se atribuye a OFF", () => {
+    expect(atribucionDeFila({ licencia: "Licencia Unsplash", pagina_off: "https://unsplash.com/photos/a" })).toEqual({ error: expect.stringContaining("sin fuente") });
+    expect(atribucionDeFila({ fuente: "Jumbo.cl", pagina_off: "https://www.jumbo.cl/x/p" })).toEqual({ error: "sin licencia" });
+  });
+
+  it("revision.csv trae la columna opcional fuente", () => {
+    expect(COLUMNAS_REVISION).toContain("fuente");
   });
 });
 
@@ -210,7 +242,7 @@ describe("script fotos:off de punta a punta (fetch simulado)", () => {
       ["2", "nombre", "2-arroz-grado-1.jpg"],
       ["3", "", ""]
     ]);
-    expect(filas[0]).toMatchObject({ licencia: "CC BY-SA 3.0", autor: "contribuidor-off", aprobada: "" });
+    expect(filas[0]).toMatchObject({ fuente: "Open Food Facts", licencia: "CC BY-SA 3.0", autor: "contribuidor-off", aprobada: "" });
     expect(filas[2]!.motivo).toContain("sin resultados por nombre");
     expect(readFileSync(path.join(dir, "fotos-off-revision", "1-aceite-maravilla-1-l.jpg"))).toEqual(JPG);
     expect(llamadas.some((l) => l.metodo === "POST" && l.url.includes("/imagenes"))).toBe(false);
@@ -253,6 +285,35 @@ describe("script fotos:off de punta a punta (fetch simulado)", () => {
     await ejecutar(["--aplicar"], deps(fetch));
     expect(llamadas.some((l) => l.url.endsWith("/imagenes/archivo"))).toBe(false);
     expect(lineas.at(-2)).toMatch(/ya tiene foto/);
+  });
+
+  it("--aplicar con filas de demo: cada foto con su fuente y su licencia, sin CC BY-SA", async () => {
+    const { fetch, llamadas } = falsos();
+    const carpeta = path.join(dir, "fotos-off-revision");
+    mkdirSync(carpeta);
+    writeFileSync(path.join(carpeta, "2-ARR-1.jpg"), JPG);
+    writeFileSync(path.join(carpeta, "3-AZU-1.jpg"), JPG);
+    writeFileSync(path.join(carpeta, "1-ACE-1.jpg"), JPG);
+    const fila = (o: Record<string, string>) => ({ busqueda: "manual", ancho: "1200", alto: "1200", aprobada: "si", ...o });
+    const filas = [
+      fila({ producto_id: "2", sku: "ARR-1", archivo: "2-ARR-1.jpg", fuente: "Jumbo.cl", licencia: "Imagen referencial, solo demo", autor: "Jumbo.cl", pagina_off: "https://www.jumbo.cl/arroz/p" }),
+      fila({ producto_id: "3", sku: "AZU-1", archivo: "3-AZU-1.jpg", fuente: "Unsplash", licencia: "Licencia Unsplash", autor: "John Vid", pagina_off: "https://unsplash.com/photos/azucar" }),
+      // Sin fuente y no es de OFF: no se sube.
+      fila({ producto_id: "1", sku: "ACE-1", archivo: "1-ACE-1.jpg", fuente: "", licencia: "Licencia Unsplash", autor: "X", pagina_off: "https://unsplash.com/photos/aceite" })
+    ];
+    writeFileSync(path.join(carpeta, "revision.csv"), escribirCsv(COLUMNAS_REVISION, filas));
+    await ejecutar(["--aplicar"], deps(fetch));
+
+    const atribuciones = llamadas
+      .filter((l) => l.metodo === "PUT")
+      .map((l) => [l.url, (l.cuerpo as { imagenes: { atribucion: unknown }[] }).imagenes[0]!.atribucion]);
+    expect(atribuciones).toEqual([
+      ["http://api.test/productos/2/imagenes", { fuente: "Jumbo.cl", autor: "Jumbo.cl", licencia: "Imagen referencial, solo demo", licenciaUrl: null, urlFuente: "https://www.jumbo.cl/arroz/p" }],
+      ["http://api.test/productos/3/imagenes", { fuente: "Unsplash", autor: "John Vid", licencia: "Licencia Unsplash", licenciaUrl: null, urlFuente: "https://unsplash.com/photos/azucar" }]
+    ]);
+    expect(lineas.join("\n")).toMatch(/#1: sin fuente/);
+    const aplicadas = leerCsv(readFileSync(path.join(carpeta, "aplicadas.csv"), "utf8"));
+    expect(aplicadas.map((a) => [a.producto_id, a.fuente, a.licencia])).toEqual([["2", "Jumbo.cl", "Imagen referencial, solo demo"], ["3", "Unsplash", "Licencia Unsplash"]]);
   });
 
   it("no pisa un revision.csv existente", async () => {
