@@ -119,7 +119,7 @@ vacía): no hace falta para la demo.
 
 | Ticket | Historia | Estado |
 |---|---|---|
-| KAN-237 | Cola de trabajos con Redis + BullMQ: los correos del pago con 5 reintentos y backoff, los agotados en `trabajo_fallido` para reintentarlos desde el admin (Tareas programadas → Cola de trabajos), Redis en los compose detrás del perfil `redis`. Los webhooks siguen en MySQL | 🔄 [entrada](../cambios/2026-12-11-cola-de-trabajos-con-redis.md), [operación](../desarrollo/COLAS-Y-REINTENTOS.md) — migración `0009`; en `kan-redis-colas`, sin integrar |
+| KAN-237 | Cola de trabajos con Redis + BullMQ: los correos del pago con 5 reintentos y backoff, los agotados en `trabajo_fallido` para reintentarlos desde el admin (Tareas programadas → Cola de trabajos), los webhooks a proveedores despachados por la cola con su tabla como outbox (`job:webhooks` como barrido de huérfanas), compatible con Redis Cloud, Redis en los compose detrás del perfil `redis` | 🔄 [entrada](../cambios/2026-12-11-cola-de-trabajos-con-redis.md), [operación](../desarrollo/COLAS-Y-REINTENTOS.md) — migración `0009`; en `kan-redis-colas`, sin integrar |
 
 ## Pendiente transversal
 

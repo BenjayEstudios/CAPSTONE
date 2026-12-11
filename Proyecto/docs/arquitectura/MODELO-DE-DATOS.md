@@ -138,8 +138,9 @@ Operación y API en
 ## Cola de trabajos (KAN-237)
 
 - **`trabajo_fallido`**: los trabajos de la cola (Redis + BullMQ) que
-  agotaron sus reintentos. Hoy solo hay una cola, `correos`, con el trabajo
-  `enviar`.
+  agotaron sus reintentos: los correos (cola `correos`, trabajo `enviar`).
+  Los webhooks (cola `webhooks`) no llegan acá: su fuente de verdad es
+  `proveedor_webhook_entrega`, donde quedan `fallida`.
   - `datos` (JSON) guarda el trabajo exacto: el correo con su `plantilla` y
     variables. Al reintentarlo, el texto se arma con la plantilla vigente.
   - `estado`: `pendiente` (agotado), `reencolado` (un admin lo reintentó),
@@ -152,5 +153,5 @@ Operación y API en
     (`entidad = trabajo_fallido`) en la misma transacción.
   - Sin `REDIS_URL` nada escribe en esta tabla: los correos salen directo.
 
-Operación, API y por qué los webhooks no pasan por esta cola en
+Diseño en [COLA-DE-TRABAJOS.md](COLA-DE-TRABAJOS.md); operación en
 [COLAS-Y-REINTENTOS.md](../desarrollo/COLAS-Y-REINTENTOS.md).

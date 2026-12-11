@@ -974,7 +974,7 @@ Enum trabajo_fallido_estado {
 
 Table trabajo_fallido {
   id                  bigint [pk, increment]
-  cola                varchar(40) [not null, note: 'correos (hoy la única cola)']
+  cola                varchar(40) [not null, note: 'correos (la cola webhooks no escribe acá: sus agotados quedan fallida en proveedor_webhook_entrega)']
   nombre              varchar(80) [not null, note: 'trabajo dentro de la cola: enviar']
   datos               json [not null, note: 'datos exactos del trabajo (el correo con su plantilla y variables), para reintentarlo igual']
   error               varchar(1000) [not null, note: 'último error, truncado']

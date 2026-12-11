@@ -10,7 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
-| 2026-12-11 | [Cola de trabajos con Redis para los correos, con reintentos y fallidos en el admin (migración `0009`)](2026-12-11-cola-de-trabajos-con-redis.md) | KAN-88 | KAN-237 |
+| 2026-12-11 | [Cola de trabajos con Redis para los correos y los webhooks (outbox + cola), con reintentos y fallidos en el admin (migración `0009`)](2026-12-11-cola-de-trabajos-con-redis.md) | KAN-88 | KAN-237 |
 | 2026-12-11 | [El comprador elige la pasarela de pago: Webpay o PayPal](2026-12-11-pasarela-elegible.md) | KAN-88 | KAN-233 |
 | 2026-12-11 | [Correo real en QA y plantillas de correo administrables](2026-12-11-correo-real-y-plantillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [Tareas programadas configurables desde el admin (migración `0008`)](2026-12-11-tareas-programadas.md) | KAN-88 | KAN-235 |

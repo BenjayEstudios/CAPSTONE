@@ -25,8 +25,9 @@ src/
 │                            CorreoRedirigido (MAIL_REDIRIGIR_A, KAN-234) y CorreoEnMemoria (tests)
 ├── cron/                   # EvaluadorCron (KAN-235) con croner: valida expresiones de 5 campos y calcula
 │                            las proximas ejecuciones en una zona IANA (lo usa el planificador del backend)
-├── colas/                  # ColaTrabajos (KAN-237): BullMQ + ioredis (reintentos con backoff, retencion
-│                            acotada, Redis caido no tumba el proceso) y una en memoria (sin Redis y tests)
+├── colas/                  # ColaTrabajos (KAN-237): BullMQ + ioredis (reintentos con backoff, retraso y jobId,
+│                            retencion acotada, rediss://, aviso si maxmemory-policy no es noeviction,
+│                            Redis caido no tumba el proceso) y una en memoria (sin Redis y tests)
 test/                         # tests de integración (vitest) contra el seed local
 scripts/fotos-off/            # fotos de productos desde Open Food Facts (pnpm fotos:off, KAN-222)
 scripts/generar-schema-init.sh  # regenera DataBase/init/01-schema.sql (migraciones) y 02-seed.sql (db:seed)
@@ -206,7 +207,9 @@ Los tests de `src/colas/cola-bullmq.test.ts` contra un Redis real solo
 corren con `REDIS_URL_PRUEBA` (por ejemplo
 `REDIS_URL_PRUEBA=redis://localhost:6381 pnpm vitest run src/colas`, con el
 Redis del compose de desarrollo: `docker compose --profile redis up -d redis`);
-sin ella se saltan, también en CI. El caso "sin Redis" corre siempre.
+sin ella se saltan, también en CI. El caso "sin Redis" corre siempre. El de
+TLS necesita `REDIS_TLS_URL_PRUEBA` (rediss://) y la CA del servidor en
+`NODE_EXTRA_CA_CERTS` (ver `docs/desarrollo/COLAS-ACTIVAR-Y-PROBAR.md`).
 
 ## Regla de dependencia
 

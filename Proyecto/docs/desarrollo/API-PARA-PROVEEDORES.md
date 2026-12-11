@@ -149,7 +149,8 @@ function firmaValida(secreto, cuerpoCrudo, cabecera) {
 **Entrega y reintentos.** Cuenta como entregada una respuesta **2xx** en
 menos de 10 s (`WEBHOOK_TIMEOUT_MS`). No se siguen redirecciones (un 3xx es
 fallo). Se intenta una vez al pagar, sin hacer esperar al comprador; si
-falla, el job `job:webhooks` reintenta con espera exponencial: 1, 2, 4, 8,
+falla, se reintenta (con la cola de Redis, KAN-237, a la hora exacta; si
+no, el job `job:webhooks` cada minuto) con espera exponencial: 1, 2, 4, 8,
 16, 32, 64, 128, 256 minutos (tope 6 h por espera), **10 intentos** (unas
 8,5 h en total); después la entrega queda `fallida` y se ve en el panel. El
 evento `prueba` tiene un solo intento. Puede llegar dos veces el mismo
@@ -178,7 +179,10 @@ backend (igual que el resto del rate limit, ver `lib/rate-limit.ts`).
   Imprime `{"procesadas","entregadas","reprogramadas","fallidas","errores"}`.
   Se puede correr en paralelo con el backend: cada entrega se toma con un
   UPDATE condicional y nunca se envía dos veces a la vez; una que quedó a
-  medias (proceso caído) se retoma a los 5 minutos.
+  medias (proceso caído) se retoma a los 5 minutos. Con `REDIS_URL`
+  (KAN-237) los intentos los despacha la cola `webhooks` y este job solo
+  barre las huérfanas (vencidas hace más de 5 minutos): ver
+  [COLAS-Y-REINTENTOS.md](COLAS-Y-REINTENTOS.md#webhooks-outbox--cola).
 - **SSRF**: la URL la escribe el proveedor, así que el backend solo llama a
   `https://` y rechaza hosts que resuelven a direcciones privadas, loopback o
   link-local (169.254.169.254). Queda una ventana entre resolver y conectar

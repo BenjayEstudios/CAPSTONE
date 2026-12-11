@@ -1,4 +1,4 @@
-# Cola de trabajos con Redis para los correos (KAN-237)
+# Cola de trabajos con Redis para los correos y los webhooks (KAN-237)
 
 **Fecha:** 2026-12-11 · **Épica:** KAN-88 · **Ticket:** KAN-237 · **Rama:**
 `kan-redis-colas` (desde `dev-smy` 730640b, con KAN-233 a KAN-236)
@@ -14,6 +14,20 @@
   - cada correo tiene 5 intentos con backoff exponencial (`COLA_INTENTOS`,
     `COLA_BACKOFF_MS`, por defecto 10 s, 20 s, 40 s y 80 s);
   - si Redis no acepta el trabajo, el correo se envía directo, como antes.
+- **Webhooks a proveedores por la cola (outbox + cola)**, segunda parte,
+  pedida por Samuel el mismo día. Con `REDIS_URL`:
+  - `proveedor_webhook_entrega` sigue siendo la fuente de verdad;
+  - cada intento es un job `webhooks:entregar` con el id de la entrega: el
+    primero inmediato al pagar y los siguientes retrasados hasta su próximo
+    intento, con el mismo calendario (10 intentos, de 1 min a 6 h);
+  - `job:webhooks` queda como barrido de respaldo de las huérfanas
+    (vencidas hace más de 5 min).
+
+  Sin Redis, igual que antes.
+- **Compatibilidad con Redis Cloud:**
+  - `rediss://` probado con TLS;
+  - aviso al arrancar si `maxmemory-policy` no es `noeviction`;
+  - `COLA_PREFIJO` en el compose para compartir la base.
 - **Tabla `trabajo_fallido`** (migración `0009`): los trabajos que agotan
   sus intentos, con sus datos exactos. Un reintento que vuelve a fallar
   actualiza la misma fila.
@@ -50,12 +64,25 @@ agotados en una tabla con reproceso.
 **Apagado por defecto** porque la presentación es el 12-12: activarlo es una
 decisión de operación, no del deploy.
 
-**Los webhooks a proveedores (KAN-228) no se movieron a Redis.** Ya tienen
-reintentos durables en `proveedor_webhook_entrega` + `job:webhooks` (10
-intentos, backoff de 1 min a 6 h, toma exclusiva, historial visible para el
-proveedor). Moverlos duplicaría el mecanismo y los haría depender de un
-servicio opcional. Detalle en
-[COLAS-Y-REINTENTOS.md](../desarrollo/COLAS-Y-REINTENTOS.md#por-qué-los-webhooks-no-pasan-por-redis).
+**Webhooks: outbox + cola, no reemplazo.** En la primera parte los
+webhooks se habían dejado en MySQL, porque ya tenían reintentos durables.
+Samuel pidió que también fueran por Redis, para despacharlos al instante.
+Se hizo sin duplicar el mecanismo:
+
+- la tabla sigue siendo el estado y el historial;
+- Redis solo dice cuándo despachar;
+- la toma exclusiva con UPDATE condicional sigue impidiendo el doble envío
+  entre el worker y el barrido.
+
+Los intentos se agendan reencolando con retraso, no con el backoff de
+BullMQ: el número de intento vive en la fila, y un 500 del proveedor es un
+resultado, no una excepción. Detalle en
+[COLAS-Y-REINTENTOS.md](../desarrollo/COLAS-Y-REINTENTOS.md#webhooks-outbox--cola).
+
+**Sin botón de reintento en el admin para un webhook fallido:** no hay un
+reintento manual del proveedor que reusar, y reenviar sin que el proveedor
+arregle su sistema vuelve a fallar. Queda como posible **Reenviar** en el
+panel de Integraciones del proveedor.
 
 **La invitación, la recuperación de clave y el correo de prueba siguen
 directos.** Las dos primeras llevan credenciales (clave temporal, enlace con
@@ -67,7 +94,8 @@ que mostrar el error del SMTP en el momento.
 Sin `REDIS_URL`, el checkout, los pagos y las liquidaciones **no cambian**.
 Con `REDIS_URL`, solo cambia cuándo salen los correos de `alPagar`: se
 encolan en vez de enviarse dentro del retorno. El resultado del pago, el
-DTE, el webhook y el inventario no cambian.
+DTE y el inventario no cambian. El webhook se despacha por la cola en vez
+de en el momento, con el mismo contenido, firma y calendario.
 
 ## Cómo se probó
 
@@ -95,12 +123,39 @@ DTE, el webhook y el inventario no cambian.
     quedaron `resuelto` (correos en el directorio de salida);
   - sin `REDIS_URL`: `health-check` sin el campo `redis`, correos directos
     y fallos solo en el log, como antes.
+- Webhooks (segunda parte):
+  - tests nuevos del worker: envío firmado, calendario completo de 10
+    intentos, entregada al tercer intento, barrido y worker sobre la misma
+    entrega con un solo envío, huérfanas recogidas por el barrido y
+    agendadas en la cola, Redis caído y sin Redis;
+  - adaptador BullMQ con retraso, `jobId` y aviso de política contra
+    `redis:7-alpine`, y TLS (`rediss://`) contra un Redis con certificado
+    de una CA propia.
+- Prueba real de webhooks con Redis y un receptor local que falla las 2
+  primeras veces:
+  - intentos a las 13:22:43, 13:23:45 y 13:25:46 (1 y 2 min, más el
+    margen), los tres con firma válida, y la entrega quedó `entregada` con 3
+    intentos;
+  - `job:webhooks` con Redis procesó 0 ("huérfanas");
+  - con Redis detenido, el webhook salió en el momento;
+  - sin `REDIS_URL`, el webhook salió en el momento como antes;
+  - con `maxmemory-policy=volatile-lru`, el arranque registró el aviso.
+- En reposo con Redis: 4 conexiones y unos 3,4 comandos por segundo.
 - La imagen de producción del backend se construyó y arrancó con Redis.
 - Memoria observada de Redis: unos 2 MB usados (pico 2,3 MB) y 9 MB de RSS
   con decenas de trabajos.
 
 ## Archivos
 
+- **Segunda parte (webhooks):**
+  - application: `aviso-venta.use-cases.ts` y su test;
+  - backend: `lib/integracion.ts` (y su test nuevo), `lib/tareas-programadas.ts`
+    y `jobs/correr-tarea.ts`;
+  - `infrastructure/src/repositories/integracion.repository.ts`
+    (`contarPorEstado`);
+  - docs: `desarrollo/COLAS-ACTIVAR-Y-PROBAR.md` y
+    `arquitectura/COLA-DE-TRABAJOS.md` (nuevos), y
+    `desarrollo/API-PARA-PROVEEDORES.md`.
 - **domain:**
   - `entities/trabajo-fallido.entity.ts`;
   - `services/cola-trabajos.ts` (puerto);

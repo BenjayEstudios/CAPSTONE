@@ -91,8 +91,16 @@ manejador de cada trabajo y, al agotar los intentos, escribe
 misma fila), `correoEnCola` (`ServicioCorreo` que encola y, si la cola no lo
 acepta, envía directo) y los casos de uso del admin (estado, listar,
 reintentar y descartar). La cola concreta llega por `deps` (`ColaTrabajos`):
-BullMQ o en memoria, nunca importada desde acá. Operación en
-`docs/desarrollo/COLAS-Y-REINTENTOS.md`.
+BullMQ o en memoria, nunca importada desde acá.
+
+Webhooks por la cola (`aviso-venta.use-cases.ts`): la tabla de entregas es
+el outbox. `programarEnCola` agenda un job `webhooks:entregar` por intento
+(id `webhook-<entrega>-<intento>`, retraso hasta el próximo intento),
+`entregarWebhook` lo llama tras cada resultado `pendiente` con el mismo
+calendario de siempre, `manejadorEntregarWebhook` es el worker y
+`despacharEntregasWebhook` el despacho al pagar (con respaldo de envío en el
+momento). `procesarEntregasWebhook({ soloHuerfanasMs })` es el barrido.
+Operación en `docs/desarrollo/COLAS-Y-REINTENTOS.md`.
 
 ## Dependencias
 

@@ -341,6 +341,7 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 ### Webhooks de aviso de venta (KAN-228)
 
 - `pnpm --filter=@cotizapp/backend job:webhooks` (`src/jobs/webhooks.ts`): envía las entregas de `proveedor_webhook_entrega` cuyo próximo intento venció, con backoff exponencial (1, 2, 4... min, tope 6 h) hasta 10 intentos. Imprime `{"procesadas","entregadas","reprogramadas","fallidas","errores"}`; sale con 1 si hubo errores de base.
+- **Con `REDIS_URL` (KAN-237)** los intentos los despacha la cola `webhooks` (un job por intento, a la hora del mismo calendario, con la tabla como outbox) y este job queda como barrido de respaldo: solo toma las entregas vencidas hace más de 5 min (`HUERFANA_TRAS_MS`) y agenda su siguiente intento en la cola. Sin Redis, igual que siempre.
 - **Programarlo cada minuto**: desde KAN-235 lo hace el planificador del backend (`SCHEDULER_ENABLED=true`). Con el planificador apagado, en el droplet corre dentro del contenedor del backend (`node apps/backend/dist/jobs/webhooks.js`); la línea lista está en `infra/deploy/crontab.ejemplo`. Es seguro en paralelo con el backend (la tarea tiene candado y la toma de cada entrega es un UPDATE condicional).
 
 ### Tareas programadas (KAN-235)
@@ -371,19 +372,23 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - **Apagada por defecto.** Sin `REDIS_URL` todo es como antes: los correos salen directo.
 - **Con `REDIS_URL`** (`src/lib/colas.ts`, armada en `server/app.ts`):
   - los correos de `alPagar` usan `app.correoDiferido`: se encolan en BullMQ y el retorno no espera al SMTP;
+  - el webhook `venta.pagada` se despacha por la cola `webhooks` (`lib/integracion.ts`: `avisarVentaPagada` y `depsAvisoVenta(db, emisor, cola)`); el evento de prueba sigue síncrono;
+  - al conectar, si `maxmemory-policy` no es `noeviction`, el log lo avisa (BullMQ lo necesita; Redis Cloud trae `volatile-lru`);
   - cada correo tiene `COLA_INTENTOS` intentos (5) con backoff exponencial desde `COLA_BACKOFF_MS` (10 s);
   - los workers corren en este mismo proceso (`COLA_CONCURRENCIA`, 2) y se detienen en `preClose`;
   - si Redis no responde, el correo sale directo y el proceso sigue: los errores de conexión se registran a lo más una vez por minuto.
 - **Siguen directos** (`app.servicioCorreo`): el correo de prueba, la invitación (clave temporal) y la recuperación de clave.
 - **Los agotados** quedan en `trabajo_fallido` (migración 0009).
 - **API** (permiso `gestionar_tareas`: leer con parcial, actuar con total):
-  - `GET /cola-trabajos`;
+  - `GET /cola-trabajos` → `{"modo":"redis","conectada":true,"colas":[{"cola":"correos",...},{"cola":"webhooks","esperando":0,"enProceso":0,"reintentando":1,"completados":1,"fallidos":0}],"memoria":{"usadaBytes":2525400,"maximaBytes":67108864,"politica":"noeviction"},"fallidos":{},"entregasWebhook":{"pendiente":1}}`;
   - `GET /cola-trabajos/fallidos?estado=&cola=&pagina=&tamano=`;
   - `POST /cola-trabajos/fallidos/:id/reintentar` (202 con Redis, 200 sin Redis);
   - `POST /cola-trabajos/fallidos/:id/descartar`.
+
+  Ejemplo: `curl -X POST https://cotizapp.duckdns.org/api/cola-trabajos/fallidos/9/reintentar -H "Authorization: Bearer $TOKEN"`. Errores: 404 `TRABAJO_FALLIDO_NO_ENCONTRADO`; 409 `TRABAJO_NO_REINTENTABLE` (ya resuelto o en la cola; un `reencolado` de más de 1 h se puede reintentar), `TRABAJO_NO_DESCARTABLE` (solo pendientes) o `TRABAJO_DESCONOCIDO`; 503 `COLA_NO_DISPONIBLE` (Redis no aceptó el trabajo; la fila vuelve a su estado). Reintentar y descartar dejan fila en Auditoría (entidad `trabajo_fallido`).
 - **`/health-check`** agrega `redis: "ok" | "caido"` solo con `REDIS_URL`; `status` sigue `"ok"`.
 
-  Operación, decisión sobre los webhooks y cómo activarlo en QA, en [docs/desarrollo/COLAS-Y-REINTENTOS.md](../../docs/desarrollo/COLAS-Y-REINTENTOS.md).
+  Operación y Redis Cloud en [docs/desarrollo/COLAS-Y-REINTENTOS.md](../../docs/desarrollo/COLAS-Y-REINTENTOS.md); activarlo en QA y probar en [COLAS-ACTIVAR-Y-PROBAR.md](../../docs/desarrollo/COLAS-ACTIVAR-Y-PROBAR.md).
 
 ## API para proveedores (KAN-228)
 

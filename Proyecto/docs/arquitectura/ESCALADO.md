@@ -18,8 +18,8 @@ plan, no algo implementado. Ninguna etapa requiere rehacer el sistema.
     ya está previsto en `apps/backend/src/lib/storage.ts`.
   - El límite de intentos (login, registro, eventos) se lleva en memoria
     (`src/lib/rate-limit.ts`). Con varias copias el límite sería por copia.
-- **Redis opcional (KAN-237):** con `REDIS_URL`, los correos del pago van
-  por una cola BullMQ (servicio `redis` del compose, perfil `redis`, 64 MB).
+- **Redis opcional (KAN-237):** con `REDIS_URL`, los correos del pago y el
+  despacho de los webhooks van por una cola BullMQ (servicio `redis` del compose, perfil `redis`, 64 MB).
   Funciona con varias copias del backend: BullMQ reparte los trabajos sin
   duplicarlos. Apagado por defecto
   ([COLAS-Y-REINTENTOS.md](../desarrollo/COLAS-Y-REINTENTOS.md)).
