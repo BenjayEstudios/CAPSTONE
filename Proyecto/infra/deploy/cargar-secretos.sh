@@ -14,6 +14,11 @@
 # Nunca imprime los valores secretos.
 set -euo pipefail
 
+# --desde ARCHIVO: toma Brevo, PayPal y Anthropic de un archivo KEY=valor
+# (el que sube guardar-secretos-local.sh --subir) y salta esas preguntas.
+DESDE=""
+if [ "${1:-}" = "--desde" ]; then DESDE=$(readlink -f "${2:?falta el archivo}"); fi
+
 cd "$(dirname "$0")/.."
 ENV_FILE=.env
 COMPOSE=(docker compose -f docker-compose.prod.yml)
@@ -61,6 +66,23 @@ estado() { if [ -n "$(actual "$1")" ]; then echo "definido"; else echo "vacío";
 
 cambios=0
 
+if [ -n "$DESDE" ]; then
+  [ -r "$DESDE" ] || { echo "No puedo leer $DESDE"; exit 1; }
+  n=0
+  while IFS= read -r linea || [ -n "$linea" ]; do
+    clave=${linea%%=*}; valor=${linea#*=}
+    case "$clave" in
+      MAIL_DRIVER|SMTP_HOST|SMTP_PORT|SMTP_SECURE|SMTP_USER|SMTP_PASS|SMTP_FROM|MAIL_REDIRIGIR_A|PASARELAS|PAYPAL_ENTORNO|PAYPAL_CLIENT_ID|PAYPAL_CLIENT_SECRET|PAYPAL_CLP_POR_USD|ANTHROPIC_API_KEY)
+        valor=${valor#\'}; valor=${valor%\'}
+        poner "$clave" "$valor"; n=$((n + 1)) ;;
+    esac
+  done < "$DESDE"
+  echo "Tomadas $n variables de $DESDE (Brevo, PayPal, Anthropic)."
+  [ "$n" -gt 0 ] && cambios=1
+  echo
+fi
+
+if [ -z "$DESDE" ]; then
 echo "== 1. Correo real con Brevo (KAN-234). En el droplet solo sirve el puerto 2525."
 echo "   SMTP_PASS actual: $(estado SMTP_PASS)"
 if si "¿Configurar el correo?"; then
@@ -98,6 +120,8 @@ if si "¿Configurar la clave de Anthropic?"; then
   if [ -n "$ak" ]; then poner ANTHROPIC_API_KEY "$ak"; cambios=1; echo "   Clave guardada."; fi
 fi
 echo
+
+fi # fin de las secciones 1 a 3 (sin --desde)
 
 echo "== 4. Redis para colas (KAN-237). REDIS_URL actual: $(estado REDIS_URL)"
 echo "   Solo tiene efecto con la versión que incluye KAN-237."

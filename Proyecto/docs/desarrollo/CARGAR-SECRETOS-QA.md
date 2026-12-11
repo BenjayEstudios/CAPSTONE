@@ -40,6 +40,33 @@ Lo que hace siempre:
 - **Recrea el backend si se lo pides:** también levanta Redis si eligiste el
   contenedor y muestra el health-check.
 
+## Guardar una vez y sincronizar (local y QA)
+
+Para no pegar las claves dos veces, `infra/deploy/guardar-secretos-local.sh`
+se corre **en el PC de Samuel**:
+
+```bash
+cd Proyecto && ./infra/deploy/guardar-secretos-local.sh
+```
+
+Pide Brevo, PayPal y Anthropic, sin mostrar las claves, y las deja en dos
+lugares:
+
+- `~/.config/cotizapp/secretos-qa.env`: la copia maestra, con permisos 600 y
+  fuera del repo;
+- `apps/backend/.env`: el desarrollo local. Antes de tocarlo, lo respalda en
+  `.env.antes-…`.
+
+Después del deploy del PR #36, este comando copia la maestra al droplet y corre
+`cargar-secretos.sh --desde`, que toma esas variables y pregunta solo lo propio
+de QA (Redis, aviso de vigilancia y planificador):
+
+```bash
+./infra/deploy/guardar-secretos-local.sh --subir
+```
+
+El archivo temporal en el droplet se borra al terminar.
+
 ## Después
 
 - **Correo:** en el admin, *Plantillas de correo* → *Enviar prueba*. Si llega a
