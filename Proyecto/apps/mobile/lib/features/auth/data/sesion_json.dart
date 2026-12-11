@@ -28,6 +28,8 @@ Sesion sesionDesdeJson(Map<String, dynamic> json) {
         id: organizacion['id'] as int,
         nombre: organizacion['nombre'] as String,
         tipo: organizacion['tipo'] as String,
+        // Sin el campo (sesión guardada antes de KAN-259): activa.
+        estado: organizacion['estado'] as String? ?? 'activa',
       ),
     ),
   );
@@ -35,8 +37,9 @@ Sesion sesionDesdeJson(Map<String, dynamic> json) {
 
 // GET /auth/me devuelve el usuario sin token: {id, nombre, email,
 // organizacionId, rol, permisos} y, desde el 2026-12-08, también
-// organizacion {id, nombre, tipo} como el login. Se refrescan nombre, email,
-// rol y el nombre de la organización sobre la sesión guardada. Si la
+// organizacion {id, nombre, tipo} como el login (y estado desde KAN-259).
+// Se refrescan nombre, email, rol y el nombre y estado de la organización
+// sobre la sesión guardada. Si la
 // organización no es la misma, o su tipo ya no da el mismo perfil, la sesión
 // guardada ya no corresponde. Sin `organizacion` (backend anterior), se
 // mantiene la guardada.
@@ -55,6 +58,9 @@ Sesion sesionActualizada(Sesion guardada, Map<String, dynamic> yo) {
       id: organizacion.id,
       nombre: org['nombre'] as String? ?? organizacion.nombre,
       tipo: tipo,
+      // KAN-259: si la aprueban (o la pasan a revisión) mientras la app está
+      // cerrada, el router la lleva a donde corresponde al validar.
+      estado: org['estado'] as String? ?? organizacion.estado,
     );
   }
   return Sesion(
@@ -81,6 +87,7 @@ Map<String, dynamic> sesionAJson(Sesion sesion) => {
           'id': sesion.usuario.organizacion.id,
           'nombre': sesion.usuario.organizacion.nombre,
           'tipo': sesion.usuario.organizacion.tipo,
+          'estado': sesion.usuario.organizacion.estado,
         },
       },
     };

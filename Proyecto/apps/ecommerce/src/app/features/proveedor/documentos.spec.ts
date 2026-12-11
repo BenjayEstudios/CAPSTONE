@@ -1,10 +1,11 @@
 import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { DOCUMENT } from "@angular/common";
 import { TestBed } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
 import { RELOJ } from "../../core/reloj";
 import { DocumentoExigido } from "../../core/proveedor/panel-proveedor.service";
-import { DocumentosProveedorComponent, textoRevision, textoVigencia } from "./documentos.component";
+import { DocumentosProveedorComponent, etiquetaRevision, textoErrorArchivo, textoRevision, textoVigencia } from "./documentos.component";
 
 const API = environment.apiUrl;
 const HOY = new Date("2026-11-20T15:00:00Z");
@@ -96,7 +97,52 @@ describe("Documentos del proveedor (KAN-110)", () => {
     expect(texto(f.nativeElement.querySelectorAll(".documentos > li")[0])).toContain("Solo se aceptan archivos PDF, JPG o PNG.");
   });
 
+  it("KAN-259: cada documento subido muestra su revision como etiqueta y un boton Ver", async () => {
+    const el = (await montar()).nativeElement as HTMLElement;
+    const items = Array.from(el.querySelectorAll(".documentos > li"));
+    expect(texto(items[0]!.querySelector(".tag-revision")!)).toBe("Aprobado");
+    expect(texto(items[1]!.querySelector(".tag-revision")!)).toBe("En revisión");
+    expect(items[2]!.querySelector(".tag-revision")).toBeNull();
+    expect(texto(items[0]!.querySelector("button.ver")!)).toBe("Ver");
+    expect(items[2]!.querySelector("button.ver")).toBeNull();
+    // Ya no se enlaza la URL publica del archivo.
+    expect(el.querySelector("a[href='http://x/1.pdf']")).toBeNull();
+  });
+
+  it("KAN-259: Ver baja el archivo con el token como blob y lo abre en otra pestaña", async () => {
+    const f = await montar();
+    const abrir = spyOn(TestBed.inject(DOCUMENT).defaultView!, "open").and.returnValue(null);
+    spyOn(URL, "createObjectURL").and.returnValue("blob:doc-3");
+    const ver = spyOn(f.componentInstance, "ver").and.callThrough();
+    (f.nativeElement.querySelectorAll("button.ver")[1] as HTMLButtonElement).click();
+    expect(ver).toHaveBeenCalledWith(DOCS[1]!);
+    const req = ctrl.expectOne(`${API}/proveedor/documentos/3/archivo`);
+    expect(req.request.responseType).toBe("blob");
+    expect(req.request.method).toBe("GET");
+    req.flush(new Blob(["%PDF"], { type: "application/pdf" }));
+    await ver.calls.mostRecent().returnValue;
+    expect(abrir).toHaveBeenCalledWith("blob:doc-3", "_blank", "noopener");
+    expect(f.componentInstance.errorVer()).toBeNull();
+  });
+
+  it("KAN-259: Ver de un documento sin archivo (dato de ejemplo) explica el 404 en su tarjeta", async () => {
+    const f = await montar();
+    const abrir = spyOn(TestBed.inject(DOCUMENT).defaultView!, "open");
+    const p = f.componentInstance.ver(DOCS[0]!);
+    const cuerpo = new Blob([JSON.stringify({ error: { code: "ARCHIVO_NO_DISPONIBLE", message: "x" } })], { type: "application/json" });
+    ctrl.expectOne(`${API}/proveedor/documentos/1/archivo`).flush(cuerpo, { status: 404, statusText: "Not Found" });
+    await p;
+    f.detectChanges();
+    expect(abrir).not.toHaveBeenCalled();
+    const tarjeta = f.nativeElement.querySelectorAll(".documentos > li")[0] as HTMLElement;
+    expect(texto(tarjeta.querySelector(".error-ver")!)).toContain("no tiene un archivo guardado (es un dato de ejemplo)");
+  });
+
   it("textos", () => {
+    expect(etiquetaRevision({ ...DOCS[0]!.actual!, revisionEstado: "rechazado" })).toEqual({ texto: "Rechazado", tono: "alerta" });
+    expect(etiquetaRevision(null)).toBeNull();
+    expect(textoErrorArchivo("DOCUMENTO_NO_ENCONTRADO")).toContain("No encontramos este documento");
+    expect(textoErrorArchivo(undefined)).toBe("No pudimos abrir el archivo. Inténtalo de nuevo.");
     expect(textoVigencia({ estado: "por_vencer", actual: { ...DOCS[1]!.actual!, diasParaVencer: 1 } }).texto).toBe("Vence en 1 día");
     expect(textoVigencia({ estado: "vencido", actual: null })).toEqual({ texto: "Vencido", tono: "alerta" });
     expect(textoRevision({ ...DOCS[0]!.actual!, revisionEstado: "rechazado", motivoRechazo: "Ilegible" })).toBe("Rechazado: Ilegible. Sube uno nuevo.");

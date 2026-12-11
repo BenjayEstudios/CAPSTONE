@@ -26,7 +26,9 @@ export class AuthError extends Error {
 // desarrolladores y va sin tildes).
 const MENSAJES: Record<string, string> = {
   CREDENCIALES_INVALIDAS: "Correo o contraseña incorrectos.",
-  USUARIO_NO_ACTIVO: "Tu cuenta todavía no está activa. Te avisaremos por correo cuando se apruebe.",
+  // KAN-259: el proveedor en revision ya entra (panel restringido); este error
+  // queda para la cuenta suspendida o la de un comprador que no esta activa.
+  USUARIO_NO_ACTIVO: "Tu cuenta no está activa en este momento. Si crees que es un error, escríbenos para revisarla.",
   CUENTA_INTERNA: "Esta cuenta es del equipo Cotizapp: ingresa por el panel de administración.",
   EMAIL_EN_USO: "Ya existe una cuenta con ese correo. Ingresa o recupera tu contraseña.",
   RUT_EN_USO: "Ya hay una cuenta registrada con ese RUT.",
@@ -85,6 +87,20 @@ export class AuthService {
   confirmarSesion(): Promise<boolean> {
     if (!this.session.autenticado()) return Promise.resolve(false);
     if (this.session.confirmada()) return Promise.resolve(true);
+    return this.consultarMe();
+  }
+
+  /**
+   * Vuelve a leer GET /auth/me aunque la sesion ya este confirmada. Lo usa el
+   * panel en revision (KAN-259) para ver si el equipo ya aprobo la empresa
+   * sin pedir que se recargue la pagina.
+   */
+  refrescarSesion(): Promise<boolean> {
+    if (!this.session.autenticado()) return Promise.resolve(false);
+    return this.consultarMe();
+  }
+
+  private consultarMe(): Promise<boolean> {
     this.confirmacion ??= firstValueFrom(this.api.get<MeResponse>("/auth/me"))
       .then((me) => {
         this.session.actualizar(me);

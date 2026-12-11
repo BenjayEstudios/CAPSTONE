@@ -25,6 +25,9 @@ src/
 │                            CorreoRedirigido (MAIL_REDIRIGIR_A, KAN-234) y CorreoEnMemoria (tests)
 ├── cron/                   # EvaluadorCron (KAN-235) con croner: valida expresiones de 5 campos y calcula
 │                            las proximas ejecuciones en una zona IANA (lo usa el planificador del backend)
+├── storage/                # AlmacenArchivos: AlmacenLocal (disco, UPLOADS_DIR). Desde KAN-259 tambien
+│                            leer(clave) y claveDeUrl(url), sin salir de la raiz, para servir los documentos
+│                            del proveedor por un endpoint con permisos
 test/                         # tests de integración (vitest) contra el seed local
 scripts/fotos-off/            # fotos de productos desde Open Food Facts (pnpm fotos:off, KAN-222)
 scripts/generar-schema-init.sh  # regenera DataBase/init/01-schema.sql (migraciones) y 02-seed.sql (db:seed)

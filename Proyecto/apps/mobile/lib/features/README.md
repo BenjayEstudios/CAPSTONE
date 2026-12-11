@@ -43,7 +43,7 @@ La app sirve a los dos perfiles del marketplace (epic KAN-87):
 | Feature | Perfil | Ticket | API (✅ existe en el backend) |
 |---|---|---|---|
 | `conexion` — diagnóstico de API (ejemplo de referencia) | ambos | KAN-125 | ✅ `/health-check` |
-| `auth` — login, sesión, cuenta y navegación según perfil | ambos | KAN-126 | ✅ `POST /auth/login`, `GET /auth/me` |
+| `auth` — login, sesión, cuenta y navegación según perfil; pantalla del distribuidor en revisión (KAN-259) | ambos | KAN-126, KAN-259 | ✅ `POST /auth/login`, `GET /auth/me` |
 | `catalogo` — inicio, categorías, búsqueda, filtros, ficha con comparador | comprador | KAN-127/128/129 | ✅ `/categorias`, `/catalogo/productos`, `/catalogo/productos/:id` |
 | `carro` — carro multiproveedor | comprador | KAN-130 | ✅ `GET/PUT /carro` |
 | `checkout` — checkout, selector de pasarela, pasarela y resultado del pago | comprador | KAN-131, KAN-233 | ✅ `/carro/confirmar`, opciones de entrega, comunas, `/pagos/metodos`, `/ordenes/:id/pago` (Webpay por `/pagos/webpay/ir`, PayPal directo) |

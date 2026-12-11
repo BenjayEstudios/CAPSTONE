@@ -32,7 +32,13 @@ String? redirigir(AsyncValue<Sesion?> sesion, String ubicacion) {
     return ruta == Rutas.splash && destino != null ? Rutas.conDestino(Rutas.login, destino) : Rutas.login;
   }
 
+  // KAN-259: el distribuidor en revisión solo ve su pantalla (la API le
+  // niega el resto); al aprobarlo, /auth/me refresca el estado y vuelve al
+  // inicio. Nadie más entra a esa pantalla.
+  if (actual.enRevision) return ruta == Rutas.enRevision ? null : Rutas.enRevision;
+
   final inicio = Rutas.inicioDe(actual.perfil);
+  if (ruta == Rutas.enRevision) return inicio;
   if (ruta == Rutas.splash || ruta == Rutas.login) {
     return destino != null && _permitida(actual.perfil, Uri.parse(destino).path) ? destino : inicio;
   }

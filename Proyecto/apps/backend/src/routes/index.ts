@@ -35,7 +35,9 @@ import { tareaProgramadaRoutes } from "./tareas-programadas/index.js";
 // @cotizapp/application, ya conectados en el composition root (app.ts).
 // "categorias" es el ejemplo de referencia — el resto de módulos se agrega
 // siguiendo el mismo patrón.
-const routes: RouteOptions[] = [healthCheckRoute, ...categoriaRoutes, ...authRoutes, ...productoRoutes, ...catalogoRoutes, ...ofertaRoutes, ...proveedorRoutes, ...rolRoutes, ...usuarioRoutes, ...auditoriaRoutes, ...moderacionRoutes, ...eventoRoutes, ...carroRoutes, ...ordenRoutes, ...documentoTributarioRoutes, ...reembolsoRoutes, ...estadisticasRoutes, ...liquidacionRoutes, ...dashboardRoutes, ...pagoRoutes, ...comunaRoutes, ...alertaRoutes, ...calificacionRoutes, ...panelProveedorRoutes, ...despachoRoutes, ...integracionRoutes, ...inventarioRoutes, ...plantillaCorreoRoutes, ...tareaProgramadaRoutes];
+// Exportado para routes/proveedor-en-revision.test.ts (KAN-259), que recorre
+// todas las rutas.
+export const routes: RouteOptions[] = [healthCheckRoute, ...categoriaRoutes, ...authRoutes, ...productoRoutes, ...catalogoRoutes, ...ofertaRoutes, ...proveedorRoutes, ...rolRoutes, ...usuarioRoutes, ...auditoriaRoutes, ...moderacionRoutes, ...eventoRoutes, ...carroRoutes, ...ordenRoutes, ...documentoTributarioRoutes, ...reembolsoRoutes, ...estadisticasRoutes, ...liquidacionRoutes, ...dashboardRoutes, ...pagoRoutes, ...comunaRoutes, ...alertaRoutes, ...calificacionRoutes, ...panelProveedorRoutes, ...despachoRoutes, ...integracionRoutes, ...inventarioRoutes, ...plantillaCorreoRoutes, ...tareaProgramadaRoutes];
 
 export async function registerRoutes(app: FastifyInstance) {
   routes.forEach((route) => app.route(route));

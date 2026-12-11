@@ -1,11 +1,12 @@
-import { DatePipe } from "@angular/common";
+import { DatePipe, DOCUMENT } from "@angular/common";
+import { HttpErrorResponse } from "@angular/common/http";
 import { Component, computed, inject, signal } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { DocumentoProveedor, ProveedorFicha } from "../../core/models/proveedores.models";
 import { ProveedoresService } from "./proveedores.service";
 import {
-  ETIQUETA_ESTADO, accionesPermitidas, etiquetaDoc, formatearComision, mensajeErrorProveedor,
-  validarComision, validarMotivo
+  ETIQUETA_ESTADO, accionesPermitidas, codigoDeErrorBlob, documentosVigentes, etiquetaDoc, faltantesParaAprobar,
+  formatearComision, mensajeErrorArchivo, mensajeErrorProveedor, textoFaltantes, validarComision, validarMotivo
 } from "./proveedores.util";
 import { CargandoComponent } from "../../shared/ui/cargando.component";
 
@@ -21,6 +22,7 @@ export type AccionProveedor = "aprobar" | "rechazar" | "suspender";
 export class ProveedorFichaComponent {
   private readonly svc = inject(ProveedoresService);
   private readonly route = inject(ActivatedRoute);
+  private readonly document = inject(DOCUMENT);
   private readonly id = this.route.snapshot.paramMap.get("id") ?? "";
 
   readonly etiquetaDoc = etiquetaDoc;
@@ -50,8 +52,19 @@ export class ProveedorFichaComponent {
     const f = this.ficha();
     return f ? accionesPermitidas(f.estado) : { aprobar: false, rechazar: false, suspender: false };
   });
-  readonly faltantes = computed(() => (this.ficha()?.requisitos.documentosFaltantes ?? []).map(etiquetaDoc));
+  /** KAN-259: que falta para aprobar, con el motivo de cada documento. */
+  readonly faltantes = computed(() => {
+    const f = this.ficha();
+    return f ? faltantesParaAprobar(f) : [];
+  });
+  readonly textoFaltantes = computed(() => textoFaltantes(this.faltantes()));
   readonly puedeAprobar = computed(() => this.ficha()?.requisitos.puedeAprobar === true);
+  /** Ids de los documentos vigentes (el ultimo de cada tipo); el resto son versiones anteriores. */
+  readonly vigentes = computed(() => new Set([...documentosVigentes(this.ficha()?.documentos ?? []).values()].map((d) => d.id)));
+
+  // KAN-259: abrir el archivo de un documento (blob con el token).
+  readonly viendo = signal<string | null>(null);
+  readonly errorVer = signal<{ id: string; texto: string } | null>(null);
 
   constructor() {
     this.cargar(true);
@@ -72,6 +85,29 @@ export class ProveedorFichaComponent {
   }
 
   // --- Documentos ---
+  /** Abre el archivo en otra pestaña: se baja como blob (va con el token) y se abre su URL local. */
+  verDocumento(d: DocumentoProveedor): void {
+    if (this.viendo() !== null) return;
+    this.viendo.set(d.id);
+    this.errorVer.set(null);
+    this.svc.archivoDocumento(this.id, d.id).subscribe({
+      next: (blob) => {
+        this.viendo.set(null);
+        const url = URL.createObjectURL(blob);
+        this.document.defaultView?.open(url, "_blank", "noopener");
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: (e: unknown) => {
+        const status = e instanceof HttpErrorResponse ? e.status : undefined;
+        // Con responseType blob el cuerpo del error es un Blob: se lee para saber el codigo.
+        void codigoDeErrorBlob(e).then((code) => {
+          this.errorVer.set({ id: d.id, texto: mensajeErrorArchivo(status, code) });
+          this.viendo.set(null);
+        });
+      }
+    });
+  }
+
   aprobarDocumento(d: DocumentoProveedor): void {
     this.limpiar();
     this.enCurso.set(true);

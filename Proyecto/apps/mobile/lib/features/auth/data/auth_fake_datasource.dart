@@ -22,7 +22,12 @@ class AuthFakeDatasource implements AuthDatasource {
       throw const UnauthorizedFailure('Credenciales invalidas', code: 'CREDENCIALES_INVALIDAS');
     }
     final organizacion = seedOrganizacion(usuario.organizacionId);
-    if (usuario.estado != 'activo' || organizacion.estado != 'activa') {
+    // Mismas reglas que el login del backend (KAN-259): el usuario invitado
+    // entra (su primer acceso lo activa) y el distribuidor en revisión
+    // también, con acceso restringido; suspendidos no.
+    final orgPuedeEntrar = organizacion.estado == 'activa' ||
+        (organizacion.tipo == 'proveedor' && organizacion.estado == 'en_revision');
+    if (usuario.estado == 'suspendido' || !orgPuedeEntrar) {
       throw const ForbiddenFailure('Usuario no activo', code: 'USUARIO_NO_ACTIVO');
     }
 
@@ -37,7 +42,12 @@ class AuthFakeDatasource implements AuthDatasource {
         'organizacionId': organizacion.id,
         'rol': usuario.rol,
         'permisos': const <String, String>{},
-        'organizacion': {'id': organizacion.id, 'nombre': organizacion.nombre, 'tipo': organizacion.tipo},
+        'organizacion': {
+          'id': organizacion.id,
+          'nombre': organizacion.nombre,
+          'tipo': organizacion.tipo,
+          'estado': organizacion.estado,
+        },
       },
     };
   }

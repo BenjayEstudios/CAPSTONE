@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import jwt from "jsonwebtoken";
-import { autenticarTokenApi, verificarPermisos, type CredencialIntegracion, type RequisitoPermiso } from "@cotizapp/application";
+import { autenticarTokenApi, verificarPermisos, verificarSesion, type CredencialIntegracion, type RequisitoPermiso } from "@cotizapp/application";
 import { DrizzleTokenApiRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
 import { criptoIntegracion } from "../lib/integracion.js";
 
@@ -74,12 +74,40 @@ export function requireRol(...rolesPermitidos: string[]) {
 // { codigo, minimo: "total" }. 401 si el usuario no existe / no esta activo;
 // 403 FORBIDDEN si el nivel es "ninguno" o ausente. Los errores los
 // serializa lib/error-handler.ts.
+//
+// KAN-259: tambien aplica la regla de la organizacion (exigirOrganizacionOperativa
+// en application): un proveedor suspendido recibe 403 PROVEEDOR_SUSPENDIDO y
+// uno en revision 403 PROVEEDOR_EN_REVISION. Es la opcion por defecto: una
+// ruta nueva con requirePermiso queda cerrada para el proveedor en revision
+// sin que nadie tenga que acordarse. Las pocas rutas que si debe usar
+// (documentos y perfil) usan requirePermisoEnRevision.
 export function requirePermiso(...requisitos: Array<string | RequisitoPermiso>) {
+  return guardPermisos(requisitos, false);
+}
+
+// KAN-259: igual que requirePermiso, pero deja pasar al proveedor en revision.
+// Es la lista blanca: solo la usan GET/POST /proveedor/documentos,
+// GET /proveedor/documentos/:id/archivo y GET/PATCH /proveedor/perfil (y
+// GET /auth/me, que solo usa requireAuth). La prueba
+// routes/proveedor-en-revision.test.ts recorre todas las rutas y falla si
+// aparece otra.
+export function requirePermisoEnRevision(...requisitos: Array<string | RequisitoPermiso>) {
+  return guardPermisos(requisitos, true);
+}
+
+function guardPermisos(requisitos: Array<string | RequisitoPermiso>, permiteProveedorEnRevision: boolean) {
   const reqs: RequisitoPermiso[] = requisitos.map((r) => (typeof r === "string" ? { codigo: r } : r));
   return async (request: FastifyRequest) => {
     const usuarioRepository = new DrizzleUsuarioRepository(request.server.db);
-    await verificarPermisos({ usuarioRepository })(Number(request.auth?.sub), reqs);
+    await verificarPermisos({ usuarioRepository })(Number(request.auth?.sub), reqs, { permiteProveedorEnRevision });
   };
+}
+
+// KAN-259: para rutas que solo piden una sesion (sin permiso de la matriz),
+// despues de requireAuth: lee el usuario desde la DB y aplica la misma regla
+// de la organizacion que requirePermiso (proveedor en revision o suspendido: 403).
+export async function requireSesion(request: FastifyRequest) {
+  await verificarSesion({ usuarioRepository: new DrizzleUsuarioRepository(request.server.db) })(Number(request.auth?.sub));
 }
 
 // API de integracion (KAN-228): autentica con un token de API del proveedor

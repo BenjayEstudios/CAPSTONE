@@ -1,6 +1,8 @@
+import { DOCUMENT } from "@angular/common";
 import { HttpErrorResponse } from "@angular/common/http";
 import { Component, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
+import { codigoDeErrorBlob } from "../../core/api/error-blob";
 import { RELOJ } from "../../core/reloj";
 import { fechaChile } from "../../shared/hora-chile";
 import { DocumentoExigido, PanelProveedorService, TipoDocumento } from "../../core/proveedor/panel-proveedor.service";
@@ -33,6 +35,21 @@ export function textoRevision(r: DocumentoExigido["actual"]): string {
   return `Rechazado${r.motivoRechazo ? `: ${r.motivoRechazo}` : ""}. Sube uno nuevo.`;
 }
 
+/** KAN-259: la revision del admin como etiqueta corta, junto a la de vigencia. */
+export function etiquetaRevision(r: DocumentoExigido["actual"]): { texto: string; tono: "ok" | "aviso" | "alerta" } | null {
+  if (!r) return null;
+  if (r.revisionEstado === "aprobado") return { texto: "Aprobado", tono: "ok" };
+  if (r.revisionEstado === "rechazado") return { texto: "Rechazado", tono: "alerta" };
+  return { texto: "En revisión", tono: "aviso" };
+}
+
+/** KAN-259: por que no se pudo abrir el archivo (GET /proveedor/documentos/:id/archivo). */
+export function textoErrorArchivo(code: string | undefined): string {
+  if (code === "ARCHIVO_NO_DISPONIBLE") return "Este documento no tiene un archivo guardado (es un dato de ejemplo). Sube una nueva versión para reemplazarlo.";
+  if (code === "DOCUMENTO_NO_ENCONTRADO") return "No encontramos este documento. Recarga la página e inténtalo otra vez.";
+  return "No pudimos abrir el archivo. Inténtalo de nuevo.";
+}
+
 const ERRORES: Record<string, string> = {
   VENCIMIENTO_REQUERIDO: "Indica la fecha de vencimiento del documento.",
   DOCUMENTO_VENCIDO: "La fecha de vencimiento ya pasó: sube un documento vigente.",
@@ -57,6 +74,7 @@ interface Subida { archivo: File | null; venceEn: string }
 export class DocumentosProveedorComponent {
   private readonly panel = inject(PanelProveedorService);
   private readonly hoy = inject(RELOJ);
+  private readonly document = inject(DOCUMENT);
 
   readonly documentos = signal<DocumentoExigido[]>([]);
   readonly estado = signal<"cargando" | "ok" | "error">("cargando");
@@ -64,6 +82,9 @@ export class DocumentosProveedorComponent {
   readonly abierto = signal<TipoDocumento | null>(null);
   readonly error = signal<{ tipo: TipoDocumento; texto: string } | null>(null);
   readonly aviso = signal<string | null>(null);
+  /** KAN-259: documento cuyo archivo se esta abriendo y el error al abrirlo. */
+  readonly viendo = signal<number | null>(null);
+  readonly errorVer = signal<{ tipo: TipoDocumento; texto: string } | null>(null);
   readonly subidas: Record<TipoDocumento, Subida> = {
     carpeta_tributaria: { archivo: null, venceEn: "" },
     resolucion_sanitaria: { archivo: null, venceEn: "" },
@@ -72,6 +93,7 @@ export class DocumentosProveedorComponent {
 
   readonly vigencia = textoVigencia;
   readonly revision = textoRevision;
+  readonly etiquetaRev = etiquetaRevision;
   readonly fecha = (iso: string) => FECHA.format(new Date(`${iso}T00:00:00Z`));
   readonly minimo = () => fechaChile(this.hoy());
 
@@ -86,6 +108,29 @@ export class DocumentosProveedorComponent {
       this.estado.set("ok");
     } catch {
       this.estado.set("error");
+    }
+  }
+
+  /**
+   * KAN-259: abre el archivo en otra pestaña. El backend lo sirve solo con el
+   * token, asi que se baja como blob y se abre su URL local (como los PDF de
+   * Mis pedidos).
+   */
+  async ver(d: DocumentoExigido): Promise<void> {
+    const a = d.actual;
+    if (!a || this.viendo() !== null) return;
+    this.viendo.set(a.id);
+    this.errorVer.set(null);
+    try {
+      const blob = await this.panel.archivoDocumento(a.id);
+      const url = URL.createObjectURL(blob);
+      this.document.defaultView?.open(url, "_blank", "noopener");
+      // El navegador ya abrio el archivo; la URL se libera un rato despues.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      this.errorVer.set({ tipo: d.tipo, texto: textoErrorArchivo(await codigoDeErrorBlob(err)) });
+    } finally {
+      this.viendo.set(null);
     }
   }
 

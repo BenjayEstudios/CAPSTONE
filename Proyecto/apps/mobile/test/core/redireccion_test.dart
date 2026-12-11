@@ -5,15 +5,15 @@ import 'package:cotizapp_mobile/features/auth/domain/sesion.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Sesion _sesion(Perfil perfil) => Sesion(
+Sesion _sesion(Perfil perfil, {String estado = 'activa'}) => Sesion(
       token: 't',
       perfil: perfil,
-      usuario: const UsuarioSesion(
+      usuario: UsuarioSesion(
         id: 1,
         nombre: 'x',
         email: 'x@x.cl',
         rol: 'x',
-        organizacion: OrganizacionSesion(id: 1, nombre: 'x', tipo: 'cliente'),
+        organizacion: OrganizacionSesion(id: 1, nombre: 'x', tipo: 'cliente', estado: estado),
       ),
     );
 
@@ -50,6 +50,18 @@ void main() {
     expect(redirigir(comprador, Rutas.compradorCarro), isNull);
     expect(redirigir(proveedor, Rutas.proveedorAlertas), isNull);
     expect(redirigir(comprador, Rutas.conexion), isNull);
+  });
+
+  test('distribuidor en revisión solo ve su pantalla; nadie más entra a ella (KAN-259)', () {
+    final enRevision = AsyncData<Sesion?>(_sesion(Perfil.proveedor, estado: 'en_revision'));
+    expect(redirigir(enRevision, Rutas.splash), Rutas.enRevision);
+    expect(redirigir(enRevision, Rutas.login), Rutas.enRevision);
+    expect(redirigir(enRevision, Rutas.proveedor), Rutas.enRevision);
+    expect(redirigir(enRevision, Rutas.conDestino(Rutas.splash, Rutas.proveedorOrdenes)), Rutas.enRevision);
+    expect(redirigir(enRevision, Rutas.enRevision), isNull);
+    expect(redirigir(proveedor, Rutas.enRevision), Rutas.proveedor);
+    expect(redirigir(comprador, Rutas.enRevision), Rutas.comprador);
+    expect(redirigir(sinSesion, Rutas.enRevision), Rutas.login);
   });
 
   group('enlace profundo (vuelta de la pasarela)', () {

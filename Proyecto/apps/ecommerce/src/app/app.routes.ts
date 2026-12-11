@@ -1,5 +1,5 @@
 import { Routes } from "@angular/router";
-import { invitadoGuard, proveedorGuard, sesionGuard } from "./core/auth/guards";
+import { invitadoGuard, proveedorEnRevisionGuard, proveedorGuard, sesionGuard } from "./core/auth/guards";
 
 // Rutas del ecommerce. Regla de KAN-97: todo lo del catalogo se navega sin
 // cuenta; lo que compra o muestra datos propios (checkout, pedidos) lleva
@@ -60,8 +60,11 @@ export const routes: Routes = [
   },
   {
     // Panel del proveedor (KAN-101 en adelante): cada historia agrega su hija y su pestaña.
+    // KAN-259: con la empresa en revision solo abren documentos y perfil
+    // (proveedorEnRevisionGuard es lista blanca; lo demas lleva a documentos).
     path: "proveedor",
     canActivate: [proveedorGuard],
+    canActivateChild: [proveedorEnRevisionGuard],
     loadComponent: () => import("./features/proveedor/panel-proveedor.component").then((m) => m.PanelProveedorComponent),
     children: [
       {

@@ -103,12 +103,13 @@ No hay nada de esto creado: es el paso 0 de [INFRA-OBJETIVO.md](INFRA-OBJETIVO.m
 - **Los documentos de los proveedores** (carpeta tributaria, resolución
   sanitaria, certificado de vigencia) se guardan en el mismo volumen, pero
   nginx devuelve 404 a todo lo que no sea una foto de producto, y
-  `/api/uploads/` también da 404. En QA no son públicos. Pero tampoco
-  existe todavía un endpoint con permisos para descargarlos, así que desde
-  la web no se pueden abrir: es la
-  [decisión abierta 19](../decisiones/DECISIONES-ABIERTAS.md#19-documentos-del-proveedor-en-una-url-pública).
-  En desarrollo local, el backend los sirve sin autenticación en
-  `:8000/uploads/`.
+  `/api/uploads/` también da 404. En QA no son públicos. Desde KAN-259
+  (2026-12-11) se abren por un endpoint con permisos que lee el archivo con
+  `AlmacenArchivos`: `GET /proveedor/documentos/:id/archivo` (el proveedor
+  dueño) y `GET /proveedores/:id/documentos/:documentoId/archivo` (admin con
+  `aprobar_proveedor`), con `Cache-Control: no-store`
+  ([era la decisión abierta 19](../decisiones/DECISIONES-CERRADAS.md#documentos-del-proveedor-por-un-endpoint-con-permisos-era-la-abierta-19)).
+  En desarrollo local el backend ya no los sirve en `:8000/uploads/`.
 
 **Por qué no Spaces todavía:** con un solo servidor, el volumen alcanza y
 entra en el respaldo. Spaces pasa a ser obligatorio antes de tener más de
@@ -123,7 +124,8 @@ uso.
   - uno **público con CDN**, para las fotos;
   - uno **privado**, para los documentos, que se entregan con **URLs
     firmadas** de corta duración, tras revisar que quien pide sea el
-    proveedor dueño o un admin. Eso cierra la decisión abierta 19.
+    proveedor dueño o un admin. Los endpoints de KAN-259 mantienen su
+    contrato y pasan a redirigir a esa URL firmada.
 - **Costo:** US$5 al mes, con 250 GiB de almacenamiento y 1 TiB de
   transferencia incluidos; el excedente cuesta US$0,02 por GiB guardado y
   US$0,01 por GiB transferido. Precios leídos el 2026-12-11 en la

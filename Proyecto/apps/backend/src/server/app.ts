@@ -97,7 +97,18 @@ export async function buildApp(env: Env) {
   // esto no aplica: las URL apuntan al CDN.)
   const uploadsDir = path.resolve(env.UPLOADS_DIR);
   mkdirSync(uploadsDir, { recursive: true });
-  await app.register(fastifyStatic, { root: uploadsDir, prefix: "/uploads/", index: false, list: false, dotfiles: "deny" });
+  // KAN-259: los documentos del proveedor (proveedores/<id>/documentos/...)
+  // NO se sirven aca: solo por GET /proveedor/documentos/:id/archivo (el
+  // dueno) y GET /proveedores/:id/documentos/:documentoId/archivo (admin).
+  // Igual que nginx en QA, que solo publica /uploads/productos/*.jpg|png.
+  await app.register(fastifyStatic, {
+    root: uploadsDir,
+    prefix: "/uploads/",
+    index: false,
+    list: false,
+    dotfiles: "deny",
+    allowedPath: (ruta) => !/^\/*proveedores(\/|$)/i.test(ruta)
+  });
 
   app.setErrorHandler(errorHandler);
 

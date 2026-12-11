@@ -51,6 +51,7 @@ beforeAll(async () => {
   vi.stubEnv("JWT_SECRET", SECRET);
   filas.push(fila(1, "compras@elfogon.test", "cliente", "activa", "comprador"));
   filas.push(fila(2, "contacto@laspalmas.test", "proveedor", "en_revision", "proveedor"));
+  filas.push(fila(3, "ventas@suspendido.test", "proveedor", "suspendida", "proveedor"));
   const { authRoutes } = await import("./index.js");
   const { errorHandler } = await import("../../lib/error-handler.js");
   app = Fastify();
@@ -70,14 +71,16 @@ describe("POST /auth/login", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(jwt.verify(body.token, SECRET)).toMatchObject({ sub: "1", organizacionId: 10, rol: "comprador" });
-    expect(body.usuario.organizacion).toEqual({ id: 10, nombre: "Org 1", tipo: "cliente" });
+    expect(body.usuario.organizacion).toEqual({ id: 10, nombre: "Org 1", tipo: "cliente", estado: "activa" });
     expect(body.usuario.hashClave).toBeUndefined();
   });
-  it("401 clave mala; 403 proveedor en revision; 400 body vacio", async () => {
+  it("401 clave mala; proveedor en revision entra con estado en_revision (KAN-259); suspendido 403; 400 body vacio", async () => {
     expect((await post("/auth/login", { email: "compras@elfogon.test", clave: "x" })).json().error.code).toBe("CREDENCIALES_INVALIDAS");
     const r = await post("/auth/login", { email: "contacto@laspalmas.test", clave: CLAVE });
-    expect(r.statusCode).toBe(403);
-    expect(r.json().error.code).toBe("USUARIO_NO_ACTIVO");
+    expect(r.statusCode).toBe(200);
+    expect(r.json().usuario.organizacion).toMatchObject({ tipo: "proveedor", estado: "en_revision" });
+    const s = await post("/auth/login", { email: "ventas@suspendido.test", clave: CLAVE });
+    expect([s.statusCode, s.json().error.code]).toEqual([403, "USUARIO_NO_ACTIVO"]);
     expect((await post("/auth/login", {})).statusCode).toBe(400);
   });
 });
@@ -92,7 +95,7 @@ describe("registro", () => {
     expect(dup.statusCode).toBe(409);
     expect(dup.json().error.code).toBe("EMAIL_EN_USO");
   });
-  it("proveedor: 201 en revision sin token, y el login responde 403 hasta la aprobacion", async () => {
+  it("proveedor: 201 en revision sin token; ya puede ingresar con acceso restringido (KAN-259)", async () => {
     const res = await post("/auth/registro/proveedor", {
       nombre: "Pedro", email: "ventas@andes.cl", clave: "Clave1234",
       empresa: { razonSocial: "Los Andes Ltda", rut: "76086428-5" }
@@ -100,7 +103,9 @@ describe("registro", () => {
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({ estado: "en_revision" });
     expect(res.json().token).toBeUndefined();
-    expect((await post("/auth/login", { email: "ventas@andes.cl", clave: "Clave1234" })).statusCode).toBe(403);
+    const login = await post("/auth/login", { email: "ventas@andes.cl", clave: "Clave1234" });
+    expect(login.statusCode).toBe(200);
+    expect(login.json().usuario.organizacion.estado).toBe("en_revision");
   });
   it("RUT invalido -> 400 VALIDACION", async () => {
     const res = await post("/auth/registro/comprador", { nombre: "A", email: "a@t.cl", clave: "Clave1234", rut: "1-2" });

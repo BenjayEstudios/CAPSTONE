@@ -66,15 +66,14 @@ export function registrarComprador(deps: {
   };
 }
 
-// POST /auth/registro/proveedor (KAN-100 / KAN-144). Crea organizacion tipo
-// proveedor en_revision + usuario proveedor. No inicia sesion: el login
-// responde USUARIO_NO_ACTIVO hasta que un administrador apruebe la
-// organizacion (POST /proveedores/:id/aprobar).
 /**
- * Alta de proveedor (KAN-100): crea la organizacion en_revision con su
- * usuario y abre el caso de moderacion alta_proveedor para que un
- * administrador la revise. Sin sesion hasta la aprobacion: el login responde
- * USUARIO_NO_ACTIVO y publicar ofertas, PROVEEDOR_NO_ACTIVO.
+ * POST /auth/registro/proveedor (KAN-100 / KAN-144): crea la organizacion
+ * en_revision con su usuario y abre el caso de moderacion alta_proveedor
+ * para que un administrador la revise. No inicia sesion, pero desde KAN-259
+ * el proveedor ya puede ingresar con su correo y clave: entra a un panel
+ * restringido para subir sus tres documentos y completar su perfil. Todo lo
+ * demas (publicar ofertas, ventas, etc.) responde 403 PROVEEDOR_EN_REVISION
+ * hasta que el administrador aprueba los documentos y la empresa.
  */
 export function registrarProveedor(deps: {
   cuentaRepository: CuentaRepository;
@@ -111,7 +110,8 @@ export function registrarProveedor(deps: {
     return {
       organizacionId,
       estado: "en_revision",
-      mensaje: "Recibimos tu solicitud. Te avisaremos por correo cuando tu cuenta sea aprobada."
+      mensaje:
+        "Recibimos tu solicitud. Ya puedes ingresar con tu correo y clave para subir tus documentos; cuando los revisemos y aprobemos tu empresa, tendrás el panel completo."
     };
   };
 }

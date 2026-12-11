@@ -12,6 +12,7 @@ qué, y qué archivos toca.
 |---|---|---|---|
 | 2026-12-11 | [Isotipo animado en las cargas de la app mobile (1.0.0+6)](2026-12-11-loading-en-la-app.md) | KAN-87 | KAN-260 |
 | 2026-12-11 | [Indicador de carga con el isotipo en el ecommerce y el admin-site](2026-12-11-loading-con-el-isotipo.md) | KAN-88 | KAN-260 |
+| 2026-12-11 | [El proveedor nuevo entra en revisión, sube sus documentos y el admin los abre con permisos](2026-12-11-proveedor-en-revision.md) | KAN-88 | KAN-259 |
 | 2026-12-11 | [Diseño de los correos con la identidad de Cotizapp](2026-12-11-diseno-de-los-correos.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [Logo nuevo de Cotizapp en la app mobile (1.0.0+5)](2026-12-11-logo-nuevo-en-la-app-mobile.md) | KAN-87 | — |
 | 2026-12-11 | [Logo nuevo de Cotizapp en la web (SVG, favicon e íconos)](2026-12-11-logo-nuevo.md) | KAN-85, KAN-86 | — |

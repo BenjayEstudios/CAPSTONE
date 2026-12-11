@@ -33,6 +33,8 @@ export class IngresarComponent {
     if (this.query.get("motivo") === "expirada") return "Tu sesión expiró. Ingresa de nuevo para continuar.";
     if (this.query.get("motivo") === "clave") return "Listo, ya puedes ingresar con tu nueva contraseña.";
     if (this.returnUrl.startsWith("/checkout")) return "Ingresa para terminar tu compra. Tu carro te espera.";
+    // KAN-259: viene de /vender despues de enviar la solicitud.
+    if (this.returnUrl === "/proveedor/documentos") return "Ingresa con el correo y la clave de tu solicitud para subir los documentos de tu empresa.";
     return null;
   });
 

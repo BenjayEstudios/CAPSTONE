@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from "@angular/common/http";
 import {
-  EstadoProveedor, ProveedorFicha, ProveedorListadoItem, ResultadoEstado, TipoDocumento
+  DocumentoProveedor, EstadoProveedor, ProveedorFicha, ProveedorListadoItem, ResultadoEstado, TipoDocumento
 } from "../../core/models/proveedores.models";
 
 export const ETIQUETA_DOC: Record<TipoDocumento, string> = {
@@ -88,4 +88,68 @@ export function mensajeErrorProveedor(err: unknown): string {
   if (code && MENSAJES[code]) return code === "VALIDACION" && msg ? `${MENSAJES[code]} ${msg}` : MENSAJES[code];
   if (status === 0) return "No hay conexión con el servidor.";
   return msg ?? "Ocurrió un error inesperado. Inténtalo nuevamente.";
+}
+
+// ---- KAN-259: que falta para aprobar y abrir el archivo de un documento
+
+const TIPOS_REQUERIDOS: TipoDocumento[] = ["carpeta_tributaria", "resolucion_sanitaria", "vigencia"];
+
+export interface FaltanteAprobacion {
+  tipo: TipoDocumento;
+  etiqueta: string;
+  /** "sin subir", "pendiente de revisión" o "rechazado". */
+  motivo: string;
+}
+
+/** El documento vigente de cada tipo: el de id mayor (los anteriores son versiones previas). */
+export function documentosVigentes(docs: DocumentoProveedor[]): Map<TipoDocumento, DocumentoProveedor> {
+  const vigentes = new Map<TipoDocumento, DocumentoProveedor>();
+  for (const d of docs) {
+    const actual = vigentes.get(d.tipo);
+    if (!actual || Number(d.id) > Number(actual.id)) vigentes.set(d.tipo, d);
+  }
+  return vigentes;
+}
+
+/**
+ * Por que no se puede aprobar todavia: los tipos que el backend marca en
+ * requisitos.documentosFaltantes (o, si no viene, los tres exigidos), con el
+ * motivo segun el documento vigente de ese tipo. Vacio = se puede aprobar.
+ */
+export function faltantesParaAprobar(f: Pick<ProveedorFicha, "documentos" | "requisitos">): FaltanteAprobacion[] {
+  const vigentes = documentosVigentes(f.documentos);
+  const tipos = f.requisitos?.documentosFaltantes ?? TIPOS_REQUERIDOS.filter((t) => vigentes.get(t)?.revisionEstado !== "aprobado");
+  return tipos.map((tipo) => {
+    const d = vigentes.get(tipo);
+    const motivo = !d ? "sin subir" : d.revisionEstado === "rechazado" ? "rechazado" : d.revisionEstado === "pendiente" ? "pendiente de revisión" : "por revisar";
+    return { tipo, etiqueta: etiquetaDoc(tipo), motivo };
+  });
+}
+
+/** "Resolución sanitaria (sin subir), Vigencia (pendiente de revisión)". */
+export function textoFaltantes(faltantes: FaltanteAprobacion[]): string {
+  return faltantes.map((x) => `${x.etiqueta} (${x.motivo})`).join(", ");
+}
+
+/**
+ * Codigo de error del backend de una respuesta pedida como blob: el cuerpo
+ * del error tambien llega como Blob y hay que leerlo.
+ */
+export async function codigoDeErrorBlob(err: unknown): Promise<string | undefined> {
+  if (!(err instanceof HttpErrorResponse)) return undefined;
+  try {
+    const cuerpo: unknown = err.error instanceof Blob ? JSON.parse(await err.error.text()) : err.error;
+    return (cuerpo as { error?: { code?: string } } | null)?.error?.code;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Por que no se pudo abrir el archivo (GET /proveedores/:id/documentos/:documentoId/archivo). */
+export function mensajeErrorArchivo(status: number | undefined, code: string | undefined): string {
+  if (code === "ARCHIVO_NO_DISPONIBLE") return "Este documento no tiene archivo (dato de ejemplo).";
+  if (code === "DOCUMENTO_NO_ENCONTRADO") return MENSAJES["DOCUMENTO_NO_ENCONTRADO"];
+  if (status === 403) return "No tienes permiso para ver los documentos de proveedores.";
+  if (status === 0) return "No hay conexión con el servidor.";
+  return "No se pudo abrir el documento. Inténtalo nuevamente.";
 }

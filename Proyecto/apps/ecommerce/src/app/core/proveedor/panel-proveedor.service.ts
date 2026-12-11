@@ -169,6 +169,7 @@ export type TipoDocumento = "carpeta_tributaria" | "resolucion_sanitaria" | "vig
 /** El documento vigente de un tipo (el ultimo subido). */
 export interface DocumentoSubido {
   id: number;
+  /** Ya no se sirve publicamente (KAN-259): el archivo se abre con archivoDocumento(id). */
   url: string;
   venceEn: string | null;
   vigencia: "al_dia" | "por_vencer" | "vencido";
@@ -268,6 +269,14 @@ export class PanelProveedorService {
     const q = new URLSearchParams({ tipo });
     if (venceEn) q.set("venceEn", venceEn);
     return firstValueFrom(this.api.post(`/proveedor/documentos?${q}`, datos));
+  }
+
+  /**
+   * KAN-259: el archivo de un documento propio (PDF, JPG o PNG). Va con el
+   * token, por eso se pide como blob y no se abre el campo `url` directo.
+   */
+  archivoDocumento(id: number): Promise<Blob> {
+    return firstValueFrom(this.api.getBlob(`/proveedor/documentos/${id}/archivo`));
   }
 
   // ---- Liquidaciones (KAN-111)

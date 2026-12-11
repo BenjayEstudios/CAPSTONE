@@ -74,6 +74,64 @@ definición, sin ir a buscar una lista de excepciones aparte, y cada ruta
 puede pedir roles distintos. Las públicas (catálogo) quedan explícitas por no
 llevar `preHandler`.
 
+### El proveedor en revisión entra, con una lista blanca de rutas (KAN-259)
+
+Hasta el 11-12 el login rechazaba toda organización que no estuviera activa,
+pero subir documentos exige sesión y aprobar exige los tres documentos
+aprobados: un proveedor nuevo **nunca** podía ser aprobado (los de la demo
+funcionaban porque el seed trae sus documentos). Se resolvió así:
+
+- **Login:** entra la organización activa y también el proveedor
+  `en_revision`; el suspendido y el cliente o interno no activo siguen con
+  `403 USUARIO_NO_ACTIVO`. `usuario.organizacion.estado` va en el login y en
+  `/auth/me` para que los frontends muestren el panel en revisión.
+- **Bloqueo central, leído de la base:** `requirePermiso` aplica
+  `exigirOrganizacionOperativa` (application) con el estado de la
+  organización leído de la DB, no del JWT. Por defecto un proveedor en
+  revisión recibe `403 PROVEEDOR_EN_REVISION` y uno suspendido
+  `403 PROVEEDOR_SUSPENDIDO`. Solo las rutas que usan
+  `requirePermisoEnRevision` lo dejan pasar: listar, subir y abrir sus
+  documentos, y ver y editar su perfil (más `/auth/me`).
+- **Por qué lista blanca y no lista negra:** una ruta nueva con
+  `requirePermiso` queda cerrada para el proveedor en revisión aunque nadie
+  se acuerde de él. La prueba `apps/backend/src/routes/proveedor-en-revision.test.ts`
+  recorre todas las rutas registradas con un usuario que tiene todos los
+  permisos en `total` y falla si alguna con sesión no responde
+  `PROVEEDOR_EN_REVISION` fuera de la lista blanca, o si aparece una ruta sin
+  `requireAuth` que no esté clasificada como pública.
+- **Por qué no un hook global:** la regla de la casa es `preHandler` por
+  ruta; `requirePermiso` ya está en todas las rutas con sesión y ya leía el
+  usuario de la base, así que la regla no agrega consultas.
+- **API de integración:** el token de un proveedor en revisión también
+  responde `403 PROVEEDOR_EN_REVISION`.
+
+### Documentos del proveedor por un endpoint con permisos (era la abierta 19)
+
+Los documentos (carpeta tributaria, resolución sanitaria, certificado de
+vigencia) tienen datos tributarios: no pueden quedar en una URL pública. Se
+sirven por dos endpoints que leen el archivo con el puerto
+`AlmacenArchivos` (`leer` y `claveDeUrl`, KAN-259):
+
+- `GET /proveedor/documentos/:id/archivo`: solo el proveedor dueño (la
+  organización sale del token; un documento ajeno responde 404, igual que
+  uno inexistente).
+- `GET /proveedores/:id/documentos/:documentoId/archivo`: el admin con
+  `aprobar_proveedor` (parcial o total, el mismo nivel que ver la ficha y
+  revisar documentos). La descarga queda en el log del backend; no va a
+  `auditoria_log` porque su enum no tiene una acción "ver" y agregarla pide
+  migración.
+
+Los dos responden con el Content-Type detectado por firma, `inline` con un
+nombre armado por el servidor y `Cache-Control: no-store`, y solo sirven
+archivos bajo `proveedores/<id>/documentos/`. El backend dejó de servir
+`/uploads/proveedores/...` en desarrollo (en QA nginx ya respondía 404). Se
+eligió el endpoint en vez de esperar las URLs firmadas de Spaces porque
+cierra el flujo hoy sin infraestructura nueva. **Sigue pendiente Spaces**:
+cuando exista el bucket privado, el endpoint puede redirigir a una URL
+firmada de corta duración sin cambiar el contrato
+([INFRA-COMO-CODIGO.md](../arquitectura/INFRA-COMO-CODIGO.md#almacenamiento-de-archivos)).
+2026-12-11, KAN-259.
+
 ### Rutas como `RouteOptions` sueltos
 
 Un archivo por operación, agrupados por módulo y registrados en un loop. Es
