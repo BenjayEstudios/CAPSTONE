@@ -154,3 +154,14 @@ describe("correo (KAN-234)", () => {
     expect(() => loadEnv({ ...base, SMTP_SECURE: "si" })).toThrow();
   });
 });
+
+describe("SCHEDULER_ENABLED (KAN-235)", () => {
+  it("apagado por defecto (local y tests no ejecutan nada); true lo enciende; intervalo 30 s", () => {
+    expect(loadEnv(base).SCHEDULER_ENABLED).toBe(false);
+    expect(loadEnv(base).SCHEDULER_INTERVAL_MS).toBe(30_000);
+    expect(loadEnv({ ...base, SCHEDULER_ENABLED: "true" }).SCHEDULER_ENABLED).toBe(true);
+    expect(loadEnv({ ...base, SCHEDULER_ENABLED: "" }).SCHEDULER_ENABLED).toBe(false);
+    expect(() => loadEnv({ ...base, SCHEDULER_ENABLED: "si" })).toThrow();
+    expect(() => loadEnv({ ...base, SCHEDULER_INTERVAL_MS: "10" })).toThrow();
+  });
+});

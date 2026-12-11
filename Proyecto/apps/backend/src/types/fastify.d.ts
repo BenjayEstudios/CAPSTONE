@@ -1,3 +1,4 @@
+import type { EjecutoresTareas, Planificador } from "@cotizapp/application";
 import type { AlmacenArchivos, EmisorWebhook, ExtractorListaPrecios, PasarelaPago, ServicioCorreo, ServicioCourier } from "@cotizapp/domain";
 import type { DbClient } from "@cotizapp/infrastructure";
 
@@ -23,5 +24,8 @@ declare module "fastify" {
     webhookPermitirRedLocal: boolean;
     /** Carga de la lista de precios con IA (KAN-236). null = sin clave de API: 503 IA_NO_CONFIGURADA. */
     extractorListaPrecios: ExtractorListaPrecios | null;
+    /** Tareas programadas (KAN-235): los jobs invocables y el planificador (null con SCHEDULER_ENABLED=false). */
+    ejecutoresTareas: EjecutoresTareas;
+    planificador: Planificador | null;
   }
 }

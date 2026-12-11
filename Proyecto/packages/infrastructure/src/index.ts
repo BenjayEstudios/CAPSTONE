@@ -14,3 +14,5 @@ export * from "./courier/index.js";
 export * from "./webhook/emisor-webhook-fetch.js";
 export * from "./ia/extractor-lista-claude.js";
 export * from "./ia/extractor-lista-falso.js";
+export * from "./cron/evaluador-croner.js";
+export { asegurarParticiones, type ResultadoParticiones } from "./db/particiones/asegurar.js";

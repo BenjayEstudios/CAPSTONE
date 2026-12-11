@@ -7,3 +7,4 @@ export * from "./services/pasarela-pago.js";
 export * from "./services/servicio-courier.js";
 export * from "./services/emisor-webhook.js";
 export * from "./services/extractor-lista-precios.js";
+export * from "./services/evaluador-cron.js";

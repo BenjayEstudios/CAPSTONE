@@ -6,6 +6,12 @@
 #   crontab /opt/cotizapp/Proyecto/infra/deploy/crontab.ejemplo           # REEMPLAZA el crontab
 #   crontab -l
 #
+# KAN-235: con SCHEDULER_ENABLED=true en infra/.env, el planificador del
+# backend corre webhooks, particiones, liquidaciones y vigencia (horario en el
+# admin). En ese caso se QUITAN las dos ultimas lineas (particiones y
+# webhooks) y quedan solo respaldar.sh y vigilar.sh. Comandos en
+# docs/desarrollo/TAREAS-PROGRAMADAS.md.
+#
 # Horas en UTC (el reloj del droplet): 03:30 UTC = 00:30 en Chile (verano).
 # Los logs van a ~/logs/*.log; los rota /etc/logrotate.d/cotizapp
 # (lo instala deploy/endurecer.sh). Guía: infra/deploy/README.md.

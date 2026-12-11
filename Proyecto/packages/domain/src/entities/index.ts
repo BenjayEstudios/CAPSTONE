@@ -21,3 +21,4 @@ export * from "./orden-linea.entity.js";
 export * from "./liquidacion.entity.js";
 export * from "./documento-tributario.entity.js";
 export * from "./evento-analitico.entity.js";
+export * from "./tarea-programada.entity.js";

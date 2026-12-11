@@ -111,6 +111,13 @@ const envSchema = z.object({
   // Lecturas con IA maximas por usuario en la ventana (leido en routes/ofertas/importar-ia.ts).
   IA_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   IA_RATE_LIMIT_WINDOW_SEC: z.coerce.number().int().positive().default(600),
+  // Planificador de tareas programadas dentro del backend (KAN-235): webhooks,
+  // liquidaciones, vigencia de documentos y particiones, con el horario que se
+  // configura en el admin. Apagado por defecto (local y tests no ejecutan
+  // nada); en QA se activa y se quitan esas lineas del crontab del droplet.
+  SCHEDULER_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // Cada cuanto revisa la base (ms). Solo para pruebas; por defecto 30 s.
+  SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(1000).default(30_000),
   NODE_ENV: z.string().optional(),
   // Logs (KAN-163, lib/logger.ts). LOG_FORMAT vacio = json con
   // NODE_ENV=production y pretty en el resto. LOG_LEVEL aplica al formato json.

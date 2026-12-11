@@ -7,7 +7,7 @@
 | [`respaldar.sh`](respaldar.sh) | Respaldo de MySQL y de los volúmenes, con rotación y copia fuera del droplet opcional. Ver [Respaldos](#respaldos-kan-160). |
 | [`restaurar.sh`](restaurar.sh) | Simulacro de restauración (`--prueba`) o restauración real (`--si`) de un respaldo. |
 | [`vigilar.sh`](vigilar.sh) | Chequeo para cron: health-check, contenedores, disco, RAM, swap, certificado; aviso por webhook opcional. Ver [Monitoreo y logs](#monitoreo-y-logs-kan-163). |
-| [`crontab.ejemplo`](crontab.ejemplo) | Crontab del usuario `deploy` con las tareas programadas. |
+| [`crontab.ejemplo`](crontab.ejemplo) | Crontab del usuario `deploy` con las tareas programadas. Con `SCHEDULER_ENABLED=true` (KAN-235) se quitan las líneas de los jobs del backend: ver [Planificador del backend](#planificador-del-backend-kan-235-reemplaza-las-líneas-de-jobs-del-crontab). |
 | [`endurecer.sh`](endurecer.sh) | Hardening idempotente del droplet: ufw, fail2ban, SSH solo con llave y sin root, unattended-upgrades, tope de logs de Docker. Ver [Hardening](#hardening-kan-162). |
 | [`desplegar.sh`](desplegar.sh) | El deploy en sí: pull de GHCR → migraciones → `up` sin build → health-check → humo del retorno de pago (no debe redirigir a localhost). Lo llama `deploy-dev.yml` por SSH; ver [../README.md](../README.md#deploy-devyml--imágenes-en-ghcr-y-deploy-al-droplet). |
 
@@ -384,6 +384,35 @@ El 10-12 a las 18:53 UTC el droplet se reinició desde el panel de
 DigitalOcean (apagado ordenado) por una actualización de Ubuntu. Volvió en
 menos de 30 s, con los contenedores sanos, el health-check en `ok` y las
 fotos subidas intactas.
+
+### Planificador del backend (KAN-235): reemplaza las líneas de jobs del crontab
+
+Desde KAN-235, el backend trae un planificador propio para `webhooks`,
+`particiones`, `liquidaciones` y `vigencia-documentos`. El horario se
+configura en el admin (**Tareas programadas**) y hay un historial de cada
+ejecución. Se enciende con `SCHEDULER_ENABLED=true` en `infra/.env` (por
+defecto `false`); el compose se la pasa al backend.
+
+**Al activarlo hay que QUITAR del crontab las líneas de webhooks,
+particiones, liquidaciones y vigencia**, y dejar solo `respaldar.sh` y
+`vigilar.sh`, que son del sistema operativo. El candado en la base impide que
+una tarea corra dos veces a la vez aunque se olvide, pero se duplica el
+trabajo. Con el OK de Samuel, después del deploy que aplica la migración
+0008:
+
+```bash
+cd /opt/cotizapp/Proyecto/infra
+grep -q '^SCHEDULER_ENABLED=' .env && sed -i 's/^SCHEDULER_ENABLED=.*/SCHEDULER_ENABLED=true/' .env || echo 'SCHEDULER_ENABLED=true' >> .env
+docker compose -f docker-compose.prod.yml up -d backend
+docker compose -f docker-compose.prod.yml logs --since 2m backend | grep -i planificador   # "...iniciado"
+crontab -l > ~/crontab.antes-kan235
+crontab -l | grep -vE 'jobs/(webhooks|liquidaciones|vigencia-documentos|particiones)\.js|db/particiones/run\.js|job:(webhooks|liquidaciones|vigencia-documentos|particiones)' | crontab -
+crontab -l    # solo SHELL, PATH, respaldar.sh y vigilar.sh
+```
+
+Para volver atrás: `SCHEDULER_ENABLED=false`, `up -d backend` y
+`crontab ~/crontab.antes-kan235`. Detalle y verificación en
+[docs/desarrollo/TAREAS-PROGRAMADAS.md](../../docs/desarrollo/TAREAS-PROGRAMADAS.md).
 
 ### Validación (local, 2026-11-19)
 

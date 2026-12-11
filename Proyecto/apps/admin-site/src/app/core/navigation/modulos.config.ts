@@ -19,7 +19,8 @@ export const MODULOS: readonly ModuloAdmin[] = [
   { path: "roles-permisos", label: "Roles y permisos", permiso: "cambiar_permisos" },
   { path: "plantillas-correo", label: "Plantillas de correo", permiso: "cambiar_permisos" },
   { path: "liquidaciones", label: "Liquidaciones", permiso: "liquidar_proveedor" },
-  { path: "auditoria", label: "Auditoría", permiso: "ver_auditoria" }
+  { path: "auditoria", label: "Auditoría", permiso: "ver_auditoria" },
+  { path: "tareas-programadas", label: "Tareas programadas", permiso: "gestionar_tareas" }
 ];
 
 export const RUTA_INICIO = "/dashboard";

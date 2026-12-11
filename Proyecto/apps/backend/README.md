@@ -320,7 +320,7 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Idempotente: un envio con `liquidacion_id` no se vuelve a liquidar; re-ejecutar el mismo periodo no crea nada.
 - Ejecucion manual: `pnpm job:liquidaciones` (semana anterior) o `pnpm job:liquidaciones 2026-10-12 [2026-10-18]`. Sale con codigo 1 si algun proveedor falla.
 - API: `POST /liquidaciones/generar {desde?,hasta?}`, `GET /liquidaciones`, `GET /liquidaciones/:id`, `POST /liquidaciones/:id/pagar {fechaPago}`, `GET /liquidaciones/mias` y `GET /liquidaciones/mias/:id` (proveedor: solo las de su organizacion, con los envios en el detalle; una ajena = 404, KAN-111). Permiso `liquidar_proveedor` (lectura cualquier nivel, escritura total).
-- **Programarlo en produccion** (no se instala scheduler; el repo no lo incluye). Se liquida los martes sobre la semana anterior. Cron del host/contenedor, hora de Chile:
+- **Programarlo en produccion**: desde KAN-235 lo corre el planificador del backend (`SCHEDULER_ENABLED=true`, martes 06:00 hora de Chile, editable en el admin); ver [Tareas programadas](#tareas-programadas-kan-235). Con el planificador apagado, cron del host/contenedor, hora de Chile:
   `0 6 * * 2  cd /app/apps/backend && TZ=America/Santiago node dist/jobs/liquidaciones.js >> /var/log/liquidaciones.log 2>&1`
   (tras `pnpm build`; en dev `pnpm job:liquidaciones` usa tsx). Alternativas: Cron Job de DigitalOcean App Platform o GitHub Actions `schedule` ejecutando el mismo comando. Al ser idempotente, es seguro reintentar.
 
@@ -329,7 +329,7 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Caso de uso `actualizarVigenciaDocumentos`: recalcula `proveedor_documento.estado` (`al_dia` / `por_vencer` / `vencido`) con la misma regla que usa el panel (`vigenciaDocumento`: vencido si la fecha ya pasó, por vencer si faltan <= 45 días). Fecha de hoy en hora de Chile. Solo toca los documentos cuya vigencia guardada difiere de la calculada y deja cada cambio en `auditoria_log` (entidad `proveedor_documento`, usuario null).
 - Idempotente; un documento que falla no frena a los demás; sale con código 1 si hubo errores.
 - Ejecución manual: `pnpm job:vigencia-documentos` (imprime un JSON con revisados, actualizados y cuántos pasaron a cada vigencia).
-- **Programarlo en producción** (no se instala scheduler). Una vez al día, hora de Chile:
+- **Programarlo en producción**: desde KAN-235 lo corre el planificador del backend (05:00 hora de Chile, editable en el admin). Con el planificador apagado, una vez al día por cron, hora de Chile:
   `0 5 * * *  cd /app/apps/backend && TZ=America/Santiago node dist/jobs/vigencia-documentos.js >> /var/log/vigencia-documentos.log 2>&1`
 
 ### Datos de prueba de movimientos
@@ -341,7 +341,30 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 ### Webhooks de aviso de venta (KAN-228)
 
 - `pnpm --filter=@cotizapp/backend job:webhooks` (`src/jobs/webhooks.ts`): envía las entregas de `proveedor_webhook_entrega` cuyo próximo intento venció, con backoff exponencial (1, 2, 4... min, tope 6 h) hasta 10 intentos. Imprime `{"procesadas","entregadas","reprogramadas","fallidas","errores"}`; sale con 1 si hubo errores de base.
-- **Programarlo cada minuto** (no hay scheduler). En el droplet corre dentro del contenedor del backend (`node apps/backend/dist/jobs/webhooks.js`); la línea lista está en `infra/deploy/crontab.ejemplo`. Es seguro en paralelo con el backend (la toma de cada entrega es un UPDATE condicional).
+- **Programarlo cada minuto**: desde KAN-235 lo hace el planificador del backend (`SCHEDULER_ENABLED=true`). Con el planificador apagado, en el droplet corre dentro del contenedor del backend (`node apps/backend/dist/jobs/webhooks.js`); la línea lista está en `infra/deploy/crontab.ejemplo`. Es seguro en paralelo con el backend (la tarea tiene candado y la toma de cada entrega es un UPDATE condicional).
+
+### Tareas programadas (KAN-235)
+
+- **Planificador dentro del backend**, apagado por defecto. Se enciende con `SCHEDULER_ENABLED=true` (`SCHEDULER_INTERVAL_MS`, por defecto 30 s, solo para pruebas).
+  - Corre `webhooks`, `liquidaciones`, `vigencia-documentos` y `particiones` según `tarea_programada`, que se edita en el admin.
+  - Se arma en `server/app.ts`: arranca en `onReady` y se detiene en `preClose`, antes de cerrar el pool, esperando la ejecución en curso.
+- **Lógica:**
+  - Jobs invocables: `src/lib/tareas-programadas.ts` (`crearEjecutoresTareas`). Es la única implementación de cada job.
+  - Reglas, candado e historial: `@cotizapp/application` (`tareas-programadas.use-cases.ts` y `planificador.ts`).
+- **Scripts `job:liquidaciones`, `job:vigencia-documentos`, `job:webhooks` y `job:particiones`** (nuevo). Pasan por `src/jobs/correr-tarea.ts`:
+  - toman el mismo candado y, si la tarea ya corre, imprimen `{"omitida":true,...}` y salen con 0;
+  - quedan en el historial con origen `cron`;
+  - imprimen el mismo JSON que antes.
+
+  Sin la migración 0008 corren directo, como antes.
+- **API** (permiso `gestionar_tareas`: leer con parcial, escribir con total):
+  - `GET /tareas-programadas`;
+  - `GET /tareas-programadas/previsualizar?expresion=&zona=`;
+  - `PATCH /tareas-programadas/:clave` con `{ expresionCron?, zonaHoraria?, activa? }`;
+  - `POST /tareas-programadas/:clave/ejecutar` (200, 202 o 409);
+  - `GET /tareas-programadas/ejecuciones?clave=&pagina=&tamano=`.
+
+  Ejemplos, operación y cómo activarlo en QA, en [docs/desarrollo/TAREAS-PROGRAMADAS.md](../../docs/desarrollo/TAREAS-PROGRAMADAS.md).
 
 ## API para proveedores (KAN-228)
 

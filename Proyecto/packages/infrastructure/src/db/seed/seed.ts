@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { CATALOGO_PLANTILLAS_CORREO } from "@cotizapp/domain";
+import { TAREAS_PREDETERMINADAS, ZONA_HORARIA_POR_DEFECTO } from "@cotizapp/domain";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "../schema/index.js";
 import { categorias, comunaId, comunas, estadoCategoria, estadoProducto, productos, ROL, roles } from "./catalogo.js";
@@ -185,6 +186,11 @@ export async function seed(db: Db) {
   ] as const).map(conAlta));
 
   await db.insert(schema.rol).values(roles);
+
+  // Tareas programadas (KAN-235): las mismas 4 de la migracion 0008, todas activas.
+  await db.insert(schema.tareaProgramada).values(
+    TAREAS_PREDETERMINADAS.map((t, i) => ({ id: i + 1, ...t, zonaHoraria: ZONA_HORARIA_POR_DEFECTO, activa: 1 }))
+  );
 
   const hashClave = await bcrypt.hash(CLAVE_PRUEBA, 10);
   await db.insert(schema.usuario).values(

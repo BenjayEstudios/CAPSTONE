@@ -1,0 +1,67 @@
+<section class="historial" aria-labelledby="h-historial">
+  <div class="historial-cab">
+    <h3 id="h-historial">Historial de ejecuciones</h3>
+    <div class="filtros">
+      <div class="field">
+        <label for="f-tarea">Tarea</label>
+        <select id="f-tarea" class="input" (change)="onTarea($any($event.target).value)">
+          <option value="" [selected]="clave() === ''">Todas</option>
+          @for (t of tareas(); track t.clave) {
+            <option [value]="t.clave" [selected]="clave() === t.clave">{{ t.nombre }}</option>
+          }
+        </select>
+      </div>
+      <button type="button" class="btn btn-secondary" [disabled]="cargando()" (click)="cargar()">
+        {{ cargando() ? "Actualizando…" : "Actualizar" }}
+      </button>
+    </div>
+  </div>
+
+  @if (error()) {
+    <p class="mensaje" role="alert">
+      {{ error() }} <button type="button" class="btn btn-secondary" (click)="cargar()">Reintentar</button>
+    </p>
+  } @else if (cargando() && items().length === 0) {
+    <p class="estado" role="status">Cargando historial…</p>
+  } @else if (items().length === 0) {
+    <p class="estado">Todavía no hay ejecuciones registradas{{ clave() ? " para esta tarea" : "" }}.</p>
+  } @else {
+    <div class="tabla-wrap" [class.cargando]="cargando()">
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Tarea</th><th>Inicio</th><th class="num">Duración</th><th>Origen</th><th>Estado</th>
+            <th>Resultado</th><th>Usuario</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of items(); track e.id) {
+            <tr>
+              <td>{{ e.nombreTarea }}</td>
+              <td class="nowrap">{{ e.inicio | date: "dd-MM-yyyy HH:mm" }}</td>
+              <td class="num nowrap">{{ duracion(e.duracionMs) }}</td>
+              <td>{{ etiquetaOrigen[e.origen] ?? e.origen }}</td>
+              <td><span [class]="'badge ' + e.estado">{{ etiquetaEstado[e.estado] ?? e.estado }}</span></td>
+              <td>
+                @if (e.error) {
+                  <span class="truncado error-texto" [title]="e.error">{{ e.error }}</span>
+                } @else if (e.resumen) {
+                  <span class="truncado" [title]="e.resumen">{{ e.resumen }}</span>
+                } @else {
+                  —
+                }
+              </td>
+              <td>{{ e.origen === "manual" ? (e.usuarioNombre ?? "—") : "—" }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="paginacion" aria-label="Paginación del historial">
+      <span>{{ total() }} ejecuciones · página {{ pagina() }} de {{ totalPaginas() }}</span>
+      <button type="button" class="btn btn-secondary" [disabled]="pagina() <= 1" (click)="irAPagina(pagina() - 1)">Anterior</button>
+      <button type="button" class="btn btn-secondary" [disabled]="pagina() >= totalPaginas()" (click)="irAPagina(pagina() + 1)">Siguiente</button>
+    </nav>
+  }
+</section>
