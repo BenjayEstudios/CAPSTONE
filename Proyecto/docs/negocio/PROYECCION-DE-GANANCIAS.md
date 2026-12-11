@@ -127,6 +127,9 @@ El cálculo es el mismo en tres lugares:
   [`proyeccion_excel.py`](proyeccion_excel.py) a partir de los mismos
   supuestos;
 - el artifact "Supuestos de la proyección", que lo muestra interactivo.
+  Quedó alineado el 11-12 con el plan Empresa y el cobro de los planes
+  desde el mes 1: con los supuestos por defecto da lo mismo que el modelo
+  en los tres escenarios, sin diferencias en ninguno de los 36 meses.
 
 [`proyeccion_grafico.py`](proyeccion_grafico.py) dibuja el gráfico.
 
