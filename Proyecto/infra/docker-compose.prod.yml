@@ -122,6 +122,15 @@ services:
       # "true" hay que quitar esas 4 líneas del crontab del droplet
       # (docs/desarrollo/TAREAS-PROGRAMADAS.md); el candado evita dobles igual.
       SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-false}
+      # Cola de trabajos con reintentos (KAN-237, docs/desarrollo/COLAS-Y-REINTENTOS.md).
+      # Vacía (default) = como antes: los correos salen directo y no se usa
+      # Redis. Para activarla: COMPOSE_PROFILES=redis y REDIS_URL=redis://redis:6379
+      # en infra/.env. Sin depends_on a propósito: si Redis no está o se cae,
+      # el backend arranca igual y envía directo hasta que vuelva.
+      REDIS_URL: ${REDIS_URL:-}
+      COLA_INTENTOS: ${COLA_INTENTOS:-5}
+      COLA_BACKOFF_MS: ${COLA_BACKOFF_MS:-10000}
+      COLA_CONCURRENCIA: ${COLA_CONCURRENCIA:-2}
     volumes:
       - cotizapp-uploads:/data/uploads
     healthcheck:
@@ -153,6 +162,31 @@ services:
       retries: 10
       start_period: 30s
 
+  # Redis para la cola de trabajos (KAN-237). Detrás del perfil "redis": el
+  # deploy no lo levanta (ni lo descarga) hasta que infra/.env tenga
+  # COMPOSE_PROFILES=redis. Sin "ports": solo la red interna de Docker.
+  # - maxmemory 64mb + noeviction: si se llena, rechaza escrituras nuevas (el
+  #   backend envía directo) en vez de borrar trabajos pendientes en silencio.
+  #   La cola guarda poco: 100 completados y 200 fallidos como máximo por cola.
+  # - appendonly: los trabajos pendientes sobreviven a un reinicio.
+  # - mem_limit 128m: 64 MB de datos + el proceso + la copia al reescribir el
+  #   AOF, holgado para el droplet de 1 GB.
+  redis:
+    image: redis:7-alpine
+    profiles: ["redis"]
+    restart: unless-stopped
+    logging: *logging
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    mem_limit: 128m
+    volumes:
+      - cotizapp-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
   # Certificados HTTPS (KAN-159). Sin puertos ni dependencias: cada 12 h
   # intenta renovar los certificados que estén por vencer (sin certificados,
   # no hace nada). Lo emite la primera vez infra/deploy/certificado.sh. Nginx
@@ -182,3 +216,7 @@ volumes:
   # Archivos temporales del desafío HTTP-01.
   cotizapp-acme:
     name: cotizapp-acme
+  # Datos de Redis (AOF) de la cola de trabajos (KAN-237). No hace falta
+  # respaldarlo: los trabajos agotados quedan en MySQL (trabajo_fallido).
+  cotizapp-redis-data:
+    name: cotizapp-redis-data
