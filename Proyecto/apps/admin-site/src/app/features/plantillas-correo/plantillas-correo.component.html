@@ -1,7 +1,7 @@
 <header class="cabecera">
   <div>
     <h2>Plantillas de correo</h2>
-    <p class="resumen">Asunto y contenido de los correos que envía Cotizapp. Una plantilla inactiva envía el texto original del sistema.</p>
+    <p class="resumen">Asunto y contenido de los correos que envía Cotizapp. El diseño (encabezado con el logo, estilos y pie) se agrega solo. Una plantilla inactiva envía el contenido original del sistema, con el mismo diseño.</p>
   </div>
 </header>
 
@@ -73,9 +73,10 @@
             <ul>
               @for (v of p.variables; track v.nombre) {
                 <li>
-                  <button type="button" class="chip" [title]="v.descripcion + ' · ej.: ' + v.ejemplo" (mousedown)="$event.preventDefault()" (click)="insertarVariable(v.nombre)">
+                  <button type="button" class="chip" [class.chip-bloque]="v.bloque" [title]="v.descripcion + ' · ej.: ' + v.ejemplo" (mousedown)="$event.preventDefault()" (click)="insertarVariable(v.nombre)">
                     {{ marcaVariable(v.nombre) }}
                   </button>
+                  @if (v.bloque) { <span class="badge bloque">Bloque</span> }
                   <small>{{ v.descripcion }}</small>
                 </li>
               }
@@ -84,8 +85,12 @@
 
           <div class="field">
             <label for="cuerpo-html">Cuerpo (HTML)</label>
-            <textarea #campoHtml id="cuerpo-html" class="input codigo" rows="10" [value]="b.cuerpoHtml"
+            <textarea #campoHtml id="cuerpo-html" class="input codigo" rows="12" [value]="b.cuerpoHtml"
               (focus)="campoActivo.set('cuerpoHtml')" (input)="editar('cuerpoHtml', $any($event.target).value)"></textarea>
+            <span class="nota">
+              Solo el contenido: usa &lt;h1&gt;, &lt;p&gt;, &lt;strong&gt;, &lt;a&gt; o &lt;ul&gt;; los estilos, el encabezado y el pie se agregan solos.
+              Cada <strong>bloque</strong> (detalle, botones) lo arma el sistema: déjalo en su propia línea.
+            </span>
           </div>
 
           <div class="field">
@@ -129,13 +134,24 @@
               <button type="button" role="tab" class="btn btn-secondary" [class.activa]="verTexto()" [attr.aria-selected]="verTexto()" (click)="verTexto.set(true)">Texto</button>
             </div>
           </div>
-          <p class="nota">Con datos de ejemplo. Lo que ves es lo que se envía.</p>
+          <p class="nota">Con datos de ejemplo. Lo que ves es lo que se envía, con el diseño completo.</p>
           @if (vista(); as v) {
             <p class="asunto-vista"><span>Asunto:</span> {{ v.asunto }}</p>
             @if (verTexto()) {
               <pre class="texto-vista">{{ v.texto }}</pre>
             } @else {
-              <iframe class="html-vista" title="Vista previa del correo" sandbox="" [srcdoc]="htmlVista()"></iframe>
+              <div class="anchos" role="radiogroup" aria-label="Ancho de la vista previa">
+                @for (a of opcionesAncho; track a) {
+                  <button type="button" role="radio" class="btn btn-secondary" [class.activa]="anchoVista() === a"
+                    [attr.aria-checked]="anchoVista() === a" (click)="anchoVista.set(a)">
+                    {{ anchos[a].etiqueta }} · {{ anchos[a].px }} px
+                  </button>
+                }
+              </div>
+              <div class="marco-vista">
+                <iframe class="html-vista" title="Vista previa del correo" sandbox="" [srcdoc]="htmlVista()"
+                  [style.width.px]="anchos[anchoVista()].px"></iframe>
+              </div>
             }
           } @else {
             <p class="estado">Generando vista previa…</p>

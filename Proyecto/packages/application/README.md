@@ -61,10 +61,23 @@ inventario, KAN-230),
 `use-cases/plantillas-correo.use-cases.ts`: render de `{{variable}}`
 (escapa HTML en el cuerpo, asunto en una línea, texto alternativo derivado
 del HTML si no hay uno), el decorador `conPlantillasCorreo` que envuelve el
-`ServicioCorreo` (plantilla activa o, si no, el texto de `correos.ts`) y los
-casos de uso del admin (listar, guardar, restaurar, vista previa y correo de
-prueba). `correos.ts` sigue siendo el respaldo: su texto y el contenido por
-defecto del catálogo de domain deben coincidir (lo comprueba el test).
+`ServicioCorreo` (plantilla activa o, si no, el contenido por defecto del
+catálogo) y los casos de uso del admin (listar, guardar, restaurar, vista
+previa y correo de prueba). `correos.ts` es el último respaldo: su texto y
+el contenido por defecto del catálogo de domain deben coincidir (lo
+comprueba el test).
+
+**Diseño de los correos (2026-12-11):**
+
+- `componerCorreo` envuelve el cuerpo editable (HTML parcial) en el marco de
+  `correo-diseno.ts`: preheader, encabezado con el logo, tarjeta de 600 px,
+  botón a prueba de Outlook, pie y estilos en línea.
+- `correo-bloques.ts` arma los bloques de cada correo (detalle de la compra,
+  detalle de la orden del proveedor, datos de acceso y botones) y los datos
+  de ejemplo de la vista previa.
+- La URL de la tienda y del logo llegan en `MarcaCorreo`, desde el backend.
+
+Detalle en `docs/desarrollo/CORREO-DISENO.md`.
 
 ## Primitivas inyectadas
 

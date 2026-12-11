@@ -887,10 +887,10 @@ Table plantilla_correo {
   nombre          varchar(120) [not null]
   descripcion     varchar(255)
   asunto          varchar(200) [not null, note: 'con variables {{variable}}']
-  cuerpo_html     text [not null, note: 'con variables {{variable}}; los valores se escapan al armar el correo']
+  cuerpo_html     text [not null, note: 'HTML parcial con variables {{variable}}; los valores se escapan y el diseño común se agrega al enviar']
   cuerpo_texto    text [note: 'texto alternativo; NULL = se deriva del HTML']
-  activa          tinyint(1) [not null, default: 1, note: '0 = se envía el texto original del código']
-  variables       json [not null, note: '[{ nombre, descripcion, ejemplo }] que entrega el evento (copia del catálogo de domain)']
+  activa          tinyint(1) [not null, default: 1, note: '0 = se envía el contenido por defecto del catálogo (con el mismo diseño)']
+  variables       json [not null, note: '[{ nombre, descripcion, ejemplo, bloque? }] que entrega el evento (copia del catálogo de domain); bloque = tabla o botón que arma el sistema']
   actualizado_por bigint [ref: > usuario.id, note: 'NULL = contenido del seed']
   actualizado_en  datetime [not null, default: `CURRENT_TIMESTAMP`]
 

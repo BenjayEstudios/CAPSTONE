@@ -162,11 +162,11 @@ Correo (`ServicioCorreo`, `packages/domain/src/services`; selector en `src/lib/m
 | `MAIL_REDIRIGIR_A` | vacio | Solo demo/QA (KAN-234): TODOS los correos van a esta casilla y el asunto lleva el destinatario original (`[para: compras@elfogon.test] ...`). |
 | `ADMIN_SITE_URL` | `http://localhost:4300` | Enlace al panel en la invitacion. |
 
-Correos que envia el sistema: invitacion al panel (`POST /usuarios` con `modo: "invitacion"`), confirmacion de compra al comprador y aviso de venta a cada proveedor (`alPagar` del retorno de la pasarela) y recuperacion de clave (`POST /auth/recuperar`). Su texto original esta en `packages/application/src/use-cases/correos.ts` y es el respaldo. Tests usan `CorreoEnMemoria`.
+Correos que envia el sistema: invitacion al panel (`POST /usuarios` con `modo: "invitacion"`), confirmacion de compra al comprador y aviso de venta a cada proveedor (`alPagar` del retorno de la pasarela) y recuperacion de clave (`POST /auth/recuperar`). Salen con el diseño de Cotizapp (marco, logo, bloques; ver `docs/desarrollo/CORREO-DISENO.md`); el texto de `packages/application/src/use-cases/correos.ts` es el último respaldo. Tests usan `CorreoEnMemoria`.
 
 ### Plantillas de correo (KAN-234)
 
-`src/lib/mail.ts` arma el `ServicioCorreo` en capas: **plantillas** (`conPlantillasCorreo` de application, con `DrizzlePlantillaCorreoRepository`) → **redireccion** (`CorreoRedirigido`, si hay `MAIL_REDIRIGIR_A`) → **transporte** (consola o SMTP). Cada correo lleva la clave de su evento y sus variables: si en `plantilla_correo` hay una fila **activa** con esa clave, el asunto y los cuerpos salen de ella (`{{variable}}`, escapada en el HTML); si no existe, esta inactiva o la base falla, sale el texto del codigo. Un correo nunca deja de enviarse por la plantilla.
+`src/lib/mail.ts` arma el `ServicioCorreo` en capas: **plantillas** (`conPlantillasCorreo` de application, con `DrizzlePlantillaCorreoRepository`) → **redireccion** (`CorreoRedirigido`, si hay `MAIL_REDIRIGIR_A`) → **transporte** (consola o SMTP). Cada correo lleva la clave de su evento y sus variables: si en `plantilla_correo` hay una fila **activa** con esa clave, el asunto y los cuerpos salen de ella (`{{variable}}`, escapada en el HTML); si no existe, esta inactiva o la base falla, sale el contenido por defecto del catalogo. En los dos casos el cuerpo (HTML parcial) va envuelto en el diseño de Cotizapp; la tienda y el logo (`ECOMMERCE_URL/marca/logo-correo.png`) salen de `marcaCorreo(env)`, que tambien se decora como `app.marcaCorreo` para la vista previa y la prueba. Un correo nunca deja de enviarse por la plantilla.
 
 Endpoints para el admin-site (`src/routes/plantillas-correo/`), todos con `requirePermiso({ codigo: "cambiar_permisos", minimo: "total" })`, el mismo de la matriz de roles:
 
@@ -174,7 +174,7 @@ Endpoints para el admin-site (`src/routes/plantillas-correo/`), todos con `requi
 - `GET /plantillas-correo/:clave` -> la plantilla. `404 PLANTILLA_NO_ENCONTRADA` si la clave no es del sistema.
 - `PUT /plantillas-correo/:clave { asunto, cuerpoHtml, cuerpoTexto?, activa? }` -> `{ plantilla, cambiado }`. Crea la fila si no existe. `400 VARIABLE_DESCONOCIDA` si usa una variable que el evento no entrega. Auditoria `plantilla_correo` (crear/editar, solo los campos que cambian) en la misma transaccion.
 - `POST /plantillas-correo/:clave/restaurar` -> vuelve al contenido original (mantiene `activa`). Auditado.
-- `POST /plantillas-correo/:clave/vista-previa { asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ asunto, html, texto, variablesDesconocidas }` con los datos de ejemplo. No guarda.
+- `POST /plantillas-correo/:clave/vista-previa { asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ asunto, html, texto, variablesDesconocidas }` con los datos de ejemplo; `html` es el documento completo con el diseño. No guarda.
 - `POST /plantillas-correo/:clave/prueba { para, asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ enviado, para, asunto }`: envia el borrador con datos de ejemplo y `[Prueba]` en el asunto por el `ServicioCorreo` real. `502 CORREO_NO_ENVIADO` con el motivo si el SMTP falla. Cada intento deja una fila `correo_prueba` en `auditoria_log`.
 
 ## Ofertas del proveedor (KAN-146)

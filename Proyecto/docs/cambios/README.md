@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-11 | [Diseño de los correos con la identidad de Cotizapp](2026-12-11-diseno-de-los-correos.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [Logo nuevo de Cotizapp en la app mobile (1.0.0+5)](2026-12-11-logo-nuevo-en-la-app-mobile.md) | KAN-87 | — |
 | 2026-12-11 | [Logo nuevo de Cotizapp en la web (SVG, favicon e íconos)](2026-12-11-logo-nuevo.md) | KAN-85, KAN-86 | — |
 | 2026-12-11 | [Script para cargar los secretos de QA](2026-12-11-script-cargar-secretos-qa.md) | KAN-88 | KAN-233, KAN-234, KAN-235, KAN-236, KAN-237 |

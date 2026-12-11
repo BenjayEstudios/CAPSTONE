@@ -1,10 +1,17 @@
-import type { OrdenRepository, ProveedorRepository, ServicioCorreo, UsuarioRepository } from "@cotizapp/domain";
+import type { DireccionEntregaInfo, EnvioConLineas, OrdenRepository, ProveedorRepository, ServicioCorreo, UsuarioRepository } from "@cotizapp/domain";
+import { clp, type EnvioCorreo } from "./correo-bloques.js";
 import { enviarConfirmacionCompra, enviarNuevaOrdenProveedor } from "./correos.js";
 
 // KAN-156. Correos que dispara un pago aprobado: confirmacion de compra al
 // comprador (con el folio) y aviso de nueva orden a cada proveedor con envio.
 // Cada envio es independiente: si uno falla se registra y se sigue con el
 // resto. Nunca lanza, porque el pago ya quedo confirmado.
+//
+// Diseno de los correos (2026-12-11): ademas del folio y el total, cada
+// correo lleva el detalle que ya trae la orden (lineas, cajas, entrega y lo
+// que recibe el proveedor: subtotal + despacho - comision, la misma cuenta de
+// la liquidacion). Solo se lee: no cambia ninguna regla. Si el detalle no se
+// puede armar, el correo sale igual sin el.
 
 interface Deps {
   ordenRepository: OrdenRepository;
@@ -13,10 +20,52 @@ interface Deps {
   servicioCorreo: ServicioCorreo;
   /** URL del panel del proveedor donde revisar la orden (opcional). */
   urlPanelProveedor?: string;
+  /** Base de Mis pedidos del comprador (ej. https://.../pedidos); el enlace es <base>/<id>. Opcional. */
+  urlPedidos?: string;
   log?: (mensaje: string, error?: unknown) => void;
 }
 
-const clp = (n: number) => `$${n.toLocaleString("es-CL")}`;
+function direccionTexto(d: DireccionEntregaInfo | null | undefined): string {
+  if (!d) return "Despacho a la dirección de la orden";
+  const calle = [d.calle, d.numero].filter(Boolean).join(" ");
+  return `Despacho a ${[calle, d.complemento, d.comunaNombre, d.regionNombre].filter(Boolean).join(", ")}`;
+}
+
+/** Envio de la orden en la forma que usan los bloques del correo. */
+function envioCorreo(e: EnvioConLineas, direccion: DireccionEntregaInfo | null | undefined): EnvioCorreo {
+  if (!Array.isArray(e.lineas) || typeof e.subtotal !== "number") throw new Error("Envio sin detalle");
+  const punto = e.puntoRetiro;
+  const entrega =
+    e.modalidad === "retiro"
+      ? punto
+        ? `Retiro en ${punto.nombre} (${punto.direccion})${punto.horario ? `, ${punto.horario}` : ""}`
+        : "Retiro en el punto del distribuidor"
+      : direccionTexto(direccion);
+  return {
+    proveedor: e.proveedorNombre,
+    modalidad: e.modalidad,
+    entrega,
+    plazoHoras: e.plazoHoras ?? null,
+    lineas: (e.lineas ?? []).map((l) => ({
+      producto: l.nombreProducto,
+      formato: l.formato,
+      cajas: l.cantidad,
+      precioCaja: l.precioUnitario,
+      total: l.totalLinea
+    })),
+    subtotal: e.subtotal,
+    despacho: e.costoDespacho
+  };
+}
+
+/** Arma el detalle sin lanzar: con datos incompletos, el correo sale sin el. */
+function intentarDetalle<T>(armar: () => T): T | undefined {
+  try {
+    return armar();
+  } catch {
+    return undefined;
+  }
+}
 
 export function notificarOrdenPagada(deps: Deps) {
   return async (ordenId: number): Promise<{ enviados: number; fallidos: number }> => {
@@ -43,7 +92,13 @@ export function notificarOrdenPagada(deps: Deps) {
           para: comprador.usuario.email,
           nombre: comprador.usuario.nombre,
           folio: orden.codigo,
-          total: clp(orden.total)
+          total: clp(orden.total),
+          urlPedido: deps.urlPedidos ? `${deps.urlPedidos.replace(/\/$/, "")}/${orden.id}` : undefined,
+          detalle: intentarDetalle(() => ({
+            folio: orden.codigo,
+            total: orden.total,
+            envios: oc.envios.map((e) => envioCorreo(e, oc.direccionEntrega))
+          }))
         })
       );
     }
@@ -56,7 +111,18 @@ export function notificarOrdenPagada(deps: Deps) {
           para: perfil.emailContacto as string,
           nombreProveedor: perfil.nombreFantasia ?? perfil.razonSocial,
           folio: orden.codigo,
-          urlOrden: deps.urlPanelProveedor
+          urlOrden: deps.urlPanelProveedor,
+          detalle: intentarDetalle(() => {
+            const comision = envio.comisionMonto ?? 0;
+            return {
+              folio: orden.codigo,
+              comprador: oc.organizacionNombre || oc.clienteNombre,
+              envio: envioCorreo(envio, oc.direccionEntrega),
+              comisionPct: envio.comisionPct ?? null,
+              comision,
+              neto: envio.subtotal + (envio.costoDespacho ?? 0) - comision
+            };
+          })
         })
       );
     }

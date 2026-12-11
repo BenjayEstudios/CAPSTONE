@@ -79,6 +79,12 @@ debounce, dentro de un `iframe` con `sandbox` vacío), activar o desactivar,
 restaurar el original y "Enviar prueba" a una dirección. Se ve con
 `cambiar_permisos` (el backend exige `total`).
 
+Desde el 2026-12-11 la vista previa es el correo completo con el diseño de
+Cotizapp, con selector **Escritorio · 680 px / Móvil · 375 px**. El cuerpo
+que se edita es HTML parcial: el encabezado, los estilos y el pie los agrega
+el backend. Las variables de bloque (detalle, botones), que arma el sistema,
+llevan la marca **Bloque** (`docs/desarrollo/CORREO-DISENO.md`).
+
 ## Estado actual
 
 Scaffold mínimo, sin features implementadas. Ver

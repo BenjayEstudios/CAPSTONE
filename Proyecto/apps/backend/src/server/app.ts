@@ -9,7 +9,7 @@ import { crearPlanificador } from "@cotizapp/application";
 import { createDbClient, DrizzleTareaProgramadaRepository, EvaluadorCronCroner } from "@cotizapp/infrastructure";
 import type { Env } from "../config/env.js";
 import { crearAlmacenArchivos } from "../lib/storage.js";
-import { crearServicioCorreo } from "../lib/mail.js";
+import { crearServicioCorreo, marcaCorreo } from "../lib/mail.js";
 import { crearPasarelasPago } from "../lib/pasarela.js";
 import { crearServicioCourier } from "../lib/courier.js";
 import { crearEmisorWebhook } from "../lib/integracion.js";
@@ -45,6 +45,7 @@ export async function buildApp(env: Env) {
   app.decorate("almacenArchivos", crearAlmacenArchivos(env));
   // Correo con plantillas de la base (KAN-234) y MAIL_REDIRIGIR_A (lib/mail.ts).
   app.decorate("servicioCorreo", crearServicioCorreo(env, db));
+  app.decorate("marcaCorreo", marcaCorreo(env));
   app.decorate("adminSiteUrl", env.ADMIN_SITE_URL);
   app.decorate("ecommerceUrl", env.ECOMMERCE_URL);
   // KAN-233: un adaptador por pasarela habilitada (PASARELAS o PASARELA); la primera es la por defecto.

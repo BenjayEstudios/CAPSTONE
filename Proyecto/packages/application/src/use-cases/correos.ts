@@ -1,71 +1,146 @@
-import type { CorreoSaliente, ServicioCorreo } from "@cotizapp/domain";
+import type { BloqueCorreo, CorreoSaliente, ServicioCorreo } from "@cotizapp/domain";
+import {
+  bloqueBotonOrden,
+  bloqueBotonPanel,
+  bloqueBotonPedido,
+  bloqueBotonRecuperacion,
+  bloqueDatosAcceso,
+  bloqueDetalleCompra,
+  bloqueDetalleVenta,
+  clp,
+  type DetalleCompraCorreo,
+  type DetalleVentaCorreo
+} from "./correo-bloques.js";
 
-// Plantillas de correo transaccional (texto plano, espanol). Funciones puras:
-// devuelven el CorreoSaliente; el envio lo hace ServicioCorreo.
+// Correos transaccionales (espanol). Funciones puras: devuelven el
+// CorreoSaliente; el envio lo hace ServicioCorreo.
 //
-// KAN-234: cada correo lleva tambien `plantilla` (clave del evento y sus
-// variables). Si en plantilla_correo hay una plantilla activa con esa clave,
-// conPlantillasCorreo (plantillas-correo.use-cases.ts) la usa; si no, sale
-// este texto, que es el respaldo y no debe quitarse. El contenido por defecto
-// de las plantillas (CATALOGO_PLANTILLAS_CORREO en domain) reproduce estos
-// textos: lo comprueba plantillas-correo.use-cases.test.ts.
-const FIRMA = "\n\n-- Equipo Cotizapp";
+// Cada correo lleva `plantilla`: la clave del evento, sus variables de texto y
+// sus bloques (detalle de la compra, botones...). conPlantillasCorreo
+// (plantillas-correo.use-cases.ts) arma con eso el correo con diseno: la
+// plantilla activa de plantilla_correo o, si no hay, el contenido por defecto
+// (CATALOGO_PLANTILLAS_CORREO en domain). El asunto y el texto de aca son el
+// ultimo respaldo (si el render fallara) y no deben quitarse: reproducen el
+// contenido por defecto, lo comprueba plantillas-correo.use-cases.test.ts.
+const FIRMA = "\n\nEl equipo de Cotizapp";
+
+/** Une los parrafos no vacios (un bloque vacio no deja lineas en blanco de mas). */
+const parrafos = (...ps: string[]) => ps.filter((x) => x.trim()).join("\n\n");
 
 export function plantillaInvitacionUsuario(d: { para: string; nombre: string; claveTemporal: string; urlPanel: string }): CorreoSaliente {
+  const bloques = {
+    datos_acceso: bloqueDatosAcceso({ email: d.para, claveTemporal: d.claveTemporal }),
+    boton_panel: bloqueBotonPanel(d.urlPanel)
+  };
   return {
     para: d.para,
-    asunto: "Te invitaron a Cotizapp",
+    asunto: "Te invitaron al panel de Cotizapp",
     texto:
-      `Hola ${d.nombre},\n\nSe creo una cuenta para ti en el panel de Cotizapp.\n\n` +
-      `Ingresa en: ${d.urlPanel}\nUsuario: ${d.para}\nClave temporal: ${d.claveTemporal}\n\n` +
-      `Por seguridad, no compartas esta clave y eliminala de tu correo despues de ingresar.${FIRMA}`,
+      parrafos(
+        `Hola ${d.nombre},`,
+        "Se creó una cuenta para ti en el panel de administración de Cotizapp. Estos son tus datos para el primer ingreso:",
+        bloques.datos_acceso.texto,
+        bloques.boton_panel.texto,
+        "Por seguridad, no compartas esta clave y elimina este correo después de ingresar."
+      ) + FIRMA,
     plantilla: {
       clave: "invitacion_usuario",
-      variables: { nombre: d.nombre, email: d.para, clave_temporal: d.claveTemporal, url_panel: d.urlPanel }
+      variables: { nombre: d.nombre, email: d.para, clave_temporal: d.claveTemporal, url_panel: d.urlPanel },
+      bloques
     }
   };
 }
 
-export function plantillaNuevaOrdenProveedor(d: { para: string; nombreProveedor: string; folio: string; urlOrden?: string }): CorreoSaliente {
+export function plantillaNuevaOrdenProveedor(d: {
+  para: string;
+  nombreProveedor: string;
+  folio: string;
+  urlOrden?: string;
+  /** Detalle de lo que debe preparar (opcional: sin el, el bloque queda vacio). */
+  detalle?: DetalleVentaCorreo;
+}): CorreoSaliente {
+  const bloques: Record<string, BloqueCorreo> = {
+    detalle_orden: d.detalle ? bloqueDetalleVenta(d.detalle) : { html: "", texto: "" },
+    boton_orden: bloqueBotonOrden(d.urlOrden)
+  };
+  const comprador = d.detalle?.comprador ?? "Un comprador";
   return {
     para: d.para,
     asunto: `Nueva orden ${d.folio}`,
     texto:
-      `Hola ${d.nombreProveedor},\n\nRecibiste una nueva orden (folio ${d.folio}).` +
-      (d.urlOrden ? `\nRevisala en: ${d.urlOrden}` : "") +
-      FIRMA,
+      parrafos(
+        `Hola ${d.nombreProveedor},`,
+        `${comprador} te compró a través de Cotizapp y el pago ya está aprobado. Esto es lo que debes preparar:`,
+        bloques.detalle_orden!.texto,
+        bloques.boton_orden!.texto,
+        "Cuando despaches o dejes listo el retiro, márcalo en tu panel para que el comprador vea el avance. El monto se paga en la liquidación semanal."
+      ) + FIRMA,
     plantilla: {
       clave: "nueva_orden_proveedor",
-      variables: { nombre_proveedor: d.nombreProveedor, folio: d.folio, url_orden: d.urlOrden ?? "" }
+      variables: {
+        nombre_proveedor: d.nombreProveedor,
+        folio: d.folio,
+        url_orden: d.urlOrden ?? "",
+        comprador,
+        entrega: d.detalle?.envio.entrega ?? "",
+        monto_a_recibir: d.detalle ? clp(d.detalle.neto) : ""
+      },
+      bloques
     }
   };
 }
 
-export function plantillaConfirmacionCompra(d: { para: string; nombre: string; folio: string; total?: string }): CorreoSaliente {
+export function plantillaConfirmacionCompra(d: {
+  para: string;
+  nombre: string;
+  folio: string;
+  total?: string;
+  /** Enlace al detalle del pedido (Mis pedidos). */
+  urlPedido?: string;
+  /** Lo comprado a cada distribuidor (opcional: sin el, el bloque muestra solo folio y total). */
+  detalle?: DetalleCompraCorreo;
+}): CorreoSaliente {
+  const detalle = d.detalle
+    ? bloqueDetalleCompra(d.detalle)
+    : { html: "", texto: [`Folio: ${d.folio}`, d.total ? `Total pagado: ${d.total}` : ""].filter(Boolean).join("\n") };
+  const bloques = { detalle_compra: detalle, boton_pedido: bloqueBotonPedido(d.urlPedido) };
   return {
     para: d.para,
-    asunto: `Confirmacion de compra ${d.folio}`,
+    asunto: `Confirmación de compra ${d.folio}`,
     texto:
-      `Hola ${d.nombre},\n\nTu compra fue confirmada. Folio: ${d.folio}.` +
-      (d.total ? `\nTotal: ${d.total}` : "") +
-      `\n\nGracias por comprar en Cotizapp.${FIRMA}`,
+      parrafos(
+        `Hola ${d.nombre},`,
+        `Recibimos el pago de tu pedido ${d.folio}. Cada distribuidor ya recibió su parte de la orden y comenzó a prepararla.`,
+        bloques.detalle_compra.texto,
+        bloques.boton_pedido.texto,
+        "En Mis pedidos puedes seguir el estado de cada envío y calificar a cada distribuidor cuando te llegue."
+      ) + FIRMA,
     plantilla: {
       clave: "confirmacion_compra",
-      variables: { nombre: d.nombre, folio: d.folio, total: d.total ?? "" }
+      variables: { nombre: d.nombre, folio: d.folio, total: d.total ?? "", url_pedido: d.urlPedido ?? "" },
+      bloques
     }
   };
 }
 
-export function plantillaRecuperacionContrasena(d: { para: string; nombre: string; urlRecuperacion: string }): CorreoSaliente {
+export function plantillaRecuperacionContrasena(d: { para: string; nombre: string; urlRecuperacion: string; minutosVigencia?: number }): CorreoSaliente {
+  const vigencia = `${d.minutosVigencia ?? 30} minutos`;
+  const bloques = { boton_recuperacion: bloqueBotonRecuperacion(d.urlRecuperacion) };
   return {
     para: d.para,
-    asunto: "Recupera tu contrasena de Cotizapp",
+    asunto: "Recupera tu contraseña de Cotizapp",
     texto:
-      `Hola ${d.nombre},\n\nPara definir una nueva contrasena ingresa en: ${d.urlRecuperacion}\n` +
-      `Si no lo solicitaste, ignora este mensaje.${FIRMA}`,
+      parrafos(
+        `Hola ${d.nombre},`,
+        "Recibimos una solicitud para cambiar la contraseña de tu cuenta en Cotizapp.",
+        bloques.boton_recuperacion.texto,
+        `El enlace sirve una sola vez y vence en ${vigencia}.`,
+        "Si no lo solicitaste, ignora este mensaje: tu contraseña actual sigue funcionando."
+      ) + FIRMA,
     plantilla: {
       clave: "recuperacion_clave",
-      variables: { nombre: d.nombre, url_recuperacion: d.urlRecuperacion }
+      variables: { nombre: d.nombre, url_recuperacion: d.urlRecuperacion, vigencia },
+      bloques
     }
   };
 }

@@ -316,7 +316,8 @@ export async function seed(db: Db) {
   ]);
 
   // Plantillas de correo (KAN-234): una por correo del sistema, con el
-  // contenido por defecto del catalogo de domain (el mismo texto que el codigo).
+  // contenido por defecto del catalogo de domain (el mismo texto que el codigo;
+  // el diseno de los correos se agrega al enviar, no se guarda).
   await db.insert(schema.plantillaCorreo).values(
     CATALOGO_PLANTILLAS_CORREO.map((p) => ({
       clave: p.clave,

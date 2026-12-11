@@ -47,7 +47,12 @@ export function solicitarRecuperacionClave(deps: {
       });
       const url = `${deps.recuperacion.urlSitio(ctx.organizacion.tipo)}/restablecer-clave?token=${encodeURIComponent(token)}`;
       try {
-        await enviarRecuperacionContrasena(deps.servicioCorreo, { para: ctx.usuario.email, nombre: ctx.usuario.nombre, urlRecuperacion: url });
+        await enviarRecuperacionContrasena(deps.servicioCorreo, {
+          para: ctx.usuario.email,
+          nombre: ctx.usuario.nombre,
+          urlRecuperacion: url,
+          minutosVigencia: RECUPERACION_VALIDEZ_MIN
+        });
       } catch (e) {
         deps.alFallarCorreo?.(e);
       }

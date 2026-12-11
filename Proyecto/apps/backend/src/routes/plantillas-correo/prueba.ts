@@ -4,13 +4,17 @@ import { enviarPruebaPlantillaCorreo, vistaPreviaPlantillaCorreo } from "@cotiza
 import { DrizzlePlantillaCorreoRepository } from "@cotizapp/infrastructure";
 import { preHandlerPlantillasCorreo } from "./permiso.js";
 
-// Vista previa del borrador (o de la plantilla vigente) con datos de ejemplo. No guarda.
+// Vista previa del borrador (o de la plantilla vigente) con datos de ejemplo:
+// el correo completo, con el diseno (html = documento HTML). No guarda.
 export const vistaPreviaPlantillaCorreoRoute: RouteOptions = {
   method: "POST",
   url: "/plantillas-correo/:clave/vista-previa",
   preHandler: preHandlerPlantillasCorreo,
   handler: async (request) =>
-    vistaPreviaPlantillaCorreo({ plantillaCorreoRepository: new DrizzlePlantillaCorreoRepository(request.server.db) })(
+    vistaPreviaPlantillaCorreo({
+      plantillaCorreoRepository: new DrizzlePlantillaCorreoRepository(request.server.db),
+      marca: request.server.marcaCorreo
+    })(
       claveParamSchema.parse(request.params).clave,
       request.body
     )
@@ -26,6 +30,7 @@ export const pruebaPlantillaCorreoRoute: RouteOptions = {
   handler: async (request) =>
     enviarPruebaPlantillaCorreo({
       plantillaCorreoRepository: new DrizzlePlantillaCorreoRepository(request.server.db),
-      servicioCorreo: request.server.servicioCorreo
+      servicioCorreo: request.server.servicioCorreo,
+      marca: request.server.marcaCorreo
     })(claveParamSchema.parse(request.params).clave, request.body, Number(request.auth?.sub))
 };

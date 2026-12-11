@@ -2,6 +2,13 @@ import { BorradorPlantilla, PlantillaCorreo } from "../../core/models/plantillas
 
 export type CampoPlantilla = "asunto" | "cuerpoHtml" | "cuerpoTexto";
 
+/** Anchos de la vista previa: escritorio (tarjeta de 600 px con margen) y movil. */
+export type AnchoVista = "escritorio" | "movil";
+export const ANCHOS_VISTA: Record<AnchoVista, { px: number; etiqueta: string }> = {
+  escritorio: { px: 680, etiqueta: "Escritorio" },
+  movil: { px: 375, etiqueta: "Móvil" }
+};
+
 export const marcaVariable = (nombre: string) => `{{${nombre}}}`;
 
 /** Inserta `insercion` reemplazando [inicio, fin) y devuelve el texto y la posicion del cursor. */

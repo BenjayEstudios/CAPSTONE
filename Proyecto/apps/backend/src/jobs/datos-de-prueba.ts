@@ -174,7 +174,7 @@ try {
       pasarela,
       alAprobar: (id) => emitirDocumentosOrden({ documentoRepository: new DrizzleDocumentoTributarioRepository(db) })(id),
       alPagar: (id) =>
-        notificarOrdenPagada({ ordenRepository, usuarioRepository, proveedorRepository: new DrizzleProveedorRepository(db), servicioCorreo, urlPanelProveedor: `${env.ECOMMERCE_URL.replace(/\/$/, "")}/proveedor/ventas` })(id)
+        notificarOrdenPagada({ ordenRepository, usuarioRepository, proveedorRepository: new DrizzleProveedorRepository(db), servicioCorreo, urlPanelProveedor: `${env.ECOMMERCE_URL.replace(/\/$/, "")}/proveedor/ventas`, urlPedidos: `${env.ECOMMERCE_URL.replace(/\/$/, "")}/pedidos` })(id)
     });
     return retorno(resultado === "anulado" ? { TBK_TOKEN: ini.token } : { token_ws: ini.token });
   }
