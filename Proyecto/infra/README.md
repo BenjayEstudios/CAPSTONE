@@ -40,7 +40,7 @@ permita (`deploy/endurecer.sh` lo avisa).
 | Archivo | Qué es |
 |---|---|
 | `docker-compose.prod.yml` | Stack de producción: `nginx`, `backend`, `mysql` y `certbot` (renueva el certificado HTTPS). Las imágenes son `ghcr.io/benjayestudios/cotizapp-{nginx,backend}:${IMAGE_TAG}`; conserva `build:` para construirlas en local. |
-| `deploy/desplegar.sh` | Deploy en el droplet: pull de GHCR → migraciones → `up` sin build → health-check. Lo llama `deploy-dev.yml`; sirve a mano y en local. |
+| `deploy/desplegar.sh` | Deploy en el droplet: pull de GHCR → migraciones → `up` sin build → health-check → humo del retorno de pago. Lo llama `deploy-dev.yml`; sirve a mano y en local. |
 | `deploy/certificado.sh` | Emite el certificado de Let's Encrypt (una vez, en el droplet; `--prueba` ensaya contra el staging). Ver [deploy/README.md](deploy/README.md#activar-https-kan-159). |
 | `deploy/endurecer.sh` | Hardening idempotente del droplet (KAN-162): ufw, fail2ban, SSH sin password ni root, unattended-upgrades, tope de logs de Docker. Lo corre el cloud-init; en el droplet actual, a mano. Ver [deploy/README.md](deploy/README.md#hardening-kan-162). |
 | `deploy/respaldar.sh`, `deploy/restaurar.sh` | Respaldo diario de MySQL y de los volúmenes (KAN-160) y su restauración o simulacro. Ver [deploy/README.md](deploy/README.md#respaldos-kan-160). |
@@ -106,7 +106,8 @@ descartó `/admin/` bajo el dominio del ecommerce porque:
   basic auth en ese `server`), sin afectar al ecommerce.
 
 Costo: un registro DNS más y un certificado que cubra los dos nombres
-(KAN-159). Sin dominio propio sirve nip.io (ver `.env.example`).
+(KAN-159). QA usa subdominios gratuitos de DuckDNS; nip.io sirve solo en
+HTTP, para un droplet recién creado (ver `.env.example`).
 
 El acceso real no depende de Nginx: los estáticos del panel son solo la
 pantalla de login; los datos los protege el backend (`requireAuth` +
@@ -305,6 +306,7 @@ push a dev ──► build (matriz: backend, nginx) ──► GHCR ──► dep
                                                    └──────► desplegar.sh
                                                               pull → migraciones → up --no-build
                                                               → /api/health-check
+                                                              → humo del retorno de pago
 ```
 
 **Job `build`** (corre siempre en push a `dev`, aunque el deploy esté
@@ -332,8 +334,16 @@ tag (así el compose y el script coinciden con las imágenes) y corre
    [packages/infrastructure/README.md](../packages/infrastructure/README.md#migraciones-en-el-deploy).
 4. `docker compose up -d --no-build --remove-orphans --wait`: el droplet no
    compila nunca; si falta una imagen, falla.
-5. Health-check en `/api/health-check`.
-6. `docker logout ghcr.io` (siempre, aunque algo falle) y `docker image prune -f`.
+5. Health-check en `/api/health-check` (por 443 con el dominio real si Nginx
+   está en HTTPS).
+6. **Humo del retorno de pago** (solo lectura): `GET /pagos/webpay/retorno`
+   y `GET /api/pagos/webpay/retorno` sin token (no tocan la base) deben
+   responder 303 a `<PUBLIC_SCHEME>://<APP_DOMAIN>/...`. Si redirigen a
+   localhost (falta `ECOMMERCE_URL`) o el primero no llega al backend (falta
+   la ruta `/pagos/` de Nginx), sale con 1. El stack ya quedó arriba: el rojo
+   solo avisa, no revierte.
+7. `docker logout ghcr.io` (siempre, aunque algo falle) y `docker image prune -f`
+   (solo si todo salió bien).
 
 **Rollback**: *Actions → Deploy dev → Run workflow* (rama `dev`) con `tag` =
 SHA completo de un deploy anterior. No construye nada, redespliega esas
@@ -434,6 +444,5 @@ sudo chown -R "$(id -u):$(id -g)" Proyecto/   # desde la raíz del repo
 Epic KAN-88 (Plataforma), en este orden:
 
 - KAN-160 — Respaldos: scripts listos ([deploy/README.md](deploy/README.md#respaldos-kan-160)); falta activar el cron en el droplet y elegir el destino de la copia fuera (decisión abierta 6).
-- KAN-159 — HTTPS con Let's Encrypt: código listo (dominio DuckDNS); falta activarlo en el droplet, ver [deploy/README.md](deploy/README.md#activar-https-kan-159).
 - KAN-162 — Hardening: `deploy/endurecer.sh` listo; falta correrlo en el droplet actual ([deploy/README.md](deploy/README.md#hardening-kan-162)).
 - KAN-163 — Monitoreo y logs: tope de logs en el compose, backend en JSON y `deploy/vigilar.sh` listos; falta instalar el crontab, el webhook y un monitor externo ([deploy/README.md](deploy/README.md#monitoreo-y-logs-kan-163)).
