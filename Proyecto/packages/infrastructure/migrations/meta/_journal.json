@@ -50,6 +50,13 @@
       "when": 1796905793647,
       "tag": "0006_kan230_inventario",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1796955722444,
+      "tag": "0007_kan234_plantillas_correo",
+      "breakpoints": true
     }
   ]
 }

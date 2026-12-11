@@ -101,7 +101,7 @@ const { db, pool } = createDbClient(env.DATABASE_URL);
 const pasarela = new PasarelaDePrueba();
 const ordenRepository = new DrizzleOrdenRepository(db);
 const usuarioRepository = new DrizzleUsuarioRepository(db);
-const servicioCorreo = crearServicioCorreo(env);
+const servicioCorreo = crearServicioCorreo(env, db);
 
 interface Comprador {
   email: string;

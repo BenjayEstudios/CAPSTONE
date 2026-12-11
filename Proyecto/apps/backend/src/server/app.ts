@@ -41,7 +41,8 @@ export async function buildApp(env: Env) {
   const uploadsMaxBytes = Math.floor(env.UPLOADS_MAX_MB * 1024 * 1024);
   app.decorate("uploadsMaxBytes", uploadsMaxBytes);
   app.decorate("almacenArchivos", crearAlmacenArchivos(env));
-  app.decorate("servicioCorreo", crearServicioCorreo(env));
+  // Correo con plantillas de la base (KAN-234) y MAIL_REDIRIGIR_A (lib/mail.ts).
+  app.decorate("servicioCorreo", crearServicioCorreo(env, db));
   app.decorate("adminSiteUrl", env.ADMIN_SITE_URL);
   app.decorate("ecommerceUrl", env.ECOMMERCE_URL);
   // KAN-233: un adaptador por pasarela habilitada (PASARELAS o PASARELA); la primera es la por defecto.

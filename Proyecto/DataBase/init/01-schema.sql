@@ -31,7 +31,7 @@ CREATE TABLE `__drizzle_migrations` (
   `created_at` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `id` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -430,6 +430,26 @@ CREATE TABLE `organizacion` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `plantilla_correo` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `clave` varchar(60) NOT NULL,
+  `nombre` varchar(120) NOT NULL,
+  `descripcion` varchar(255) DEFAULT NULL,
+  `asunto` varchar(200) NOT NULL,
+  `cuerpo_html` text NOT NULL,
+  `cuerpo_texto` text,
+  `activa` tinyint NOT NULL DEFAULT '1',
+  `variables` json NOT NULL,
+  `actualizado_por` bigint DEFAULT NULL,
+  `actualizado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `ux_plantilla_correo_clave` (`clave`),
+  KEY `plantilla_correo_actualizado_por_usuario_id_fk` (`actualizado_por`),
+  CONSTRAINT `plantilla_correo_actualizado_por_usuario_id_fk` FOREIGN KEY (`actualizado_por`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `producto` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `categoria_id` smallint NOT NULL,
@@ -630,4 +650,4 @@ CREATE TABLE `usuario` (
 
 
 -- Historial de migraciones (hash = sha256 del .sql, created_at = "when" del journal).
-INSERT INTO `__drizzle_migrations` VALUES (1,'741c85e785cb1de8f8a2ab1d13d42614b781399c1b6d004a9902c908ae51a81b',1792849833888),(2,'44fb077543cf17c6b413d5ec7d3d1a05a1eba86b828288bd458c8cc6284a61f8',1795050941215),(3,'2ecd379d1022812668f469fc9dc0e09833ab8e442c86ec2eb28725affc556bf0',1795207945231),(4,'609047699f032810a670909201e768d06fc28a3461bdd9d2eb6d8a749bd94b81',1795234906889),(5,'3abd806b3b3dc260eee02eb52e6159c83bbb2f6cadbb247af9a2e201a970428d',1796781995180),(6,'4b51db45f859d9b40fc201dd406e1cc80eb5f4cc264597ef195917ab2d7773cd',1796904237416),(7,'1ed14fe0afa3f67d003c82bd7447467bcede681f37af517a9630924a2078c324',1796905793647);
+INSERT INTO `__drizzle_migrations` VALUES (1,'741c85e785cb1de8f8a2ab1d13d42614b781399c1b6d004a9902c908ae51a81b',1792849833888),(2,'44fb077543cf17c6b413d5ec7d3d1a05a1eba86b828288bd458c8cc6284a61f8',1795050941215),(3,'2ecd379d1022812668f469fc9dc0e09833ab8e442c86ec2eb28725affc556bf0',1795207945231),(4,'609047699f032810a670909201e768d06fc28a3461bdd9d2eb6d8a749bd94b81',1795234906889),(5,'3abd806b3b3dc260eee02eb52e6159c83bbb2f6cadbb247af9a2e201a970428d',1796781995180),(6,'4b51db45f859d9b40fc201dd406e1cc80eb5f4cc264597ef195917ab2d7773cd',1796904237416),(7,'1ed14fe0afa3f67d003c82bd7447467bcede681f37af517a9630924a2078c324',1796905793647),(8,'24160d935ba1c53c78f61e9a7f55d217934cf31a4daab8fb8b2b1ea1818c7498',1796955722444);

@@ -21,6 +21,8 @@ src/
 │                            (esqueleto sin probar contra la red)
 ├── ia/                     # ExtractorListaPrecios (KAN-236): Claude con @anthropic-ai/sdk (vision, salida estructurada) y uno falso determinista
 ├── webhook/                # EmisorWebhook (KAN-228): fetch con timeout, solo https y sin red local; y uno en memoria
+├── correo/                 # adaptadores de ServicioCorreo: CorreoConsola (dev), CorreoSmtp (nodemailer),
+│                            CorreoRedirigido (MAIL_REDIRIGIR_A, KAN-234) y CorreoEnMemoria (tests)
 test/                         # tests de integración (vitest) contra el seed local
 scripts/fotos-off/            # fotos de productos desde Open Food Facts (pnpm fotos:off, KAN-222)
 scripts/generar-schema-init.sh  # regenera DataBase/init/01-schema.sql (migraciones) y 02-seed.sql (db:seed)
@@ -133,7 +135,9 @@ ofertas visibles. 11
 preparación, 1 recién pagada) con sus envíos, líneas, cortes de liquidación
 semanales y DTE, 16 calificaciones de envíos entregados (Los Andes 4,67 · 6,
 FrigoSur 4,40 · 5, Valle Central 3,80 · 5; los dos envíos de CM-10010 quedan
-sin calificar), más cobertura, documentos, auditoría y casos de moderación, más ~2.000 eventos
+sin calificar), más cobertura, documentos, auditoría y casos de moderación, una
+plantilla de correo activa por cada correo del sistema (`plantilla_correo`,
+KAN-234, con el contenido original de `CATALOGO_PLANTILLAS_CORREO`), más ~2.000 eventos
 de analítica sintéticos (1-sep al 22-oct, semilla fija: siempre salen
 iguales). Los IDs son fijos, así que se pueden referenciar desde los
 frontends (las órdenes 1 y 2 conservan los de la versión anterior).
@@ -169,6 +173,9 @@ definida, el MySQL local del `docker-compose.yml`. Si el host no es local
 - `DrizzleCategoriaRepository`: ejemplo de referencia.
 - `DrizzleCalificacionRepository` (KAN-142): registrar una calificación,
   promedio/cantidad por proveedor para el comparador, últimas reseñas.
+- `DrizzlePlantillaCorreoRepository` (KAN-234): plantillas de correo por
+  clave; `guardar` hace upsert y escribe `auditoria_log` en la misma
+  transacción.
 - `DrizzleAnaliticaRepository` (KAN-143): ventas por semana y por producto
   y embudo vista → click → conversión del panel proveedor; KPIs y búsquedas
   sin resultados del panel admin. Planes de ejecución revisados con EXPLAIN

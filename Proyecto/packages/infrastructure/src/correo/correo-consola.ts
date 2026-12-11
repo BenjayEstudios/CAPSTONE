@@ -10,7 +10,8 @@ export interface OpcionesCorreoConsola {
 
 // Adaptador de desarrollo: no envia nada. Registra destinatario y asunto en el
 // log SIN el cuerpo (puede contener claves temporales). Para ver el cuerpo en
-// dev, configurar `directorioSalida` (MAIL_OUT_DIR): escribe un .txt por correo.
+// dev, configurar `directorioSalida` (MAIL_OUT_DIR): escribe un .txt por correo
+// (y un .html si el correo lo trae).
 export class CorreoConsola implements ServicioCorreo {
   constructor(private readonly opciones: OpcionesCorreoConsola = {}) {}
 
@@ -23,6 +24,8 @@ export class CorreoConsola implements ServicioCorreo {
       const seguro = correo.para.replace(/[^a-zA-Z0-9@._-]/g, "_");
       const archivo = path.join(dir, `${Date.now()}-${seguro}.txt`);
       await writeFile(archivo, `Para: ${correo.para}\nAsunto: ${correo.asunto}\n\n${correo.texto}\n`, "utf8");
+      // Con plantilla (KAN-234) el correo trae HTML: se deja al lado para abrirlo en el navegador.
+      if (correo.html) await writeFile(archivo.replace(/\.txt$/, ".html"), correo.html, "utf8");
       log(`[correo:consola] cuerpo escrito en ${archivo}`);
     }
   }

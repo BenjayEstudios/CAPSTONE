@@ -56,6 +56,16 @@ inventario, KAN-230),
 `prepararCambiosOferta` (la importación, KAN-227) y `aplicarCambiosOferta`
 (la API de integración, KAN-228).
 
+## Plantillas de correo (KAN-234)
+
+`use-cases/plantillas-correo.use-cases.ts`: render de `{{variable}}`
+(escapa HTML en el cuerpo, asunto en una línea, texto alternativo derivado
+del HTML si no hay uno), el decorador `conPlantillasCorreo` que envuelve el
+`ServicioCorreo` (plantilla activa o, si no, el texto de `correos.ts`) y los
+casos de uso del admin (listar, guardar, restaurar, vista previa y correo de
+prueba). `correos.ts` sigue siendo el respaldo: su texto y el contenido por
+defecto del catálogo de domain deben coincidir (lo comprueba el test).
+
 ## Primitivas inyectadas
 
 `application` no importa `node:crypto` ni JWT: las primitivas llegan en

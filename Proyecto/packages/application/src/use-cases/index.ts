@@ -33,6 +33,7 @@ export * from "./moderacion.use-cases.js";
 export * from "./eventos-analiticos.use-cases.js";
 export * from "./usuarios.use-cases.js";
 export * from "./correos.js";
+export * from "./plantillas-correo.use-cases.js";
 export * from "./carro.use-cases.js";
 export * from "./ordenes.use-cases.js";
 export * from "./perfil-proveedor.use-cases.js";

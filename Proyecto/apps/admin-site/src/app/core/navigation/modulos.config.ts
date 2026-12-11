@@ -17,6 +17,7 @@ export const MODULOS: readonly ModuloAdmin[] = [
   { path: "reembolsos", label: "Reembolsos", permiso: "emitir_reembolso" },
   { path: "usuarios", label: "Usuarios", permiso: "crear_usuario" },
   { path: "roles-permisos", label: "Roles y permisos", permiso: "cambiar_permisos" },
+  { path: "plantillas-correo", label: "Plantillas de correo", permiso: "cambiar_permisos" },
   { path: "liquidaciones", label: "Liquidaciones", permiso: "liquidar_proveedor" },
   { path: "auditoria", label: "Auditoría", permiso: "ver_auditoria" }
 ];

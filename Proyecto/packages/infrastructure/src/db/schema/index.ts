@@ -29,3 +29,4 @@ export * from "./proveedor-webhook.schema.js";
 export * from "./proveedor-webhook-entrega.schema.js";
 export * from "./inventario-stock.schema.js";
 export * from "./inventario-movimiento.schema.js";
+export * from "./plantilla-correo.schema.js";

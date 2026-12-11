@@ -59,6 +59,16 @@ Los paneles "Salud del catálogo" y "Búsquedas sin resultado" son componentes
 propios (`salud-catalogo.component`, `busquedas-sin-resultado.component`) que
 comparten los dos dashboards.
 
+## Plantillas de correo (KAN-234)
+
+`features/plantillas-correo/`: lista de los correos del sistema (activa,
+editada), editor de asunto, cuerpo HTML y texto alternativo con las
+variables del evento para insertar donde está el cursor, vista previa con
+datos de ejemplo (la arma el backend con el mismo render del envío, con
+debounce, dentro de un `iframe` con `sandbox` vacío), activar o desactivar,
+restaurar el original y "Enviar prueba" a una dirección. Se ve con
+`cambiar_permisos` (el backend exige `total`).
+
 ## Estado actual
 
 Scaffold mínimo, sin features implementadas. Ver

@@ -16,7 +16,7 @@ los tests de repositorios. El resto está partido por tema:
 
 ## Tablas
 
-27 tablas, un archivo por tabla en
+28 tablas, un archivo por tabla en
 `packages/infrastructure/src/db/schema/<tabla>.schema.ts`. Las principales:
 `organizacion`, `usuario`, `rol`, `categoria`, `producto`, `oferta` (precio
 por volumen/cantidad, no unitario), `carro`, `orden`, `orden_linea`,
@@ -25,7 +25,8 @@ distribuidor), `proveedor_documento`, `proveedor_cobertura`,
 `evento_analitico`, `auditoria_log`, `moderacion_caso`, `calificacion`, las
 de integración de proveedores (`proveedor_api_token`, `proveedor_webhook`,
 `proveedor_webhook_entrega`, KAN-228) y las del inventario del proveedor
-(`inventario_stock`, `inventario_movimiento`, KAN-230).
+(`inventario_stock`, `inventario_movimiento`, KAN-230) y `plantilla_correo`
+(plantillas de correo administrables, KAN-234).
 
 Patrón: enums inline con `mysqlEnum`, FKs vía
 `.references(() => otraTabla.columna)`. `categoria` es el ejemplo documentado.
@@ -49,6 +50,7 @@ del schema; `db:migrate` lo aplica contra `DATABASE_URL`.
 | `0004_indices_evento_analitico.sql` | Índices compuestos de analítica: `evento_analitico` `ix_*_tipo_evento (tipo_evento, creado_en)`, `ix_*_producto_id (producto_id, tipo_evento, creado_en)`, `ix_*_oferta_id (oferta_id, creado_en, convirtio)` y `orden.ix_orden_estado_pago (estado_pago, creada_en)`; borra los simples que cubren | KAN-88 (de KAN-143) |
 | `0005_kan228_api_proveedores.sql` | Tablas de la API para proveedores: `proveedor_api_token`, `proveedor_webhook` y `proveedor_webhook_entrega` ([detalle](MODELO-TABLAS-DEL-PROVEEDOR.md#integración-de-proveedores-kan-228)) | KAN-228 |
 | `0006_kan230_inventario.sql` | Tablas `inventario_stock` y `inventario_movimiento` del módulo de inventario del proveedor (solo `CREATE TABLE`, FKs e índices). Se generó como `0005` en paralelo con KAN-228 y al integrarlas se renumeró a `0006`, regenerada con `db:generate` sobre los schemas de ambas | KAN-230 |
+| `0007_kan234_plantillas_correo.sql` | Tabla `plantilla_correo` (solo `CREATE TABLE`, unique de `clave` y FK de `actualizado_por`). Los datos los carga el seed; sin filas el sistema sigue enviando el texto del código. Se generó en paralelo con otras ramas: al integrar puede tocar renumerarla | KAN-234 |
 
 Los índices compuestos de analítica
 ([KAN-143](MODELO-INDICES-Y-ANALITICA.md#analítica-de-los-paneles-kan-143)) quedaron fuera
@@ -87,3 +89,17 @@ Movido a
 [MODELO-TABLAS-DEL-PROVEEDOR.md](MODELO-TABLAS-DEL-PROVEEDOR.md#inventario-del-proveedor-kan-230).
 Este encabezado se deja porque las entradas de `cambios/` enlazan a esta
 ancla.
+
+## Plantillas de correo (KAN-234)
+
+`plantilla_correo` guarda una fila por correo que envía el sistema
+(`clave` única = el evento). El catálogo de claves, sus variables y el
+contenido original está en código (`CATALOGO_PLANTILLAS_CORREO` en
+`packages/domain/src/dtos/plantilla-correo.dto.ts`); de ahí salen el seed y
+"Restaurar". Al enviar, `conPlantillasCorreo` (application) busca la fila
+**activa** de la clave y arma asunto, HTML y texto reemplazando
+`{{variable}}` (escapando HTML en el cuerpo). Si no hay fila, está inactiva
+o la base falla, sale el texto de `use-cases/correos.ts`, así que la tabla
+puede estar vacía sin que se pierdan correos. Cada edición desde el admin
+deja su fila en `auditoria_log` (`entidad = plantilla_correo`, en la misma
+transacción) y cada correo de prueba la suya (`entidad = correo_prueba`).

@@ -1,0 +1,154 @@
+# Correo real en QA (KAN-234)
+
+Cómo hacer que QA envíe correos de verdad (confirmación de compra, aviso de
+venta al proveedor, recuperación de clave, invitación al panel) y cómo
+probarlo desde el admin. El código ya está listo: solo hacen falta una cuenta
+en un proveedor SMTP y las variables en `infra/.env` del droplet.
+
+**Por qué no Resend ni un dominio propio:** Resend exige un dominio
+verificado con registros DNS, y DuckDNS no permite agregar registros (SPF,
+DKIM). Las dos opciones de abajo funcionan sin dominio.
+
+**El remitente es siempre `SMTP_FROM`.** Las plantillas del admin cambian el
+asunto y el cuerpo, nunca el remitente: tiene que ser la dirección
+verificada en el proveedor (con Gmail, la misma cuenta).
+
+## Antes de elegir: el droplet puede tener bloqueado el SMTP
+
+DigitalOcean bloquea por defecto la salida SMTP (puertos 25, 465 y 587) en
+cuentas nuevas. Probar desde el droplet antes de crear nada:
+
+```bash
+timeout 5 bash -c '</dev/tcp/smtp-relay.brevo.com/587' && echo "587 abierto" || echo "587 bloqueado"
+timeout 5 bash -c '</dev/tcp/smtp-relay.brevo.com/2525' && echo "2525 abierto" || echo "2525 bloqueado"
+timeout 5 bash -c '</dev/tcp/smtp.gmail.com/587' && echo "gmail 587 abierto" || echo "gmail 587 bloqueado"
+```
+
+- **587 abierto:** sirven las dos opciones.
+- **587 bloqueado y 2525 abierto:** usar **Brevo con `SMTP_PORT=2525`**
+  (Gmail no ofrece ese puerto).
+- **Todo bloqueado:** pedir el desbloqueo a soporte de DigitalOcean (tarda),
+  o mostrar los correos en la demo con el plan B del final.
+
+## Opción A: Brevo (SMTP gratis, remitente individual sin dominio)
+
+Plan gratuito con un tope diario de envíos (suficiente para la demo). Verifica una dirección
+suelta como remitente, sin DNS.
+
+1. Crear una cuenta en <https://www.brevo.com> (plan Free) y confirmar el
+   correo. Conviene una casilla del equipo, por ejemplo una Gmail creada para
+   la demo (`cotizapp.demo@gmail.com` en los ejemplos).
+2. **Verificar el remitente:** menú *Senders, Domains & Dedicated IPs* →
+   *Senders* → *Add a sender*. Nombre `Cotizapp`, email
+   `cotizapp.demo@gmail.com`. Brevo manda un código o enlace a esa casilla:
+   confirmarlo.
+3. **Credenciales SMTP:** menú *SMTP & API* → pestaña *SMTP*. Anotar:
+   - *SMTP server*: `smtp-relay.brevo.com`
+   - *Port*: `587` (o `2525` si el droplet bloquea el 587)
+   - *Login*: algo como `xxxxxx@smtp-brevo.com`
+   - *Generate a new SMTP key* → copiar la clave (se ve una sola vez).
+4. Si Brevo pide **activar la cuenta** para enviar (formulario con datos de
+   la empresa o del uso), completarlo: mientras no esté activa, el SMTP
+   rechaza los envíos y el "Enviar prueba" del admin lo muestra como error.
+   Si no se activa a tiempo, pasar a la opción B.
+5. Variables para `infra/.env` del droplet:
+
+   ```bash
+   MAIL_DRIVER=smtp
+   SMTP_HOST=smtp-relay.brevo.com
+   SMTP_PORT=587
+   SMTP_SECURE=
+   SMTP_USER=xxxxxx@smtp-brevo.com
+   SMTP_PASS=<la SMTP key>
+   SMTP_FROM=Cotizapp <cotizapp.demo@gmail.com>
+   MAIL_REDIRIGIR_A=cotizapp.demo@gmail.com
+   ```
+
+   Un remitente `@gmail.com` enviado por Brevo no pasa la alineación DMARC
+   del dominio de Gmail: puede llegar a **Spam**. Antes de la demo, mandar
+   una prueba, buscarla en Spam y marcarla como "No es spam".
+
+## Opción B: Gmail con contraseña de aplicación
+
+Lo más rápido si el puerto 587 está abierto. Gmail firma el correo, así que
+suele llegar a la bandeja de entrada. Tope de unos cientos de correos al día.
+
+1. Usar una cuenta Gmail **del equipo**, no una personal
+   (`cotizapp.demo@gmail.com` en el ejemplo).
+2. Activar la verificación en 2 pasos:
+   <https://myaccount.google.com/security>.
+3. Crear la contraseña de aplicación: <https://myaccount.google.com/apppasswords>,
+   nombre `Cotizapp QA`. Google muestra 16 letras: copiarlas **sin espacios**.
+4. Variables para `infra/.env` del droplet:
+
+   ```bash
+   MAIL_DRIVER=smtp
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_SECURE=
+   SMTP_USER=cotizapp.demo@gmail.com
+   SMTP_PASS=<las 16 letras>
+   SMTP_FROM=Cotizapp <cotizapp.demo@gmail.com>
+   MAIL_REDIRIGIR_A=cotizapp.demo@gmail.com
+   ```
+
+   Gmail siempre envía como la cuenta autenticada: `SMTP_FROM` debe ser esa
+   misma dirección.
+
+## Aplicar en el droplet
+
+1. Editar `infra/.env` (nunca se versiona) con las variables de la opción
+   elegida. `SMTP_SECURE` vacío = automático (STARTTLS en 587 y 2525; TLS
+   directo solo en 465).
+2. Recrear el backend para que lea el `.env`:
+
+   ```bash
+   cd infra
+   docker compose -f docker-compose.prod.yml config --quiet
+   docker compose -f docker-compose.prod.yml up -d --no-build backend
+   docker compose -f docker-compose.prod.yml logs --tail 50 backend
+   ```
+
+   Con `MAIL_REDIRIGIR_A` el log dice al arrancar `MAIL_REDIRIGIR_A activo:
+   todos los correos se envian a ...`.
+
+## Probar con "Enviar correo de prueba"
+
+1. Entrar a <https://admin.cotizapp.duckdns.org> con `admin@cotizapp.test`
+   → menú **Plantillas de correo**.
+2. Elegir "Confirmación de compra", escribir la casilla en **Enviar correo de
+   prueba** y pulsar **Enviar prueba**. Llega con `[Prueba]` en el asunto y
+   los datos de ejemplo (con `MAIL_REDIRIGIR_A`, a esa casilla y con
+   `[para: ...]` delante).
+3. Si falla, el admin muestra el motivo que dio el servidor SMTP:
+
+   | Mensaje | Causa |
+   |---|---|
+   | `535 ... Authentication failed` / `Username and Password not accepted` | `SMTP_USER` o `SMTP_PASS` mal (en Gmail, la contraseña de aplicación, no la de la cuenta) |
+   | `connect ETIMEDOUT` / `ECONNREFUSED` | Puerto bloqueado en el droplet o `SMTP_HOST`/`SMTP_PORT` mal (ver arriba) |
+   | Remitente no válido o no verificado | `SMTP_FROM` no es el remitente verificado |
+   | Cuenta no activada (Brevo) | Falta el paso 4 de la opción A |
+
+Cada intento queda en **Auditoría** (entidad `correo_prueba`), con el error
+si lo hubo.
+
+## `MAIL_REDIRIGIR_A`: para la demo
+
+Las cuentas de prueba son `@cotizapp.test` y no reciben correo. Con
+`MAIL_REDIRIGIR_A=<casilla>` **todos** los correos van a esa casilla y el
+asunto dice a quién iban, por ejemplo
+`[para: compras@elfogon.test] Confirmacion de compra CM-10042`. Después de la
+demo, dejarla vacía para que cada correo vaya a su destinatario real.
+
+## Volver atrás
+
+`MAIL_DRIVER=consola` (o borrar las variables) y recrear el backend: deja de
+enviar y solo registra destinatario y asunto en el log. Las plantillas no
+dependen del driver.
+
+## Plan B si el SMTP no sale del droplet
+
+En local, con `MAIL_DRIVER=consola` y `MAIL_OUT_DIR=/tmp/correos`, cada
+correo queda como `.txt` y `.html` en ese directorio (el `.html` se abre en el
+navegador). Sirve para mostrar el contenido y la plantilla editada aunque no
+llegue a una casilla.
