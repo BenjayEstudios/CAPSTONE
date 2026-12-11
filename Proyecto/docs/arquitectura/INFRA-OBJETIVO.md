@@ -6,6 +6,12 @@ orden se pasaría a la infraestructura objetivo. Lo actual está implementado.
 Complementa [ESCALADO.md](ESCALADO.md), que trata cuándo crecer, y la
 sección de infraestructura de [ARQUITECTURA.md](ARQUITECTURA.md#infraestructura).
 
+Diagramas, en SVG y PNG ([índice](diagramas/README.md)):
+
+- [infraestructura actual](diagramas/infra-actual-qa.png);
+- [infraestructura objetivo](diagramas/infra-objetivo.png);
+- [CI/CD de hoy](diagramas/cicd-flujo.png).
+
 ## Actual: QA y desarrollo
 
 | Pieza | Hoy |
