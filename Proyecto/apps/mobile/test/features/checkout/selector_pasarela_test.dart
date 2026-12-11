@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cotizapp_mobile/core/app.dart';
 import 'package:cotizapp_mobile/core/error/failure.dart';
 import 'package:cotizapp_mobile/core/fake/fake_backend.dart';
@@ -30,7 +32,7 @@ class _CheckoutEspia implements CheckoutDatasource {
   _CheckoutEspia(this._fake, {this.metodos, this.inicio});
 
   final CheckoutDatasource _fake;
-  final Map<String, dynamic> Function()? metodos;
+  final FutureOr<Map<String, dynamic>> Function()? metodos;
   final Map<String, dynamic> Function(int ordenId)? inicio;
   final cuerposPago = <Map<String, dynamic>>[];
 
@@ -44,7 +46,7 @@ class _CheckoutEspia implements CheckoutDatasource {
   Future<Map<String, dynamic>> confirmar(Map<String, dynamic> body) => _fake.confirmar(body);
 
   @override
-  Future<Map<String, dynamic>> metodosPago() async => metodos == null ? _fake.metodosPago() : metodos!();
+  Future<Map<String, dynamic>> metodosPago() async => metodos == null ? _fake.metodosPago() : await metodos!();
 
   @override
   Future<Map<String, dynamic>> iniciarPago(int ordenId, Map<String, dynamic> body) async {
@@ -61,7 +63,7 @@ class _Prueba {
 
 Future<_Prueba> _irAlCheckout(
   WidgetTester tester, {
-  Map<String, dynamic> Function()? metodos,
+  FutureOr<Map<String, dynamic>> Function()? metodos,
   Map<String, dynamic> Function(int ordenId)? inicio,
 }) async {
   final prueba = _Prueba();
@@ -148,6 +150,16 @@ void main() {
       });
       expect(api.pedidos[1].data, {'medioPago': 'tarjeta', 'urlRetorno': 'cotizapp://app/comprador/pedidos/12/pago'});
     });
+
+    // QA antes del deploy de KAN-233: la ruta no existe y Fastify responde 404.
+    test('GET /pagos/metodos con 404 de Fastify (backend anterior) da NotFoundFailure sin cerrar la sesión', () async {
+      var sesionCerrada = false;
+      final api = ApiSimulada({});
+      final repo = CheckoutRepositoryImpl(CheckoutRemoteDatasource(api.cliente(alExpirar: () => sesionCerrada = true)));
+      await expectLater(repo.metodosPago(), throwsA(isA<NotFoundFailure>()));
+      expect(api.pedidos.single.path, '/pagos/metodos');
+      expect(sesionCerrada, isFalse);
+    });
   });
 
   testWidgets('con dos pasarelas: selector con Webpay preseleccionado y se manda la elegida', (tester) async {
@@ -198,6 +210,20 @@ void main() {
     await pagar(tester);
     expect(p.espia.cuerposPago.single.containsKey('pasarela'), isFalse);
     expect(find.text('Pasarela de pago'), findsOneWidget);
+  });
+
+  testWidgets('con el backend anterior (404 real de GET /pagos/metodos) no hay selector y paga con la por defecto',
+      (tester) async {
+    // La lectura pasa por ApiClient y el datasource remoto, como en el APK de QA.
+    final remoto = CheckoutRemoteDatasource(ApiSimulada({}).cliente());
+    final p = await _irAlCheckout(tester, metodos: remoto.metodosPago);
+    await _verPaso3(tester);
+    expect(find.text('Pagar con'), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    await pagar(tester);
+    expect(p.espia.cuerposPago.single, {'medioPago': 'tarjeta', 'urlRetorno': startsWith('cotizapp://app/comprador/pedidos/')});
+    expect(find.text('Pasarela de pago'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('PayPal (metodo GET) abre urlPago tal cual y el enlace de vuelta muestra el resultado', (tester) async {

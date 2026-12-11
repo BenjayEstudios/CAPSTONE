@@ -24,8 +24,8 @@ demo (ver [APK entregados](#apk-entregados)):
 
 | APK | Para qué | Datos |
 |---|---|---|
-| `cotizapp-qa-2026-12-11.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
-| `cotizapp-fake-2026-12-11.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
+| `cotizapp-qa-2026-12-12.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
+| `cotizapp-fake-2026-12-12.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
 
 **Los dos tienen el mismo `applicationId`** (`cl.cotizapp.cotizapp_mobile`) y
 la misma firma: instalar uno reemplaza al otro. Para tener los dos a mano,
@@ -318,8 +318,8 @@ keyPassword=...
   y aceptar "Instalar apps de origen desconocido" para esa app. La primera
   vez Play Protect puede advertir que la app no es de la tienda: "Instalar de
   todas formas".
-- La versión sale de `pubspec.yaml` (`version: 1.0.0+3` desde los APK del
-  2026-12-11): subir el número de build (`+4`, ...) para que un APK nuevo se
+- La versión sale de `pubspec.yaml` (`version: 1.0.0+4` desde los APK del
+  2026-12-12): subir el número de build (`+4`, ...) para que un APK nuevo se
   instale encima del anterior.
 - El APK de QA y el de respaldo comparten `applicationId` y firma: en un
   mismo teléfono solo puede haber uno. Para tener los dos, el de respaldo va
@@ -335,12 +335,16 @@ fecha en el nombre. Los anteriores no se borran.
 |---|---|---|---|
 | `cotizapp-qa-2026-12-09.apk` | 1.0.0+1 | QA (`USE_FAKES=false`) | Firmado con la keystore de la demo |
 | `cotizapp-qa-2026-12-10.apk` | 1.0.0+2 | QA (`USE_FAKES=false`) | Pestaña Ofertas y Reseñas desde el Resumen (KAN-229). Ofertas necesita en QA el backend del PR #27 |
-| `cotizapp-qa-2026-12-11.apk` | 1.0.0+3 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Atribución de la foto solo si la licencia la exige (como la web) |
-| `cotizapp-fake-2026-12-11.apk` | 1.0.0+3 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Reloj fijo en el 18-11-2026 y la misma atribución. Mismo `applicationId` que el de QA |
+| `cotizapp-qa-2026-12-11.apk` | 1.0.0+3 | QA (`USE_FAKES=false`) | Atribución de la foto solo si la licencia la exige (como la web) |
+| `cotizapp-fake-2026-12-11.apk` | 1.0.0+3 | Ninguna (`USE_FAKES=true`) | Reloj fijo en el 18-11-2026 y la misma atribución. Mismo `applicationId` que el de QA |
+| `cotizapp-qa-2026-12-12.apk` | 1.0.0+4 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Selector de pasarela Webpay o PayPal (KAN-233). Mientras QA no tenga el backend de KAN-233, no muestra el selector y paga con Webpay como el +3 |
+| `cotizapp-fake-2026-12-12.apk` | 1.0.0+4 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Reloj fijo en el 18-11-2026; el selector muestra Webpay Plus y PayPal, y los dos pagan en la pasarela simulada |
 
 Todos van firmados con la keystore de la demo (`CN=Cotizapp Demo`),
 verificado con `apksigner verify --print-certs`. El SHA-256 de cada archivo
-está en la [entrada del 2026-12-10](../../docs/cambios/2026-12-10-app-lista-para-la-demo.md).
+está en la [entrada del 2026-12-10](../../docs/cambios/2026-12-10-app-lista-para-la-demo.md)
+(hasta 1.0.0+3) y en la [del 2026-12-11](../../docs/cambios/2026-12-11-apk-de-la-demo-con-selector-de-pasarela.md)
+(1.0.0+4).
 
 ## Calidad
 

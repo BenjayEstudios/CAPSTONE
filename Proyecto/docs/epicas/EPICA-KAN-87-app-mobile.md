@@ -51,8 +51,11 @@ tests.
   2026-12-10 quedaron los de la presentación: `cotizapp-qa-2026-12-11.apk`
   (principal, contra QA) y `cotizapp-fake-2026-12-11.apk` (respaldo sin red,
   con el reloj del fake fijo en el 18-11-2026), versión 1.0.0+3
-  ([entrada](../cambios/2026-12-10-app-lista-para-la-demo.md)). Falta
-  probarlos en el teléfono de la demo.
+  ([entrada](../cambios/2026-12-10-app-lista-para-la-demo.md)). El
+  2026-12-11 se regeneraron con el selector de pasarela (KAN-233):
+  `cotizapp-qa-2026-12-12.apk` y `cotizapp-fake-2026-12-12.apk`, versión
+  1.0.0+4 ([entrada](../cambios/2026-12-11-apk-de-la-demo-con-selector-de-pasarela.md)).
+  Falta probarlos en el teléfono de la demo.
 - **APK apuntando al API productivo** (criterio de KAN-138): falta el dominio
   de producción. El comando está listo en el
   [README de mobile](../../apps/mobile/README.md#release-kan-138).

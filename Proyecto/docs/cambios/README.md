@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-11 | [APK de la demo regenerados con el selector de pasarela (1.0.0+4)](2026-12-11-apk-de-la-demo-con-selector-de-pasarela.md) | KAN-87 | KAN-233, KAN-201 |
 | 2026-12-11 | [El comprador elige la pasarela de pago: Webpay o PayPal](2026-12-11-pasarela-elegible.md) | KAN-88 | KAN-233 |
 | 2026-12-11 | [Correo real en QA y plantillas de correo administrables](2026-12-11-correo-real-y-plantillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [Tareas programadas configurables desde el admin (migración `0008`)](2026-12-11-tareas-programadas.md) | KAN-88 | KAN-235 |

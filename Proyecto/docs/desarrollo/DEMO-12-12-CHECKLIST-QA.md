@@ -42,7 +42,10 @@ droplet, después del deploy del PR #27 (`7cf7529` en `main`) y del PR #29
 - [ ] Panel de Los Andes: dashboard, "cómo se compara tu precio", demanda y
       liquidaciones cargan sin error.
 - [ ] APK instalado en el teléfono o emulador de la demo, probado en modo
-      avión.
+      avión: `cotizapp-qa-2026-12-12.apk` (1.0.0+4) y, de respaldo,
+      `cotizapp-fake-2026-12-12.apk`. Se instalan encima de los del 11-12.
+      Sin el deploy del PR #36, el checkout de la app no muestra el selector
+      de pasarela y paga con Webpay.
 - [x] **Catálogo solo con alimentos (KAN-222):** QA recargada el 10-12 con
       el seed y los cuatro archivos de `datos-qa/`, con un respaldo previo en
       `/home/deploy/respaldos/2026-12-10_181408/`. Resultado: 80 productos
