@@ -18,15 +18,18 @@ admin.
 ## Qué cambió
 
 - **Modelo.** Dos tablas nuevas, `tarea_programada` y `tarea_ejecucion`, en
-  la migración `0007_kan235_tareas_programadas.sql`. Es autocontenida: la
-  numeró este ticket en paralelo con otros y el integrador puede renumerarla.
+  la migración `0008_kan235_tareas_programadas.sql`. Se escribió como `0007`
+  en paralelo con KAN-234 y, al integrar las ramas el 11-12, quedó como
+  `0008` (después de `0007_kan234_plantillas_correo`): se regeneró con
+  `db:generate` sobre los schemas de ambas y el SQL escrito a mano se agregó
+  al final tal cual.
   - A mano, inserta las 4 tareas (`INSERT IGNORE`) y agrega el permiso
     `gestionar_tareas` a `rol.permisos`: `total` para `admin_general` y
     `ninguno` para el resto.
   - El seed carga lo mismo.
   - Detalle en
     [MODELO-DE-DATOS.md](../arquitectura/MODELO-DE-DATOS.md#tareas-programadas-kan-235)
-    y en `DataBase/dbDiagram.sql`, grupo 5.12.
+    y en `DataBase/dbDiagram.sql`, grupo 5.13 (el 5.12 es el correo, KAN-234).
 - **Planificador dentro del backend.** Lo enciende `SCHEDULER_ENABLED`, que
   por defecto es `false`: en local y en los tests no se ejecuta nada.
   - Cada 30 s relee la base y corre lo que venció. Para validar expresiones y
@@ -112,7 +115,7 @@ quién las dispara y que queda historial.
   - `repositories/tarea-programada.repository.ts`
   - `cron/evaluador-croner.ts`
   - el seed
-  - `migrations/0007_kan235_tareas_programadas.sql`
+  - `migrations/0008_kan235_tareas_programadas.sql`
   - `test/tarea-programada.repository.test.ts`
   - la dependencia `croner`
 - **Backend:**
