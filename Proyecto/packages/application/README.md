@@ -83,6 +83,17 @@ temporizadores llegan por `deps` (`ahora`, `temporizadores`), así que los
 tests usan un reloj falso. Los jobs llegan ya armados (`EjecutoresTareas`)
 desde `apps/backend`.
 
+## Cola de trabajos (KAN-237)
+
+`cola-trabajos.use-cases.ts`: `crearProcesadorTrabajos` (ejecuta el
+manejador de cada trabajo y, al agotar los intentos, escribe
+`trabajo_fallido`; un reintento manual que vuelve a fallar actualiza la
+misma fila), `correoEnCola` (`ServicioCorreo` que encola y, si la cola no lo
+acepta, envía directo) y los casos de uso del admin (estado, listar,
+reintentar y descartar). La cola concreta llega por `deps` (`ColaTrabajos`):
+BullMQ o en memoria, nunca importada desde acá. Operación en
+`docs/desarrollo/COLAS-Y-REINTENTOS.md`.
+
 ## Dependencias
 
 Depende solo de `@cotizapp/domain` (entidades, DTOs, interfaces de

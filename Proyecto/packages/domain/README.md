@@ -14,7 +14,8 @@ src/
 │                       por @cotizapp/infrastructure
 └── services/          # puertos de servicios externos: PasarelaPago, ServicioCorreo,
                         ServicioCourier, AlmacenArchivos, EmisorWebhook (KAN-228),
-                        ExtractorListaPrecios (KAN-236, lista de precios con IA)
+                        ExtractorListaPrecios (KAN-236, lista de precios con IA),
+                        EvaluadorCron (KAN-235) y ColaTrabajos (KAN-237, cola con reintentos)
 ```
 
 Las entidades reflejan el modelo de `DataBase/dbDiagram.sql` (organizacion,

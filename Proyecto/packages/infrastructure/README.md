@@ -25,6 +25,8 @@ src/
 │                            CorreoRedirigido (MAIL_REDIRIGIR_A, KAN-234) y CorreoEnMemoria (tests)
 ├── cron/                   # EvaluadorCron (KAN-235) con croner: valida expresiones de 5 campos y calcula
 │                            las proximas ejecuciones en una zona IANA (lo usa el planificador del backend)
+├── colas/                  # ColaTrabajos (KAN-237): BullMQ + ioredis (reintentos con backoff, retencion
+│                            acotada, Redis caido no tumba el proceso) y una en memoria (sin Redis y tests)
 test/                         # tests de integración (vitest) contra el seed local
 scripts/fotos-off/            # fotos de productos desde Open Food Facts (pnpm fotos:off, KAN-222)
 scripts/generar-schema-init.sh  # regenera DataBase/init/01-schema.sql (migraciones) y 02-seed.sql (db:seed)
@@ -199,6 +201,12 @@ en MySQL un `BEGIN` confirma la transacción en curso.
 Se niegan a correr contra un host que no sea local. En CI (`CI` definida)
 no hay MySQL: si la base no responde, la suite se salta; en local, falla
 diciendo por qué. `check-types` también revisa `test/` (`test/tsconfig.json`).
+
+Los tests de `src/colas/cola-bullmq.test.ts` contra un Redis real solo
+corren con `REDIS_URL_PRUEBA` (por ejemplo
+`REDIS_URL_PRUEBA=redis://localhost:6381 pnpm vitest run src/colas`, con el
+Redis del compose de desarrollo: `docker compose --profile redis up -d redis`);
+sin ella se saltan, también en CI. El caso "sin Redis" corre siempre.
 
 ## Regla de dependencia
 

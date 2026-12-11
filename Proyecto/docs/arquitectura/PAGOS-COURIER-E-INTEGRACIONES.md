@@ -166,6 +166,42 @@ pago ni impide los demás.
 - `alPagar`: correos al comprador y a cada proveedor (KAN-156) y, después,
   el aviso `venta.pagada` por webhook a los proveedores con integración
   (KAN-228, `apps/backend/src/lib/integracion.ts`; encola y no espera la red).
+  Los correos salen por `app.correoDiferido`: sin `REDIS_URL` es el
+  servicio directo de siempre; con `REDIS_URL` se encolan en Redis y el
+  retorno no espera al SMTP ([cola de trabajos](#cola-de-trabajos-kan-237)).
 - `alDescontarInventario`: registra `venta_cotizapp` en el inventario de los
   proveedores que usan el módulo (KAN-230, `registrarVentasCotizapp`); el
   UNIQUE de `inventario_movimiento` impide descontar dos veces una orden.
+
+## Cola de trabajos (KAN-237)
+
+Opcional, detrás de `REDIS_URL`. Hoy solo la usan los correos del pago;
+operación, API y la decisión sobre los webhooks en
+[COLAS-Y-REINTENTOS.md](../desarrollo/COLAS-Y-REINTENTOS.md).
+
+- **Puerto `ColaTrabajos`** (domain): `encolar`, `iniciar(procesador)`,
+  `estado`, `disponible` y `cerrar`. Ni domain ni application importan
+  BullMQ ni ioredis.
+- **`ColaTrabajosBullMQ`** (infrastructure, patrón del motor de cmv-reguard):
+  - una conexión para las colas y el PING con `enableOfflineQueue: false`:
+    si Redis no está, encolar falla al instante y el correo sale directo
+    (`correoEnCola` en application);
+  - otra para los workers con `maxRetriesPerRequest: null`;
+  - las dos con `retryStrategy` infinita (tope 10 s) y un listener de
+    `error` que registra a lo más una vez por minuto: un Redis caído no
+    tumba el proceso;
+  - `attempts` y `backoff: exponential` (`COLA_INTENTOS`, `COLA_BACKOFF_MS`),
+    `removeOnComplete`/`removeOnFail` con `count` (100 y 200) y
+    `concurrency` (`COLA_CONCURRENCIA`).
+- **`ColaTrabajosEnMemoria`**: sin Redis, síncrona y de un intento (solo la
+  usa el reintento manual); en los tests simula los reintentos.
+- **Agotados:** `crearProcesadorTrabajos` escribe `trabajo_fallido` en el
+  último intento fallido, antes de devolverle el error a BullMQ. Un
+  reintento manual lleva `trabajoFallidoId` y, si vuelve a fallar, actualiza
+  esa fila en vez de crear otra (el `markJobFailureFailedAgain` de
+  cmv-reguard).
+- **El correo encolado lleva su `plantilla`:** el texto se arma al enviarlo,
+  con la plantilla vigente.
+- **Los webhooks no pasan por la cola:** ya tienen reintentos durables en
+  `proveedor_webhook_entrega` + `job:webhooks`; moverlos duplicaría el
+  mecanismo.

@@ -19,6 +19,7 @@ cuentas de prueba, datos sembrados, comandos que se usan poco y se olvidan.
 | [API-PARA-PROVEEDORES.md](API-PARA-PROVEEDORES.md) | API de integración para proveedores (KAN-228): obtener el token, endpoints `/integracion/v1` con curl, webhook `venta.pagada` (firma HMAC con ejemplo en Node, reintentos), límites y operación del `job:webhooks` |
 | [IA-LISTA-DE-PRECIOS.md](IA-LISTA-DE-PRECIOS.md) | Carga de la lista de precios con IA (KAN-236): configurar `ANTHROPIC_API_KEY` en local y en el droplet, costo por lista, privacidad (el archivo no se guarda) y cómo mostrarlo en la demo, con o sin clave |
 | [TAREAS-PROGRAMADAS.md](TAREAS-PROGRAMADAS.md) | Tareas programadas del backend (KAN-235): planificador con `SCHEDULER_ENABLED`, candado e historial, API del admin, scripts `job:*` y cómo activarlo en QA quitando del crontab del droplet las líneas de los jobs |
+| [COLAS-Y-REINTENTOS.md](COLAS-Y-REINTENTOS.md) | Cola de trabajos con Redis + BullMQ (KAN-237), apagada por defecto: qué va por la cola (los correos del pago) y qué no, por qué los webhooks siguen en MySQL, variables, cómo ver y reintentar los fallidos (admin y API) y cómo activarlo en QA paso a paso |
 | [postman/](postman/README.md) | Colección de Postman con todos los endpoints del backend, login automático y tokens de comprador/proveedor para dev |
 | [crud/](crud/README.md) | Guía para hacer un CRUD de punta a punta (tabla → domain → application → infrastructure → ruta Fastify → Angular), con `categoria` de ejemplo y las trampas actuales |
 

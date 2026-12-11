@@ -111,6 +111,16 @@ Al integrar, la migración de KAN-234 quedó como `0007` y la de KAN-235 como
 | KAN-235 | Tareas programadas configurables desde el admin: planificador en el backend (`SCHEDULER_ENABLED`), candado, historial y "Ejecutar ahora"; permiso `gestionar_tareas` | 🔄 [entrada](../cambios/2026-12-11-tareas-programadas.md) — migración `0008`; en `dev-smy`, pendiente de desplegar (al activarlo en QA se quitan del crontab las líneas de jobs) |
 | KAN-236 | Carga de la lista de precios con IA (foto, PDF o texto) en Mis productos, con simulación antes de aplicar (`ANTHROPIC_API_KEY`, `IA_EXTRACTOR`); sin migración | 🔄 [entrada](../cambios/2026-12-11-lista-de-precios-con-ia.md) — en `dev-smy`, pendiente de desplegar |
 
+## Cola de trabajos con Redis (KAN-237)
+
+Hecho el 11-12 en la rama `kan-redis-colas` (desde `dev-smy` con KAN-233 a
+KAN-236), sin push ni PR todavía. **Apagado por defecto** (`REDIS_URL`
+vacía): no hace falta para la demo.
+
+| Ticket | Historia | Estado |
+|---|---|---|
+| KAN-237 | Cola de trabajos con Redis + BullMQ: los correos del pago con 5 reintentos y backoff, los agotados en `trabajo_fallido` para reintentarlos desde el admin (Tareas programadas → Cola de trabajos), Redis en los compose detrás del perfil `redis`. Los webhooks siguen en MySQL | 🔄 [entrada](../cambios/2026-12-11-cola-de-trabajos-con-redis.md), [operación](../desarrollo/COLAS-Y-REINTENTOS.md) — migración `0009`; en `kan-redis-colas`, sin integrar |
+
 ## Pendiente transversal
 
 - **KAN-226, vencer órdenes impagas y devolver su stock (después del

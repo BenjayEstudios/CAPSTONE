@@ -366,6 +366,25 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 
   Ejemplos, operación y cómo activarlo en QA, en [docs/desarrollo/TAREAS-PROGRAMADAS.md](../../docs/desarrollo/TAREAS-PROGRAMADAS.md).
 
+### Cola de trabajos con Redis (KAN-237)
+
+- **Apagada por defecto.** Sin `REDIS_URL` todo es como antes: los correos salen directo.
+- **Con `REDIS_URL`** (`src/lib/colas.ts`, armada en `server/app.ts`):
+  - los correos de `alPagar` usan `app.correoDiferido`: se encolan en BullMQ y el retorno no espera al SMTP;
+  - cada correo tiene `COLA_INTENTOS` intentos (5) con backoff exponencial desde `COLA_BACKOFF_MS` (10 s);
+  - los workers corren en este mismo proceso (`COLA_CONCURRENCIA`, 2) y se detienen en `preClose`;
+  - si Redis no responde, el correo sale directo y el proceso sigue: los errores de conexión se registran a lo más una vez por minuto.
+- **Siguen directos** (`app.servicioCorreo`): el correo de prueba, la invitación (clave temporal) y la recuperación de clave.
+- **Los agotados** quedan en `trabajo_fallido` (migración 0009).
+- **API** (permiso `gestionar_tareas`: leer con parcial, actuar con total):
+  - `GET /cola-trabajos`;
+  - `GET /cola-trabajos/fallidos?estado=&cola=&pagina=&tamano=`;
+  - `POST /cola-trabajos/fallidos/:id/reintentar` (202 con Redis, 200 sin Redis);
+  - `POST /cola-trabajos/fallidos/:id/descartar`.
+- **`/health-check`** agrega `redis: "ok" | "caido"` solo con `REDIS_URL`; `status` sigue `"ok"`.
+
+  Operación, decisión sobre los webhooks y cómo activarlo en QA, en [docs/desarrollo/COLAS-Y-REINTENTOS.md](../../docs/desarrollo/COLAS-Y-REINTENTOS.md).
+
 ## API para proveedores (KAN-228)
 
 - **Panel** (JWT + `publicar_precio_stock` total, `REQUISITO_INTEGRACIONES`), en `src/routes/integracion/{tokens,webhook}.ts`: `GET|POST /proveedor/integracion/tokens`, `DELETE /proveedor/integracion/tokens/:id`, `GET|PUT /proveedor/integracion/webhook`, `POST /proveedor/integracion/webhook/secreto`, `POST /proveedor/integracion/webhook/prueba`, `GET /proveedor/integracion/webhook/entregas`. Crear devuelve el token completo una vez (`Cache-Control: no-store`).

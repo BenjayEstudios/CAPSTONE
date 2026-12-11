@@ -162,6 +162,13 @@ demo, dejarla vacía para que cada correo vaya a su destinatario real.
 enviar y solo registra destinatario y asunto en el log. Las plantillas no
 dependen del driver.
 
+## Reintentos (KAN-237)
+
+Sin Redis, un correo que falla solo queda en el log. Con `REDIS_URL`, los
+correos del pago se reintentan 5 veces con backoff y, si igual fallan,
+quedan en Tareas programadas → Cola de trabajos para reintentarlos: ver
+[COLAS-Y-REINTENTOS.md](COLAS-Y-REINTENTOS.md).
+
 ## Plan B si el SMTP no sale del droplet
 
 En local, con `MAIL_DRIVER=consola` y `MAIL_OUT_DIR=/tmp/correos`, cada
