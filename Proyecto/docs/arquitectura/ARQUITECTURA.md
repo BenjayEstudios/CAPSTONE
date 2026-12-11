@@ -137,8 +137,12 @@ están en [PAGOS-COURIER-E-INTEGRACIONES.md](PAGOS-COURIER-E-INTEGRACIONES.md).
 Un solo droplet de Digital Ocean, todo en contenedores
 (`infra/docker-compose.prod.yml`):
 
-- **nginx**: imagen propia que compila `apps/ecommerce` y lo sirve como SPA;
-  `/api/*` va al backend por la red interna.
+- **nginx**: imagen propia que compila `apps/ecommerce` y `apps/admin-site`
+  y sirve cada uno como SPA en su dominio (`APP_DOMAIN` y `ADMIN_DOMAIN`), con
+  HTTPS de Let's Encrypt (KAN-159). `/api/*` va al backend por la red interna;
+  en el dominio del ecommerce también `/pagos/*`, el retorno de Webpay y
+  PayPal. `/uploads/` lo sirve Nginx directo del volumen.
+- **certbot**: renueva el certificado cada 12 h.
 - **backend**: imagen multi-stage, Node 22, solo deps de producción, usuario
   `node`.
 - **mysql** 8.4 con volumen `cotizapp-mysql-data`; no publica puertos.
@@ -149,8 +153,12 @@ extra): `respaldar.sh`/`restaurar.sh` (KAN-160), `endurecer.sh` (ufw,
 fail2ban, SSH solo con llave, unattended-upgrades; KAN-162), `vigilar.sh` por
 cron (KAN-163) y logs de los contenedores en `json-file` con tope. El desarrollo usa `docker-compose.yml` (raíz de `Proyecto/`) con
 bind mounts y hot-reload, y la base compartida de desarrollo está en Aiven.
-CI con GitHub Actions (`ci.yml`); el deploy (`deploy-dev.yml`) existe pero
-está apagado. Detalle y comandos en [infra/README.md](../../infra/README.md).
+CI con GitHub Actions (`ci.yml`); el deploy (`deploy-dev.yml`) corre con
+cada merge a `dev`: publica las imágenes en GHCR y ejecuta
+`infra/deploy/desplegar.sh` en el droplet (pull, migraciones, `up`,
+health-check y humo del retorno de pago). QA vive en
+https://cotizapp.duckdns.org y https://admin.cotizapp.duckdns.org. Detalle y
+comandos en [infra/README.md](../../infra/README.md).
 
 ## Ejemplo de referencia: `categoria`
 

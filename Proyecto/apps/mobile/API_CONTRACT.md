@@ -228,7 +228,10 @@ los dos lados lo contaría doble).
   "autor": "...", "licencia": "CC BY-SA 3.0", "licenciaUrl": "https://...",
   "urlFuente": "https://world.openfoodfacts.org/product/<ean>" }` (`autor` y
   las URL pueden faltar). `null` o ausente si la foto es propia. La app la
-  muestra bajo la foto (`AtribucionFoto`); la licencia CC BY-SA lo exige.
+  muestra bajo la foto (`AtribucionFoto`) **solo si trae `licenciaUrl`** (las
+  CC BY-SA de Open Food Facts, que exigen la atribución), igual que la web;
+  las fotos referenciales (Jumbo.cl, Unsplash) no traen `licenciaUrl` y no
+  muestran nada. El `autor` igual a la `fuente` no se repite.
 - `proveedor.costoDespacho`: tarifa de `proveedor_cobertura` para la comuna
   del comprador (con token de comprador; si no, la de su región, y sin sesión
   la RM). `null` si el proveedor no despacha a esa región.

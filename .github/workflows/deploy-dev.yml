@@ -121,7 +121,8 @@ jobs:
       # desplegar.sh coinciden con las imágenes) y corre desplegar.sh.
       # El token de GHCR viaja por stdin: el script remoto lo lee con `read`
       # en su primera línea; nunca va en la línea de comandos.
-      # TODO(KAN-159): con HTTPS, revisar el health-check de desplegar.sh.
+      # desplegar.sh hace el health-check por 443 cuando Nginx está en HTTPS
+      # (KAN-159) y después el humo del retorno de pago.
       - name: Desplegar
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}

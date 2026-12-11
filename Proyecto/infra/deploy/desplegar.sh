@@ -13,7 +13,8 @@
 # health-check, ej. CURL_EXTRA="--cacert cert.pem" con un certificado propio.
 #
 # Pasos: pull → migraciones (contenedor de una sola vez, debe terminar bien)
-# → up sin build → health-check → logout → limpieza de imágenes viejas.
+# → up sin build → health-check → humo del retorno de pago → logout →
+# limpieza de imágenes viejas.
 # El token de GHCR llega por variable de entorno y se le pasa a docker por
 # stdin; nunca aparece como argumento.
 set -euo pipefail
@@ -71,14 +72,48 @@ else
   resolver=()
 fi
 read -r -a extra <<< "${CURL_EXTRA:-}"
+sano=0
 for _ in $(seq 1 30); do
   if curl -fsS "${extra[@]}" "${resolver[@]}" "$url"; then
     echo
-    docker image prune -f >/dev/null
-    echo "==> Desplegado $IMAGE_TAG"
-    exit 0
+    sano=1
+    break
   fi
   sleep 5
 done
-echo "El backend no respondió /api/health-check tras el deploy" >&2
-exit 1
+if [ "$sano" != 1 ]; then
+  echo "El backend no respondió /api/health-check tras el deploy" >&2
+  exit 1
+fi
+
+# Humo del retorno de pago (solo lectura). Un GET sin token no toca la base:
+# el backend responde 303 al ecommerce con pago=anulado. Se prueba la URL que
+# usa Webpay (/pagos/..., sin /api: la arma el backend con PUBLIC_BASE_URL) y
+# la de /api. Ambas deben redirigir a <PUBLIC_SCHEME>://<APP_DOMAIN>/, nunca a
+# localhost (pasó en QA el 2026-12-10: faltaba ECOMMERCE_URL en el compose).
+# Si falla, el stack YA quedó arriba con la versión nueva: solo se avisa con
+# salida 1 para que el deploy quede en rojo y se corrija infra/.env o el compose.
+esquema="$(compose exec -T nginx printenv PUBLIC_SCHEME | tr -d '\r')"
+dominio="$(compose exec -T nginx printenv APP_DOMAIN | tr -d '\r')"
+esperado="${esquema}://${dominio}/"
+base="${url%/api/health-check}"
+humo_ok=1
+for ruta in /pagos/webpay/retorno /api/pagos/webpay/retorno; do
+  destino="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "${extra[@]}" "${resolver[@]}" "${base}${ruta}" || true)"
+  codigo="${destino%% *}"
+  redireccion="${destino#* }"
+  if [ "$codigo" = 303 ] && [[ "$redireccion" == "$esperado"* ]]; then
+    echo "==> Retorno de pago $ruta -> $redireccion"
+  else
+    echo "Retorno de pago $ruta respondió '${destino}'; se esperaba 303 a ${esperado}..." >&2
+    echo "  (¿ECOMMERCE_URL del backend? ¿ruta /pagos/ de Nginx?)" >&2
+    humo_ok=0
+  fi
+done
+if [ "$humo_ok" != 1 ]; then
+  echo "El stack quedó arriba con $IMAGE_TAG, pero el retorno de pago está mal configurado" >&2
+  exit 1
+fi
+
+docker image prune -f >/dev/null
+echo "==> Desplegado $IMAGE_TAG"

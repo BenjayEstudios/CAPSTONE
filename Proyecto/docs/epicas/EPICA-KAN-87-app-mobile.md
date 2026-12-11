@@ -1,6 +1,6 @@
 # KAN-87 — App mobile (cliente y distribuidor)
 
-**Estado:** 🔄 Pantallas completas contra fakes; falta la integración real ·
+**Estado:** 🔄 App completa contra la API real (QA) y en modo fake; APK de QA y de respaldo firmados para la demo (2026-12-10). Falta el APK contra producción ·
 **Responsable:** Samuel Alarcón · **App:** `apps/mobile`
 
 Una sola app Flutter para los dos perfiles del marketplace: el comprador
@@ -10,10 +10,10 @@ rol después del login.
 
 ## Cerrado
 
-"Cerrado" acá significa: pantallas, estado y tests listos **contra fakes**
-(`USE_FAKES=true`, con el seed). Cada feature ya tiene su datasource remoto
-con la forma real o especificada; pasa a la API real con `USE_FAKES=false`
-cuando el backend tenga el endpoint, sin tocar pantallas.
+"Cerrado" acá significa: pantallas, estado y tests listos con la API real
+(`USE_FAKES=false`, todos los endpoints existen) y con el fake del seed
+(`USE_FAKES=true`), que queda como respaldo sin red para la demo y para los
+tests.
 
 | Ticket | Historia | Entrada | API |
 |---|---|---|---|
@@ -46,8 +46,13 @@ cuando el backend tenga el endpoint, sin tocar pantallas.
   (`API_URL=https://cotizapp.duckdns.org/api`, `USE_FAKES=false`; comando en el
   [README de mobile](../../apps/mobile/README.md#release-kan-138)), y la app usa
   la `organizacion` de `GET /auth/me` y el seguimiento del courier
-  ([entrada](../cambios/2026-12-08-seguimiento-de-envios-en-apps.md)). Falta
-  firmarlo con la keystore de la demo y probarlo en un teléfono.
+  ([entrada](../cambios/2026-12-08-seguimiento-de-envios-en-apps.md)). Desde
+  el 2026-12-09 los APK salen firmados con la keystore de la demo, y el
+  2026-12-10 quedaron los de la presentación: `cotizapp-qa-2026-12-11.apk`
+  (principal, contra QA) y `cotizapp-fake-2026-12-11.apk` (respaldo sin red,
+  con el reloj del fake fijo en el 18-11-2026), versión 1.0.0+3
+  ([entrada](../cambios/2026-12-10-app-lista-para-la-demo.md)). Falta
+  probarlos en el teléfono de la demo.
 - **APK apuntando al API productivo** (criterio de KAN-138): falta el dominio
   de producción. El comando está listo en el
   [README de mobile](../../apps/mobile/README.md#release-kan-138).

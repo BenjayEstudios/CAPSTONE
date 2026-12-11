@@ -9,7 +9,7 @@
 | [`vigilar.sh`](vigilar.sh) | Chequeo para cron: health-check, contenedores, disco, RAM, swap, certificado; aviso por webhook opcional. Ver [Monitoreo y logs](#monitoreo-y-logs-kan-163). |
 | [`crontab.ejemplo`](crontab.ejemplo) | Crontab del usuario `deploy` con las tareas programadas. |
 | [`endurecer.sh`](endurecer.sh) | Hardening idempotente del droplet: ufw, fail2ban, SSH solo con llave y sin root, unattended-upgrades, tope de logs de Docker. Ver [Hardening](#hardening-kan-162). |
-| [`desplegar.sh`](desplegar.sh) | El deploy en sí: pull de GHCR → migraciones → `up` sin build → health-check. Lo llama `deploy-dev.yml` por SSH; ver [../README.md](../README.md#deploy-devyml--imágenes-en-ghcr-y-deploy-al-droplet). |
+| [`desplegar.sh`](desplegar.sh) | El deploy en sí: pull de GHCR → migraciones → `up` sin build → health-check → humo del retorno de pago (no debe redirigir a localhost). Lo llama `deploy-dev.yml` por SSH; ver [../README.md](../README.md#deploy-devyml--imágenes-en-ghcr-y-deploy-al-droplet). |
 
 ## Costo (precios de Digital Ocean, noviembre 2026)
 
@@ -21,7 +21,7 @@
 | IVA (Chile, servicios digitales extranjeros) | +19 % | Lo cobra DO o el banco; además, la tarjeta puede cobrar comisión por compra en dólares. |
 | Backups semanales de DO (opcional) | +20 % del droplet | Opción de copia fuera del droplet, ver [Respaldos](#respaldos-kan-160) (decisión abierta 6). |
 | GHCR, GitHub Actions | US$0 | Repo público: minutos de Actions y paquetes públicos gratis. |
-| Dominio | US$0 por ahora | nip.io sobre la IP. Un dominio propio (KAN-159) se paga aparte por año (`.cl` en NIC Chile o `.com`), salvo que alguien del equipo tenga el GitHub Student Pack, que trae uno gratis por un año. |
+| Dominio | US$0 | Subdominios gratuitos de DuckDNS (`cotizapp.duckdns.org` y `admin.cotizapp.duckdns.org`), con HTTPS de Let's Encrypt desde el 2026-11-21 (KAN-159). Un dominio propio (`.cl` en NIC Chile o `.com`) se pagaría aparte por año. |
 
 Se cobra por segundo de existencia del droplet, **aunque esté apagado**; solo
 deja de cobrar al **destruirlo**. Digital Ocean pide tarjeta o PayPal al crear
@@ -362,7 +362,8 @@ TLS falsos (certificado de 5 días):
 | Dato | Valor |
 |---|---|
 | Nombre | `cotizapp-dev` (NYC1, Basic 1 GB, Ubuntu 24.04), creado 2026-11-20 |
-| IP | `167.71.17.12` → `http://167.71.17.12.nip.io`, `http://admin.167.71.17.12.nip.io` |
+| IP | `167.71.17.12` |
+| Dominios | https://cotizapp.duckdns.org y https://admin.cotizapp.duckdns.org (DuckDNS → la IP; certificado de Let's Encrypt). Los nombres nip.io del primer arranque ya no sirven: con HTTPS, Nginx solo atiende estos dominios. |
 | Llave del host (ED25519) | `SHA256:VCscBviySg1va796paDUcKgO8ispJJYw7KY1fmdsNnc` (verificada en la consola web de DO) |
 | Llave del deploy | `SHA256:KDDbWX7uGq003YZ8zfrsSBkiO+c2NMrglA/DYXJAdA0` (`deploy-cotizapp`) |
 

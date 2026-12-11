@@ -3,9 +3,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/atribucion_imagen.dart';
 
-// Atribución discreta bajo la foto del producto (KAN-222). Sin atribución
-// (foto propia) no ocupa espacio. Si hay página de origen, tocarla la abre
-// en el navegador (y ahí está el enlace a la licencia).
+// Atribución discreta bajo la foto del producto (KAN-222). Se muestra solo
+// cuando la licencia la exige (trae licenciaUrl, las CC BY-SA de Open Food
+// Facts), con la misma regla que la web. Sin atribución (foto propia) o con
+// una foto referencial (Jumbo.cl, Unsplash) no muestra nada ni ocupa
+// espacio. Si hay página de origen, tocarla la abre en el navegador (y ahí
+// está el enlace a la licencia).
 class AtribucionFoto extends StatelessWidget {
   const AtribucionFoto({super.key, required this.atribucion, this.abrir = _abrirEnNavegador});
 
@@ -19,7 +22,7 @@ class AtribucionFoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = atribucion;
-    if (a == null) return const SizedBox.shrink();
+    if (a == null || !a.exigida) return const SizedBox.shrink();
     final destino = a.urlFuente ?? a.licenciaUrl;
     final uri = destino == null ? null : Uri.tryParse(destino);
     final enlace = uri != null && (uri.scheme == 'https' || uri.scheme == 'http');
