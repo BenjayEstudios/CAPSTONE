@@ -27,7 +27,7 @@
   @if (aviso(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando tus productos…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando tus productos…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus productos. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       @if (!ofertas().length) {
@@ -92,7 +92,7 @@
                         }
                         @if (error()?.ofertaId === o.id) { <p class="mensaje error" role="alert">{{ error()!.texto }}</p> }
                         <div class="botones">
-                          <button type="submit" class="btn btn-primary" [disabled]="guardando() !== null || sobreTope(o)">{{ guardando() === o.id ? "Guardando…" : "Guardar cambios" }}</button>
+                          <button type="submit" class="btn btn-primary" [disabled]="guardando() !== null || sobreTope(o)">@if (guardando() === o.id) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { Guardar cambios }</button>
                           <button type="button" class="btn btn-secondary" (click)="cerrar()">Cancelar</button>
                           @if (o.estado === "borrador") {
                             <button type="button" class="btn-link peligro" [disabled]="guardando() !== null" (click)="eliminar(o)">Borrar borrador</button>
@@ -109,7 +109,7 @@
                               }
                             </ol>
                           } @else { <p class="suave">Sin cambios registrados.</p> }
-                        } @else { <p class="suave">Cargando…</p> }
+                        } @else { <app-cargando tamano="mini" texto="Cargando el historial…" /> }
                       </div>
                     </td>
                   </tr>
@@ -144,7 +144,7 @@
         <p class="suave">Cuando publiques ofertas verás aquí cómo se comparan.</p>
       }
     } @else {
-      <p class="suave">Cargando la comparación…</p>
+      <app-cargando tamano="mini" texto="Cargando la comparación…" />
     }
   </section>
 </section>

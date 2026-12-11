@@ -7,7 +7,7 @@
 @if (aviso()) { <p class="ok" role="status">{{ aviso() }}</p> }
 
 @if (cargando()) {
-  <p class="estado" role="status">Cargando proveedor…</p>
+  <app-cargando texto="Cargando proveedor…" />
 } @else {
 @if (ficha(); as f) {
   <section class="bloque">

@@ -4,11 +4,12 @@ import { ReembolsoItem, ResumenReembolsos } from "../../core/models/reembolsos.m
 import { formatoClp, textoEstadoOrdenPago } from "../ordenes/ordenes.util";
 import { ReembolsosService } from "./reembolsos.service";
 import { ModoReembolso, mensajeErrorReembolsos, textoDevolucion, validarReembolso } from "./reembolsos.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 @Component({
   selector: "app-reembolsos",
   standalone: true,
-  imports: [DatePipe],
+  imports: [CargandoComponent, DatePipe],
   templateUrl: "./reembolsos.component.html",
   styleUrl: "./reembolsos.component.css"
 })

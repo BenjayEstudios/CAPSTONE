@@ -10,7 +10,7 @@
     {{ error() }} <button type="button" class="btn btn-secondary" (click)="cargar()">Reintentar</button>
   </p>
 } @else if (cargando() && plantillas().length === 0) {
-  <p class="estado" role="status">Cargando plantillas…</p>
+  <app-cargando texto="Cargando plantillas…" />
 } @else {
   <div class="layout">
     <nav class="lista" aria-label="Correos del sistema">
@@ -119,7 +119,7 @@
 
           <div class="botones">
             <button type="button" class="btn btn-primary" [disabled]="!sucio() || guardando()" (click)="guardar()">
-              {{ guardando() ? "Guardando…" : "Guardar" }}
+              @if (guardando()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { Guardar }
             </button>
             <button type="button" class="btn btn-secondary" [disabled]="!sucio() || guardando()" (click)="descartar()">Descartar cambios</button>
             <button type="button" class="btn btn-secondary" [disabled]="!p.modificada || guardando()" (click)="pedirRestaurar()">Restaurar original</button>
@@ -163,7 +163,7 @@
               <input id="para-prueba" class="input" type="email" placeholder="tu@correo.cl" [value]="paraPrueba()"
                 (input)="paraPrueba.set($any($event.target).value)" />
               <button type="submit" class="btn btn-primary" [disabled]="!paraPrueba().trim() || enviando()">
-                {{ enviando() ? "Enviando…" : "Enviar prueba" }}
+                @if (enviando()) { <app-cargando tamano="mini" sobreOscuro /> Enviando… } @else { Enviar prueba }
               </button>
             </div>
             <span class="nota">Usa lo que estás editando (aunque no esté guardado), con los datos de ejemplo y «[Prueba]» en el asunto.</span>

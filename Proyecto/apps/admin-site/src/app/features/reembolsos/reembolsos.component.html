@@ -11,7 +11,7 @@
 </form>
 
 @if (cargando()) {
-  <p class="estado" role="status">Buscando orden…</p>
+  <app-cargando texto="Buscando orden…" />
 } @else if (error()) {
   <p class="mensaje" role="alert">{{ error() }}</p>
 } @else if (!resumen()) {
@@ -71,7 +71,7 @@
               Esta acción no se puede deshacer.
             </p>
             <button type="button" class="btn btn-primary" [disabled]="enviando()" (click)="confirmar()">
-              {{ enviando() ? "Emitiendo…" : "Confirmar reembolso" }}
+              @if (enviando()) { <app-cargando tamano="mini" sobreOscuro /> Emitiendo… } @else { Confirmar reembolso }
             </button>
             <button type="button" class="btn btn-secondary" [disabled]="enviando()" (click)="volver()">Volver</button>
           </div>

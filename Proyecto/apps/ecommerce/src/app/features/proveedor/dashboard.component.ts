@@ -4,6 +4,7 @@ import { RELOJ } from "../../core/reloj";
 import { diaChile } from "../../shared/hora-chile";
 import { formatearClp, formatearEntero } from "../../shared/formato";
 import { rangosDashboard, semanaIso, textoVariacion, ticketPromedio, ultimas12 } from "./dashboard.calculo";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 const MES = new Intl.DateTimeFormat("es-CL", { month: "long", timeZone: "UTC" });
 const DIA_MES = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "long", timeZone: "UTC" });
@@ -70,6 +71,7 @@ export function armarAlertas(a: AlertasProveedor): Alerta[] {
 @Component({
   selector: "app-dashboard-proveedor",
   standalone: true,
+  imports: [CargandoComponent],
   templateUrl: "./dashboard.component.html",
   styleUrl: "./dashboard.component.css"
 })

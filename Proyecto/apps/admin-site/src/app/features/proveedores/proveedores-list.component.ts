@@ -6,13 +6,14 @@ import { Subject, debounceTime, distinctUntilChanged } from "rxjs";
 import { EstadoProveedor, ProveedorListadoItem } from "../../core/models/proveedores.models";
 import { ProveedoresService } from "./proveedores.service";
 import { ETIQUETA_ESTADO, formatearComision } from "./proveedores.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 const TAMANO = 20;
 
 @Component({
   selector: "app-proveedores-list",
   standalone: true,
-  imports: [RouterLink, DatePipe],
+  imports: [CargandoComponent, RouterLink, DatePipe],
   templateUrl: "./proveedores-list.component.html",
   styleUrl: "./proveedores-list.component.css"
 })

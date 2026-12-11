@@ -108,7 +108,7 @@
         </fieldset>
 
         <button type="submit" class="btn btn-primary btn-block" [disabled]="cargando()">
-          {{ cargando() ? "Enviando la solicitud..." : "Enviar solicitud" }}
+          @if (cargando()) { <app-cargando tamano="mini" sobreOscuro /> Enviando la solicitud... } @else { Enviar solicitud }
         </button>
 
         <p class="pie-form">¿Tu empresa ya fue aprobada? <a routerLink="/ingresar">Ingresa</a></p>

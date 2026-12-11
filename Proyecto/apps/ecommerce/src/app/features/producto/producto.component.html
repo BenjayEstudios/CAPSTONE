@@ -106,7 +106,7 @@
                         <td class="accion">
                           @if (primera && f.ofertas.length > 1) { <span class="insignia">Más bajo</span> }
                           <button type="button" class="btn btn-comprar" [disabled]="comprando() !== null" (click)="comprar(o)">
-                            {{ comprando() === o.id ? "Agregando…" : "Comprar" }}
+                            @if (comprando() === o.id) { <app-cargando tamano="mini" sobreOscuro /> Agregando… } @else { Comprar }
                           </button>
                         </td>
                       </tr>
@@ -172,7 +172,7 @@
                   <span></span>
                   @for (o of tresMasBaratas(); track o.id) {
                     <button type="button" class="btn btn-comprar" [disabled]="comprando() !== null" (click)="comprar(o)">
-                      {{ comprando() === o.id ? "Agregando…" : "Comprar a " + o.proveedor.nombre }}
+                      @if (comprando() === o.id) { <app-cargando tamano="mini" sobreOscuro /> Agregando… } @else { {{ "Comprar a " + o.proveedor.nombre }} }
                     </button>
                   }
                 </div>
@@ -193,7 +193,7 @@
         </div>
       </div>
     } @else {
-      <p class="contenedor cargando">Cargando el producto…</p>
+      <app-cargando class="contenedor" texto="Cargando el producto…" />
     }
   }
 }

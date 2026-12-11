@@ -10,6 +10,7 @@ import { cajas, textoPrecioCaja } from "../../shared/compra";
 import { formatearClp, plazo } from "../../shared/formato";
 import { armarCarro, GrupoCarro, LineaCarro } from "../carro/carro.calculo";
 import { FichasDelCarro } from "../carro/fichas-del-carro";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 /** Como llega cada distribuidor: a la direccion, o retiro en uno de sus puntos. */
 export type EntregaGrupo = { tipo: "despacho" } | { tipo: "retiro"; puntoRetiroId: number };
@@ -28,7 +29,7 @@ interface ErrorApi {
 @Component({
   selector: "app-checkout",
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [CargandoComponent, FormsModule, RouterLink],
   providers: [FichasDelCarro],
   templateUrl: "./checkout.component.html",
   styleUrl: "./checkout.component.css"

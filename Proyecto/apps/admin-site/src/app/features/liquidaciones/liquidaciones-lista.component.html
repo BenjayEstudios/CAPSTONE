@@ -18,7 +18,7 @@
         <app-campo-fecha idCampo="g-hasta" [valor]="genHasta()" (cambio)="genHasta.set($event)" />
       </div>
       <button type="button" class="btn btn-primary" [disabled]="ejecutandoGen()" (click)="ejecutarGenerar()">
-        {{ ejecutandoGen() ? "Generando…" : "Generar" }}
+        @if (ejecutandoGen()) { <app-cargando tamano="mini" sobreOscuro /> Generando… } @else { Generar }
       </button>
       <button type="button" class="btn btn-secondary" (click)="cerrarGenerar()">Cerrar</button>
     </div>
@@ -76,7 +76,7 @@
         {{ error() }} <button type="button" class="btn btn-secondary" (click)="reintentar()">Reintentar</button>
       </p>
     } @else if (cargando() && items().length === 0) {
-      <p class="estado" role="status">Cargando liquidaciones…</p>
+      <app-cargando texto="Cargando liquidaciones…" />
     } @else if (items().length === 0) {
       <p class="estado">No hay liquidaciones que coincidan con los filtros.</p>
     } @else {
@@ -124,7 +124,7 @@
           {{ errorDetalle() }} <button type="button" class="btn btn-secondary" (click)="reintentarDetalle()">Reintentar</button>
         </p>
       } @else if (cargandoDetalle() && !detalle()) {
-        <p class="estado" role="status">Cargando detalle…</p>
+        <app-cargando texto="Cargando detalle…" />
       }
       @if (!errorDetalle() && detalle(); as d) {
         <dl class="datos">
@@ -162,7 +162,7 @@
                 </p>
                 <div class="botones">
                   <button type="button" class="btn btn-primary" [disabled]="enCurso()" (click)="confirmarPago()">
-                    {{ enCurso() ? "Guardando…" : "Confirmar pago" }}
+                    @if (enCurso()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { Confirmar pago }
                   </button>
                   <button type="button" class="btn btn-secondary" [disabled]="enCurso()" (click)="volverAEditar()">Volver</button>
                 </div>

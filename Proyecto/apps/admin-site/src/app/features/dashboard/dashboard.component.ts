@@ -12,11 +12,12 @@ import {
 } from "./dashboard.util";
 import { SaludCatalogoComponent } from "./salud-catalogo.component";
 import { SelectorMesComponent } from "../../shared/ui/selector-mes.component";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [RouterLink, SaludCatalogoComponent, DashboardCatalogoComponent, BusquedasSinResultadoComponent, SelectorMesComponent],
+  imports: [CargandoComponent, RouterLink, SaludCatalogoComponent, DashboardCatalogoComponent, BusquedasSinResultadoComponent, SelectorMesComponent],
   templateUrl: "./dashboard.component.html",
   styleUrl: "./dashboard.component.css"
 })

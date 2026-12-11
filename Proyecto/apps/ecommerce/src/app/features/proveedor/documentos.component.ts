@@ -4,6 +4,7 @@ import { FormsModule } from "@angular/forms";
 import { RELOJ } from "../../core/reloj";
 import { fechaChile } from "../../shared/hora-chile";
 import { DocumentoExigido, PanelProveedorService, TipoDocumento } from "../../core/proveedor/panel-proveedor.service";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 const FECHA = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const TAMANO_MAXIMO = 5 * 1024 * 1024;
@@ -49,7 +50,7 @@ interface Subida { archivo: File | null; venceEn: string }
 @Component({
   selector: "app-documentos-proveedor",
   standalone: true,
-  imports: [FormsModule],
+  imports: [CargandoComponent, FormsModule],
   templateUrl: "./documentos.component.html",
   styleUrl: "./documentos.component.css"
 })

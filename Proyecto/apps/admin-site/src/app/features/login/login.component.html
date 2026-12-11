@@ -58,7 +58,7 @@
           }
         </div>
         <button type="submit" class="btn btn-primary btn-block" [disabled]="cargando()">
-          {{ cargando() ? "Verificando..." : enrolamiento() ? "Activar y entrar" : "Verificar" }}
+          @if (cargando()) { <app-cargando tamano="mini" sobreOscuro /> Verificando... } @else { {{ enrolamiento() ? "Activar y entrar" : "Verificar" }} }
         </button>
         <button type="button" class="btn btn-secondary btn-block" (click)="volverAEmpezar()">Volver</button>
       </form>
@@ -88,7 +88,7 @@
         </div>
 
         <button type="submit" class="btn btn-primary btn-block" [disabled]="cargando()">
-          {{ cargando() ? "Ingresando..." : "Ingresar →" }}
+          @if (cargando()) { <app-cargando tamano="mini" sobreOscuro /> Ingresando... } @else { Ingresar → }
         </button>
         <p class="nota-2fa">Te pediremos el código de tu app autenticadora.</p>
       </form>

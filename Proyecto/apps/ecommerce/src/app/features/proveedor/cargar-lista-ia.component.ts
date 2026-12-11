@@ -8,6 +8,7 @@ import {
   ResultadoImportacionIA
 } from "../../core/proveedor/ofertas-proveedor.service";
 import { formatearClp, formatearEntero } from "../../shared/formato";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 /** 5 MB: el mismo tope que el backend para la foto o el PDF. */
 export const MAX_BYTES_LISTA = 5 * 1024 * 1024;
@@ -79,6 +80,7 @@ export function mensajeErrorIA(e: unknown): string {
 @Component({
   selector: "app-cargar-lista-ia",
   standalone: true,
+  imports: [CargandoComponent],
   templateUrl: "./cargar-lista-ia.component.html",
   styleUrl: "./cargar-lista-ia.component.css"
 })

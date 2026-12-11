@@ -7,13 +7,14 @@ import {
   ETIQUETA_ESTADO, accionesPermitidas, etiquetaDoc, formatearComision, mensajeErrorProveedor,
   validarComision, validarMotivo
 } from "./proveedores.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 export type AccionProveedor = "aprobar" | "rechazar" | "suspender";
 
 @Component({
   selector: "app-proveedor-ficha",
   standalone: true,
-  imports: [RouterLink, DatePipe],
+  imports: [CargandoComponent, RouterLink, DatePipe],
   templateUrl: "./proveedor-ficha.component.html",
   styleUrl: "./proveedor-ficha.component.css"
 })

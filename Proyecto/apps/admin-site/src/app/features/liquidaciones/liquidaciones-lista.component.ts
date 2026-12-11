@@ -13,13 +13,14 @@ import {
   ETIQUETA_ESTADO, clp, fechaCorta, hoyYmd, mensajeErrorLiquidaciones, semanaAnteriorYmd, validarFechaPago, validarRango
 } from "./liquidaciones.util";
 import { CampoFechaComponent } from "../../shared/ui/campo-fecha.component";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 const TAMANO = 20;
 
 @Component({
   selector: "app-liquidaciones-lista",
   standalone: true,
-  imports: [DatePipe, CampoFechaComponent],
+  imports: [CargandoComponent, DatePipe, CampoFechaComponent],
   templateUrl: "./liquidaciones-lista.component.html",
   styleUrl: "./liquidaciones-lista.component.css"
 })

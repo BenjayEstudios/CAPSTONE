@@ -7,6 +7,7 @@ import { cajas, textoMinimo, textoPrecioCaja } from "../../shared/compra";
 import { formatearClp, plazo } from "../../shared/formato";
 import { armarCarro, LineaCarro } from "./carro.calculo";
 import { FichasDelCarro } from "./fichas-del-carro";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 // /carro (KAN-94): un solo carro con ofertas de varios distribuidores,
 // agrupado por distribuidor con su plazo, subtotal y despacho. Cambia
@@ -15,7 +16,7 @@ import { FichasDelCarro } from "./fichas-del-carro";
 @Component({
   selector: "app-carro",
   standalone: true,
-  imports: [RouterLink],
+  imports: [CargandoComponent, RouterLink],
   providers: [FichasDelCarro],
   templateUrl: "./carro.component.html",
   styleUrl: "./carro.component.css"

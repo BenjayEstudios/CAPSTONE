@@ -6,6 +6,7 @@ import { PlantillasCorreoService } from "./plantillas-correo.service";
 import {
   ANCHOS_VISTA, AnchoVista, borradorDe, CampoPlantilla, contenidoDe, hayCambios, insertarEnTexto, marcaVariable, mensajeErrorPlantillas, paraEnviar
 } from "./plantillas-correo.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 // Plantillas de correo (KAN-234): lista de los correos del sistema, editor de
 // asunto y cuerpo con las variables del evento, vista previa con datos de
@@ -15,7 +16,7 @@ import {
 @Component({
   selector: "app-plantillas-correo",
   standalone: true,
-  imports: [DatePipe],
+  imports: [CargandoComponent, DatePipe],
   templateUrl: "./plantillas-correo.component.html",
   styleUrl: "./plantillas-correo.component.css"
 })

@@ -9,6 +9,7 @@ import {
   ETIQUETA_ESTADO, ETIQUETA_OPERACION, ETIQUETA_TIPO, MAX_TEXTO, accionesCaso, asignadoParaApi,
   mensajeErrorModeracion, rutaEntidad, validarTexto
 } from "./moderacion.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 const TAMANO = 20;
 type Modo = "asignar" | "resolver" | "descartar" | null;
@@ -16,7 +17,7 @@ type Modo = "asignar" | "resolver" | "descartar" | null;
 @Component({
   selector: "app-moderacion-cola",
   standalone: true,
-  imports: [RouterLink, DatePipe],
+  imports: [CargandoComponent, RouterLink, DatePipe],
   templateUrl: "./moderacion-cola.component.html",
   styleUrl: "./moderacion-cola.component.css"
 })

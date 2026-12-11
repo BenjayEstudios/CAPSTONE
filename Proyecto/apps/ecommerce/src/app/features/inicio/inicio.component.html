@@ -22,7 +22,7 @@
         </div>
       </dl>
     } @else {
-      <p class="cargando contadores-vacios">Cargando el catálogo…</p>
+      <app-cargando class="contadores-vacios" texto="Cargando el catálogo…" sobreOscuro />
     }
   </section>
 
@@ -45,7 +45,7 @@
           <p class="cargando">Todavía no hay productos publicados.</p>
         }
       } @else {
-        <p class="cargando">Cargando…</p>
+        <app-cargando tamano="mini" texto="Cargando las categorías…" />
       }
     </section>
 
@@ -68,7 +68,7 @@
       } @else if (errorDiferencias()) {
         <p class="cargando">No pudimos cargar las diferencias. <button type="button" class="btn-link" (click)="cargarDiferencias()">Reintentar</button></p>
       } @else {
-        <p class="cargando">Cargando…</p>
+        <app-cargando tamano="mini" texto="Cargando las diferencias…" />
       }
     </section>
   </aside>

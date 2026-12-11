@@ -1,6 +1,7 @@
 import { Component, inject, signal } from "@angular/core";
 import { ClienteProveedor, Recompra, VentasProveedorService } from "../../core/proveedor/ventas-proveedor.service";
 import { formatearClp } from "../../shared/formato";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 const TAMANO = 50;
 const FECHA = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short" });
@@ -30,6 +31,7 @@ export function tonoRecompra(r: Recompra): "frecuente" | "aviso" | "neutro" {
 @Component({
   selector: "app-clientes-proveedor",
   standalone: true,
+  imports: [CargandoComponent],
   templateUrl: "./clientes.component.html",
   styleUrl: "./clientes.component.css"
 })

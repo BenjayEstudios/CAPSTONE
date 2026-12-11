@@ -6,6 +6,7 @@ import {
   FORM_VACIO, FormProducto, MAX_IMAGENES, aPayload, faltantesPublicar, mensajeError, mover,
   validarAncho, validarArchivo, validarBorrador
 } from "./producto-ficha.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 // Lee el ancho real de la imagen en el navegador (null si no se puede decodificar).
 function leerAncho(archivo: File): Promise<number | null> {
@@ -23,7 +24,7 @@ const ordenar = (l: ImagenProducto[]) => [...l].sort((a, b) => (a.orden ?? 0) - 
 @Component({
   selector: "app-producto-ficha",
   standalone: true,
-  imports: [RouterLink],
+  imports: [CargandoComponent, RouterLink],
   templateUrl: "./producto-ficha.component.html",
   styleUrl: "./producto-ficha.component.css"
 })

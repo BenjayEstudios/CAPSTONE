@@ -5,7 +5,7 @@
   @if (aviso(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando tus documentos…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando tus documentos…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus documentos. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       <ul class="documentos">
@@ -46,7 +46,7 @@
                   <input class="input" type="date" lang="es-CL" [min]="minimo()" [name]="'vence-' + d.tipo" [(ngModel)]="subidas[d.tipo].venceEn" />
                   @if (subidas[d.tipo].venceEn) { <small class="fecha-elegida">{{ fecha(subidas[d.tipo].venceEn) }}</small> }
                 </label>
-                <button type="submit" class="btn btn-primary" [disabled]="subiendo() !== null">{{ subiendo() === d.tipo ? "Subiendo…" : "Subir" }}</button>
+                <button type="submit" class="btn btn-primary" [disabled]="subiendo() !== null">@if (subiendo() === d.tipo) { <app-cargando tamano="mini" sobreOscuro /> Subiendo… } @else { Subir }</button>
               </form>
             }
             @if (error()?.tipo === d.tipo) { <p class="mensaje error" role="alert">{{ error()!.texto }}</p> }

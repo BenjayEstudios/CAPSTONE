@@ -6,6 +6,7 @@ import { Comuna } from "../../core/models/checkout.models";
 import { AlertasProveedor, CambiosPerfil, PanelProveedorService, PerfilProveedor } from "../../core/proveedor/panel-proveedor.service";
 import { verificacionCuenta } from "./verificacion";
 import { formatearRut } from "./clientes.component";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 type Modalidad = "ambos" | "despacho" | "retiro";
 interface DireccionForm { calle: string; numero: string; complemento: string; comunaId: number | null }
@@ -104,7 +105,7 @@ const MES = new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric", t
 @Component({
   selector: "app-perfil-proveedor",
   standalone: true,
-  imports: [FormsModule],
+  imports: [CargandoComponent, FormsModule],
   templateUrl: "./perfil.component.html",
   styleUrl: "./perfil.component.css"
 })

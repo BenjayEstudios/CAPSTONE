@@ -4,6 +4,7 @@ import { RouterLink } from "@angular/router";
 import { AuthError, AuthService } from "../../core/auth/auth.service";
 import { RegistroProveedorRequest, RegistroProveedorResponse } from "../../core/models/auth.models";
 import { clavesIgualesValidator, claveValidator, formatearRut, normalizarRut, rutValidator } from "../../shared/validacion/validadores";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 // /vender (KAN-100): "Vender en Cotizapp". Una distribuidora pide su alta con
 // los datos legales de la empresa (razon social, RUT, giro), los de su
@@ -13,7 +14,7 @@ import { clavesIgualesValidator, claveValidator, formatearRut, normalizarRut, ru
 @Component({
   selector: "app-vender",
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [CargandoComponent, ReactiveFormsModule, RouterLink],
   templateUrl: "./vender.component.html",
   styleUrl: "./cuenta.css"
 })

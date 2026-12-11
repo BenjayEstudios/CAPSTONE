@@ -41,6 +41,16 @@ Comparte el tema del admin-site: azul marino, teal, menta y crema, Manrope, boto
 - **Cabecera:** un `<picture>` con el logo horizontal, a 54 px de alto en escritorio y hasta 156 × 40 en teléfono. Bajo 360 px de ancho muestra solo el isotipo.
 - **Pie:** la variante para fondo oscuro, a 30 px.
 
+## Indicador de carga (KAN-260)
+
+`shared/cargando/cargando.component.ts` (`<app-cargando>`): el isotipo con la C que gira y el check que late, en SVG en línea. Toda espera de la app lo usa:
+
+- **Página o sección:** `<app-cargando texto="Cargando el catálogo…" />`, a 72 px y con `role="status"`.
+- **Línea chica:** `tamano="mini"` con `texto`, para una fila abierta o un panel lateral.
+- **Botón en espera:** `@if (guardando()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { … }`. Sin texto el mini es decorativo; `sobreOscuro` va en los botones turquesa.
+
+El atenuado de una lista que se recarga (`.atenuado`) se queda. Criterios en `docs/diseno/IDENTIDAD-VISUAL.md#indicador-de-carga`.
+
 ## Cuenta y sesión (KAN-97)
 
 - Rutas: `/ingresar`, `/registro` (persona o empresa), `/recuperar-clave`, `/restablecer-clave?token=` (`features/cuenta/`).

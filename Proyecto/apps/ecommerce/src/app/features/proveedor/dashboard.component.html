@@ -4,7 +4,7 @@
     Cuentan las órdenes pagadas: una reembolsada entera sale de la cifra; un reembolso parcial es de toda la orden y no se descuenta de tus ventas.</p>
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando tus ventas…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando tus ventas…" /> }
     @case ("error") {
       <p class="mensaje error" role="alert">No pudimos cargar tu panel. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p>
     }

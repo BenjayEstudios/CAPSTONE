@@ -5,13 +5,14 @@ import { AuthError, AuthService } from "../../core/auth/auth.service";
 import { destinoSeguro } from "../../core/auth/guards";
 import { SessionState } from "../../core/state/session.state";
 import { PanelCuentaComponent } from "./panel-cuenta.component";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 // /ingresar (KAN-97): correo y contraseña. Tras entrar vuelve a returnUrl
 // (ej. el checkout que pidio sesion) o al inicio.
 @Component({
   selector: "app-ingresar",
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PanelCuentaComponent],
+  imports: [CargandoComponent, ReactiveFormsModule, RouterLink, PanelCuentaComponent],
   templateUrl: "./ingresar.component.html",
   styleUrl: "./cuenta.css"
 })
