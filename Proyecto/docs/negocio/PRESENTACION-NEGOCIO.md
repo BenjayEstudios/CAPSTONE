@@ -1,7 +1,10 @@
 # Presentación: bloque de modelo de negocio
 
 **Para:** la presentación final ante la comisión, sábado 12-12-2026 (KAN-210) ·
-**Duración del bloque:** 3 a 4 minutos, 4 diapositivas · **Base:**
+**En la presentación:** desde el 11-12 el negocio es la diapositiva 5, «Cómo
+gana dinero» (1:00, con el gráfico de la proyección), y la propuesta de valor
+va en la 4. Las cuatro diapositivas de abajo quedan como material para las
+notas y las preguntas · **Base:**
 [MODELO-DE-NEGOCIO.md](MODELO-DE-NEGOCIO.md),
 [COMO-GANA-DINERO.md](COMO-GANA-DINERO.md),
 [PREDICCION-PRECIOS-KIOSCO.md](PREDICCION-PRECIOS-KIOSCO.md)
@@ -131,10 +134,19 @@ mueve el resultado son los sueldos: sin ellos, la inversión baja a $4,3 M.
 
 ## Ensayo
 
-- **Duración:** el bloque completo no debe pasar de 4 minutos.
+- **Duración:** la diapositiva 5 dura 1:00 en el guion de 20:00. Lo que no
+  cabe se dice si la comisión pregunta (respuestas de abajo).
 - **Quién presenta:** sin definir (ver [acta](ACTA-REUNION-2026-12-07.md)).
   La nota es individual, así que conviene que quien presente domine las
   respuestas 1, 4, 5 y 7.
+- **Revisado el 2026-12-11:** la presentación pasó a 14 diapositivas y la
+  proyección se presenta como «escenario de trabajo» mientras sus supuestos
+  no estén validados, aclarando que la comisión se calcula sobre el
+  subtotal ($157.924) y no sobre el total con despacho ($166.455). En el
+  banco de `Fase 3/Cotizapp-Preguntas-Comision.pdf` cambiaron la 12 (el APK
+  principal apunta a QA y el de datos simulados es respaldo), la 27 (desglose
+  de las 1.354 pruebas) y se agregó la 27 b, «¿Son creíbles tantas
+  pruebas?». Son técnicas, así que no se copian a esta tabla.
 - **Revisado el 2026-12-10:** las respuestas 12 a 15 y 17 pasan de hoja de
   ruta a lo implementado en KAN-227 a KAN-230 (mismo ajuste que las
   preguntas 32 a 36 de `Fase 3/Cotizapp-Preguntas-Comision.pdf`).
