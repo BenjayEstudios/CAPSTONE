@@ -21,6 +21,7 @@ rol (`permisoGuard` y el menú del shell), no el nombre del rol.
 | `roles` | Matriz rol × permiso | KAN-122 |
 | `liquidaciones` | Cortes semanales a proveedores | KAN-123 |
 | `auditoria` | Registro de auditoría con diff antes/después | KAN-124 |
+| `plantillas-correo` | Asunto y cuerpo de los correos del sistema, variables, vista previa, activar y correo de prueba | KAN-234 |
 
 Para agregar una feature nueva: carpeta con su `<feature>.routes.ts`, ruta
 lazy en `app.routes.ts` con el `permisoGuard` que corresponda, y entrada en el

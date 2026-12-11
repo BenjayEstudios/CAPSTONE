@@ -85,3 +85,27 @@ describe("COURIER_DRIVER (KAN-215)", () => {
     expect(() => loadEnv({ ...base, COURIER_DRIVER: "bluex" })).toThrow();
   });
 });
+
+describe("correo (KAN-234)", () => {
+  it("consola por defecto; SMTP_SECURE automatico si viene vacio; MAIL_REDIRIGIR_A opcional", () => {
+    const env = loadEnv({ ...base, SMTP_SECURE: "", MAIL_REDIRIGIR_A: "" });
+    expect(env.MAIL_DRIVER).toBe("consola");
+    expect(env.SMTP_SECURE).toBeUndefined();
+    expect(env.MAIL_REDIRIGIR_A).toBeUndefined();
+  });
+  it("smtp con secure explicito y redireccion", () => {
+    const env = loadEnv({
+      ...base,
+      MAIL_DRIVER: "smtp",
+      SMTP_HOST: "smtp-relay.brevo.com",
+      SMTP_PORT: "587",
+      SMTP_SECURE: "false",
+      SMTP_FROM: "Cotizapp <demo@gmail.com>",
+      MAIL_REDIRIGIR_A: "demo@gmail.com"
+    });
+    expect(env).toMatchObject({ SMTP_PORT: 587, SMTP_SECURE: false, MAIL_REDIRIGIR_A: "demo@gmail.com" });
+    expect(() => loadEnv({ ...base, MAIL_DRIVER: "smtp" })).toThrow(/SMTP_HOST/);
+    expect(() => loadEnv({ ...base, MAIL_REDIRIGIR_A: "no-es-correo" })).toThrow(/MAIL_REDIRIGIR_A/);
+    expect(() => loadEnv({ ...base, SMTP_SECURE: "si" })).toThrow();
+  });
+});

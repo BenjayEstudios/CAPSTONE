@@ -12,6 +12,7 @@ export * from "./producto.entity.js";
 export * from "./proveedor.entity.js";
 export * from "./proveedor-documento.entity.js";
 export * from "./auditoria.entity.js";
+export * from "./plantilla-correo.entity.js";
 export * from "./moderacion-caso.entity.js";
 export * from "./carro.entity.js";
 export * from "./orden.entity.js";

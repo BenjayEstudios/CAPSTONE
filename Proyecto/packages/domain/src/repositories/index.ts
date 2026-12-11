@@ -12,6 +12,7 @@ export * from "./producto.repository.js";
 export * from "./proveedor.repository.js";
 export * from "./rol.repository.js";
 export * from "./auditoria.repository.js";
+export * from "./plantilla-correo.repository.js";
 export * from "./moderacion.repository.js";
 export * from "./usuario-admin.repository.js";
 export * from "./evento-analitico.repository.js";

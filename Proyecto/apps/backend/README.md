@@ -155,11 +155,26 @@ Correo (`ServicioCorreo`, `packages/domain/src/services`; selector en `src/lib/m
 | Variable | Default | Descripcion |
 | --- | --- | --- |
 | `MAIL_DRIVER` | `consola` | `consola` (no envia; registra destinatario y asunto, nunca el cuerpo) o `smtp` (nodemailer). |
-| `MAIL_OUT_DIR` | vacio | Solo `consola`: si se define, escribe el cuerpo de cada correo como .txt en ese directorio (util en dev para ver la clave temporal). No usar en produccion. |
-| `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | - | Con `smtp`, `SMTP_HOST` y `SMTP_FROM` son obligatorios. Credenciales solo por entorno. |
+| `MAIL_OUT_DIR` | vacio | Solo `consola`: si se define, escribe el cuerpo de cada correo como .txt (y .html si trae HTML) en ese directorio (util en dev para ver la clave temporal). No usar en produccion. |
+| `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | - | Con `smtp`, `SMTP_HOST` y `SMTP_FROM` son obligatorios. Credenciales solo por entorno. `SMTP_FROM` debe ser el remitente verificado en el proveedor (Brevo o Gmail: [CORREO.md](../../docs/desarrollo/CORREO.md)). |
+| `SMTP_SECURE` | vacio | `true` = TLS desde el inicio; vacio = automatico (solo con el puerto 465). Con 587 se sube a TLS con STARTTLS. |
+| `MAIL_REDIRIGIR_A` | vacio | Solo demo/QA (KAN-234): TODOS los correos van a esta casilla y el asunto lleva el destinatario original (`[para: compras@elfogon.test] ...`). |
 | `ADMIN_SITE_URL` | `http://localhost:4300` | Enlace al panel en la invitacion. |
 
-Plantillas en `packages/application/src/use-cases/correos.ts` (invitacion, nueva orden al proveedor, confirmacion de compra con folio, recuperacion de contrasena); las tres ultimas aun sin disparador. Tests usan `CorreoEnMemoria`.
+Correos que envia el sistema: invitacion al panel (`POST /usuarios` con `modo: "invitacion"`), confirmacion de compra al comprador y aviso de venta a cada proveedor (`alPagar` del retorno de la pasarela) y recuperacion de clave (`POST /auth/recuperar`). Su texto original esta en `packages/application/src/use-cases/correos.ts` y es el respaldo. Tests usan `CorreoEnMemoria`.
+
+### Plantillas de correo (KAN-234)
+
+`src/lib/mail.ts` arma el `ServicioCorreo` en capas: **plantillas** (`conPlantillasCorreo` de application, con `DrizzlePlantillaCorreoRepository`) → **redireccion** (`CorreoRedirigido`, si hay `MAIL_REDIRIGIR_A`) → **transporte** (consola o SMTP). Cada correo lleva la clave de su evento y sus variables: si en `plantilla_correo` hay una fila **activa** con esa clave, el asunto y los cuerpos salen de ella (`{{variable}}`, escapada en el HTML); si no existe, esta inactiva o la base falla, sale el texto del codigo. Un correo nunca deja de enviarse por la plantilla.
+
+Endpoints para el admin-site (`src/routes/plantillas-correo/`), todos con `requirePermiso({ codigo: "cambiar_permisos", minimo: "total" })`, el mismo de la matriz de roles:
+
+- `GET /plantillas-correo` -> `{ plantillas: [...] }`: una por correo del sistema (catalogo de domain), con `guardada` (existe la fila), `modificada` (difiere del original), `activa`, `variables` `[{ nombre, descripcion, ejemplo }]` y ultima edicion.
+- `GET /plantillas-correo/:clave` -> la plantilla. `404 PLANTILLA_NO_ENCONTRADA` si la clave no es del sistema.
+- `PUT /plantillas-correo/:clave { asunto, cuerpoHtml, cuerpoTexto?, activa? }` -> `{ plantilla, cambiado }`. Crea la fila si no existe. `400 VARIABLE_DESCONOCIDA` si usa una variable que el evento no entrega. Auditoria `plantilla_correo` (crear/editar, solo los campos que cambian) en la misma transaccion.
+- `POST /plantillas-correo/:clave/restaurar` -> vuelve al contenido original (mantiene `activa`). Auditado.
+- `POST /plantillas-correo/:clave/vista-previa { asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ asunto, html, texto, variablesDesconocidas }` con los datos de ejemplo. No guarda.
+- `POST /plantillas-correo/:clave/prueba { para, asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ enviado, para, asunto }`: envia el borrador con datos de ejemplo y `[Prueba]` en el asunto por el `ServicioCorreo` real. `502 CORREO_NO_ENVIADO` con el motivo si el SMTP falla. Cada intento deja una fila `correo_prueba` en `auditoria_log`.
 
 ## Ofertas del proveedor (KAN-146)
 

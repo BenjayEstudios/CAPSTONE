@@ -41,6 +41,15 @@ const envSchema = z.object({
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASS: z.string().min(1).optional(),
   SMTP_FROM: z.string().min(1).optional(),
+  // TLS desde el inicio. Vacio = automatico (true solo con el puerto 465); con
+  // 587 (Brevo, Gmail) queda false y nodemailer sube a TLS con STARTTLS.
+  SMTP_SECURE: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === "true")),
+  // KAN-234, solo demo/QA: si se define, TODOS los correos van a esta casilla
+  // y el asunto lleva el destinatario original ("[para: x@y.test] ...").
+  MAIL_REDIRIGIR_A: z.string().email("MAIL_REDIRIGIR_A debe ser un correo").optional(),
   // URL del panel administrativo que se incluye en las invitaciones.
   ADMIN_SITE_URL: z.string().url().default("http://localhost:4300"),
   // URL del ecommerce: base de los enlaces de recuperacion de clave de compradores y proveedores.

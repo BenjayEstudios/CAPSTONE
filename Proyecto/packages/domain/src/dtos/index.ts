@@ -13,6 +13,7 @@ export * from "./producto.dto.js";
 export * from "./proveedor.dto.js";
 export * from "./rol.dto.js";
 export * from "./auditoria.dto.js";
+export * from "./plantilla-correo.dto.js";
 export * from "./moderacion.dto.js";
 export * from "./usuario.dto.js";
 export * from "./evento-analitico.dto.js";

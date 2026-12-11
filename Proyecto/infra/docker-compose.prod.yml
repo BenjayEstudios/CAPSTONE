@@ -89,6 +89,19 @@ services:
       # /api), y Nginx enruta /pagos/ al backend (nginx/snippets/sitio-ecommerce.conf).
       # Se deja por si el backend pasa a leerla (base con /api).
       PAGOS_RETORNO_BASE_URL: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN}/api
+      # Correo (KAN-234, docs/desarrollo/CORREO.md). Por defecto "consola": no
+      # envia nada (solo deja asunto y destinatario en el log). Con "smtp" usa
+      # SMTP_* (Brevo o Gmail) y SMTP_FROM, que debe ser el remitente
+      # verificado. MAIL_REDIRIGIR_A (solo demo/QA) manda TODOS los correos a
+      # esa casilla con "[para: <destinatario>]" en el asunto. Vacias = sin definir.
+      MAIL_DRIVER: ${MAIL_DRIVER:-consola}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      MAIL_REDIRIGIR_A: ${MAIL_REDIRIGIR_A:-}
     volumes:
       - cotizapp-uploads:/data/uploads
     healthcheck:

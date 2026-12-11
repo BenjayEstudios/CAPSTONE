@@ -49,6 +49,12 @@ export const routes: Routes = [
         loadChildren: () => import("./features/roles/roles.routes").then((m) => m.ROLES_ROUTES)
       },
       {
+        path: "plantillas-correo",
+        title: `Plantillas de correo · ${BRAND.nombre}`,
+        canActivate: [permisoGuard("cambiar_permisos")],
+        loadChildren: () => import("./features/plantillas-correo/plantillas-correo.routes").then((m) => m.PLANTILLAS_CORREO_ROUTES)
+      },
+      {
         path: "auditoria",
         title: `Auditoría · ${BRAND.nombre}`,
         canActivate: [permisoGuard("ver_auditoria")],
