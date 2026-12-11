@@ -135,9 +135,9 @@ celular.
 - **El catálogo ya tiene el campo EAN** (`producto.ean`, único) y la búsqueda
   ya lo acepta, así que escanear encuentra el producto. Falta cargar los
   códigos: los productos de prueba no los tienen.
-- **Se vende como parte de un plan pagado**, ver
+- **Va en el plan Empresa** ($59.990 + IVA al mes, decidido el 11-12), ver
   [PLANES-DEL-PROVEEDOR.md](PLANES-DEL-PROVEEDOR.md). Responde la nota de la
-  reunión del 07-12 sobre "acceso a un inventario" con el premium.
+  reunión del 07-12 sobre "acceso a un inventario".
 - **No es requisito de entrada.** El marketplace funciona sin él.
 
 ## Gestión del cambio
@@ -187,4 +187,3 @@ reconocida en el banco de preguntas (pregunta 20).
   costo de la API es de centavos de dólar por lista; falta decidir si la
   hace el proveedor solo o con alguien del equipo).
 - El plazo para confirmar un pedido y qué pasa si no se confirma.
-- Qué plan incluye el módulo de inventario y la API.

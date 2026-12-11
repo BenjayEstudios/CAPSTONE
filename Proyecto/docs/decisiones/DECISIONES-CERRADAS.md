@@ -599,6 +599,39 @@ Se cerró el 2026-12-07 en la misma reunión. Responde al feedback de Fase 2:
   compara tu precio" del ecommerce, y en la pestaña Alertas de mobile. No
   revela qué proveedor es el más barato, igual que la comparación.
 
+### Tres planes del proveedor: Básico, Premium y Empresa (2026-12-11)
+
+Decidido por Samuel el 11-12. Antes había un solo plan premium y la
+propuesta de abrirlo en niveles estaba sin decidir.
+
+- **Básico:** sin mensualidad, solo la comisión de 8 % + IVA. Incluye todo
+  lo que hace funcionar el marketplace (ofertas, pedidos, liquidación,
+  panel de ventas, "cómo se compara tu precio", la alerta de los $1.000 o
+  5 %, alertas, importar por Excel y calificaciones) y la carga de la lista
+  con IA hasta 3 lecturas al mes.
+- **Premium, $29.990 + IVA al mes:** suma la analítica avanzada, la IA sin
+  tope (uso razonable) y la predicción cuando exista.
+- **Empresa, $59.990 + IVA al mes:** suma la API con token y los webhooks,
+  el inventario con lector, varios usuarios y soporte prioritario.
+- **Gracia:** los primeros 6 meses sin comisión. Los planes pagados se
+  cobran desde el día 1.
+
+**Motivo:**
+
+- Lo que hace funcionar el marketplace no se cobra aparte: los planes
+  pagados venden información, integración y tiempo.
+- La IA va en el Básico porque es la puerta de entrada del proveedor sin
+  sistema. El tope de 3 lecturas al mes acota su costo (unos US$0,04 por
+  lista de la demo) y deja un motivo para pasar al Premium.
+- Cobrar los planes desde el día 1 evita regalar seis meses de funciones
+  pagadas; la gracia de la comisión ya baja la barrera.
+
+**Pendiente de implementar (KAN-243):** el plan en la organización,
+`requirePlan`, el contador mensual de lecturas con IA (con migración), el
+cobro de la mensualidad junto con la liquidación y el aviso del fin de la
+gracia. Detalle en
+[PLANES-DEL-PROVEEDOR.md](../negocio/PLANES-DEL-PROVEEDOR.md).
+
 ### Alcance para la presentación del 12-12 (2026-12-08)
 
 - **Plan premium del proveedor: solo modelo de negocio.** No se implementa

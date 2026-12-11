@@ -22,6 +22,7 @@ qué, y qué archivos toca.
 | 2026-12-11 | [Correo real en QA y plantillas de correo administrables](2026-12-11-correo-real-y-plantillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [Tareas programadas configurables desde el admin (migración `0008`)](2026-12-11-tareas-programadas.md) | KAN-88 | KAN-235 |
 | 2026-12-11 | [Carga de la lista de precios con IA](2026-12-11-lista-de-precios-con-ia.md) | KAN-88 | KAN-236 |
+| 2026-12-11 | [Planes del proveedor decididos: Básico, Premium ($29.990) y Empresa ($59.990), con la proyección al día](2026-12-11-planes-del-proveedor-decididos.md) | KAN-202, KAN-203 | KAN-204, KAN-205, KAN-210, KAN-243 |
 | 2026-12-11 | [Infraestructura como código y almacenamiento, explicados](2026-12-11-infraestructura-como-codigo-y-almacenamiento.md) | KAN-203 | KAN-210, KAN-211 |
 | 2026-12-11 | [Cifra de tickets (167), carta Gantt y reparto del equipo al 11-12](2026-12-11-tickets-gantt-y-reparto-del-equipo.md) | KAN-203 | KAN-207, KAN-210, KAN-211 |
 | 2026-12-11 | [Presentación con el estado de QA tras el deploy del 11-12: logo, diagramas y 1.570 pruebas](2026-12-11-presentacion-con-el-estado-de-qa.md) | KAN-203 | KAN-210, KAN-211 |
