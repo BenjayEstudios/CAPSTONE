@@ -61,9 +61,25 @@ class CheckoutRepositoryImpl implements CheckoutRepository {
   }
 
   @override
-  Future<InicioPago> iniciarPago(int ordenId, MedioPago medio) async {
-    final j =
-        await _datasource.iniciarPago(ordenId, {'medioPago': medio.codigo, 'urlRetorno': urlRetornoPago(ordenId)});
+  Future<MetodosPago> metodosPago() async {
+    final j = await _datasource.metodosPago();
+    return parsear(() {
+      final metodos = [
+        for (final m in j['metodos'] as List)
+          PasarelaPago(codigo: m['codigo'] as String, nombre: m['nombre'] as String),
+      ];
+      if (metodos.isEmpty) throw const FormatException('GET /pagos/metodos sin pasarelas');
+      return MetodosPago(metodos: metodos, porDefecto: j['porDefecto'] as String? ?? metodos.first.codigo);
+    });
+  }
+
+  @override
+  Future<InicioPago> iniciarPago(int ordenId, MedioPago medio, {String? pasarela}) async {
+    final j = await _datasource.iniciarPago(ordenId, {
+      'medioPago': medio.codigo,
+      'urlRetorno': urlRetornoPago(ordenId),
+      if (pasarela != null) 'pasarela': pasarela,
+    });
     return parsear(() => InicioPago(
           ordenId: j['ordenId'] as int,
           urlPago: j['urlPago'] as String,
