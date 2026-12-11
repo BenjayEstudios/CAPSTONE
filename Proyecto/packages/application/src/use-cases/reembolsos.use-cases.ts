@@ -1,6 +1,7 @@
 import {
   buscarReembolsoQuerySchema,
   crearReembolsoSchema,
+  pasarelaDeOrden,
   type ContextoEmision,
   type DevolucionRegistrada,
   type DocumentoTributarioRepository,
@@ -36,9 +37,16 @@ export interface SolicitudDevolucion {
   monto: number;
   referenciaPasarela: string | null;
   notaCreditoId: number;
+  /** KAN-233: pasarela con que se pago la orden (pasarelaDeOrden); null si no se reconoce. */
+  pasarela: string | null;
 }
-/** Lo que devuelve la pasarela; void = sin referencia. Lanza si la devolucion falla. */
-export type DevolverDinero = (s: SolicitudDevolucion) => Promise<{ referencia: string | null; tipo?: string | null } | void>;
+/**
+ * Lo que devuelve la pasarela; void = sin referencia. Lanza si la devolucion falla. `pasarela`: la que
+ * devolvio (para el registro); un error puede traer la que lo intento en su propiedad `pasarela`.
+ */
+export type DevolverDinero = (
+  s: SolicitudDevolucion
+) => Promise<{ referencia: string | null; tipo?: string | null; pasarela?: string } | void>;
 
 interface Deps {
   documentoRepository: DocumentoTributarioRepository;
@@ -195,19 +203,26 @@ export function crearReembolso(deps: Deps) {
       let referenciaDevolucion: string | null = null;
       let tipo: string | null = null;
       let error: string | null = null;
+      // KAN-233: se devuelve por la pasarela con que se pago (con varias habilitadas no es la por defecto).
+      const pasarelaDelPago = pasarelaDeOrden(previo.orden, null);
+      let pasarelaUsada: string | null = null;
       try {
         const r = await deps.devolverDinero({
           ordenId,
           ordenCodigo: previo.orden.codigo,
           monto: nota.total,
           referenciaPasarela: previo.orden.referenciaPasarela,
-          notaCreditoId: nota.id
+          notaCreditoId: nota.id,
+          pasarela: pasarelaDelPago
         });
+        pasarelaUsada = r?.pasarela ?? null;
         referenciaDevolucion = r?.referencia ?? null;
         tipo = r?.tipo ?? null;
         devolucionPasarela = "ok";
       } catch (err) {
         devolucionPasarela = "error";
+        const intentada = (err as { pasarela?: unknown } | null)?.pasarela;
+        pasarelaUsada = typeof intentada === "string" ? intentada : null;
         error = (err instanceof Error ? err.message : String(err)).slice(0, 300);
         deps.log?.(`No se pudo devolver el dinero del reembolso de la orden ${ordenId} por la pasarela`, err);
       }
@@ -223,7 +238,7 @@ export function crearReembolso(deps: Deps) {
             notaCreditoId: nota.id,
             monto: nota.total,
             resultado: devolucionPasarela,
-            pasarela: deps.pasarelaNombre ?? null,
+            pasarela: pasarelaUsada ?? deps.pasarelaNombre ?? null,
             referenciaPasarela: previo.orden.referenciaPasarela,
             referenciaDevolucion,
             tipo,

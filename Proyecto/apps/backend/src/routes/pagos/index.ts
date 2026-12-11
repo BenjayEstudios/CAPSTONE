@@ -1,9 +1,19 @@
 import type { FastifyReply, FastifyRequest, RouteOptions } from "fastify";
-import { idParamSchema } from "@cotizapp/domain";
-import { ErrorAplicacion, confirmarRetornoPago, emitirDocumentosOrden, formularioPago, iniciarPago, notificarOrdenPagada, registrarVentasCotizapp } from "@cotizapp/application";
+import { idParamSchema, type PasarelaPago } from "@cotizapp/domain";
+import {
+  ErrorAplicacion,
+  confirmarRetornoPago,
+  emitirDocumentosOrden,
+  formularioPago,
+  iniciarPago,
+  listarMetodosPago,
+  notificarOrdenPagada,
+  registrarVentasCotizapp
+} from "@cotizapp/application";
 import { DrizzleDocumentoTributarioRepository, DrizzleInventarioRepository, DrizzleOrdenRepository, DrizzleProveedorRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
 import { avisarVentaPagada } from "../../lib/integracion.js";
 import { logger } from "../../lib/logger.js";
+import { pasarelaORespaldo, pasarelasDe } from "../../lib/pasarela.js";
 import { responderErrorFormularioPago, responderFormularioPago, responderVueltaApp } from "../../lib/paginas-pago.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 
@@ -18,7 +28,14 @@ import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 //   formulario POST a Webpay (PayPal es GET: la app abre urlPago);
 // - el retorno con origen=app responde una pagina con el resultado y el boton
 //   "Volver a Cotizapp" (cotizapp://app/comprador/pedidos/<id>/pago, armado
-//   aca, nunca el urlRetorno del cliente).
+//   aca, nunca el urlRetorno del cliente). Igual con PayPal (su retorno lleva
+//   el mismo ?origen=app).
+//
+// KAN-233: con varias pasarelas habilitadas (PASARELAS=webpay,paypal) el body
+// de POST /ordenes/:id/pago puede traer `pasarela` (GET /pagos/metodos lista
+// las habilitadas). Cada pasarela vuelve a su ruta: PayPal a
+// /pagos/paypal/retorno; Webpay y la simulada a /pagos/webpay/retorno. Cada
+// retorno confirma con la pasarela que inicio el pago de la orden.
 
 export const RUTA_RETORNO_WEBPAY = "/pagos/webpay/retorno";
 export const RUTA_RETORNO_PAYPAL = "/pagos/paypal/retorno";
@@ -31,24 +48,33 @@ export const iniciarPagoRoute: RouteOptions = {
   url: "/ordenes/:id/pago",
   preHandler: [requireAuth, requirePermiso("ver_ordenes_propias")],
   handler: async (request, reply) => {
-    const urlRetorno = request.server.publicBaseUrl + (request.server.pasarelaPago.nombre === "paypal" ? RUTA_RETORNO_PAYPAL : RUTA_RETORNO_WEBPAY);
+    const urlRetorno = (pasarela: string) => request.server.publicBaseUrl + (pasarela === "paypal" ? RUTA_RETORNO_PAYPAL : RUTA_RETORNO_WEBPAY);
     const r = await iniciarPago({
       ordenRepository: new DrizzleOrdenRepository(request.server.db),
       usuarioRepository: new DrizzleUsuarioRepository(request.server.db),
       pasarela: request.server.pasarelaPago,
+      pasarelas: pasarelasDe(request.server),
       urlRetorno,
-      urlRetornoApp: `${urlRetorno}?${MARCA_ORIGEN_APP}`
+      urlRetornoApp: (pasarela) => `${urlRetorno(pasarela)}?${MARCA_ORIGEN_APP}`
     })(Number(request.auth?.sub), idParamSchema.parse(request.params).id, request.body);
     return reply.status(201).send(r);
   }
 };
 
-async function retorno(request: FastifyRequest, reply: FastifyReply, datosPasarela?: unknown) {
+/** GET /pagos/metodos (KAN-233, publico): pasarelas habilitadas para el checkout, con su nombre visible. */
+export const metodosPagoRoute: RouteOptions = {
+  method: "GET",
+  url: "/pagos/metodos",
+  handler: async (request) => listarMetodosPago(pasarelasDe(request.server))
+};
+
+async function retorno(request: FastifyRequest, reply: FastifyReply, pasarelaRuta: PasarelaPago, datosPasarela?: unknown) {
   const db = request.server.db;
   const datos = datosPasarela ?? (request.method === "POST" ? request.body : request.query);
   const r = await confirmarRetornoPago({
     ordenRepository: new DrizzleOrdenRepository(db),
-    pasarela: request.server.pasarelaPago,
+    pasarela: pasarelaRuta,
+    pasarelas: pasarelasDe(request.server),
     // Boleta o factura y guias de despacho (DTE simulados, KAN-153).
     alAprobar: async (ordenId) => {
       await emitirDocumentosOrden({ documentoRepository: new DrizzleDocumentoTributarioRepository(db), emisorRut: process.env.SII_EMISOR_RUT || undefined })(ordenId);
@@ -92,8 +118,10 @@ async function retorno(request: FastifyRequest, reply: FastifyReply, datosPasare
 }
 
 // Publica: la llama el navegador del comprador al volver de Webpay.
-export const retornoWebpayGetRoute: RouteOptions = { method: "GET", url: RUTA_RETORNO_WEBPAY, handler: retorno };
-export const retornoWebpayPostRoute: RouteOptions = { method: "POST", url: RUTA_RETORNO_WEBPAY, handler: retorno };
+// Con una sola pasarela habilitada (webpay o simulada) la de la ruta es esa, como antes.
+const retornoWebpay = (request: FastifyRequest, reply: FastifyReply) => retorno(request, reply, pasarelaORespaldo(request.server, "webpay"));
+export const retornoWebpayGetRoute: RouteOptions = { method: "GET", url: RUTA_RETORNO_WEBPAY, handler: retornoWebpay };
+export const retornoWebpayPostRoute: RouteOptions = { method: "POST", url: RUTA_RETORNO_WEBPAY, handler: retornoWebpay };
 
 /**
  * PayPal vuelve con GET ?token=<id de la orden de PayPal>&PayerID=... si el
@@ -111,7 +139,7 @@ export function datosRetornoPayPal(query: unknown): { token_ws?: string; TBK_TOK
 export const retornoPayPalRoute: RouteOptions = {
   method: "GET",
   url: RUTA_RETORNO_PAYPAL,
-  handler: (request, reply) => retorno(request, reply, datosRetornoPayPal(request.query))
+  handler: (request, reply) => retorno(request, reply, pasarelaORespaldo(request.server, "paypal"), datosRetornoPayPal(request.query))
 };
 
 /**
@@ -126,7 +154,8 @@ export const irAWebpayRoute: RouteOptions = {
     try {
       const { accion, token } = await formularioPago({
         ordenRepository: new DrizzleOrdenRepository(request.server.db),
-        pasarela: request.server.pasarelaPago
+        pasarela: pasarelaORespaldo(request.server, "webpay"),
+        pasarelas: pasarelasDe(request.server)
       })(request.query);
       return responderFormularioPago(reply, accion, token);
     } catch (err) {
@@ -136,4 +165,4 @@ export const irAWebpayRoute: RouteOptions = {
   }
 };
 
-export const pagoRoutes: RouteOptions[] = [iniciarPagoRoute, retornoWebpayGetRoute, retornoWebpayPostRoute, retornoPayPalRoute, irAWebpayRoute];
+export const pagoRoutes: RouteOptions[] = [metodosPagoRoute, iniciarPagoRoute, retornoWebpayGetRoute, retornoWebpayPostRoute, retornoPayPalRoute, irAWebpayRoute];

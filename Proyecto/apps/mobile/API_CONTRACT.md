@@ -33,7 +33,8 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `GET /carro/opciones-entrega` | ✅ | Checkout (KAN-131, KAN-95) |
 | `GET /comunas` | ✅ | Checkout (KAN-131, KAN-95) |
 | `POST /carro/confirmar` | ✅ | Checkout (KAN-131) |
-| `POST /ordenes/:id/pago` | ✅ Webpay y PayPal, con vuelta a la app | Checkout y pago (KAN-131, KAN-95, KAN-148) |
+| `GET /pagos/metodos` | ✅ | Selector de pasarela en el checkout (KAN-233) |
+| `POST /ordenes/:id/pago` | ✅ Webpay y PayPal, con vuelta a la app; `pasarela` opcional (KAN-233) | Checkout y pago (KAN-131, KAN-95, KAN-148, KAN-233) |
 | `GET /ordenes` · `GET /ordenes/:id` | ✅ + campos ⏳ | Mis pedidos (KAN-132), órdenes vigentes (KAN-136) |
 | `PATCH /ordenes/envios/:id/estado` | ✅ | Órdenes vigentes (KAN-136); con `envioCourier` al despachar (KAN-215) |
 | `GET /ordenes/envios/:id/seguimiento` | ✅ | Seguimiento del courier en el detalle del pedido (KAN-215) |
@@ -346,13 +347,35 @@ Errores `409` en este orden (`planificarOrden`): `CARRO_VACIO`,
 checkout **no** van en el body (el schema no los acepta): la factura sale de
 los datos de la organización.
 
+## ✅ `GET /pagos/metodos` — KAN-233
+
+Público (sin sesión). Las pasarelas habilitadas, en orden de preferencia; la
+por defecto es la primera:
+
+`{ "metodos": [{ "codigo": "webpay", "nombre": "Webpay Plus" }, { "codigo": "paypal", "nombre": "PayPal" }], "porDefecto": "webpay" }`
+
+`codigo` es `webpay`, `paypal` o `simulada` (nombre "Pago de prueba"). Con una
+sola pasarela configurada, la lista trae un elemento.
+
+En la app: con tarjeta y más de una pasarela, el paso 3 del checkout muestra
+**Pagar con** (un chip por pasarela, preseleccionada `porDefecto`) y la elegida
+va como `pasarela` en `POST /ordenes/:id/pago`. Con una sola, o si esta
+lectura falla (backend anterior, sin red), no hay selector ni `pasarela` en el
+body: queda como antes. Los reintentos (resultado del pago, Mis pedidos,
+detalle del pedido) van sin `pasarela`. El fake declara Webpay Plus y PayPal;
+las dos siguen pagando en la pasarela simulada de la app.
+
 ## ✅ `POST /ordenes/:id/pago` — KAN-95 (Webpay Plus o PayPal; KAN-148)
 
 Token cliente dueño de la orden. Crea la transacción en la pasarela activa
 (`PASARELA=paypal|webpay`) por el total de la orden y guarda el token en
 `orden.referencia_pasarela`.
 
-Request: `{ "medioPago": "tarjeta", "urlRetorno": "cotizapp://app/comprador/pedidos/12/pago" }`
+Request: `{ "medioPago": "tarjeta", "urlRetorno": "cotizapp://app/comprador/pedidos/12/pago", "pasarela": "paypal" }`
+(`pasarela` opcional desde KAN-233: uno de los códigos de `GET /pagos/metodos`;
+sin él, la por defecto. Una no habilitada responde
+`400 PASARELA_NO_HABILITADA`, y la app muestra "Ese medio de pago ya no está
+disponible. Reintenta el pago." en la pantalla de resultado.)
 (`medioPago` default `tarjeta`; `transferencia` y `linea_credito` responden
 `409 MEDIO_PAGO_NO_DISPONIBLE`, ver decisión abierta 16). `urlRetorno` es
 opcional y **solo marca el pago como iniciado desde la app** si empieza

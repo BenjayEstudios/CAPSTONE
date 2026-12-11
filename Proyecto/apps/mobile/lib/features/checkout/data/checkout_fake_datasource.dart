@@ -20,6 +20,11 @@ class CheckoutFakeDatasource implements CheckoutDatasource {
       llamadaFake(latencia, () => _backend.confirmarCarro(_usuario(), body));
 
   @override
-  Future<Map<String, dynamic>> iniciarPago(int ordenId, Map<String, dynamic> body) =>
-      llamadaFake(latencia, () => _backend.iniciarPago(_usuario(), ordenId, body['medioPago'] as String));
+  Future<Map<String, dynamic>> metodosPago() => llamadaFake(latencia, _backend.metodosPago);
+
+  @override
+  Future<Map<String, dynamic>> iniciarPago(int ordenId, Map<String, dynamic> body) => llamadaFake(
+      latencia,
+      () => _backend.iniciarPago(_usuario(), ordenId, body['medioPago'] as String,
+          pasarela: body['pasarela'] as String?));
 }

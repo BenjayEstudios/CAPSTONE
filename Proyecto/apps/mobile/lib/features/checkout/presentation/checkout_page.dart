@@ -46,6 +46,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   int? _comunaId;
   final _retiros = <int, int>{};
   MedioPago _medio = MedioPago.tarjeta;
+  // Pasarela elegida (KAN-233); null = la preseleccionada (porDefecto).
+  String? _pasarela;
   bool _enviando = false;
 
   @override
@@ -74,6 +76,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       requiereFactura: _empresa,
     );
 
+    // Se lee antes de confirmar: después el formulario deja de mostrarse.
+    final pasarela = _pasarelaAEnviar(ref.read(metodosPagoProvider).valueOrNull);
+
     setState(() => _enviando = true);
     try {
       final orden = await ref.read(checkoutRepositoryProvider).confirmar(pedido);
@@ -82,12 +87,21 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         ..invalidate(carroProvider)
         ..invalidate(ordenesProvider);
       if (!mounted) return;
-      await iniciarPagoYAbrir(context, ref, orden.ordenId, _medio);
+      await iniciarPagoYAbrir(context, ref, orden.ordenId, _medio, pasarela: pasarela);
     } on Failure catch (f) {
       if (!mounted) return;
       setState(() => _enviando = false);
       await _mostrarError(f);
     }
+  }
+
+  // Solo se manda pasarela si había para elegir y se paga con tarjeta; con
+  // una sola pasarela, o si GET /pagos/metodos falló, el body queda como
+  // antes y el backend usa la por defecto.
+  String? _pasarelaAEnviar(MetodosPago? metodos) {
+    if (_medio != MedioPago.tarjeta || metodos == null || !metodos.hayEleccion) return null;
+    final elegida = _pasarela;
+    return elegida != null && metodos.metodos.any((m) => m.codigo == elegida) ? elegida : metodos.preseleccionada;
   }
 
   Future<void> _mostrarError(Failure f) {
@@ -155,6 +169,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
     final necesitaDespacho = carro.grupos.any((g) => !_retiros.containsKey(g.proveedorId));
     final proveedores = carro.grupos.length;
+    final metodos = ref.watch(metodosPagoProvider).valueOrNull;
 
     return Form(
       key: _form,
@@ -293,6 +308,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         title: Text(m.etiqueta),
                         subtitle: m.nota == null ? null : Text(m.nota!),
                       ),
+                  if (_pasarelaAEnviar(metodos) case final elegida?)
+                    _SelectorPasarela(
+                      metodos: metodos!,
+                      elegida: elegida,
+                      onElegir: (codigo) => setState(() => _pasarela = codigo),
+                    ),
                 ],
               ),
             ),
@@ -350,6 +371,42 @@ class _Paso extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// Webpay Plus o PayPal (KAN-233), bajo la tarjeta: solo aparece si el
+// backend tiene más de una pasarela habilitada.
+class _SelectorPasarela extends StatelessWidget {
+  const _SelectorPasarela({required this.metodos, required this.elegida, required this.onElegir});
+
+  final MetodosPago metodos;
+  final String elegida;
+  final ValueChanged<String> onElegir;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 40, top: 4, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Pagar con', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textoSuave)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in metodos.metodos)
+                ChoiceChip(
+                  label: Text(m.nombre),
+                  selected: elegida == m.codigo,
+                  onSelected: (_) => onElegir(m.codigo),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

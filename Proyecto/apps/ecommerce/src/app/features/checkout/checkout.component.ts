@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router, RouterLink } from "@angular/router";
 import { CheckoutService, NavegadorPasarela } from "../../core/checkout/checkout.service";
-import { Comuna, ConfirmarCarroRequest, DireccionGuardada, MedioPago, OpcionesEntrega, PuntoRetiro } from "../../core/models/checkout.models";
+import { CodigoPasarela, Comuna, ConfirmarCarroRequest, DireccionGuardada, MedioPago, MetodoPago, OpcionesEntrega, PuntoRetiro } from "../../core/models/checkout.models";
 import { CarroState } from "../../core/state/carro.state";
 import { SessionState } from "../../core/state/session.state";
 import { cajas, textoPrecioCaja } from "../../shared/compra";
@@ -20,6 +20,8 @@ interface ErrorApi {
 
 // /checkout (KAN-95): pago unico del carro multiproveedor, en tres pasos
 // (quien compra, entrega, medio de pago) con el resumen "Asi llega tu pedido".
+// Con tarjeta, si el backend tiene mas de una pasarela habilitada, el comprador
+// elige entre ellas (KAN-233, GET /pagos/metodos).
 // Pagar crea la orden (POST /carro/confirmar), inicia la transaccion en la pasarela
 // (POST /ordenes/:id/pago) y envia al comprador a la pasarela; al volver, el
 // backend redirige a /checkout/resultado.
@@ -50,6 +52,12 @@ export class CheckoutComponent {
   readonly entregas = signal<ReadonlyMap<number, EntregaGrupo>>(new Map());
   // Paso 3
   readonly medioPago = signal<MedioPago>("tarjeta");
+  /**
+   * Pasarelas para elegir (KAN-233). Queda vacia si hay una sola o si falla
+   * GET /pagos/metodos: entonces no hay selector y el backend usa la por defecto.
+   */
+  readonly pasarelas = signal<MetodoPago[]>([]);
+  readonly pasarelaElegida = signal<CodigoPasarela | null>(null);
 
   readonly enviando = signal(false);
   readonly error = signal<{ texto: string; alCarro?: boolean } | null>(null);
@@ -64,6 +72,36 @@ export class CheckoutComponent {
   constructor() {
     void this.carro.recargar();
     void this.cargarOpciones();
+    void this.cargarPasarelas();
+  }
+
+  private async cargarPasarelas(): Promise<void> {
+    try {
+      const r = await this.checkout.metodosPago();
+      const metodos = Array.isArray(r?.metodos) ? r.metodos.filter((m) => m && typeof m.codigo === "string" && typeof m.nombre === "string") : [];
+      if (metodos.length < 2) return;
+      this.pasarelas.set(metodos);
+      this.pasarelaElegida.set(metodos.find((m) => m.codigo === r.porDefecto)?.codigo ?? metodos[0]!.codigo);
+    } catch {
+      // Sin la lista se paga como antes: sin selector, con la pasarela por defecto.
+    }
+  }
+
+  /** Bajada de cada pasarela en el selector. */
+  detallePasarela(codigo: CodigoPasarela): string {
+    switch (codigo) {
+      case "webpay":
+        return "De Transbank: crédito, débito o prepago.";
+      case "paypal":
+        return "Con tu cuenta PayPal o una tarjeta.";
+      default:
+        return "Simula el pago sin cobrar nada.";
+    }
+  }
+
+  /** La pasarela que viaja en POST /ordenes/:id/pago; undefined si no hubo selector. */
+  private pasarelaParaPagar(): CodigoPasarela | undefined {
+    return this.pasarelas().length > 1 ? this.pasarelaElegida() ?? undefined : undefined;
   }
 
   private async cargarOpciones(): Promise<void> {
@@ -277,7 +315,7 @@ export class CheckoutComponent {
     try {
       const orden = await this.checkout.confirmar(this.armarSolicitud());
       ordenId = orden.ordenId;
-      const pago = await this.checkout.iniciarPago(orden.ordenId, "tarjeta");
+      const pago = await this.checkout.iniciarPago(orden.ordenId, "tarjeta", this.pasarelaParaPagar());
       // El carro ya quedo convertido en orden: la cabecera debe mostrarlo vacio.
       void this.carro.recargar();
       this.pasarela.ir(pago.urlPago, pago.token, pago.metodo);

@@ -146,6 +146,13 @@ Casos extra para mostrar validaciones:
   crédito aparecen como "Próximamente", igual que en la web (decisión abierta
   16). En los pedidos, la tarjeta se nombra por la pasarela: "Tarjeta (Webpay)",
   o "Tarjeta (PayPal)" si la API manda `pasarela: "paypal"`.
+- Pasarela (KAN-233): con tarjeta, el paso 3 del checkout muestra **Pagar con**
+  (Webpay Plus o PayPal) cuando `GET /pagos/metodos` trae más de una; viene
+  marcada la por defecto. Con una sola, o si esa lectura falla, no aparece y el
+  pago va a la por defecto, como antes. Con los fakes se ven las dos, pero
+  ambas pagan en la pasarela simulada; el pedido queda como "Tarjeta (PayPal)"
+  si se eligió PayPal. PayPal (`metodo: "GET"`) se abre en el navegador
+  externo y vuelve con **Volver a Cotizapp**, igual que Webpay.
 
 ## Usuarios de prueba
 

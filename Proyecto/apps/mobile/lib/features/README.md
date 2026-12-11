@@ -46,7 +46,7 @@ La app sirve a los dos perfiles del marketplace (epic KAN-87):
 | `auth` — login, sesión, cuenta y navegación según perfil | ambos | KAN-126 | ✅ `POST /auth/login`, `GET /auth/me` |
 | `catalogo` — inicio, categorías, búsqueda, filtros, ficha con comparador | comprador | KAN-127/128/129 | ✅ `/categorias`, `/catalogo/productos`, `/catalogo/productos/:id` |
 | `carro` — carro multiproveedor | comprador | KAN-130 | ✅ `GET/PUT /carro` |
-| `checkout` — checkout, pasarela y resultado del pago | comprador | KAN-131 | ✅ `/carro/confirmar`, opciones de entrega, comunas, `/ordenes/:id/pago` (Webpay por `/pagos/webpay/ir`, PayPal directo) |
+| `checkout` — checkout, selector de pasarela, pasarela y resultado del pago | comprador | KAN-131, KAN-233 | ✅ `/carro/confirmar`, opciones de entrega, comunas, `/pagos/metodos`, `/ordenes/:id/pago` (Webpay por `/pagos/webpay/ir`, PayPal directo) |
 | `ordenes` — mis pedidos (`presentation/cliente`) y órdenes vigentes (`presentation/proveedor`) | ambos | KAN-132, KAN-136, KAN-215 | ✅ `/ordenes`, `PATCH .../estado` (con `envioCourier`), `/ordenes/envios/:id/seguimiento`, `POST /ordenes/envios/:id/calificacion` |
 | `estadisticas` — ventas, visitas y conversión (pestaña Resumen) | proveedor | KAN-133/134 | ✅ `/estadisticas/proveedor`, `/estadisticas/proveedor/ventas` |
 | `calificaciones` — reseñas recibidas | proveedor | KAN-135 | ✅ `/calificaciones/recibidas` |
