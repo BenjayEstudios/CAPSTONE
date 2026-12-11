@@ -106,7 +106,7 @@ class _Encabezado extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const LogoCotizapp(tamano: 34),
+              const LogoCotizapp.isotipo(alto: 34),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

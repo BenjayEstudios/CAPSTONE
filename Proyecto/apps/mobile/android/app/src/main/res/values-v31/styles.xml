@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android 12+ dibuja su propio splash con el ícono (adaptativo, ver
-         mipmap-anydpi-v26) sobre este fondo tinta, para que pase sin saltos
+         mipmap-anydpi-v26, el logo de 2026-12-11) sobre este fondo tinta, para que pase sin saltos
          al SplashPage de Flutter. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>

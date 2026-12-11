@@ -1,6 +1,6 @@
 # KAN-87 — App mobile (cliente y distribuidor)
 
-**Estado:** 🔄 App completa contra la API real (QA) y en modo fake; APK de QA y de respaldo firmados para la demo (2026-12-10). Falta el APK contra producción ·
+**Estado:** 🔄 App completa contra la API real (QA) y en modo fake; APK de QA y de respaldo firmados para la demo (1.0.0+5 con el logo nuevo, 2026-12-11). Falta el APK contra producción ·
 **Responsable:** Samuel Alarcón · **App:** `apps/mobile`
 
 Una sola app Flutter para los dos perfiles del marketplace: el comprador
@@ -55,6 +55,10 @@ tests.
   2026-12-11 se regeneraron con el selector de pasarela (KAN-233):
   `cotizapp-qa-2026-12-12.apk` y `cotizapp-fake-2026-12-12.apk`, versión
   1.0.0+4 ([entrada](../cambios/2026-12-11-apk-de-la-demo-con-selector-de-pasarela.md)).
+  El mismo día salió la 1.0.0+5 con el logo nuevo de Cotizapp en el ícono
+  del launcher, el splash, el login y los encabezados:
+  `cotizapp-qa-2026-12-12-logo.apk` y `cotizapp-fake-2026-12-12-logo.apk`
+  ([entrada](../cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)).
   Falta probarlos en el teléfono de la demo.
 - **APK apuntando al API productivo** (criterio de KAN-138): falta el dominio
   de producción. El comando está listo en el
@@ -114,6 +118,10 @@ especificados). Los campos aditivos que pedía (`porComuna` en
 - **Enlaces profundos `cotizapp://app/<ruta>`**: el host es de relleno, porque
   Flutter solo entrega el path. En un arranque en frío, el destino se retoma
   después de restaurar la sesión o de ingresar.
+- **Logo nuevo de Cotizapp** (2026-12-11): reemplaza al isotipo Laguna de
+  ondas y sol en el ícono, el splash y la app. Va en SVG con `flutter_svg`
+  (unos 480 KB por ABI) en vez de redibujarlo en código, para usar los mismos
+  archivos que la web ([entrada](../cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)).
 - **Diseño Laguna** (2026-11-21): paleta petróleo/turquesa/aqua/arena y
   Manrope, tomada del canvas de diseño (ronda 2). Reemplaza al esquema CMYK
   de los mockups solo en mobile

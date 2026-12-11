@@ -1,72 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_theme.dart';
 
-// Piezas de marca del diseño Laguna, dibujadas en código (sin assets):
-// funcionan offline y se ven nítidas en cualquier densidad.
+// Piezas de marca: el logo de Cotizapp (SVG en assets/marca/, copia de
+// docs/diseno/logo/) y los adornos del diseño Laguna, dibujados en código.
 
-// Isotipo: cuadrado petróleo con borde turquesa, dos ondas (turquesa y
-// aqua) y un sol arena. Trazado igual al SVG del canvas de diseño (36×36).
+// Logo elegido el 2026-12-11: una C petróleo con un check turquesa, líneas de
+// velocidad y dos ruedas. Va en SVG (nítido en cualquier densidad y sin red).
+// `sobreOscuro` elige la variante con la C, las ruedas y "Cotiz" en blanco,
+// para los encabezados y el login con degradado petróleo.
+// Ocupa siempre su caja (alto × proporción del SVG), así el layout no salta
+// mientras se carga el asset.
 class LogoCotizapp extends StatelessWidget {
-  const LogoCotizapp({super.key, this.tamano = 36});
+  // Solo el símbolo (249 × 227): encabezados, donde no cabe el nombre.
+  const LogoCotizapp.isotipo({super.key, this.alto = 36, this.sobreOscuro = true}) : horizontal = false;
 
-  final double tamano;
+  // Símbolo + "Cotizapp" (884 × 227): login, splash y fondos claros.
+  const LogoCotizapp.horizontal({super.key, this.alto = 56, this.sobreOscuro = true}) : horizontal = true;
 
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox.square(dimension: tamano, child: CustomPaint(painter: _LogoPainter()));
-  }
-}
+  final double alto;
+  final bool sobreOscuro;
+  final bool horizontal;
 
-class _LogoPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 36);
-    final caja = RRect.fromRectAndRadius(const Rect.fromLTWH(0.75, 0.75, 34.5, 34.5), const Radius.circular(10.5));
-    canvas.drawRRect(caja, Paint()..color = AppColors.petroleo);
-    canvas.drawRRect(
-      caja,
-      Paint()
-        ..color = AppColors.turquesaClaro
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-    Paint trazo(Color c) => Paint()
-      ..color = c
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    // M7 y c3.7-3 7.3-3 11 0 s7.3 3 11 0
-    Path onda(double y) => Path()
-      ..moveTo(7, y)
-      ..cubicTo(10.7, y - 3, 14.3, y - 3, 18, y)
-      ..cubicTo(21.7, y + 3, 25.3, y + 3, 29, y);
-    canvas.drawPath(onda(20.5), trazo(AppColors.turquesaClaro));
-    canvas.drawPath(onda(26.5), trazo(AppColors.aqua));
-    canvas.drawCircle(const Offset(24.5, 11.5), 3.5, Paint()..color = AppColors.arena);
-  }
+  static const _proporcionIsotipo = 249 / 227;
+  static const _proporcionHorizontal = 884 / 227;
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
+  String get asset => switch ((horizontal, sobreOscuro)) {
+        (true, true) => 'assets/marca/logo-horizontal-fondo-oscuro.svg',
+        (true, false) => 'assets/marca/logo-horizontal.svg',
+        (false, true) => 'assets/marca/isotipo-blanco.svg',
+        (false, false) => 'assets/marca/isotipo.svg',
+      };
 
-// "Coti" + "zapp" en aqua, para fondos oscuros.
-class NombreCotizapp extends StatelessWidget {
-  const NombreCotizapp({super.key, this.tamano = 40});
-
-  final double tamano;
+  double get ancho => alto * (horizontal ? _proporcionHorizontal : _proporcionIsotipo);
 
   @override
   Widget build(BuildContext context) {
-    final estilo = TextStyle(
-      fontSize: tamano,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.035 * tamano,
-      height: 1,
-      color: Colors.white,
-    );
-    return Text.rich(
-      TextSpan(text: 'Coti', children: [TextSpan(text: 'zapp', style: estilo.copyWith(color: AppColors.aqua))]),
-      style: estilo,
+    return SizedBox(
+      width: ancho,
+      height: alto,
+      child: SvgPicture.asset(asset, semanticsLabel: 'Cotizapp', fit: BoxFit.contain),
     );
   }
 }

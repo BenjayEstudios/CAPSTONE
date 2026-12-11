@@ -156,9 +156,9 @@ como en la hoja de diseño.
 ## Marca en Android
 
 Ícono adaptativo y splash nativo con la marca, sin el logo de Flutter ni el
-destello blanco al abrir (`android/app/src/main/res/`). Al 2026-12-11 el
-ícono todavía es el isotipo Laguna (cuadrado petróleo, dos ondas y un sol
-arena) sobre fondo petróleo `#0B3C5D`, generado a partir del mismo trazado
-que `LogoCotizapp` en `lib/core/widgets/marca.dart`. Falta pasarlo al logo
-nuevo: los PNG del adaptive icon (foreground, monocromo y fondo `#0B3C5D`)
-están en [logo/png/](logo/README.md#png-e-ico-png).
+destello blanco al abrir (`android/app/src/main/res/`). Desde la versión
+1.0.0+5 (2026-12-11) es el logo nuevo: el isotipo blanco sobre petróleo
+`#0B3C5D`, con su versión monocroma para los íconos temáticos de Android 13+,
+generado con `flutter_launcher_icons` desde [logo/png/](logo/README.md#png-e-ico-png).
+Dentro de la app, `LogoCotizapp` (`lib/core/widgets/marca.dart`) dibuja los
+mismos SVG que la web ([dónde va cada uno](logo/README.md#dónde-se-usa)).

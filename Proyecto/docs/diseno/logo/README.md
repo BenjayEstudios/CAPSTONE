@@ -120,18 +120,34 @@ se regenera y se vuelve a copiar:
     `isotipo.svg`).
 - **`apps/admin-site/src/`:** los mismos archivos.
 
-**Mobile.** Pendiente: la app Flutter todavía tiene el isotipo Laguna (ondas
-y sol). Para `flutter_launcher_icons`:
+**Mobile** (desde la versión 1.0.0+5,
+[cambio](../../cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)). La app
+también tiene su propia copia; detalle en el
+[README de mobile](../../../apps/mobile/README.md#marca):
 
-- `image_path_android`: `png/icono-app-1024.png`;
-- `image_path_ios`: `png/icono-app-cuadrado-1024.png`, con
-  `remove_alpha_ios: true`;
-- `adaptive_icon_foreground`: `png/android-adaptive-foreground-1024.png`;
-- `adaptive_icon_background`: `"#0B3C5D"`;
-- `adaptive_icon_monochrome`: `png/android-adaptive-monocromo-1024.png`.
-
-En la app:
-
-- sobre los encabezados y el login con degradado petróleo va
-  `logo-horizontal-fondo-oscuro.svg`, o `isotipo-blanco.svg` si no cabe;
-- sobre fondo claro va `logo-horizontal.svg`.
+- **`apps/mobile/assets/marca/`:** `logo-horizontal.svg`,
+  `logo-horizontal-fondo-oscuro.svg`, `isotipo.svg` e `isotipo-blanco.svg`.
+  Los dibuja `LogoCotizapp` (`lib/core/widgets/marca.dart`) con
+  `flutter_svg`:
+  - `logo-horizontal-fondo-oscuro.svg`: login y splash de Flutter, sobre el
+    degradado petróleo;
+  - `isotipo-blanco.svg`: encabezados del Inicio del comprador y del Resumen
+    del distribuidor, junto al saludo, donde no cabe el nombre;
+  - `logo-horizontal.svg`: pie de la pestaña Cuenta, sobre fondo claro.
+- **`apps/mobile/assets/icono/`:** `icono-app-1024.png`,
+  `icono-app-cuadrado-1024.png`, `android-adaptive-foreground-1024.png` y
+  `android-adaptive-monocromo-1024.png`. Con ellos `flutter_launcher_icons`
+  genera el ícono del launcher en `android/app/src/main/res/`:
+  - `image_path_android`: `icono-app-1024.png`;
+  - `image_path_ios`: `icono-app-cuadrado-1024.png`, con
+    `remove_alpha_ios: true` (la app todavía no tiene carpeta `ios/`, así
+    que va con `ios: false`);
+  - `adaptive_icon_foreground`: `android-adaptive-foreground-1024.png`, con
+    `adaptive_icon_foreground_inset: 0`: el isotipo ya está dentro de la zona
+    segura y el inset de 16 % que agrega el paquete lo achicaba de más;
+  - `adaptive_icon_background`: `"#0B3C5D"`;
+  - `adaptive_icon_monochrome`: `android-adaptive-monocromo-1024.png`.
+- **Splash nativo:** el isotipo blanco sobre `#0B3C5D`. En Android 12+ lo
+  pone el sistema con el ícono adaptativo; en Android 7 a 11,
+  `launch_background.xml` con `launch_logo.png`, que es el foreground
+  reescalado a 160 dp por densidad.
