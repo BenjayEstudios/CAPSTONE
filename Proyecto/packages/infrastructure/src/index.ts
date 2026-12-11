@@ -16,3 +16,5 @@ export * from "./ia/extractor-lista-claude.js";
 export * from "./ia/extractor-lista-falso.js";
 export * from "./cron/evaluador-croner.js";
 export { asegurarParticiones, type ResultadoParticiones } from "./db/particiones/asegurar.js";
+export * from "./colas/cola-memoria.js";
+export * from "./colas/cola-bullmq.js";

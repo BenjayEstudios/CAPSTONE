@@ -1,5 +1,5 @@
 import type { EjecutoresTareas, Planificador } from "@cotizapp/application";
-import type { AlmacenArchivos, EmisorWebhook, ExtractorListaPrecios, PasarelaPago, ServicioCorreo, ServicioCourier } from "@cotizapp/domain";
+import type { AlmacenArchivos, ColaTrabajos, EmisorWebhook, ExtractorListaPrecios, PasarelaPago, ServicioCorreo, ServicioCourier } from "@cotizapp/domain";
 import type { DbClient } from "@cotizapp/infrastructure";
 
 declare module "fastify" {
@@ -27,5 +27,9 @@ declare module "fastify" {
     /** Tareas programadas (KAN-235): los jobs invocables y el planificador (null con SCHEDULER_ENABLED=false). */
     ejecutoresTareas: EjecutoresTareas;
     planificador: Planificador | null;
+    /** Cola de trabajos (KAN-237): BullMQ con REDIS_URL, en memoria sin ella. */
+    colaTrabajos: ColaTrabajos;
+    /** Correo de los avisos del pago: encolado con Redis; sin Redis, igual a servicioCorreo. */
+    correoDiferido: ServicioCorreo;
   }
 }

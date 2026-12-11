@@ -28,6 +28,7 @@ import { integracionRoutes } from "./integracion/index.js";
 import { inventarioRoutes } from "./inventario/index.js";
 import { plantillaCorreoRoutes } from "./plantillas-correo/index.js";
 import { tareaProgramadaRoutes } from "./tareas-programadas/index.js";
+import { colaTrabajosRoutes } from "./cola-trabajos/index.js";
 
 // Cada módulo de negocio (auth, catalogo, pedidos, pagos) expone su propio
 // arreglo de RouteOptions (ej. src/routes/catalogo/index.ts) y se agrega
@@ -35,7 +36,7 @@ import { tareaProgramadaRoutes } from "./tareas-programadas/index.js";
 // @cotizapp/application, ya conectados en el composition root (app.ts).
 // "categorias" es el ejemplo de referencia — el resto de módulos se agrega
 // siguiendo el mismo patrón.
-const routes: RouteOptions[] = [healthCheckRoute, ...categoriaRoutes, ...authRoutes, ...productoRoutes, ...catalogoRoutes, ...ofertaRoutes, ...proveedorRoutes, ...rolRoutes, ...usuarioRoutes, ...auditoriaRoutes, ...moderacionRoutes, ...eventoRoutes, ...carroRoutes, ...ordenRoutes, ...documentoTributarioRoutes, ...reembolsoRoutes, ...estadisticasRoutes, ...liquidacionRoutes, ...dashboardRoutes, ...pagoRoutes, ...comunaRoutes, ...alertaRoutes, ...calificacionRoutes, ...panelProveedorRoutes, ...despachoRoutes, ...integracionRoutes, ...inventarioRoutes, ...plantillaCorreoRoutes, ...tareaProgramadaRoutes];
+const routes: RouteOptions[] = [healthCheckRoute, ...categoriaRoutes, ...authRoutes, ...productoRoutes, ...catalogoRoutes, ...ofertaRoutes, ...proveedorRoutes, ...rolRoutes, ...usuarioRoutes, ...auditoriaRoutes, ...moderacionRoutes, ...eventoRoutes, ...carroRoutes, ...ordenRoutes, ...documentoTributarioRoutes, ...reembolsoRoutes, ...estadisticasRoutes, ...liquidacionRoutes, ...dashboardRoutes, ...pagoRoutes, ...comunaRoutes, ...alertaRoutes, ...calificacionRoutes, ...panelProveedorRoutes, ...despachoRoutes, ...integracionRoutes, ...inventarioRoutes, ...plantillaCorreoRoutes, ...tareaProgramadaRoutes, ...colaTrabajosRoutes];
 
 export async function registerRoutes(app: FastifyInstance) {
   routes.forEach((route) => app.route(route));

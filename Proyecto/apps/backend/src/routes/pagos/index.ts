@@ -80,6 +80,8 @@ async function retorno(request: FastifyRequest, reply: FastifyReply, pasarelaRut
       await emitirDocumentosOrden({ documentoRepository: new DrizzleDocumentoTributarioRepository(db), emisorRut: process.env.SII_EMISOR_RUT || undefined })(ordenId);
     },
     // Correos de confirmacion al comprador y aviso a cada proveedor (KAN-156).
+    // Con REDIS_URL (KAN-237) van por la cola: el retorno no espera al SMTP y
+    // un envio fallido se reintenta; sin REDIS_URL, directo como siempre.
     // Despues, el aviso por webhook a los proveedores con integracion (KAN-228):
     // encola y envia sin esperar la red del proveedor; nunca lanza. Va en
     // finally para que se encole aunque fallen los correos.
@@ -89,7 +91,7 @@ async function retorno(request: FastifyRequest, reply: FastifyReply, pasarelaRut
           ordenRepository: new DrizzleOrdenRepository(db),
           usuarioRepository: new DrizzleUsuarioRepository(db),
           proveedorRepository: new DrizzleProveedorRepository(db),
-          servicioCorreo: request.server.servicioCorreo,
+          servicioCorreo: request.server.correoDiferido,
           urlPanelProveedor: `${request.server.ecommerceUrl.replace(/\/$/, "")}/proveedor/ventas`,
           log: (mensaje, error) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
         })(ordenId);

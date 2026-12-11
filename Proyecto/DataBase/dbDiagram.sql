@@ -964,6 +964,41 @@ Table tarea_ejecucion {
   Note: 'Historial de ejecuciones. Se conservan las últimas 500 por tarea (webhooks corre cada minuto).'
 }
 
+// KAN-237: trabajos de la cola (Redis + BullMQ) que agotaron sus reintentos.
+Enum trabajo_fallido_estado {
+  pendiente  [note: 'agotó sus intentos; espera que un admin lo mire']
+  reencolado [note: 'un admin lo reintentó y volvió a la cola']
+  resuelto   [note: 'el reintento terminó bien']
+  descartado [note: 'un admin decidió no reintentarlo']
+}
+
+Table trabajo_fallido {
+  id                  bigint [pk, increment]
+  cola                varchar(40) [not null, note: 'correos (hoy la única cola)']
+  nombre              varchar(80) [not null, note: 'trabajo dentro de la cola: enviar']
+  datos               json [not null, note: 'datos exactos del trabajo (el correo con su plantilla y variables), para reintentarlo igual']
+  error               varchar(1000) [not null, note: 'último error, truncado']
+  intentos            "smallint unsigned" [not null, note: 'intentos de la última pasada por la cola']
+  reintentos_manuales "smallint unsigned" [not null, default: 0]
+  estado              trabajo_fallido_estado [not null, default: 'pendiente']
+  usuario_id          bigint [ref: > usuario.id, note: 'último admin que lo reintentó o descartó']
+  creado_en           datetime [not null, default: `CURRENT_TIMESTAMP`]
+  ultimo_fallo_en     datetime [not null]
+  actualizado_en      datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (estado, id) [name: 'ix_trabajo_fallido_estado']
+    (cola, estado) [name: 'ix_trabajo_fallido_cola']
+  }
+
+  Note: '''
+    Solo se escribe con REDIS_URL definido: sin Redis los correos salen
+    directo y nada llega acá. Un reintento que vuelve a agotar sus intentos
+    actualiza la misma fila (vuelve a pendiente), no crea otra. Reintentar y
+    descartar dejan fila en auditoria_log (entidad trabajo_fallido).
+  '''
+}
+
 // =======================================================================
 // TABLE GROUPS (los nueve dominios, ajustados a las fusiones)
 // =======================================================================
@@ -1035,4 +1070,5 @@ TableGroup "5.12 Correo" {
 TableGroup "5.13 Tareas programadas" {
   tarea_programada
   tarea_ejecucion
+  trabajo_fallido
 }

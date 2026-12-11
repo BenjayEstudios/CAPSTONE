@@ -16,7 +16,7 @@ los tests de repositorios. El resto está partido por tema:
 
 ## Tablas
 
-30 tablas, un archivo por tabla en
+31 tablas, un archivo por tabla en
 `packages/infrastructure/src/db/schema/<tabla>.schema.ts`. Las principales:
 `organizacion`, `usuario`, `rol`, `categoria`, `producto`, `oferta` (precio
 por volumen/cantidad, no unitario), `carro`, `orden`, `orden_linea`,
@@ -26,8 +26,9 @@ distribuidor), `proveedor_documento`, `proveedor_cobertura`,
 de integración de proveedores (`proveedor_api_token`, `proveedor_webhook`,
 `proveedor_webhook_entrega`, KAN-228) y las del inventario del proveedor
 (`inventario_stock`, `inventario_movimiento`, KAN-230), `plantilla_correo`
-(plantillas de correo administrables, KAN-234) y las de tareas programadas
-(`tarea_programada`, `tarea_ejecucion`, KAN-235).
+(plantillas de correo administrables, KAN-234), las de tareas programadas
+(`tarea_programada`, `tarea_ejecucion`, KAN-235) y `trabajo_fallido` (trabajos
+de la cola de Redis que agotaron sus reintentos, KAN-237).
 
 Patrón: enums inline con `mysqlEnum`, FKs vía
 `.references(() => otraTabla.columna)`. `categoria` es el ejemplo documentado.
@@ -53,6 +54,7 @@ del schema; `db:migrate` lo aplica contra `DATABASE_URL`.
 | `0006_kan230_inventario.sql` | Tablas `inventario_stock` y `inventario_movimiento` del módulo de inventario del proveedor (solo `CREATE TABLE`, FKs e índices). Se generó como `0005` en paralelo con KAN-228 y al integrarlas se renumeró a `0006`, regenerada con `db:generate` sobre los schemas de ambas | KAN-230 |
 | `0007_kan234_plantillas_correo.sql` | Tabla `plantilla_correo` (solo `CREATE TABLE`, unique de `clave` y FK de `actualizado_por`). Los datos los carga el seed; sin filas el sistema sigue enviando el texto del código | KAN-234 |
 | `0008_kan235_tareas_programadas.sql` | Tablas `tarea_programada` y `tarea_ejecucion` ([detalle](#tareas-programadas-kan-235)). A mano: inserta las 4 tareas con los horarios del cron y agrega el permiso `gestionar_tareas` a la matriz `rol.permisos` (`total` para `admin_general`, `ninguno` para el resto, solo donde aún no está). Se generó como `0007` en paralelo con KAN-234; al integrarlas el 11-12 quedó como `0008`, regenerada con `db:generate` sobre los schemas de ambas y con el SQL a mano agregado al final tal cual | KAN-235 |
+| `0009_kan237_trabajo_fallido.sql` | Tabla `trabajo_fallido` ([detalle](#cola-de-trabajos-kan-237)): solo `CREATE TABLE`, FK de `usuario_id` e índices `(estado, id)` y `(cola, estado)`. Sin SQL a mano ni permiso nuevo: los endpoints usan `gestionar_tareas` | KAN-237 |
 
 Los índices compuestos de analítica
 ([KAN-143](MODELO-INDICES-Y-ANALITICA.md#analítica-de-los-paneles-kan-143)) quedaron fuera
@@ -76,7 +78,7 @@ no ensucia datos. Se niegan a correr contra un host no local. En CI (sin
 MySQL) se saltan; en local fallan diciendo por qué. `restricciones.test.ts`
 cubre lo de KAN-140 y `analitica.repository.test.ts` lo de KAN-143 (montos
 contra las órdenes del seed calculadas a mano, y con `EXPLAIN` que las
-consultas usen los índices compuestos y poden particiones). `integracion.repository.test.ts` cubre la cola del webhook de KAN-228 (idempotencia, toma exclusiva, cuerpo exacto) y `tarea-programada.repository.test.ts` el candado de KAN-235 (incluida una prueba con dos conexiones reales a la vez, fuera de la transacción, que restaura la fila al terminar). `check-types` también revisa `test/`.
+consultas usen los índices compuestos y poden particiones). `integracion.repository.test.ts` cubre la cola del webhook de KAN-228 (idempotencia, toma exclusiva, cuerpo exacto) `tarea-programada.repository.test.ts` el candado de KAN-235 (incluida una prueba con dos conexiones reales a la vez, fuera de la transacción, que restaura la fila al terminar) y `trabajo-fallido.repository.test.ts` el cambio de estado condicional de KAN-237. `check-types` también revisa `test/`.
 
 ## Integración de proveedores (KAN-228)
 
@@ -132,3 +134,23 @@ transacción) y cada correo de prueba la suya (`entidad = correo_prueba`).
 
 Operación y API en
 [TAREAS-PROGRAMADAS.md](../desarrollo/TAREAS-PROGRAMADAS.md).
+
+## Cola de trabajos (KAN-237)
+
+- **`trabajo_fallido`**: los trabajos de la cola (Redis + BullMQ) que
+  agotaron sus reintentos. Hoy solo hay una cola, `correos`, con el trabajo
+  `enviar`.
+  - `datos` (JSON) guarda el trabajo exacto: el correo con su `plantilla` y
+    variables. Al reintentarlo, el texto se arma con la plantilla vigente.
+  - `estado`: `pendiente` (agotado), `reencolado` (un admin lo reintentó),
+    `resuelto` (el reintento funcionó) o `descartado`.
+  - El cambio de estado es un UPDATE condicional (`WHERE estado IN (...)`):
+    dos admins no reintentan la misma fila a la vez.
+  - Un reintento que vuelve a agotar sus intentos actualiza la misma fila
+    (vuelve a `pendiente`, con el error nuevo), no crea otra.
+  - Reintentar y descartar dejan su fila en `auditoria_log`
+    (`entidad = trabajo_fallido`) en la misma transacción.
+  - Sin `REDIS_URL` nada escribe en esta tabla: los correos salen directo.
+
+Operación, API y por qué los webhooks no pasan por esta cola en
+[COLAS-Y-REINTENTOS.md](../desarrollo/COLAS-Y-REINTENTOS.md).

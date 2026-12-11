@@ -5,11 +5,12 @@ import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { errorHandler } from "../lib/error-handler.js";
-import { crearPlanificador } from "@cotizapp/application";
-import { createDbClient, DrizzleTareaProgramadaRepository, EvaluadorCronCroner } from "@cotizapp/infrastructure";
+import { crearPlanificador, crearProcesadorTrabajos } from "@cotizapp/application";
+import { createDbClient, DrizzleTareaProgramadaRepository, DrizzleTrabajoFallidoRepository, EvaluadorCronCroner } from "@cotizapp/infrastructure";
 import type { Env } from "../config/env.js";
 import { crearAlmacenArchivos } from "../lib/storage.js";
 import { crearServicioCorreo } from "../lib/mail.js";
+import { crearColaTrabajos, crearCorreoDiferido, crearManejadoresTrabajos } from "../lib/colas.js";
 import { crearPasarelasPago } from "../lib/pasarela.js";
 import { crearServicioCourier } from "../lib/courier.js";
 import { crearEmisorWebhook } from "../lib/integracion.js";
@@ -44,7 +45,29 @@ export async function buildApp(env: Env) {
   app.decorate("uploadsMaxBytes", uploadsMaxBytes);
   app.decorate("almacenArchivos", crearAlmacenArchivos(env));
   // Correo con plantillas de la base (KAN-234) y MAIL_REDIRIGIR_A (lib/mail.ts).
-  app.decorate("servicioCorreo", crearServicioCorreo(env, db));
+  const servicioCorreo = crearServicioCorreo(env, db);
+  app.decorate("servicioCorreo", servicioCorreo);
+  // Cola de trabajos (KAN-237, lib/colas.ts): con REDIS_URL, BullMQ con
+  // reintentos y los agotados en trabajo_fallido; sin REDIS_URL, en memoria y
+  // los correos salen directo como siempre. correoDiferido es el que usan los
+  // avisos del pago; servicioCorreo (directo) queda para lo que necesita el
+  // resultado en el momento (correo de prueba, invitacion, recuperacion).
+  const logCola = (m: string, e?: unknown) => logger.warn(m, e instanceof Error ? { error: e.message } : e === undefined ? undefined : { error: String(e) });
+  const colaTrabajos = crearColaTrabajos(env, logCola);
+  colaTrabajos.iniciar(
+    crearProcesadorTrabajos({
+      manejadores: crearManejadoresTrabajos({ servicioCorreo }),
+      trabajoFallidoRepository: new DrizzleTrabajoFallidoRepository(db),
+      log: logCola
+    })
+  );
+  app.decorate("colaTrabajos", colaTrabajos);
+  app.decorate("correoDiferido", crearCorreoDiferido(colaTrabajos, servicioCorreo, logCola));
+  if (colaTrabajos.modo === "redis") logger.info("Cola de trabajos con Redis activa", { intentos: env.COLA_INTENTOS, backoffMs: env.COLA_BACKOFF_MS });
+  // preClose: antes de que onClose cierre el pool (un worker puede estar escribiendo en trabajo_fallido).
+  app.addHook("preClose", async () => {
+    await colaTrabajos.cerrar();
+  });
   app.decorate("adminSiteUrl", env.ADMIN_SITE_URL);
   app.decorate("ecommerceUrl", env.ECOMMERCE_URL);
   // KAN-233: un adaptador por pasarela habilitada (PASARELAS o PASARELA); la primera es la por defecto.

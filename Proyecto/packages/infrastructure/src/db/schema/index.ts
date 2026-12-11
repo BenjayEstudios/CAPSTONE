@@ -32,3 +32,4 @@ export * from "./inventario-movimiento.schema.js";
 export * from "./plantilla-correo.schema.js";
 export * from "./tarea-programada.schema.js";
 export * from "./tarea-ejecucion.schema.js";
+export * from "./trabajo-fallido.schema.js";

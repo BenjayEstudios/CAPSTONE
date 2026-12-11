@@ -118,6 +118,19 @@ const envSchema = z.object({
   SCHEDULER_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   // Cada cuanto revisa la base (ms). Solo para pruebas; por defecto 30 s.
   SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(1000).default(30_000),
+  // Cola de trabajos con reintentos (KAN-237, lib/colas.ts). Sin REDIS_URL
+  // (por defecto) todo es como antes: el correo sale directo. Con REDIS_URL
+  // (redis:// o rediss://) los correos del pago van por una cola BullMQ con
+  // COLA_INTENTOS intentos y backoff exponencial desde COLA_BACKOFF_MS; los
+  // agotados quedan en trabajo_fallido (admin: Tareas programadas > Cola de trabajos).
+  REDIS_URL: z
+    .string()
+    .regex(/^rediss?:\/\//, "REDIS_URL debe empezar con redis:// o rediss://")
+    .optional(),
+  COLA_INTENTOS: z.coerce.number().int().min(1).max(20).default(5),
+  COLA_BACKOFF_MS: z.coerce.number().int().min(100).default(10_000),
+  COLA_CONCURRENCIA: z.coerce.number().int().min(1).max(20).default(2),
+  COLA_PREFIJO: z.string().min(1).default("cotizapp"),
   NODE_ENV: z.string().optional(),
   // Logs (KAN-163, lib/logger.ts). LOG_FORMAT vacio = json con
   // NODE_ENV=production y pretty en el resto. LOG_LEVEL aplica al formato json.

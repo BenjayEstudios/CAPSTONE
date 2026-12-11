@@ -31,7 +31,7 @@ CREATE TABLE `__drizzle_migrations` (
   `created_at` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `id` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -657,6 +657,28 @@ CREATE TABLE `tarea_programada` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `trabajo_fallido` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `cola` varchar(40) NOT NULL,
+  `nombre` varchar(80) NOT NULL,
+  `datos` json NOT NULL,
+  `error` varchar(1000) NOT NULL,
+  `intentos` smallint unsigned NOT NULL,
+  `reintentos_manuales` smallint unsigned NOT NULL DEFAULT '0',
+  `estado` enum('pendiente','reencolado','resuelto','descartado') NOT NULL DEFAULT 'pendiente',
+  `usuario_id` bigint DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `ultimo_fallo_en` datetime NOT NULL,
+  `actualizado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `trabajo_fallido_usuario_id_usuario_id_fk` (`usuario_id`),
+  KEY `ix_trabajo_fallido_estado` (`estado`,`id`),
+  KEY `ix_trabajo_fallido_cola` (`cola`,`estado`),
+  CONSTRAINT `trabajo_fallido_usuario_id_usuario_id_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `usuario` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `organizacion_id` bigint NOT NULL,
@@ -693,4 +715,4 @@ CREATE TABLE `usuario` (
 
 
 -- Historial de migraciones (hash = sha256 del .sql, created_at = "when" del journal).
-INSERT INTO `__drizzle_migrations` VALUES (1,'741c85e785cb1de8f8a2ab1d13d42614b781399c1b6d004a9902c908ae51a81b',1792849833888),(2,'44fb077543cf17c6b413d5ec7d3d1a05a1eba86b828288bd458c8cc6284a61f8',1795050941215),(3,'2ecd379d1022812668f469fc9dc0e09833ab8e442c86ec2eb28725affc556bf0',1795207945231),(4,'609047699f032810a670909201e768d06fc28a3461bdd9d2eb6d8a749bd94b81',1795234906889),(5,'3abd806b3b3dc260eee02eb52e6159c83bbb2f6cadbb247af9a2e201a970428d',1796781995180),(6,'4b51db45f859d9b40fc201dd406e1cc80eb5f4cc264597ef195917ab2d7773cd',1796904237416),(7,'1ed14fe0afa3f67d003c82bd7447467bcede681f37af517a9630924a2078c324',1796905793647),(8,'24160d935ba1c53c78f61e9a7f55d217934cf31a4daab8fb8b2b1ea1818c7498',1796955722444),(9,'933effc4ba71587702d52d93c7fb9582be0e728091d3f6c4e2483de6e7ea1863',1796957664862);
+INSERT INTO `__drizzle_migrations` VALUES (1,'741c85e785cb1de8f8a2ab1d13d42614b781399c1b6d004a9902c908ae51a81b',1792849833888),(2,'44fb077543cf17c6b413d5ec7d3d1a05a1eba86b828288bd458c8cc6284a61f8',1795050941215),(3,'2ecd379d1022812668f469fc9dc0e09833ab8e442c86ec2eb28725affc556bf0',1795207945231),(4,'609047699f032810a670909201e768d06fc28a3461bdd9d2eb6d8a749bd94b81',1795234906889),(5,'3abd806b3b3dc260eee02eb52e6159c83bbb2f6cadbb247af9a2e201a970428d',1796781995180),(6,'4b51db45f859d9b40fc201dd406e1cc80eb5f4cc264597ef195917ab2d7773cd',1796904237416),(7,'1ed14fe0afa3f67d003c82bd7447467bcede681f37af517a9630924a2078c324',1796905793647),(8,'24160d935ba1c53c78f61e9a7f55d217934cf31a4daab8fb8b2b1ea1818c7498',1796955722444),(9,'933effc4ba71587702d52d93c7fb9582be0e728091d3f6c4e2483de6e7ea1863',1796957664862),(10,'e5567afa3178f3e493ca148f2e47fd03951e998959996d71836224b0031de328',1796989076035);

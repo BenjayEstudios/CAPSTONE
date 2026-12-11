@@ -26,3 +26,4 @@ export * from "./despacho.repository.js";
 export * from "./integracion.repository.js";
 export * from "./inventario.repository.js";
 export * from "./tarea-programada.repository.js";
+export * from "./trabajo-fallido.repository.js";

@@ -64,6 +64,13 @@
       "when": 1796957664862,
       "tag": "0008_kan235_tareas_programadas",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1796989076035,
+      "tag": "0009_kan237_trabajo_fallido",
+      "breakpoints": true
     }
   ]
 }

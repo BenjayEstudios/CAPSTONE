@@ -59,3 +59,4 @@ export * from "./inventario.use-cases.js";
 export * from "./describir-cron.js";
 export * from "./tareas-programadas.use-cases.js";
 export * from "./planificador.js";
+export * from "./cola-trabajos.use-cases.js";
