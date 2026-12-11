@@ -89,6 +89,11 @@ services:
       # /api), y Nginx enruta /pagos/ al backend (nginx/snippets/sitio-ecommerce.conf).
       # Se deja por si el backend pasa a leerla (base con /api).
       PAGOS_RETORNO_BASE_URL: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN}/api
+      # Planificador de tareas programadas (KAN-235): webhooks, liquidaciones,
+      # vigencia de documentos y particiones, con el horario del admin. Con
+      # "true" hay que quitar esas 4 líneas del crontab del droplet
+      # (docs/desarrollo/TAREAS-PROGRAMADAS.md); el candado evita dobles igual.
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-false}
     volumes:
       - cotizapp-uploads:/data/uploads
     healthcheck:

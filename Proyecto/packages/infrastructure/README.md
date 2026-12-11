@@ -20,6 +20,8 @@ src/
 ├── courier/                # adaptadores de ServicioCourier (KAN-215): simulado y Envíame
 │                            (esqueleto sin probar contra la red)
 ├── webhook/                # EmisorWebhook (KAN-228): fetch con timeout, solo https y sin red local; y uno en memoria
+├── cron/                   # EvaluadorCron (KAN-235) con croner: valida expresiones de 5 campos y calcula
+│                            las proximas ejecuciones en una zona IANA (lo usa el planificador del backend)
 test/                         # tests de integración (vitest) contra el seed local
 scripts/fotos-off/            # fotos de productos desde Open Food Facts (pnpm fotos:off, KAN-222)
 scripts/generar-schema-init.sh  # regenera DataBase/init/01-schema.sql (migraciones) y 02-seed.sql (db:seed)

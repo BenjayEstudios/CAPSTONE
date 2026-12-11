@@ -14,6 +14,7 @@ cuentas de prueba, datos sembrados, comandos que se usan poco y se olvidan.
 | [FOTOS-DE-PRODUCTOS.md](FOTOS-DE-PRODUCTOS.md) | Script `fotos:off`: fotos de productos sin imagen desde Open Food Facts, revisión humana, subida por la API y licencia CC BY-SA |
 | [ATAJOS-DE-TERMINAL.md](ATAJOS-DE-TERMINAL.md) | Funciones de bash para levantar el emulador, correr la app mobile y el backend (`mobile-demo`, `backend-cotizapp`, ...) |
 | [API-PARA-PROVEEDORES.md](API-PARA-PROVEEDORES.md) | API de integración para proveedores (KAN-228): obtener el token, endpoints `/integracion/v1` con curl, webhook `venta.pagada` (firma HMAC con ejemplo en Node, reintentos), límites y operación del `job:webhooks` |
+| [TAREAS-PROGRAMADAS.md](TAREAS-PROGRAMADAS.md) | Tareas programadas del backend (KAN-235): planificador con `SCHEDULER_ENABLED`, candado e historial, API del admin, scripts `job:*` y cómo activarlo en QA quitando del crontab del droplet las líneas de los jobs |
 | [postman/](postman/README.md) | Colección de Postman con todos los endpoints del backend, login automático y tokens de comprador/proveedor para dev |
 | [crud/](crud/README.md) | Guía para hacer un CRUD de punta a punta (tabla → domain → application → infrastructure → ruta Fastify → Angular), con `categoria` de ejemplo y las trampas actuales |
 

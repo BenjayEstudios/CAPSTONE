@@ -5,7 +5,8 @@ import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { errorHandler } from "../lib/error-handler.js";
-import { createDbClient } from "@cotizapp/infrastructure";
+import { crearPlanificador } from "@cotizapp/application";
+import { createDbClient, DrizzleTareaProgramadaRepository, EvaluadorCronCroner } from "@cotizapp/infrastructure";
 import type { Env } from "../config/env.js";
 import { crearAlmacenArchivos } from "../lib/storage.js";
 import { crearServicioCorreo } from "../lib/mail.js";
@@ -14,6 +15,7 @@ import { crearServicioCourier } from "../lib/courier.js";
 import { crearEmisorWebhook } from "../lib/integracion.js";
 import { logger, opcionesLoggerFastify } from "../lib/logger.js";
 import { registerRoutes } from "../routes/index.js";
+import { crearEjecutoresTareas } from "../lib/tareas-programadas.js";
 import { registrarCabecerasSeguridad } from "../plugins/seguridad.js";
 
 export async function buildApp(env: Env) {
@@ -51,6 +53,33 @@ export async function buildApp(env: Env) {
   app.decorate("emisorWebhook", crearEmisorWebhook(env));
   app.decorate("webhookPermitirRedLocal", env.WEBHOOK_PERMITIR_RED_LOCAL);
   app.decorate("publicBaseUrl", env.PUBLIC_BASE_URL.replace(/\/$/, ""));
+  // Tareas programadas (KAN-235): los jobs como funciones ("Ejecutar ahora"
+  // del admin) y, con SCHEDULER_ENABLED=true, el planificador que los corre
+  // segun la configuracion de tarea_programada. Se detiene en preClose, antes
+  // de que onClose cierre el pool.
+  const logTareas = (m: string, e?: unknown) => logger.warn(m, e instanceof Error ? { error: e.message } : e === undefined ? undefined : { error: String(e) });
+  const ejecutoresTareas = crearEjecutoresTareas({ db, pool, emisorWebhook: app.emisorWebhook, log: logTareas });
+  app.decorate("ejecutoresTareas", ejecutoresTareas);
+  const planificador = env.SCHEDULER_ENABLED
+    ? crearPlanificador({
+        tareaRepository: new DrizzleTareaProgramadaRepository(db),
+        evaluadorCron: new EvaluadorCronCroner(),
+        ejecutores: ejecutoresTareas,
+        intervaloMs: env.SCHEDULER_INTERVAL_MS,
+        log: logTareas
+      })
+    : null;
+  app.decorate("planificador", planificador);
+  if (planificador) {
+    app.addHook("onReady", async () => {
+      planificador.iniciar();
+      logger.info("Planificador de tareas programadas iniciado", { intervaloMs: env.SCHEDULER_INTERVAL_MS });
+    });
+    app.addHook("preClose", async () => {
+      await planificador.detener();
+      logger.warn("Planificador de tareas programadas detenido");
+    });
+  }
   // Webpay devuelve al comprador con un formulario (POST x-www-form-urlencoded).
   app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_req, cuerpo, listo) => {
     listo(null, Object.fromEntries(new URLSearchParams(cuerpo as string)));

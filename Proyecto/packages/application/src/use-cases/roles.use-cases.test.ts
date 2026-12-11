@@ -38,11 +38,11 @@ const falla = (p: Promise<unknown>) =>
   );
 
 describe("listarRoles", () => {
-  it("devuelve matriz completa y catalogo de 11 permisos", async () => {
+  it("devuelve matriz completa y catalogo de 12 permisos (KAN-235: gestionar_tareas)", async () => {
     const { rolRepository } = setup();
     const r = await listarRoles({ rolRepository })();
-    expect(r.catalogo).toHaveLength(11);
-    expect(Object.keys(r.roles[1].permisos)).toHaveLength(11);
+    expect(r.catalogo).toHaveLength(12);
+    expect(Object.keys(r.roles[1].permisos)).toHaveLength(12);
     expect(r.roles[1].permisos.crear_producto).toBe("parcial");
     expect(r.roles[1].permisos.ver_auditoria).toBe("ninguno");
     expect(r.roles[0].permisosActualizadoPor).toBeNull();

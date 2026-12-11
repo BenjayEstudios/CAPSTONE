@@ -292,6 +292,9 @@ importers:
       bcryptjs:
         specifier: ^3.0.3
         version: 3.0.3
+      croner:
+        specifier: ^9.1.0
+        version: 9.1.0
       drizzle-orm:
         specifier: ^0.44.0
         version: 0.44.7(mysql2@3.24.4(@types/node@22.20.4))
@@ -3458,6 +3461,10 @@ packages:
   critters@0.0.24:
     resolution: {integrity: sha512-Oyqew0FGM0wYUSNqR0L6AteO5MpMoUU0rhKRieXeiKs+PmRTxiJMyaunYB2KF6fQ3dzChXKCpbFOEJx3OQ1v/Q==}
     deprecated: Ownership of Critters has moved to the Nuxt team, who will be maintaining the project going forward. If you'd like to keep using Critters, please switch to the actively-maintained fork at https://github.com/danielroe/beasties
+
+  croner@9.1.0:
+    resolution: {integrity: sha512-p9nwwR4qyT5W996vBZhdvBCnMhicY5ytZkR4D1Xj0wuTDEiMnjwR57Q3RXYY/s0EpX6Ay3vgIcfaR+ewGHsi+g==}
+    engines: {node: '>=18.0'}
 
   cross-spawn@7.0.6:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
@@ -10297,6 +10304,8 @@ snapshots:
       htmlparser2: 8.0.2
       postcss: 8.5.25
       postcss-media-query-parser: 0.2.3
+
+  croner@9.1.0: {}
 
   cross-spawn@7.0.6:
     dependencies:

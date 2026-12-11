@@ -24,3 +24,4 @@ export * from "./documento-tributario.dto.js";
 export * from "./despacho.dto.js";
 export * from "./integracion.dto.js";
 export * from "./inventario.dto.js";
+export * from "./tarea-programada.dto.js";

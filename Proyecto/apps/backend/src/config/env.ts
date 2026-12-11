@@ -79,6 +79,13 @@ const envSchema = z.object({
   // Solo desarrollo: acepta webhooks http:// y hacia la red local (un receptor en
   // el mismo computador). Prohibido en produccion: abriria la puerta a SSRF.
   WEBHOOK_PERMITIR_RED_LOCAL: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // Planificador de tareas programadas dentro del backend (KAN-235): webhooks,
+  // liquidaciones, vigencia de documentos y particiones, con el horario que se
+  // configura en el admin. Apagado por defecto (local y tests no ejecutan
+  // nada); en QA se activa y se quitan esas lineas del crontab del droplet.
+  SCHEDULER_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // Cada cuanto revisa la base (ms). Solo para pruebas; por defecto 30 s.
+  SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(1000).default(30_000),
   NODE_ENV: z.string().optional(),
   // Logs (KAN-163, lib/logger.ts). LOG_FORMAT vacio = json con
   // NODE_ENV=production y pretty en el resto. LOG_LEVEL aplica al formato json.

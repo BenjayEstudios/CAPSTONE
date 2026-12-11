@@ -56,6 +56,16 @@ inventario, KAN-230),
 `CriptoIntegracion` para los tokens de API y la firma HMAC del webhook en
 `integracion.use-cases.ts` / `aviso-venta.use-cases.ts`).
 
+## Tareas programadas (KAN-235)
+
+`tareas-programadas.use-cases.ts` concentra las reglas: validar y describir
+el horario (`describir-cron.ts`, en lenguaje natural), el candado y el
+historial (`ejecutarTarea`), y "Ejecutar ahora" con espera acotada.
+`planificador.ts` es el ciclo que relee la base cada 30 s. Los relojes y los
+temporizadores llegan por `deps` (`ahora`, `temporizadores`), así que los
+tests usan un reloj falso. Los jobs llegan ya armados (`EjecutoresTareas`)
+desde `apps/backend`.
+
 ## Dependencias
 
 Depende solo de `@cotizapp/domain` (entidades, DTOs, interfaces de
