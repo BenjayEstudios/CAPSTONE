@@ -87,11 +87,50 @@ Por eso, en QA se usa Brevo por el 2525 (`SMTP_PORT=2525`,
 - `Fase 3/Cotizapp-Manual-del-Sistema.pdf`: tampoco.
 - Las entradas anteriores de `cambios/` no se reescriben.
 
+### Segunda pasada: pruebas recontadas y estado de KAN-233 a KAN-236
+
+Corrí todas las suites en `dev-smy` (`a5e44c8`). Infrastructure corrió
+contra la base local propia `cotizapp_docs_conteo`, con las migraciones y el
+seed. Pasan todas: hay **1.536 pruebas en 218 archivos** (antes, 1.354 en
+197).
+
+| Suite | Pruebas | Archivos |
+|---|---|---|
+| domain | 7 | 2 |
+| application | 509 | 43 |
+| infrastructure | 209 | 36 |
+| backend | 220 | 38 |
+| ecommerce | 193 | 33 |
+| admin-site | 199 | 29 |
+| móvil | 199 | 37 |
+
+En la app, 2 de las 199 se saltan sin backend local, igual que en el conteo
+anterior.
+
+El conteo nuevo quedó en:
+
+- la diapositiva 9 y su nota;
+- la nota de la 13 ("más de 1.500");
+- el guion;
+- las preguntas 27 y 27 b;
+- el informe (`.docx`, editado en el XML);
+- la matriz.
+
+Las diapositivas 10 y 13 dicen ahora "implementada y probada" en vez de "en
+integración": las cuatro funciones están en `dev-smy` y el deploy a QA
+espera el OK. Las notas indican mostrarlas en QA o, si no, en local. Las
+marcas `[!]` de las preguntas 39 y 47 se reemplazaron por "En la demo se
+muestra en QA (o en local si el deploy no alcanzó)". Los generadores ya no
+dependen del scratchpad: la plantilla y las imágenes están en
+`generadores-presentacion/`, y regenerar desde ahí da el mismo PPTX byte a
+byte.
+
 ## Archivos
 
 - `Fase 3/Cotizapp-Presentacion-Fase3-topicos.pptx`
 - `Fase 3/Cotizapp-Guion-Presentacion.pdf`
 - `Fase 3/Cotizapp-Preguntas-Comision.pdf`
+- `Fase 3/Cotizapp-Informe-Final-Ajustado.docx` (segunda pasada)
 - `Proyecto/docs/evidencias/MATRIZ-OBJETIVOS-EVIDENCIAS.md`
 - `Proyecto/docs/desarrollo/CORREO.md`
 - `Proyecto/docs/cambios/2026-12-11-cifras-y-preguntas-funciones-nuevas.md`

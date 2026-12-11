@@ -25,23 +25,25 @@ Estado: ✅ completo · 🔄 parcial · ⏳ pendiente.
 | 4 | Carro multiproveedor, pago único y reparto simulado | ✅ (pasarelas en sandbox, como define el alcance) |
 | 5 | App móvil para clientes y distribuidores | ✅ Ambos perfiles; pago con Webpay desde la app y vuelta a la app desde el 2026-12-08 (KAN-148) |
 | 6 | Despliegue con contenedores, CI/CD, seguridad y respaldos | 🔄 Despliegue, CI/CD, HTTPS y cabeceras de seguridad listos; respaldo diario y vigilancia activos en QA desde el 2026-12-10; falta el hardening, la copia fuera del droplet y el simulacro de restauración |
-| 7 | Validación funcional y de usabilidad con usuarios piloto | 🔄 1.354 pruebas automatizadas y E2E en CI; usabilidad ⏳ |
+| 7 | Validación funcional y de usabilidad con usuarios piloto | 🔄 1.536 pruebas automatizadas y E2E en CI; usabilidad ⏳ |
 
 ## Tests y CI (evidencia transversal)
 
-Conteo del 2026-12-10 en `dev-smy` (`800d803`), un caso por `it()`/`test()`:
-`vitest run` (domain, application, backend), `vitest list` (infrastructure,
-que necesita MySQL), `ng test` y `flutter test`. **1.354 pruebas, 197 archivos**:
+Conteo del 2026-12-11 en `dev-smy` (`a5e44c8`, con KAN-233 a KAN-236
+integrados), un caso por `it()`/`test()`, corriendo cada suite: `vitest run`
+(domain, application, backend, e infrastructure contra una base local propia
+con el seed), `ng test` y `flutter test`. Todas pasan. **1.536 pruebas, 218
+archivos**:
 
 | Paquete | Archivos de prueba | Tests | Qué prueba |
 |---|---|---|---|
 | `packages/domain` | 2 | 7 | Validaciones del dominio |
-| `packages/application` | 37 | 434 | Casos de uso con dobles (reglas de negocio) |
-| `packages/infrastructure` | 30 | 179 | Repositorios contra MySQL con el seed, `EXPLAIN`, particiones, `fotos:off`. En CI se saltan los de MySQL porque no hay base |
-| `apps/backend` | 35 | 191 | Rutas Fastify: permisos (401/403), validación y respuestas |
-| `apps/ecommerce` | 32 | 182 | Karma + Jasmine |
-| `apps/admin-site` | 25 | 170 | Karma + Jasmine |
-| `apps/mobile` | 36 | 191 | `flutter test` (189 pasan y 2 se saltan sin backend local) |
+| `packages/application` | 43 | 509 | Casos de uso con dobles (reglas de negocio) |
+| `packages/infrastructure` | 36 | 209 | Repositorios contra MySQL con el seed, `EXPLAIN`, particiones, `fotos:off`. En CI se saltan los de MySQL porque no hay base |
+| `apps/backend` | 38 | 220 | Rutas Fastify: permisos (401/403), validación y respuestas |
+| `apps/ecommerce` | 33 | 193 | Karma + Jasmine |
+| `apps/admin-site` | 29 | 199 | Karma + Jasmine |
+| `apps/mobile` | 37 | 199 | `flutter test` (197 pasan y 2 se saltan sin backend local) |
 
 - **CI:** `.github/workflows/ci.yml` (raíz del repo) en cada pull request:
   `check-types`, `lint`, `test` y `build` con Turborepo; **E2E con Newman**
