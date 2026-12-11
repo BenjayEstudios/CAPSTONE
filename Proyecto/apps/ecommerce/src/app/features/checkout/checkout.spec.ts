@@ -6,7 +6,7 @@ import { RouterTestingHarness } from "@angular/router/testing";
 import { environment } from "../../../environments/environment";
 import { NavegadorPasarela } from "../../core/checkout/checkout.service";
 import { FichaProducto, OfertaFicha } from "../../core/models/catalogo.models";
-import { OpcionesEntrega, OrdenDetalle } from "../../core/models/checkout.models";
+import { MetodosPago, OpcionesEntrega, OrdenDetalle } from "../../core/models/checkout.models";
 import { ItemCarro } from "../../core/state/carro.state";
 import { SessionState } from "../../core/state/session.state";
 import { usuarioDePrueba } from "../../core/testing/usuario-de-prueba";
@@ -38,11 +38,18 @@ const OPCIONES: OpcionesEntrega = {
   puntosRetiro: [{ id: 1, proveedorId: 2, nombre: "Bodega Quilicura", horario: "Lun a Vie", direccion: "Av. Frei 9650, Quilicura" }]
 };
 
+// GET /pagos/metodos (KAN-233): con una sola pasarela no hay selector.
+const SOLO_WEBPAY: MetodosPago = { metodos: [{ codigo: "webpay", nombre: "Webpay Plus" }], porDefecto: "webpay" };
+const WEBPAY_Y_PAYPAL: MetodosPago = {
+  metodos: [{ codigo: "webpay", nombre: "Webpay Plus" }, { codigo: "paypal", nombre: "PayPal" }],
+  porDefecto: "webpay"
+};
+
 describe("Checkout (KAN-95)", () => {
   let ctrl: HttpTestingController;
   let ir: jasmine.Spy;
 
-  async function abrir(opciones: OpcionesEntrega = OPCIONES) {
+  async function abrir(opciones: OpcionesEntrega = OPCIONES, metodos: MetodosPago | "error" = SOLO_WEBPAY) {
     ir = jasmine.createSpy("ir");
     TestBed.configureTestingModule({
       imports: [CheckoutComponent],
@@ -59,6 +66,9 @@ describe("Checkout (KAN-95)", () => {
     const c = await h.navigateByUrl("/checkout", CheckoutComponent);
     ctrl.match(`${API}/carro`).forEach((r) => r.flush({ id: 1, estado: "abierto", items: ITEMS }));
     ctrl.expectOne(`${API}/carro/opciones-entrega`).flush(opciones);
+    const met = ctrl.expectOne(`${API}/pagos/metodos`);
+    if (metodos === "error") met.flush({ error: { code: "X" } }, { status: 500, statusText: "x" });
+    else met.flush(metodos);
     await h.fixture.whenStable();
     h.detectChanges();
     ctrl.match((r) => r.url.startsWith(`${API}/catalogo/productos/`)).forEach((r) => r.flush(FICHAS[Number(r.request.url.split("/").pop())]!));
@@ -161,6 +171,59 @@ describe("Checkout (KAN-95)", () => {
     expect(texto(el)).toContain("Hay cosas por resolver en tu carro");
     expect(el.querySelector(".resumen a[href='/carro']")).not.toBeNull();
     ctrl.expectNone(`${API}/carro/confirmar`);
+  });
+
+  describe("eleccion de pasarela (KAN-233)", () => {
+    /** Paga y devuelve el cuerpo de POST /ordenes/:id/pago; responde con `metodo`. */
+    async function pagarYLeerPago(c: CheckoutComponent, metodo: "POST" | "GET" = "POST") {
+      const p = c.pagar();
+      ctrl.expectOne(`${API}/carro/confirmar`).flush({ ordenId: 12, codigo: "CM-90012", estado: "pendiente_pago", subtotal: 0, costoDespachoTotal: 0, total: 46680 });
+      await Promise.resolve();
+      const pago = ctrl.expectOne(`${API}/ordenes/12/pago`);
+      const body = pago.request.body;
+      pago.flush({ ordenId: 12, codigo: "CM-90012", total: 46680, pasarela: metodo === "GET" ? "paypal" : "webpay", urlPago: "https://pasarela/init", token: "tok", metodo });
+      await p;
+      return body;
+    }
+
+    it("con dos pasarelas muestra el selector con la por defecto marcada y manda la elegida", async () => {
+      const { h, c, el } = await abrir(OPCIONES, WEBPAY_Y_PAYPAL);
+      const grupo = el.querySelector("fieldset.pasarelas") as HTMLElement;
+      expect(grupo).not.toBeNull();
+      expect(texto(grupo.querySelector("legend")!)).toContain("¿Dónde pagas con tu tarjeta?");
+      const opciones = Array.from(grupo.querySelectorAll("input[type=radio]")) as HTMLInputElement[];
+      expect(opciones.map((o) => o.value)).toEqual(["webpay", "paypal"]);
+      expect(opciones.every((o) => o.name === "pasarela")).toBeTrue();
+      expect(radio(grupo, "Webpay Plus").checked).toBeTrue();
+      expect(radio(grupo, "PayPal").checked).toBeFalse();
+
+      radio(grupo, "PayPal").click();
+      h.detectChanges();
+      expect(radio(grupo, "PayPal").checked).toBeTrue();
+      expect(await pagarYLeerPago(c, "GET")).toEqual({ medioPago: "tarjeta", pasarela: "paypal" });
+      expect(ir).toHaveBeenCalledWith("https://pasarela/init", "tok", "GET");
+    });
+
+    it("con dos pasarelas y sin tocar el selector manda la por defecto", async () => {
+      const { c } = await abrir(OPCIONES, { ...WEBPAY_Y_PAYPAL, metodos: [...WEBPAY_Y_PAYPAL.metodos].reverse(), porDefecto: "paypal" });
+      expect(c.pasarelaElegida()).toBe("paypal");
+      expect(await pagarYLeerPago(c, "GET")).toEqual({ medioPago: "tarjeta", pasarela: "paypal" });
+    });
+
+    it("con una sola pasarela no muestra el selector ni manda pasarela", async () => {
+      const { c, el } = await abrir(OPCIONES, SOLO_WEBPAY);
+      expect(el.querySelector("fieldset.pasarelas")).toBeNull();
+      expect(el.querySelector("input[name=pasarela]")).toBeNull();
+      expect(await pagarYLeerPago(c)).toEqual({ medioPago: "tarjeta" });
+      expect(ir).toHaveBeenCalledWith("https://pasarela/init", "tok", "POST");
+    });
+
+    it("si falla GET /pagos/metodos paga como antes: sin selector y sin pasarela", async () => {
+      const { c, el } = await abrir(OPCIONES, "error");
+      expect(el.querySelector("fieldset.pasarelas")).toBeNull();
+      expect(texto(el)).not.toContain("No pudimos");
+      expect(await pagarYLeerPago(c)).toEqual({ medioPago: "tarjeta" });
+    });
   });
 
   describe("cobertura de despacho (KAN-109)", () => {

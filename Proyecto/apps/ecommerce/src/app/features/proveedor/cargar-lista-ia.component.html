@@ -1,0 +1,115 @@
+<section class="importar" aria-labelledby="titulo-lista-ia">
+  <header class="cabecera">
+    <h3 id="titulo-lista-ia">Cargar lista de precios con IA</h3>
+    <button type="button" class="btn-link" (click)="cerrar.emit()">Cerrar</button>
+  </header>
+
+  <ol class="pasos">
+    <li>Sube tu lista como la tienes: una <strong>foto</strong>, un <strong>PDF</strong> o un <strong>.txt/.csv</strong>, o pega el texto.</li>
+    <li>La IA lee cada producto con su <strong>precio por caja</strong> y lo asocia a un producto del catálogo de Cotizapp, con una <strong>confianza</strong>. Revisa la simulación: todavía no se guarda nada.</li>
+    <li>Desmarca lo que no quieras y aplica. Valen las mismas reglas que al importar desde Excel.</li>
+  </ol>
+
+  @if (!resultado() || resultado()!.simulacion) {
+    <div class="modos" role="group" aria-label="Cómo subir la lista">
+      <button type="button" class="chip" [class.activo]="modo() === 'archivo'" [attr.aria-pressed]="modo() === 'archivo'" (click)="cambiarModo('archivo')">Subir archivo</button>
+      <button type="button" class="chip" [class.activo]="modo() === 'texto'" [attr.aria-pressed]="modo() === 'texto'" (click)="cambiarModo('texto')">Pegar texto</button>
+    </div>
+
+    <div class="controles">
+      @if (modo() === "archivo") {
+        <div class="selector-archivo">
+          <label class="btn btn-secondary" for="archivo-lista-ia">Elegir archivo</label>
+          <span class="nombre-archivo">{{ archivo()?.name ?? "Ningún archivo elegido" }}</span>
+          <input #entrada id="archivo-lista-ia" class="archivo-oculto" type="file"
+            accept=".jpg,.jpeg,.png,.pdf,.txt,.csv,image/jpeg,image/png,application/pdf,text/plain,text/csv" (change)="onArchivo(entrada)" />
+        </div>
+      } @else {
+        <label class="pegar"><span class="visualmente-oculto">Texto de la lista de precios</span>
+          <textarea class="input" rows="6" placeholder="Producto | Marca | Formato | Precio caja | Unidades | Stock" [value]="texto()" (input)="texto.set($any($event.target).value)"></textarea>
+        </label>
+      }
+      <button type="button" class="btn btn-primary" [disabled]="!puedeLeer()" (click)="leer()">
+        {{ trabajando() === "leyendo" ? "Leyendo la lista…" : "Leer y simular" }}
+      </button>
+    </div>
+    <p class="nota privacidad">El archivo no se guarda: se lee una vez para esta carga y se descarta.</p>
+  }
+
+  @if (error(); as e) { <p class="mensaje error" role="alert">{{ e }}</p> }
+
+  @if (resultado(); as r) {
+    <div class="resultado" aria-live="polite">
+      @if (r.simulacion) {
+        <p class="nota">Simulación: todavía no se guardó nada.</p>
+      } @else {
+        <p class="mensaje ok" role="status">
+          Lista aplicada: {{ r.resumen.creadas }} ofertas creadas y {{ r.resumen.actualizadas }} actualizadas.@if (r.resumen.errores) { {{ r.resumen.errores }} filas con error no se guardaron. }
+        </p>
+      }
+
+      <ul class="resumen">
+        <li><strong>{{ r.resumen.creadas }}</strong> {{ r.simulacion ? "por crear" : "creadas" }}</li>
+        <li><strong>{{ r.resumen.actualizadas }}</strong> {{ r.simulacion ? "por actualizar" : "actualizadas" }}</li>
+        <li><strong>{{ r.resumen.sinCambios }}</strong> sin cambios</li>
+        <li class="con-error"><strong>{{ r.resumen.errores }}</strong> con error</li>
+        <li class="con-error"><strong>{{ r.resumen.noEncontradas }}</strong> no encontradas</li>
+      </ul>
+
+      @if (r.simulacion) {
+        <div class="confirmar">
+          <button type="button" class="btn btn-primary" [disabled]="!puedeAplicar()" (click)="aplicar()">
+            {{ trabajando() === "aplicando" ? "Aplicando…" : "Aplicar " + seleccionadas().length + (seleccionadas().length === 1 ? " fila" : " filas") }}
+          </button>
+          @if (aplicables().length === 0) { <span class="nota">No hay nada que guardar.</span> }
+          @else {
+            <button type="button" class="btn-link" (click)="marcarTodas(seleccionadas().length < aplicables().length)">
+              {{ seleccionadas().length < aplicables().length ? "Marcar todas" : "Desmarcar todas" }}
+            </button>
+            <span class="nota">Las de confianza baja quedan sin marcar: revísalas antes.</span>
+          }
+        </div>
+      } @else {
+        <div class="confirmar"><button type="button" class="btn btn-secondary" (click)="volverAEmpezar()">Cargar otra lista</button></div>
+      }
+
+      <div class="tabla-contenedor">
+        <table class="tabla">
+          <thead>
+            <tr>
+              @if (r.simulacion) { <th scope="col"><span class="visualmente-oculto">Aplicar</span></th> }
+              <th scope="col" class="num">Fila</th><th scope="col">Lo que leyó la IA</th><th scope="col">Producto del catálogo</th>
+              <th scope="col">Resultado</th><th scope="col">Detalle</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of r.filas; track f.fila) {
+              <tr [class.desmarcada]="r.simulacion && aplicable(f) && !marcadas().has(f.fila)">
+                @if (r.simulacion) {
+                  <td>
+                    @if (aplicable(f)) {
+                      <input type="checkbox" [checked]="marcadas().has(f.fila)" (change)="alternar(f.fila)" [attr.aria-label]="'Aplicar fila ' + f.fila" />
+                    }
+                  </td>
+                }
+                <td class="num">{{ f.fila }}</td>
+                <td><span class="fuerte">{{ textoExtraido(f) }}</span><br /><span class="suave">{{ datosExtraidos(f) }}</span></td>
+                <td>
+                  @if (f.productoAsociado; as p) {
+                    <span>{{ p.nombre }}</span><br /><span class="suave">SKU {{ p.sku }}</span>
+                    @if (f.confianza; as c) { <span class="confianza" [attr.data-confianza]="c">{{ etiquetaConfianza[c] }}</span> }
+                  } @else {
+                    <span class="suave">Sin producto parecido</span>
+                  }
+                </td>
+                <td><span class="tag" [attr.data-accion]="f.accion">{{ etiqueta(f) }}</span></td>
+                <td [class.suave]="!f.error">{{ detalleFila(f) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (r.modelo) { <p class="nota">Leída con {{ r.modelo }}.</p> }
+    </div>
+  }
+</section>

@@ -148,3 +148,27 @@ class InicioPago {
     return Uri.parse('$base/pagos/webpay/ir').replace(queryParameters: {'token_ws': token!});
   }
 }
+
+// Una pasarela habilitada en el backend (GET /pagos/metodos, KAN-233).
+// codigo: "webpay" | "paypal" | "simulada".
+class PasarelaPago {
+  const PasarelaPago({required this.codigo, required this.nombre});
+
+  final String codigo;
+  final String nombre;
+}
+
+// Respuesta de GET /pagos/metodos: las pasarelas en orden de preferencia y la
+// por defecto (la primera). Con una sola no hay nada que elegir.
+class MetodosPago {
+  const MetodosPago({required this.metodos, required this.porDefecto});
+
+  final List<PasarelaPago> metodos;
+  final String porDefecto;
+
+  bool get hayEleccion => metodos.length > 1;
+
+  // porDefecto si está en la lista; si no, la primera.
+  String get preseleccionada =>
+      metodos.any((m) => m.codigo == porDefecto) ? porDefecto : metodos.first.codigo;
+}

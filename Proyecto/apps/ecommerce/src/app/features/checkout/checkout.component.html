@@ -130,6 +130,17 @@
               <input type="radio" name="medio" [checked]="medioPago() === 'tarjeta'" (change)="medioPago.set('tarjeta')" />
               <span>Tarjeta de crédito, débito o prepago <small>Pagas en la pasarela de pago segura (PayPal o Webpay). Cotizapp no ve los datos de tu tarjeta.</small></span>
             </label>
+            @if (medioPago() === "tarjeta" && pasarelas().length > 1) {
+              <fieldset class="pasarelas">
+                <legend>¿Dónde pagas con tu tarjeta?</legend>
+                @for (m of pasarelas(); track m.codigo) {
+                  <label class="radio">
+                    <input type="radio" name="pasarela" [value]="m.codigo" [checked]="pasarelaElegida() === m.codigo" (change)="pasarelaElegida.set(m.codigo)" />
+                    <span>{{ m.nombre }} <small>{{ detallePasarela(m.codigo) }}</small></span>
+                  </label>
+                }
+              </fieldset>
+            }
             <label class="radio deshabilitado">
               <input type="radio" name="medio" disabled />
               <span>Transferencia bancaria <small>Pronto disponible.</small></span>

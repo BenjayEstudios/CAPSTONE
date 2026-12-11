@@ -35,6 +35,12 @@ pnpm test
 
 Comparte el tema del admin-site: azul marino, teal, menta y crema, Manrope, botones en píldora y tarjetas redondeadas (detalle en `docs/diseno/IDENTIDAD-VISUAL.md`). Los tokens están en `src/styles.css` (se mantienen los nombres propios, p. ej. `--color-accent`, y se suman los del admin-site: `--tinta`, `--color-primary`, `--color-menta`, `--ondas-laguna`). Los estilos de cada feature van junto a su componente y usan solo esas variables: para cambiar el aspecto se tocan los valores, no cada componente. La cabecera (franja marina), la portada (`features/inicio`), el panel de cuenta (`features/cuenta/cuenta.css`) y el pie llevan sol crema y ondas.
 
+**Logo y favicon.** Los archivos salen de `docs/diseno/logo/`, que es la fuente; si cambian, se regeneran ahí y se vuelven a copiar.
+
+- **Dónde están:** `src/marca/` tiene `logo-horizontal.svg`, `logo-horizontal-fondo-oscuro.svg` e `isotipo.svg`, servidos en `/marca/` (assets en `angular.json`). `src/favicon.svg`, `favicon.ico` y `apple-touch-icon.png` van en la raíz.
+- **Cabecera:** un `<picture>` con el logo horizontal, a 54 px de alto en escritorio y hasta 156 × 40 en teléfono. Bajo 360 px de ancho muestra solo el isotipo.
+- **Pie:** la variante para fondo oscuro, a 30 px.
+
 ## Cuenta y sesión (KAN-97)
 
 - Rutas: `/ingresar`, `/registro` (persona o empresa), `/recuperar-clave`, `/restablecer-clave?token=` (`features/cuenta/`).
@@ -70,7 +76,9 @@ La foto de la ficha es `features/producto/foto-producto.component.ts`.
 
 ## Checkout y pago (KAN-95)
 
-`features/checkout/`: `/checkout` en tres pasos (boleta o factura; entrega por distribuidor, despacho o retiro en su bodega, con dirección guardada o nueva; tarjeta por Webpay) con "Así llega tu pedido" y el total. Pagar llama `POST /carro/confirmar` y `POST /ordenes/:id/pago` (`core/checkout/checkout.service.ts`) y `NavegadorPasarela` envía `token_ws` a Webpay con un formulario POST. Webpay vuelve al backend, que redirige a `/checkout/resultado?orden=&pago=`: lee la orden (no confía solo en `?pago=`) y, si sigue pendiente, ofrece "Reintentar el pago". `FichasDelCarro` (en `features/carro/`) carga las fichas que usan el carro y el checkout.
+`features/checkout/`: `/checkout` en tres pasos (boleta o factura; entrega por distribuidor, despacho o retiro en su bodega, con dirección guardada o nueva; tarjeta por Webpay o PayPal) con "Así llega tu pedido" y el total. Pagar llama `POST /carro/confirmar` y `POST /ordenes/:id/pago` (`core/checkout/checkout.service.ts`) y `NavegadorPasarela` envía `token_ws` a Webpay con un formulario POST. Webpay vuelve al backend, que redirige a `/checkout/resultado?orden=&pago=`: lee la orden (no confía solo en `?pago=`) y, si sigue pendiente, ofrece "Reintentar el pago". `FichasDelCarro` (en `features/carro/`) carga las fichas que usan el carro y el checkout.
+
+**Elegir la pasarela (KAN-233).** Al abrir el checkout se lee `GET /pagos/metodos` (público): las pasarelas habilitadas en orden de preferencia y `porDefecto`. Si hay dos o más, bajo "Tarjeta de crédito, débito o prepago" aparece el grupo "¿Dónde pagas con tu tarjeta?" (radios Webpay Plus, PayPal o Pago de prueba, con la por defecto marcada) y `POST /ordenes/:id/pago` lleva `pasarela` con la elegida. Si hay una sola o la lectura falla, no hay selector y no se manda `pasarela`: el backend usa la por defecto, igual que antes. "Reintentar el pago" (`/checkout/resultado`) y "Pagar ahora" (`/pedidos/:id`) no muestran selector y usan la por defecto.
 
 Para probar el pago en local usar `http://localhost:4200`: el ambiente de integración de Transbank rechaza (403) un formulario con origen `http://[::1]:4200`. Tarjeta de prueba de Transbank: 4051 8856 0044 6623, CVV 123; en el banco simulado, RUT 11.111.111-1 y clave 123. La vista de status está en `/estado`.
 
@@ -103,6 +111,8 @@ Para probar el pago en local usar `http://localhost:4200`: el ambiente de integr
 `features/proveedor/productos.component.ts`: pestaña "Mis productos" (`/proveedor/productos`). Tabla de las ofertas (`GET /ofertas`) con filtros; "Editar" abre la fila con precio, cajas y motivo (`PATCH /ofertas/:id`) y el historial de precio y stock (`GET /ofertas/:id/historial`); pausar, reactivar, publicar un borrador o borrarlo. Una publicada no se guarda sobre el tope.
 
 "Importar desde Excel" (KAN-227, `features/proveedor/importar-ofertas.component.ts`, abierto desde la barra de herramientas de "Mis productos"): descarga la plantilla (`GET /ofertas/importar/plantilla`), elige el `.xlsx`, **simula** (`POST /ofertas/importar?simular=true`) mostrando el resultado fila a fila (se crea, se actualiza con qué cambia, sin cambios o el error) y solo entonces deja **aplicar** (`simular=false`). Al aplicar emite `aplicado` y la pantalla recarga la tabla y la comparación.
+
+"Cargar lista con IA" (KAN-236, `features/proveedor/cargar-lista-ia.component.ts`, junto a "Importar desde Excel"): subir una foto, un PDF o un `.txt`/`.csv`, o pegar el texto → **Leer y simular** (`POST /ofertas/importar-ia?simular=true`) → tabla con lo que leyó la IA, el producto del catálogo con su confianza en color (alta teal, media crema, baja salmón), el resultado y el detalle. Las filas que se crearían o actualizarían traen casilla (las de confianza baja empiezan desmarcadas); **Aplicar** reenvía solo las marcadas como `{ filas }` con `simular=false`, sin volver a leer el archivo. Con `IA_NO_CONFIGURADA` muestra "La carga con IA no está configurada en este entorno".
 
 Arriba de la tabla, "Cómo se compara tu precio" (KAN-104): por cada oferta publicada, posición entre las del mismo producto ("2.º de 5"), diferencia con el más bajo y el precio más bajo (`GET /ofertas/comparacion`). Se recalcula al cambiar precio o estado.
 

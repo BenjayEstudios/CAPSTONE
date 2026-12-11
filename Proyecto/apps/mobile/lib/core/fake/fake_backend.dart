@@ -92,6 +92,8 @@ class FakeOrden {
   final bool requiereFactura;
   String estado, estadoPago;
   String? medioPago, referenciaPasarela;
+  // Pasarela elegida al iniciar el pago (KAN-233); null = la por defecto.
+  String? pasarela;
   final DateTime creadaEn;
   DateTime? pagadoEn;
   final List<FakeEnvio> envios;
@@ -626,16 +628,35 @@ class FakeBackend {
     return o;
   }
 
-  // POST /ordenes/:id/pago (⏳, KAN-148): en el fake la "pasarela" es una
-  // pantalla de la app, así que urlPago usa el esquema fake://.
-  Map<String, dynamic> iniciarPago(int usuarioId, int ordenId, String medioPago) {
+  // GET /pagos/metodos (KAN-233, público): el fake declara Webpay y PayPal
+  // para que el selector del checkout se vea en la demo. Cualquiera de las
+  // dos sigue pagando en la pasarela simulada de la app.
+  static const pasarelasHabilitadas = {'webpay': 'Webpay Plus', 'paypal': 'PayPal'};
+
+  Map<String, dynamic> metodosPago() => {
+        'metodos': [
+          for (final MapEntry(key: codigo, value: nombre) in pasarelasHabilitadas.entries)
+            {'codigo': codigo, 'nombre': nombre},
+        ],
+        'porDefecto': pasarelasHabilitadas.keys.first,
+      };
+
+  // POST /ordenes/:id/pago (KAN-148): en el fake la "pasarela" es una
+  // pantalla de la app, así que urlPago usa el esquema fake://. pasarela
+  // (KAN-233) es opcional; fuera de las habilitadas, 400 como el backend.
+  Map<String, dynamic> iniciarPago(int usuarioId, int ordenId, String medioPago, {String? pasarela}) {
     _exigirCliente(usuarioId);
     final o = _ordenPropia(usuarioId, ordenId);
     if (o.estado != 'pendiente_pago') error(409, 'ORDEN_YA_PAGADA', 'La orden ya fue pagada');
     if (!const ['tarjeta', 'transferencia', 'linea_credito'].contains(medioPago)) {
       error(400, 'VALIDACION', 'medioPago: debe ser tarjeta, transferencia o linea_credito');
     }
-    o.medioPago = medioPago;
+    if (pasarela != null && !pasarelasHabilitadas.containsKey(pasarela)) {
+      error(400, 'PASARELA_NO_HABILITADA', 'La pasarela $pasarela no está habilitada');
+    }
+    o
+      ..medioPago = medioPago
+      ..pasarela = pasarela ?? pasarelasHabilitadas.keys.first;
     return {
       'ordenId': o.id,
       'urlPago': 'fake://pasarela/${o.id}',
@@ -721,8 +742,8 @@ class FakeBackend {
       'pagadoEn': o.pagadoEn == null ? null : iso(o.pagadoEn!),
       'requiereFactura': o.requiereFactura,
       'medioPago': o.medioPago,
-      // El fake simula Webpay: una orden con tarjeta se nombra "Tarjeta (Webpay)".
-      'pasarela': o.medioPago == 'tarjeta' ? 'webpay' : null,
+      // La pasarela elegida al pagar; las del seed con tarjeta, Webpay.
+      'pasarela': o.medioPago == 'tarjeta' ? (o.pasarela ?? 'webpay') : null,
       'comuna': dir == null ? null : seedComuna(dir.comunaId).nombre,
       if (!esCliente)
         'cliente': {

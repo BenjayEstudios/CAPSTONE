@@ -12,7 +12,9 @@ export const CATALOGO_PERMISOS = [
   { codigo: "liquidar_proveedor", etiqueta: "Liquidar proveedores", descripcion: "Generar y pagar liquidaciones a proveedores" },
   { codigo: "crear_usuario", etiqueta: "Crear usuarios", descripcion: "Invitar y administrar usuarios" },
   { codigo: "cambiar_permisos", etiqueta: "Cambiar permisos", descripcion: "Editar la matriz de roles y permisos" },
-  { codigo: "ver_auditoria", etiqueta: "Ver auditoria", descripcion: "Consultar el registro de auditoria" }
+  { codigo: "ver_auditoria", etiqueta: "Ver auditoria", descripcion: "Consultar el registro de auditoria" },
+  // KAN-235: ver (parcial) o configurar, pausar y ejecutar (total) las tareas programadas.
+  { codigo: "gestionar_tareas", etiqueta: "Gestionar tareas programadas", descripcion: "Configurar, pausar y ejecutar las tareas programadas del sistema" }
 ] as const;
 
 export const CODIGOS_PERMISO: string[] = CATALOGO_PERMISOS.map((p) => p.codigo);

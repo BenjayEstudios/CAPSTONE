@@ -2,7 +2,7 @@
   <header class="topbar">
     <button type="button" class="menu-btn" (click)="menuAbierto.set(!menuAbierto())"
       [attr.aria-expanded]="menuAbierto()" aria-controls="sidebar" aria-label="Abrir menú">☰</button>
-    <app-marca [nombre]="brand.nombre" [tamano]="32" />
+    <app-marca [nombre]="brand.nombre" [claro]="true" [tamano]="32" />
   </header>
 
   <div class="cuerpo">

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PASARELAS_PAGO } from "../services/pasarela-pago.js";
 
 export const ORDEN_ESTADOS = ["pendiente_pago", "pagada", "en_preparacion", "despachada", "entregada", "reembolsada"] as const;
 export const ORDEN_ENVIO_ESTADOS = ["por_despachar", "en_preparacion", "listo_retiro", "despachado", "entregado", "cancelado"] as const;
@@ -39,7 +40,11 @@ export const iniciarPagoSchema = z.object({
   // Solo sirve para saber si el pago viene de la app (empieza con
   // PREFIJO_RETORNO_APP). El backend nunca redirige a este valor; uno invalido
   // se ignora en vez de rechazar el pago.
-  urlRetorno: z.string().max(500).optional().catch(undefined)
+  urlRetorno: z.string().max(500).optional().catch(undefined),
+  // KAN-233: pasarela elegida por el comprador. Sin ella, la por defecto (la
+  // primera habilitada). Un codigo desconocido es 400 VALIDACION; uno conocido
+  // pero no habilitado, 400 PASARELA_NO_HABILITADA (lo decide el caso de uso).
+  pasarela: z.enum(PASARELAS_PAGO).optional()
 });
 export type IniciarPagoDto = z.infer<typeof iniciarPagoSchema>;
 

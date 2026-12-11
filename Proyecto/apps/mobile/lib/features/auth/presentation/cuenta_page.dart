@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/marca.dart';
 import 'sesion_controller.dart';
 
 // Pestaña "Cuenta", común a los dos perfiles.
@@ -92,6 +93,9 @@ class CuentaPage extends ConsumerWidget {
               ],
             ),
           ),
+          // Firma de la app: el logo horizontal en su versión para fondo claro.
+          const SizedBox(height: 32),
+          const Center(child: LogoCotizapp.horizontal(alto: 28, sobreOscuro: false)),
         ],
       ),
     );

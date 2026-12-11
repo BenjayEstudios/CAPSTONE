@@ -73,6 +73,21 @@ export interface OrdenCreada {
 
 export type MedioPago = "tarjeta" | "transferencia" | "linea_credito";
 
+/** Pasarela del pago con tarjeta (KAN-233). */
+export type CodigoPasarela = "webpay" | "paypal" | "simulada";
+
+export interface MetodoPago {
+  codigo: CodigoPasarela;
+  /** "Webpay Plus", "PayPal" o "Pago de prueba". */
+  nombre: string;
+}
+
+/** GET /pagos/metodos (publico, KAN-233): pasarelas habilitadas en orden de preferencia. */
+export interface MetodosPago {
+  metodos: MetodoPago[];
+  porDefecto: CodigoPasarela;
+}
+
 /** POST /ordenes/:id/pago */
 export interface PagoIniciado {
   ordenId: number;
@@ -142,7 +157,7 @@ export interface OrdenDetalle {
   estadoPago: "autorizado" | "pagado" | "fallido" | "reembolsado";
   medioPago: MedioPago | null;
   /** Pasarela del pago con tarjeta (aditivo, 2026-12-09); null si no aplica, ausente con un backend anterior. */
-  pasarela?: "webpay" | "paypal" | "simulada" | null;
+  pasarela?: CodigoPasarela | null;
   creadaEn: string;
   pagadoEn: string | null;
   requiereFactura: boolean;

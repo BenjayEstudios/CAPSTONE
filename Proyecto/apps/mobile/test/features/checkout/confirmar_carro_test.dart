@@ -123,4 +123,24 @@ void main() {
     expect((o['estado'], o['estadoPago'], o['medioPago']), ('pagada', 'pagado', 'tarjeta'));
     expect(() => b.iniciarPago(dulceHogar, id, 'tarjeta'), fallaCon('ORDEN_YA_PAGADA'));
   });
+
+  test('pasarelas (KAN-233): el fake declara Webpay y PayPal y guarda la elegida', () {
+    expect(b.metodosPago(), {
+      'metodos': [
+        {'codigo': 'webpay', 'nombre': 'Webpay Plus'},
+        {'codigo': 'paypal', 'nombre': 'PayPal'},
+      ],
+      'porDefecto': 'webpay',
+    });
+    carro(dulceHogar, [(1, 1, 49960)]);
+    final id = b.confirmarCarro(dulceHogar, {'direccionId': 7})['ordenId'] as int;
+    expect(() => b.iniciarPago(dulceHogar, id, 'tarjeta', pasarela: 'simulada'), fallaCon('PASARELA_NO_HABILITADA'));
+    expect(b.obtenerOrden(dulceHogar, id), containsPair('medioPago', null));
+
+    expect(b.iniciarPago(dulceHogar, id, 'tarjeta', pasarela: 'paypal')['urlPago'], 'fake://pasarela/$id');
+    expect(b.obtenerOrden(dulceHogar, id), containsPair('pasarela', 'paypal'));
+    // Sin pasarela, la por defecto.
+    b.iniciarPago(dulceHogar, id, 'tarjeta');
+    expect(b.obtenerOrden(dulceHogar, id), containsPair('pasarela', 'webpay'));
+  });
 }

@@ -49,6 +49,12 @@ export const routes: Routes = [
         loadChildren: () => import("./features/roles/roles.routes").then((m) => m.ROLES_ROUTES)
       },
       {
+        path: "plantillas-correo",
+        title: `Plantillas de correo · ${BRAND.nombre}`,
+        canActivate: [permisoGuard("cambiar_permisos")],
+        loadChildren: () => import("./features/plantillas-correo/plantillas-correo.routes").then((m) => m.PLANTILLAS_CORREO_ROUTES)
+      },
+      {
         path: "auditoria",
         title: `Auditoría · ${BRAND.nombre}`,
         canActivate: [permisoGuard("ver_auditoria")],
@@ -83,6 +89,13 @@ export const routes: Routes = [
         title: `Reembolsos · ${BRAND.nombre}`,
         canActivate: [permisoGuard("emitir_reembolso")],
         loadChildren: () => import("./features/reembolsos/reembolsos.routes").then((m) => m.REEMBOLSOS_ROUTES)
+      },
+      {
+        path: "tareas-programadas",
+        title: `Tareas programadas · ${BRAND.nombre}`,
+        canActivate: [permisoGuard("gestionar_tareas")],
+        loadChildren: () =>
+          import("./features/tareas-programadas/tareas-programadas.routes").then((m) => m.TAREAS_PROGRAMADAS_ROUTES)
       }
     ]
   },

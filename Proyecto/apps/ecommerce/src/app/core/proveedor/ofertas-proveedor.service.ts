@@ -138,6 +138,51 @@ export interface ResultadoImportacionOfertas {
   filas: FilaImportacionOferta[];
 }
 
+/** POST /ofertas/importar-ia (KAN-236): carga de la lista de precios con IA. */
+export type NivelConfianza = "alta" | "media" | "baja";
+
+/** Una fila de la lista tal como la leyo la IA. Montos en CLP. */
+export interface FilaListaExtraida {
+  nombre: string;
+  marca: string | null;
+  formato: string | null;
+  precioCaja: number;
+  unidadesPorCaja: number | null;
+  cajasDisponibles: number | null;
+  sku: string | null;
+  ean: string | null;
+  confianza: NivelConfianza;
+  nota: string | null;
+}
+
+export type AccionFilaIA = AccionImportacionOferta | "no_encontrado";
+
+export interface FilaImportacionIA extends Omit<FilaImportacionOferta, "accion"> {
+  accion: AccionFilaIA;
+  extraida: FilaListaExtraida;
+  productoAsociado: { id: number; sku: string; ean: string | null; nombre: string; marca: string | null; formato: string | null } | null;
+  asociacion: { via: "ean" | "sku" | "nombre" | "confirmada"; confianza: NivelConfianza } | null;
+  /** La menor entre la de lectura y la de asociacion. */
+  confianza: NivelConfianza | null;
+}
+
+export interface ResultadoImportacionIA {
+  simulacion: boolean;
+  totalFilas: number;
+  resumen: { creadas: number; actualizadas: number; sinCambios: number; errores: number; noEncontradas: number };
+  filas: FilaImportacionIA[];
+  /** Quien leyo la lista; null si se aplicaron filas confirmadas. */
+  modelo: string | null;
+}
+
+/** Lo que se reenvia para aplicar sin volver a llamar a la IA. */
+export interface FilaConfirmadaIA {
+  fila: number;
+  productoId: number;
+  extraida: FilaListaExtraida;
+  confianza: NivelConfianza | null;
+}
+
 /** GET /proveedor/cobertura: valen para todas las ofertas del proveedor. */
 export interface CondicionesEntrega {
   horaCorte: string | null;
@@ -199,6 +244,19 @@ export class OfertasProveedorService {
     const fd = new FormData();
     fd.append("archivo", archivo);
     return firstValueFrom(this.api.post<ResultadoImportacionOfertas>(`/ofertas/importar?simular=${simular}`, fd));
+  }
+
+  /** Lee la lista con IA (foto, PDF, .txt/.csv o texto pegado) y simula: no guarda nada ni guarda el archivo (KAN-236). */
+  leerListaConIA(entrada: { archivo: File } | { texto: string }): Promise<ResultadoImportacionIA> {
+    if ("texto" in entrada) return firstValueFrom(this.api.post<ResultadoImportacionIA>("/ofertas/importar-ia?simular=true", { texto: entrada.texto }));
+    const fd = new FormData();
+    fd.append("archivo", entrada.archivo);
+    return firstValueFrom(this.api.post<ResultadoImportacionIA>("/ofertas/importar-ia?simular=true", fd));
+  }
+
+  /** Aplica solo las filas marcadas de la simulacion, sin volver a llamar a la IA. */
+  aplicarListaConIA(filas: FilaConfirmadaIA[]): Promise<ResultadoImportacionIA> {
+    return firstValueFrom(this.api.post<ResultadoImportacionIA>("/ofertas/importar-ia?simular=false", { filas }));
   }
 
   condicionesEntrega(): Promise<CondicionesEntrega> {

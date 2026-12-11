@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PASARELAS_PAGO, type CodigoPasarela } from "@cotizapp/domain";
 import { NIVELES_LOG } from "../lib/logger.js";
 
 const envSchema = z.object({
@@ -41,6 +42,15 @@ const envSchema = z.object({
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASS: z.string().min(1).optional(),
   SMTP_FROM: z.string().min(1).optional(),
+  // TLS desde el inicio. Vacio = automatico (true solo con el puerto 465); con
+  // 587 (Brevo, Gmail) queda false y nodemailer sube a TLS con STARTTLS.
+  SMTP_SECURE: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === "true")),
+  // KAN-234, solo demo/QA: si se define, TODOS los correos van a esta casilla
+  // y el asunto lleva el destinatario original ("[para: x@y.test] ...").
+  MAIL_REDIRIGIR_A: z.string().email("MAIL_REDIRIGIR_A debe ser un correo").optional(),
   // URL del panel administrativo que se incluye en las invitaciones.
   ADMIN_SITE_URL: z.string().url().default("http://localhost:4300"),
   // URL del ecommerce: base de los enlaces de recuperacion de clave de compradores y proveedores.
@@ -53,7 +63,16 @@ const envSchema = z.object({
   // KAN-164: "simulada" aprueba todo pago sin Transbank, para las pruebas
   // end-to-end (Newman en el CI) y demos. Prohibida en produccion.
   // "paypal": sandbox de PayPal mientras no haya cuenta empresa de Webpay.
-  PASARELA: z.enum(["webpay", "paypal", "simulada"]).default("webpay"),
+  PASARELA: z.enum(PASARELAS_PAGO).default("webpay"),
+  // KAN-233: varias pasarelas a la vez, separadas por coma, en orden de
+  // preferencia (la primera es la por defecto), ej. "webpay,paypal". El
+  // comprador elige una al pagar. Si se define, manda sobre PASARELA; sin
+  // ella, la unica pasarela es PASARELA (como antes).
+  PASARELAS: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v.split(",").map((x) => x.trim()).filter(Boolean)))
+    .pipe(z.array(z.enum(PASARELAS_PAGO)).min(1, "PASARELAS no puede quedar vacia").optional()),
   PAYPAL_ENTORNO: z.enum(["sandbox", "produccion"]).default("sandbox"),
   PAYPAL_CLIENT_ID: z.string().min(1).optional(),
   PAYPAL_CLIENT_SECRET: z.string().min(1).optional(),
@@ -79,6 +98,26 @@ const envSchema = z.object({
   // Solo desarrollo: acepta webhooks http:// y hacia la red local (un receptor en
   // el mismo computador). Prohibido en produccion: abriria la puerta a SSRF.
   WEBHOOK_PERMITIR_RED_LOCAL: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // Carga de la lista de precios con IA (KAN-236, lib/ia.ts). "claude" usa la
+  // API de Anthropic y sin ANTHROPIC_API_KEY queda apagada (503 IA_NO_CONFIGURADA);
+  // "falso" lee texto sin IA y devuelve una lista de ejemplo para fotos y PDF
+  // (demo local sin clave; prohibido en produccion).
+  IA_EXTRACTOR: z.enum(["claude", "falso"]).default("claude"),
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  // Vacio = el modelo por defecto del adaptador (MODELO_IA_POR_DEFECTO).
+  IA_MODELO: z.string().min(1).optional(),
+  // Bajo los 60 s con que Nginx corta una solicitud.
+  IA_TIMEOUT_MS: z.coerce.number().int().positive().default(55_000),
+  // Lecturas con IA maximas por usuario en la ventana (leido en routes/ofertas/importar-ia.ts).
+  IA_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  IA_RATE_LIMIT_WINDOW_SEC: z.coerce.number().int().positive().default(600),
+  // Planificador de tareas programadas dentro del backend (KAN-235): webhooks,
+  // liquidaciones, vigencia de documentos y particiones, con el horario que se
+  // configura en el admin. Apagado por defecto (local y tests no ejecutan
+  // nada); en QA se activa y se quitan esas lineas del crontab del droplet.
+  SCHEDULER_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // Cada cuanto revisa la base (ms). Solo para pruebas; por defecto 30 s.
+  SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(1000).default(30_000),
   NODE_ENV: z.string().optional(),
   // Logs (KAN-163, lib/logger.ts). LOG_FORMAT vacio = json con
   // NODE_ENV=production y pretty en el resto. LOG_LEVEL aplica al formato json.
@@ -92,16 +131,24 @@ const envSchema = z.object({
       if (!v[k]) ctx.addIssue({ code: "custom", path: [k], message: k + " es obligatorio con WEBPAY_ENTORNO=produccion" });
     }
   }
-  if (v.PASARELA === "paypal") {
+  const pasarelas = pasarelasHabilitadas(v);
+  const variable = v.PASARELAS ? "PASARELAS" : "PASARELA";
+  if (new Set(pasarelas).size !== pasarelas.length) {
+    ctx.addIssue({ code: "custom", path: ["PASARELAS"], message: "PASARELAS repite una pasarela" });
+  }
+  if (pasarelas.includes("paypal")) {
     for (const k of ["PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET"] as const) {
-      if (!v[k]) ctx.addIssue({ code: "custom", path: [k], message: k + " es obligatorio con PASARELA=paypal" });
+      if (!v[k]) ctx.addIssue({ code: "custom", path: [k], message: k + " es obligatorio con " + variable + "=paypal" });
     }
   }
-  if (v.PASARELA === "simulada" && (v.WEBPAY_ENTORNO === "produccion" || v.NODE_ENV === "production")) {
-    ctx.addIssue({ code: "custom", path: ["PASARELA"], message: "PASARELA=simulada no se permite en produccion" });
+  if (pasarelas.includes("simulada") && (v.WEBPAY_ENTORNO === "produccion" || v.NODE_ENV === "production")) {
+    ctx.addIssue({ code: "custom", path: [variable], message: variable + "=simulada no se permite en produccion" });
   }
   if (v.WEBHOOK_PERMITIR_RED_LOCAL && v.NODE_ENV === "production") {
     ctx.addIssue({ code: "custom", path: ["WEBHOOK_PERMITIR_RED_LOCAL"], message: "WEBHOOK_PERMITIR_RED_LOCAL=true no se permite en produccion" });
+  }
+  if (v.IA_EXTRACTOR === "falso" && v.NODE_ENV === "production") {
+    ctx.addIssue({ code: "custom", path: ["IA_EXTRACTOR"], message: "IA_EXTRACTOR=falso no se permite en produccion" });
   }
   if (v.MAIL_DRIVER === "smtp") {
     for (const k of ["SMTP_HOST", "SMTP_FROM"] as const) {
@@ -111,6 +158,14 @@ const envSchema = z.object({
 });
 
 export type Env = z.infer<typeof envSchema>;
+
+/**
+ * Pasarelas habilitadas en orden de preferencia (KAN-233): PASARELAS si esta
+ * definida; si no, solo PASARELA (el comportamiento de siempre).
+ */
+export function pasarelasHabilitadas(env: { PASARELA?: CodigoPasarela; PASARELAS?: CodigoPasarela[] }): CodigoPasarela[] {
+  return env.PASARELAS && env.PASARELAS.length > 0 ? env.PASARELAS : [env.PASARELA ?? "webpay"];
+}
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   // Una variable vacia (ej. "SMTP_HOST=" en .env.example) cuenta como no

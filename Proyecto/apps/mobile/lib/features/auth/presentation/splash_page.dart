@@ -34,10 +34,8 @@ class SplashPage extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    LogoCotizapp(tamano: 88),
-                    SizedBox(height: 20),
-                    NombreCotizapp(tamano: 36),
-                    SizedBox(height: 32),
+                    LogoCotizapp.horizontal(alto: 64),
+                    SizedBox(height: 36),
                     SizedBox.square(
                       dimension: 24,
                       child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.aqua),

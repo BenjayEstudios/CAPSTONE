@@ -13,7 +13,8 @@ src/
 ├── repositories/     # interfaces de repositorio (puertos), implementadas
 │                       por @cotizapp/infrastructure
 └── services/          # puertos de servicios externos: PasarelaPago, ServicioCorreo,
-                        ServicioCourier, AlmacenArchivos, EmisorWebhook (KAN-228)
+                        ServicioCourier, AlmacenArchivos, EmisorWebhook (KAN-228),
+                        ExtractorListaPrecios (KAN-236, lista de precios con IA)
 ```
 
 Las entidades reflejan el modelo de `DataBase/dbDiagram.sql` (organizacion,

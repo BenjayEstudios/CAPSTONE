@@ -19,6 +19,10 @@ class CheckoutRemoteDatasource implements CheckoutDatasource {
       Map<String, dynamic>.from(await _api.post('/carro/confirmar', body: body) as Map);
 
   @override
+  Future<Map<String, dynamic>> metodosPago() async =>
+      Map<String, dynamic>.from(await _api.get('/pagos/metodos') as Map);
+
+  @override
   Future<Map<String, dynamic>> iniciarPago(int ordenId, Map<String, dynamic> body) async =>
       Map<String, dynamic>.from(await _api.post('/ordenes/$ordenId/pago', body: body) as Map);
 }

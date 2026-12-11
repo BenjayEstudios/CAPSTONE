@@ -96,6 +96,38 @@ Las tres se integraron en la rama `integracion-kan227-230` junto con KAN-229
 | KAN-228 | API para proveedores con token propio (`/integracion/v1`) y aviso de cada venta por webhook `venta.pagada` | ✅ [entrada](../cambios/2026-12-10-api-para-proveedores-con-token.md), [contrato](../desarrollo/API-PARA-PROVEEDORES.md) — migración `0005`; en QA desde el 2026-12-10, con el cron de `job:webhooks` cada minuto activo ([QA lista](../cambios/2026-12-10-qa-lista-para-la-demo.md)) |
 | KAN-230 | Módulo de inventario con lector de códigos de barras (MVP, plan Empresa en vista previa) | ✅ [entrada](../cambios/2026-12-10-modulo-de-inventario.md) — migración `0006`; sin cámara del celular ni cobro por plan |
 
+## Implementado el 11-12
+
+Cuatro tickets hechos en ramas paralelas (`kan-233` a `kan-236`) e
+integrados la noche del 11-12 en la rama `integracion-noche-1211`, con lint,
+tipos, builds y tests en verde y una prueba de humo contra una base nueva.
+Al integrar, la migración de KAN-234 quedó como `0007` y la de KAN-235 como
+`0008`. Ninguno está en QA todavía: el deploy aplica las dos migraciones.
+
+| Ticket | Historia | Estado |
+|---|---|---|
+| KAN-233 | El comprador elige la pasarela de pago (Webpay o PayPal) en el ecommerce y en la app (`PASARELAS`, `GET /pagos/metodos`); sin migración | 🔄 [entrada](../cambios/2026-12-11-pasarela-elegible.md) — en `dev-smy`, pendiente de desplegar |
+| KAN-234 | Correo real (SMTP con Brevo o Gmail) y plantillas de correo administrables desde el admin (`MAIL_REDIRIGIR_A` para la demo) | 🔄 [entrada](../cambios/2026-12-11-correo-real-y-plantillas.md) — migración `0007`; en `dev-smy`, pendiente de desplegar |
+| KAN-235 | Tareas programadas configurables desde el admin: planificador en el backend (`SCHEDULER_ENABLED`), candado, historial y "Ejecutar ahora"; permiso `gestionar_tareas` | 🔄 [entrada](../cambios/2026-12-11-tareas-programadas.md) — migración `0008`; en `dev-smy`, pendiente de desplegar (al activarlo en QA se quitan del crontab las líneas de jobs) |
+| KAN-236 | Carga de la lista de precios con IA (foto, PDF o texto) en Mis productos, con simulación antes de aplicar (`ANTHROPIC_API_KEY`, `IA_EXTRACTOR`); sin migración | 🔄 [entrada](../cambios/2026-12-11-lista-de-precios-con-ia.md) — en `dev-smy`, pendiente de desplegar |
+
+## Asignados al equipo el 11-12
+
+Tickets nuevos con lo que falta en el sistema, repartidos según los roles del
+informe: Benjamín, ecommerce y calidad; Sebastián, API y administración. Las
+ramas parten de `main` después del merge del PR #36 y entran por PR.
+
+| Ticket | Historia | Responsable | Cuándo |
+|---|---|---|---|
+| KAN-238 | Regresión manual en QA con `DEMO-12-12-CHECKLIST-QA.md` después del deploy | Benjamín | Antes del 12-12 |
+| KAN-239 | Protección de `main` y `dev` con los checks Node y E2E obligatorios, sin exigir revisiones (Benjamín es el administrador del repo) | Benjamín | Después del deploy del PR #36 |
+| KAN-240 | Medir la cobertura de pruebas en CI, sin bloquear al principio | Benjamín | Ahora |
+| KAN-241 | Búsquedas sin resultado en el panel del proveedor (analítica del plan Premium) | Benjamín | Ahora |
+| KAN-226 | Vencer las órdenes impagas y devolver su stock (ver abajo; necesita migración, así que no entra en el deploy del 12-12) | Sebastián | Ahora |
+| KAN-242 | Health-check de disponibilidad que pruebe MySQL y Redis | Sebastián | Ahora |
+| KAN-243 | Plan del proveedor y control de acceso por plan. **Requiere decisión:** niveles o un solo premium ([PLANES-DEL-PROVEEDOR.md](../negocio/PLANES-DEL-PROVEEDOR.md)) | Sebastián | Ahora |
+| KAN-244 | Escaneo de seguridad en CI (CodeQL, `pnpm audit`, Trivy) | Sebastián | Ahora |
+
 ## Pendiente transversal
 
 - **KAN-226, vencer órdenes impagas y devolver su stock (después del

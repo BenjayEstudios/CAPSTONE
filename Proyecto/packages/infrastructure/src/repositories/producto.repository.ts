@@ -17,6 +17,7 @@ import { categoria } from "../db/schema/categoria.schema.js";
 import { oferta } from "../db/schema/oferta.schema.js";
 import { producto } from "../db/schema/producto.schema.js";
 import { atribucionFromJson, atribucionToJson, type AtribucionJson } from "./atribucion-imagen.js";
+import { terminoFulltextCualquiera } from "./catalogo.repository.js";
 
 type ProductoRow = typeof producto.$inferSelect;
 
@@ -91,6 +92,7 @@ function toEntity(f: ProductoRow): Producto {
 }
 
 const escaparLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+const like_ = (patron: string) => or(like(producto.nombre, patron), like(producto.marca, patron)) as SQL;
 
 // Implementacion Drizzle/MySQL del puerto ProductoRepository.
 export class DrizzleProductoRepository implements ProductoRepository {
@@ -166,6 +168,27 @@ export class DrizzleProductoRepository implements ProductoRepository {
   }
   buscarPorEan(ean: string) {
     return this.uno(eq(producto.ean, ean));
+  }
+
+  // KAN-236: candidatos para una fila de una lista de precios. Usa el FULLTEXT
+  // ix_producto_nombre_fulltext (cualquiera de las palabras, ordenado por
+  // relevancia) y la marca exacta como desempate; sin palabras utiles, LIKE.
+  async buscarCandidatos(texto: string, limite: number): Promise<Producto[]> {
+    const ft = terminoFulltextCualquiera(texto);
+    const like = `%${escaparLike(texto.trim().slice(0, 60))}%`;
+    const publicado = eq(producto.estado, "publicado");
+    if (!ft) {
+      const filas = await this.db.select().from(producto).where(and(publicado, like_(like))).orderBy(producto.nombre).limit(limite);
+      return filas.map(toEntity);
+    }
+    const relevancia = sql`MATCH(${producto.nombre}) AGAINST(${ft} IN BOOLEAN MODE)`;
+    const filas = await this.db
+      .select()
+      .from(producto)
+      .where(and(publicado, or(sql`${relevancia} > 0`, like_(like))))
+      .orderBy(desc(relevancia), producto.id)
+      .limit(limite);
+    return filas.map(toEntity);
   }
 
   async resumenOfertas(productoId: number): Promise<ResumenOfertas> {

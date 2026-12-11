@@ -43,6 +43,21 @@ export function terminoFulltext(q: string): string {
     .join(" ");
 }
 
+// Variante sin "+" para asociar una fila de una lista de precios (KAN-236):
+// basta con CUALQUIERA de las palabras y MATCH ordena por cuantas coinciden.
+// "Aceite maravilla Belmont 5L" -> "aceit* maravilla* belmont*". Maximo 8 palabras.
+export function terminoFulltextCualquiera(q: string): string {
+  return q
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .split(/\s+/)
+    .map(singular)
+    .filter((t) => t.length >= 3 && /\p{L}/u.test(t))
+    .slice(0, 8)
+    .map((t) => `${t}*`)
+    .join(" ");
+}
+
 const patronLike = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 
 // Precio por unidad de una oferta (KAN-212): el precio_unitario es el de la

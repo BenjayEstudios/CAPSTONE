@@ -60,7 +60,7 @@ describe("rutas de roles", () => {
   it("lista roles y catalogo", async () => {
     const r = await app.inject({ method: "GET", url: "/roles", headers: bearer("1") });
     expect(r.statusCode).toBe(200);
-    expect(r.json().catalogo).toHaveLength(11);
+    expect(r.json().catalogo).toHaveLength(12);
     expect(r.json().roles).toHaveLength(2);
   });
   it("actualiza permisos de un rol", async () => {

@@ -215,3 +215,95 @@ describe("retorno de PayPal (KAN-148)", () => {
     expect(datosRetornoPayPal(undefined)).toEqual({});
   });
 });
+
+// KAN-233: varias pasarelas habilitadas (PASARELAS=webpay,paypal). Fakes con
+// tokens de la forma real de cada pasarela (64 hex para Webpay, 17 caracteres
+// para PayPal), que es como el retorno reconoce con cual se inicio el pago.
+describe("el comprador elige la pasarela (KAN-233)", () => {
+  const TOKEN_WEBPAY = "a".repeat(64);
+  const TOKEN_PAYPAL = "5O190127TN364715T";
+  const confirmadas: string[] = [];
+  const iniciadas: Array<{ pasarela: string; urlRetorno: string }> = [];
+  let app2: FastifyInstance;
+
+  const fake = (nombre: "webpay" | "paypal") => ({
+    nombre,
+    async iniciar(s: { urlRetorno: string }) {
+      iniciadas.push({ pasarela: nombre, urlRetorno: s.urlRetorno });
+      return nombre === "paypal"
+        ? { token: TOKEN_PAYPAL, url: "https://paypal.test/aprobar", metodo: "GET" as const }
+        : { token: TOKEN_WEBPAY, url: "https://webpay.test/formulario" };
+    },
+    urlFormulario: nombre === "webpay" ? () => "https://webpay.test/formulario" : undefined,
+    async confirmar(token: string) {
+      confirmadas.push(`${nombre}:${token}`);
+      return { aprobado: true, ordenCompra: "CM-90012", sesionId: "orden-12", monto: 80150, codigoAutorizacion: "1", codigoRespuesta: 0, tipoTarjeta: null, ultimosDigitos: null, cuotas: null };
+    }
+  });
+
+  beforeAll(async () => {
+    const { pagoRoutes } = await import("./index.js");
+    const { errorHandler } = await import("../../lib/error-handler.js");
+    app2 = Fastify();
+    app2.setErrorHandler(errorHandler);
+    const pasarelas = [fake("webpay"), fake("paypal")];
+    app2.decorate("pasarelasPago", pasarelas);
+    app2.decorate("pasarelaPago", pasarelas[0]);
+    app2.decorate("publicBaseUrl", "http://api.test");
+    app2.decorate("ecommerceUrl", "http://shop.test");
+    pagoRoutes.forEach((r) => app2.route(r));
+  });
+
+  beforeEach(() => {
+    confirmadas.length = 0;
+    iniciadas.length = 0;
+  });
+
+  it("GET /pagos/metodos es publico y lista las habilitadas con su nombre visible", async () => {
+    const r = await app2.inject({ method: "GET", url: "/pagos/metodos" });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ metodos: [{ codigo: "webpay", nombre: "Webpay Plus" }, { codigo: "paypal", nombre: "PayPal" }], porDefecto: "webpay" });
+  });
+
+  it("con una sola pasarela: GET /pagos/metodos trae solo esa y elegir otra es 400 PASARELA_NO_HABILITADA", async () => {
+    expect((await app.inject({ method: "GET", url: "/pagos/metodos" })).json()).toEqual({ metodos: [{ codigo: "memoria", nombre: "memoria" }], porDefecto: "memoria" });
+    const r = await app.inject({ method: "POST", url: "/ordenes/12/pago", headers: bearer("8"), payload: { pasarela: "paypal" } });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error.code).toBe("PASARELA_NO_HABILITADA");
+    expect(st.orden!.referenciaPasarela).toBeNull();
+    const desconocida = await app.inject({ method: "POST", url: "/ordenes/12/pago", headers: bearer("8"), payload: { pasarela: "bitcoin" } });
+    expect(desconocida.statusCode).toBe(400);
+    expect(desconocida.json().error.code).toBe("VALIDACION");
+  });
+
+  it("sin elegir, la por defecto (Webpay) con su retorno, como antes", async () => {
+    const r = await app2.inject({ method: "POST", url: "/ordenes/12/pago", headers: bearer("8"), payload: { medioPago: "tarjeta" } });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ pasarela: "webpay", metodo: "POST", token: TOKEN_WEBPAY });
+    expect(iniciadas).toEqual([{ pasarela: "webpay", urlRetorno: "http://api.test/pagos/webpay/retorno" }]);
+    const ret = await app2.inject({ method: "GET", url: `/pagos/webpay/retorno?token_ws=${TOKEN_WEBPAY}` });
+    expect(ret.headers.location).toBe("http://shop.test/checkout/resultado?orden=12&pago=aprobado");
+    expect(confirmadas).toEqual([`webpay:${TOKEN_WEBPAY}`]);
+  });
+
+  it("eligiendo PayPal: GET a la aprobacion, vuelve a /pagos/paypal/retorno y confirma con PayPal", async () => {
+    const r = await app2.inject({ method: "POST", url: "/ordenes/12/pago", headers: bearer("8"), payload: { medioPago: "tarjeta", pasarela: "paypal" } });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ pasarela: "paypal", metodo: "GET", urlPago: "https://paypal.test/aprobar", token: TOKEN_PAYPAL });
+    expect(iniciadas).toEqual([{ pasarela: "paypal", urlRetorno: "http://api.test/pagos/paypal/retorno" }]);
+    const ret = await app2.inject({ method: "GET", url: `/pagos/paypal/retorno?resultado=ok&token=${TOKEN_PAYPAL}&PayerID=P1` });
+    expect(ret.statusCode).toBe(303);
+    expect(ret.headers.location).toBe("http://shop.test/checkout/resultado?orden=12&pago=aprobado");
+    expect(confirmadas).toEqual([`paypal:${TOKEN_PAYPAL}`]);
+    expect(st.orden).toMatchObject({ estado: "pagada", estadoPago: "pagado" });
+  });
+
+  it("PayPal desde la app: retorno marcado con ?origen=app y pagina de vuelta a la app", async () => {
+    await app2.inject({ method: "POST", url: "/ordenes/12/pago", headers: bearer("8"), payload: { pasarela: "paypal", urlRetorno: "cotizapp://app/comprador/pedidos/12/pago" } });
+    expect(iniciadas[0]!.urlRetorno).toBe("http://api.test/pagos/paypal/retorno?origen=app");
+    const ret = await app2.inject({ method: "GET", url: `/pagos/paypal/retorno?origen=app&resultado=ok&token=${TOKEN_PAYPAL}&PayerID=P1` });
+    expect(ret.statusCode).toBe(200);
+    expect(ret.body).toContain("cotizapp://app/comprador/pedidos/12/pago");
+    expect(confirmadas).toEqual([`paypal:${TOKEN_PAYPAL}`]);
+  });
+});

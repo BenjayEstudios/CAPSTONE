@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
+import { CATALOGO_PLANTILLAS_CORREO } from "@cotizapp/domain";
+import { TAREAS_PREDETERMINADAS, ZONA_HORARIA_POR_DEFECTO } from "@cotizapp/domain";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "../schema/index.js";
 import { categorias, comunaId, comunas, estadoCategoria, estadoProducto, productos, ROL, roles } from "./catalogo.js";
@@ -185,6 +187,11 @@ export async function seed(db: Db) {
 
   await db.insert(schema.rol).values(roles);
 
+  // Tareas programadas (KAN-235): las mismas 4 de la migracion 0008, todas activas.
+  await db.insert(schema.tareaProgramada).values(
+    TAREAS_PREDETERMINADAS.map((t, i) => ({ id: i + 1, ...t, zonaHoraria: ZONA_HORARIA_POR_DEFECTO, activa: 1 }))
+  );
+
   const hashClave = await bcrypt.hash(CLAVE_PRUEBA, 10);
   await db.insert(schema.usuario).values(
     (
@@ -307,6 +314,21 @@ export async function seed(db: Db) {
         creadoEn: new Date("2026-10-23T12:00:00Z")
       }))
   ]);
+
+  // Plantillas de correo (KAN-234): una por correo del sistema, con el
+  // contenido por defecto del catalogo de domain (el mismo texto que el codigo).
+  await db.insert(schema.plantillaCorreo).values(
+    CATALOGO_PLANTILLAS_CORREO.map((p) => ({
+      clave: p.clave,
+      nombre: p.nombre,
+      descripcion: p.descripcion,
+      asunto: p.asunto,
+      cuerpoHtml: p.cuerpoHtml,
+      cuerpoTexto: p.cuerpoTexto,
+      activa: 1,
+      variables: p.variables
+    }))
+  );
 
   await db.insert(schema.moderacionCaso).values([
     { tipo: "alta_proveedor", entidad: "organizacion", entidadId: ORG.lasPalmas, detalle: "Solicitud de alta pendiente de revisión documental", asignadoA: USR.soporte },

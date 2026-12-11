@@ -1,4 +1,5 @@
-import type { AlmacenArchivos, EmisorWebhook, PasarelaPago, ServicioCorreo, ServicioCourier } from "@cotizapp/domain";
+import type { EjecutoresTareas, Planificador } from "@cotizapp/application";
+import type { AlmacenArchivos, EmisorWebhook, ExtractorListaPrecios, PasarelaPago, ServicioCorreo, ServicioCourier } from "@cotizapp/domain";
 import type { DbClient } from "@cotizapp/infrastructure";
 
 declare module "fastify" {
@@ -9,8 +10,10 @@ declare module "fastify" {
     servicioCorreo: ServicioCorreo;
     adminSiteUrl: string;
     ecommerceUrl: string;
-    /** Pasarela de pago (Webpay Plus) y URL publica del backend para su retorno. */
+    /** Pasarela de pago por defecto y URL publica del backend para su retorno. */
     pasarelaPago: PasarelaPago;
+    /** KAN-233: todas las pasarelas habilitadas (PASARELAS), la por defecto primero. */
+    pasarelasPago: PasarelaPago[];
     publicBaseUrl: string;
     /** Courier (KAN-215): simulado o Envíame, segun COURIER_DRIVER. */
     servicioCourier: ServicioCourier;
@@ -19,5 +22,10 @@ declare module "fastify" {
     /** Webhooks de aviso de venta (KAN-228): emisor HTTP y si se aceptan URL locales (solo desarrollo). */
     emisorWebhook: EmisorWebhook;
     webhookPermitirRedLocal: boolean;
+    /** Carga de la lista de precios con IA (KAN-236). null = sin clave de API: 503 IA_NO_CONFIGURADA. */
+    extractorListaPrecios: ExtractorListaPrecios | null;
+    /** Tareas programadas (KAN-235): los jobs invocables y el planificador (null con SCHEDULER_ENABLED=false). */
+    ejecutoresTareas: EjecutoresTareas;
+    planificador: Planificador | null;
   }
 }

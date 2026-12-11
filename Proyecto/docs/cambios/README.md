@@ -10,6 +10,18 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-11 | [Logo nuevo de Cotizapp en la app mobile (1.0.0+5)](2026-12-11-logo-nuevo-en-la-app-mobile.md) | KAN-87 | — |
+| 2026-12-11 | [Logo nuevo de Cotizapp en la web (SVG, favicon e íconos)](2026-12-11-logo-nuevo.md) | KAN-85, KAN-86 | — |
+| 2026-12-11 | [Script para cargar los secretos de QA](2026-12-11-script-cargar-secretos-qa.md) | KAN-88 | KAN-233, KAN-234, KAN-235, KAN-236, KAN-237 |
+| 2026-12-11 | [APK de la demo regenerados con el selector de pasarela (1.0.0+4)](2026-12-11-apk-de-la-demo-con-selector-de-pasarela.md) | KAN-87 | KAN-233, KAN-201 |
+| 2026-12-11 | [El comprador elige la pasarela de pago: Webpay o PayPal](2026-12-11-pasarela-elegible.md) | KAN-88 | KAN-233 |
+| 2026-12-11 | [Correo real en QA y plantillas de correo administrables](2026-12-11-correo-real-y-plantillas.md) | KAN-88 | KAN-234 |
+| 2026-12-11 | [Tareas programadas configurables desde el admin (migración `0008`)](2026-12-11-tareas-programadas.md) | KAN-88 | KAN-235 |
+| 2026-12-11 | [Carga de la lista de precios con IA](2026-12-11-lista-de-precios-con-ia.md) | KAN-88 | KAN-236 |
+| 2026-12-11 | [Diagramas de la infraestructura actual, la objetivo y el CI/CD](2026-12-11-diagramas-de-infraestructura.md) | KAN-203 | KAN-211 |
+| 2026-12-11 | [Banco de preguntas con tecnologías, infraestructura objetivo, CI/CD y observabilidad](2026-12-11-banco-tecnologias-infra-cicd-observabilidad.md) | KAN-203 | KAN-210, KAN-211 |
+| 2026-12-11 | [Cifras del modelo (30 tablas, migraciones `0000`–`0008`) y banco de preguntas con KAN-233 a KAN-236](2026-12-11-cifras-y-preguntas-funciones-nuevas.md) | KAN-203 | KAN-210, KAN-211 |
+| 2026-12-11 | [Presentación reestructurada: 14 diapositivas, 20:00 y evidencia en imágenes](2026-12-11-presentacion-reestructurada.md) | KAN-203 | KAN-210, KAN-211 |
 | 2026-12-11 | [Retorno de pago en QA: `ECOMMERCE_URL` en el compose y ruta `/pagos/` en Nginx](2026-12-11-ecommerce-url-en-qa.md) | KAN-88 | KAN-225 |
 | 2026-12-10 | [App móvil lista para la demo: atribución, reloj del fake y APK de QA y de respaldo](2026-12-10-app-lista-para-la-demo.md) | KAN-87 | KAN-201, KAN-229 |
 | 2026-12-10 | [Documentos tributarios por proveedor registrados como avance posterior (NO iniciar)](2026-12-10-documentos-tributarios-registrado.md) | KAN-88 | KAN-232 |

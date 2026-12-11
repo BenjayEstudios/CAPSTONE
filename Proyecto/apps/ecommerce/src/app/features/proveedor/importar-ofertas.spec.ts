@@ -42,7 +42,8 @@ describe("Importar ofertas desde Excel (KAN-227)", () => {
   const boton = (el: HTMLElement, rotulo: string) =>
     Array.from(el.querySelectorAll("button")).find((b) => texto(b).startsWith(rotulo)) as HTMLButtonElement | undefined;
 
-  afterEach(() => ctrl.verify());
+  // Los tests de textos no montan el componente: sin controlador no hay nada que verificar (el orden es aleatorio).
+  afterEach(() => ctrl?.verify());
 
   it("descarga la plantilla del backend", async () => {
     const f = montar();

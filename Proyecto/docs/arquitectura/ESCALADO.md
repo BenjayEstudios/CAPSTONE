@@ -43,3 +43,5 @@ no antes.
 
 No se crea ningún recurso pagado hasta que haga falta. Los precios de cada
 servicio se revisan en la página de DigitalOcean al momento de decidir.
+La infraestructura objetivo de producción, con el orden de migración y una
+estimación de costo fechada, está en [INFRA-OBJETIVO.md](INFRA-OBJETIVO.md).

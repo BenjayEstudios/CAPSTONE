@@ -10,8 +10,10 @@ backend, apps, infraestructura) sigue allá.
 
 Consumida solo desde `apps/backend` detrás del puerto `PasarelaPago`
 (`packages/domain/src/services`), con un adaptador por pasarela en
-`packages/infrastructure/src/pagos` y selector `PASARELA` en
-`apps/backend/src/lib/pasarela.ts`:
+`packages/infrastructure/src/pagos` y selector en
+`apps/backend/src/lib/pasarela.ts`. `PASARELA` elige una sola;
+`PASARELAS=webpay,paypal` (KAN-233) habilita varias a la vez y el comprador
+elige (ver "Pasarela elegible" abajo):
 
 - `paypal` — `PayPal` (Orders API v2, sandbox). Es la que se usa mientras no
   exista cuenta empresa de Webpay. PayPal no acepta CLP: se cobra en USD con
@@ -49,10 +51,41 @@ Desde la app mobile (2026-12-08) el flujo es el mismo, con dos diferencias:
   Cotizapp" (`cotizapp://app/comprador/pedidos/<id>/pago`) en vez del
   redirect al ecommerce.
 
+### Pasarela elegible (KAN-233)
+
+- **Configuración:** `PASARELAS` es una lista separada por comas en orden de
+  preferencia; la primera es la por defecto. Si no está, la única es
+  `PASARELA` (el comportamiento de siempre). `env.ts` valida códigos
+  conocidos, sin repetir, credenciales de PayPal si la lista la incluye y que
+  `simulada` no llegue a producción. `crearPasarelasPago` arma un adaptador
+  por pasarela; Fastify los decora en `pasarelasPago` y la primera también en
+  `pasarelaPago`.
+- **Checkout:** `GET /pagos/metodos` (público) responde
+  `{ metodos: [{ codigo, nombre }], porDefecto }` con los nombres visibles
+  del dominio (`NOMBRE_PASARELA`: "Webpay Plus", "PayPal", "Pago de prueba").
+  El ecommerce y la app muestran el selector solo si hay más de una; si no,
+  o si la lectura falla, no mandan nada y se usa la por defecto.
+- **Inicio:** `POST /ordenes/:id/pago` acepta `pasarela`. Un código
+  desconocido es 400 `VALIDACION`; uno conocido pero no habilitado, 400
+  `PASARELA_NO_HABILITADA` (en `iniciarPago`). Cada pasarela vuelve a su
+  ruta: PayPal a `/pagos/paypal/retorno`; Webpay y la simulada a
+  `/pagos/webpay/retorno`, con `?origen=app` si el pago viene de la app.
+- **Con qué pasarela se sigue:** no hay columna nueva. El retorno,
+  `GET /pagos/webpay/ir` y la devolución de un reembolso usan la pasarela que
+  inició el pago de la orden, deducida de la forma de `referencia_pasarela`
+  (`pasarelaDeOrden`: 64 hex = Webpay, 17 caracteres = PayPal,
+  `sim-<uuid>` = simulada). Si no se reconoce, la de la ruta (o la por
+  defecto). En el reembolso (`devolverConPasarelaDelPago`), si la pasarela
+  que cobró ya no está habilitada y hay varias, la devolución queda `error`
+  para hacerla a mano; con una sola habilitada se usa esa, como antes.
+- **Producción:** `infra/docker-compose.prod.yml` pasa `PASARELAS` (default
+  `webpay`) y las variables de PayPal desde `infra/.env`. Activarlo en QA:
+  [../desarrollo/PAYPAL-EN-QA.md](../desarrollo/PAYPAL-EN-QA.md).
+
 Ambiente por `WEBPAY_ENTORNO` (`integracion` usa las credenciales públicas
 de prueba) o `PAYPAL_ENTORNO` (`sandbox`). El reparto (split) entre distribuidores es simulado en la base
 propia — no hay split nativo de la pasarela — y se refleja en `liquidacion`.
-Un reembolso devuelve el dinero por la pasarela activa
+Un reembolso devuelve el dinero por la pasarela con que se pagó la orden
 (`PasarelaPago.devolver`: Webpay anula o reversa, PayPal devuelve la captura)
 después de confirmar la nota de crédito y el estado de la orden; si la
 pasarela falla, el reembolso queda y la devolución se marca `error` para
@@ -113,6 +146,13 @@ schema del panel) y `aplicarCambiosOferta` (la API, que valida su propio
 cuerpo y agrega auditoría con el prefijo del token) son composiciones de esos
 dos pasos. Las ofertas nuevas siguen el mismo patrón con
 `prepararNuevaOferta` / `guardarNuevaOferta`.
+
+La carga de la lista de precios con IA (`POST /ofertas/importar-ia`, KAN-236)
+no es una quinta copia: el puerto `ExtractorListaPrecios`
+(`packages/domain/src/services`; adaptadores Claude y falso en
+`packages/infrastructure/src/ia`, elegidos en `apps/backend/src/lib/ia.ts`)
+solo lee filas, y `importarOfertasIA` las asocia al catálogo y las entrega a
+`importarOfertas` de KAN-227 como una planilla más.
 
 ## Lo que se engancha al pago aprobado
 
