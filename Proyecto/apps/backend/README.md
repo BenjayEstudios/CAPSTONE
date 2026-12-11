@@ -33,6 +33,7 @@ src/
 cp .env.example .env
 pnpm dev            # tsx watch, puerto 3000 por defecto
 pnpm test
+pnpm test:coverage  # las mismas pruebas, con cobertura en coverage/ (KAN-240)
 pnpm build && pnpm start
 ```
 

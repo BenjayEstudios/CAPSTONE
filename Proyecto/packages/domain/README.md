@@ -22,6 +22,13 @@ usuario, rol, categoria, producto, oferta, carro, orden, orden_linea,
 orden_envio, documento_tributario, liquidacion, etc.) — todavía no
 trasladado a código.
 
+## Pruebas
+
+`pnpm test` (vitest) y `pnpm test:coverage`, las mismas pruebas con cobertura
+en `coverage/` (KAN-240). La cobertura propia es baja porque los esquemas Zod
+se prueban desde application y backend, que importan el `dist/` compilado y no
+suman a este paquete.
+
 ## Regla de dependencia
 
 `domain` no depende de ningún otro paquete del monorepo. Todo lo demás

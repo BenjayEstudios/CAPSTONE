@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-11 | [Cobertura de pruebas en CI](2026-12-11-cobertura-de-pruebas-en-ci.md) | KAN-88 | KAN-240 |
 | 2026-12-11 | [Búsquedas sin resultado para el proveedor](2026-12-11-busquedas-sin-resultado-para-el-proveedor.md) | KAN-88 | KAN-241 |
 | 2026-12-11 | [Inventario: buscar un producto por nombre si no tiene EAN](2026-12-11-inventario-buscar-por-nombre.md) | KAN-85 | KAN-251 |
 | 2026-12-11 | [Mis productos muestra todas las ofertas cuando pasan de 100](2026-12-11-mis-productos-todas-las-ofertas.md) | KAN-85 | KAN-250 |

@@ -200,6 +200,10 @@ Se niegan a correr contra un host que no sea local. En CI (`CI` definida)
 no hay MySQL: si la base no responde, la suite se salta; en local, falla
 diciendo por qué. `check-types` también revisa `test/` (`test/tsconfig.json`).
 
+`pnpm test:coverage` corre lo mismo midiendo la cobertura (`coverage/`,
+KAN-240). En el CI mide bastante menos que en local, porque las suites con
+base se saltan.
+
 ## Regla de dependencia
 
 Depende de `@cotizapp/domain` (implementa sus interfaces). `domain` nunca

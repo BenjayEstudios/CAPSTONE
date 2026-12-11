@@ -83,6 +83,12 @@ temporizadores llegan por `deps` (`ahora`, `temporizadores`), así que los
 tests usan un reloj falso. Los jobs llegan ya armados (`EjecutoresTareas`)
 desde `apps/backend`.
 
+## Pruebas
+
+`pnpm test` (vitest, con repositorios falsos y reloj falso) y
+`pnpm test:coverage`, las mismas pruebas con cobertura en `coverage/`
+(KAN-240).
+
 ## Dependencias
 
 Depende solo de `@cotizapp/domain` (entidades, DTOs, interfaces de

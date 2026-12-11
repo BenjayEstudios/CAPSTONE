@@ -29,6 +29,7 @@ pnpm install
 pnpm dev     # ng serve en :4200, apunta a apps/backend en :8000 (environment.development.ts)
 pnpm build
 pnpm test
+pnpm test:coverage   # las mismas pruebas, con cobertura en coverage/ (karma.coverage.conf.js, KAN-240)
 ```
 
 ## Estilo visual (tema Laguna)

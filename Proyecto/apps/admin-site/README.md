@@ -29,6 +29,7 @@ pnpm install
 pnpm dev     # ng serve, puerto 4300 por defecto, apunta a apps/backend en :8000
 pnpm build
 pnpm test
+pnpm test:coverage   # las mismas pruebas, con cobertura en coverage/ (karma.coverage.conf.js, KAN-240)
 ```
 
 Puerto 4300 (distinto del 4200 de `apps/ecommerce`) para poder correr ambos

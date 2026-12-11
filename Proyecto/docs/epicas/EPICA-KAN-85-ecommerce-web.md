@@ -153,7 +153,7 @@ desplegado.
 | KAN-251 | Inventario: elegir un producto por nombre si no tiene EAN. ✅ Finalizado ([entrada](../cambios/2026-12-11-inventario-buscar-por-nombre.md)) | Baja | Medio |
 
 Además tiene KAN-238 (regresión en QA), KAN-239 (protección de ramas), KAN-240
-(cobertura) y KAN-241 (búsquedas sin resultado para el proveedor, ✅ finalizado
+(cobertura, ✅ finalizado el 11-12, [entrada](../cambios/2026-12-11-cobertura-de-pruebas-en-ci.md)) y KAN-241 (búsquedas sin resultado para el proveedor, ✅ finalizado
 el 11-12, [entrada](../cambios/2026-12-11-busquedas-sin-resultado-para-el-proveedor.md)), en
 [EPICA-KAN-88](EPICA-KAN-88-plataforma.md#asignados-al-equipo-el-11-12).
 

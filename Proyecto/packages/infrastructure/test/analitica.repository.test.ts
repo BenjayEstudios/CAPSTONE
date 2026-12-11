@@ -72,9 +72,13 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
 
     const [esperado] = await consultar<{ comisiones: string; eventos: number; sinResultados: string }>(
       db(),
+      // Los eventos se cuentan dentro de RANGO (en UTC, como se guardan), igual
+      // que kpisPlataforma: asi no falla por eventos que deja el uso local de la app.
       sql`SELECT (SELECT SUM(comision_total) FROM orden) AS comisiones,
-                 (SELECT COUNT(*) FROM evento_analitico) AS eventos,
-                 (SELECT SUM(resultados = 0) FROM evento_analitico WHERE tipo_evento = 'busqueda') AS sinResultados`
+                 (SELECT COUNT(*) FROM evento_analitico
+                   WHERE creado_en >= '2026-09-01 00:00:00' AND creado_en < '2026-11-01 00:00:00') AS eventos,
+                 (SELECT SUM(resultados = 0) FROM evento_analitico
+                   WHERE tipo_evento = 'busqueda' AND creado_en >= '2026-09-01 00:00:00' AND creado_en < '2026-11-01 00:00:00') AS sinResultados`
     );
     expect(kpis.comisiones).toBe(Number(esperado!.comisiones));
     expect(kpis.vistas + kpis.clicks + kpis.busquedas).toBe(esperado!.eventos);
