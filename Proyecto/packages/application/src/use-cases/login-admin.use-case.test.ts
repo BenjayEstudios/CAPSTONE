@@ -97,13 +97,13 @@ describe("obtenerSesionUsuario", () => {
     const { repo } = repoEnMemoria(crearCtx());
     expect((await obtenerSesionUsuario({ usuarioRepository: repo })(7)).rol).toBe("admin_general");
   });
-  it("incluye la organizacion como el login: { id, nombre, tipo } (aditivo)", async () => {
+  it("incluye la organizacion como el login: { id, nombre, tipo, estado } (aditivo)", async () => {
     const ctx = crearCtx({ tipoOrg: "proveedor" });
     ctx.organizacion = { ...ctx.organizacion, nombre: "Los Andes Food Service" };
     const { repo } = repoEnMemoria(ctx);
     const s = await obtenerSesionUsuario({ usuarioRepository: repo })(7);
     expect(s).toMatchObject({ id: 7, email: "admin@test.cl", rol: "admin_general", permisos: { crear_producto: "total" } });
-    expect(s.organizacion).toEqual({ id: 3, nombre: "Los Andes Food Service", tipo: "proveedor" });
+    expect(s.organizacion).toEqual({ id: 3, nombre: "Los Andes Food Service", tipo: "proveedor", estado: "activa" });
   });
   it("suspendido o inexistente -> 401", async () => {
     const { repo } = repoEnMemoria(crearCtx({ usuario: { estado: "suspendido" } }));

@@ -13,7 +13,8 @@ src/
 ├── repositories/     # interfaces de repositorio (puertos), implementadas
 │                       por @cotizapp/infrastructure
 └── services/          # puertos de servicios externos: PasarelaPago, ServicioCorreo,
-                        ServicioCourier, AlmacenArchivos, EmisorWebhook (KAN-228),
+                        ServicioCourier, AlmacenArchivos (guardar, eliminar y, desde
+                        KAN-259, leer y claveDeUrl), EmisorWebhook (KAN-228),
                         ExtractorListaPrecios (KAN-236, lista de precios con IA)
 ```
 

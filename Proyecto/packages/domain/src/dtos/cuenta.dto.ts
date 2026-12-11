@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { OrganizacionTipo } from "../entities/organizacion.entity.js";
+import type { OrganizacionEstado, OrganizacionTipo } from "../entities/organizacion.entity.js";
 import type { UsuarioSesionDto } from "./auth.dto.js";
 
 // ---- RUT chileno ----
@@ -53,6 +53,12 @@ export interface OrganizacionSesionDto {
   id: number;
   nombre: string;
   tipo: OrganizacionTipo;
+  /**
+   * KAN-259: estado de la organizacion. Un proveedor "en_revision" entra con
+   * acceso restringido (documentos, perfil y /auth/me); los frontends lo usan
+   * para mostrar el panel en revision.
+   */
+  estado: OrganizacionEstado;
 }
 
 // Contrato de apps/mobile/API_CONTRACT.md: el usuario de la sesion incluye su

@@ -57,6 +57,32 @@ pnpm build && pnpm start
 no esta activo; 403 `FORBIDDEN` si el nivel es `ninguno`/ausente. Acepta
 `"codigo"` (parcial o total) o `{ codigo, minimo: "total" }`; basta cumplir uno.
 
+### Proveedor en revision (KAN-259)
+
+Un proveedor con la organizacion `en_revision` puede iniciar sesion
+(`POST /auth/login` y `GET /auth/me` traen `usuario.organizacion.estado`),
+pero con acceso restringido:
+
+- `requirePermiso` aplica `exigirOrganizacionOperativa` (application) con el
+  estado de la organizacion leido de la DB: proveedor en revision -> 403
+  `PROVEEDOR_EN_REVISION`; proveedor suspendido -> 403 `PROVEEDOR_SUSPENDIDO`
+  (antes un JWT vigente seguia funcionando hasta vencer). Clientes e internos
+  no cambian.
+- **Lista blanca:** solo las rutas con `requirePermisoEnRevision` dejan pasar
+  al proveedor en revision: `GET/POST /proveedor/documentos`,
+  `GET /proveedor/documentos/:id/archivo` y `GET/PATCH /proveedor/perfil`.
+  `GET /auth/me` solo usa `requireAuth`.
+- `requireSesion` (despues de `requireAuth`) aplica la misma regla a las rutas
+  que piden sesion sin permiso de la matriz (hoy `GET /despachos/cotizar`).
+- La API de integracion (`requireTokenProveedor`) tambien responde 403
+  `PROVEEDOR_EN_REVISION` al token de un proveedor en revision.
+- `src/routes/proveedor-en-revision.test.ts` recorre **todas** las rutas de
+  `routes/index.ts` con un usuario en revision que tiene todos los permisos
+  en `total`: toda ruta con `requireAuth` fuera de la lista blanca debe
+  responder `PROVEEDOR_EN_REVISION`, y toda ruta sin `requireAuth` debe estar
+  clasificada como publica o con otra autenticacion. Una ruta nueva hace
+  fallar la prueba hasta clasificarla.
+
 | Ruta | Requisito |
 | --- | --- |
 | POST/PATCH `/productos`, POST/PATCH `/categorias` | `crear_producto` |
@@ -257,7 +283,7 @@ Todo con `publicar_precio_stock`; la organizacion sale del token y una fila de o
 
 ## Documentos del proveedor (KAN-110)
 
-Con `publicar_precio_stock`; la organizacion sale del token.
+Con `publicar_precio_stock`; la organizacion sale del token. El proveedor en revision tambien los usa (KAN-259).
 
 - `GET /proveedor/documentos`: una fila por documento exigido (carpeta tributaria, resolucion sanitaria, certificado de vigencia).
   - Cada fila trae el ultimo subido (`actual`): `venceEn`, `vigencia` calculada hoy (45 dias, como las alertas), `diasParaVencer`, `revisionEstado` y `motivoRechazo`.
@@ -266,7 +292,12 @@ Con `publicar_precio_stock`; la organizacion sale del token.
   - Lo guarda en `AlmacenArchivos` como `proveedores/{id}/documentos/{tipo}-{uuid}.{ext}` y lo inserta en revision `pendiente` con auditoria (201).
   - 400 `VENCIMIENTO_REQUERIDO` (resolucion y vigencia), `DOCUMENTO_VENCIDO`, `FORMATO_NO_SOPORTADO`, `ARCHIVO_VACIO` o `ARCHIVO_REQUERIDO`; 413 si es muy grande.
   - Si falla el registro, borra el archivo.
-- La revision sigue en `PATCH /proveedores/:id/documentos/:documentoId/revision` (admin). Los archivos se sirven por URL publica: decision abierta #19.
+- La revision sigue en `PATCH /proveedores/:id/documentos/:documentoId/revision` (admin).
+- **Abrir el archivo (KAN-259):** nunca por URL publica. El backend no sirve `/uploads/proveedores/...` (`allowedPath` en `server/app.ts`; en QA nginx ya respondia 404).
+  - `GET /proveedor/documentos/:id/archivo`: el proveedor dueño (tambien en revision). Documento ajeno o inexistente: 404 `DOCUMENTO_NO_ENCONTRADO`.
+  - `GET /proveedores/:id/documentos/:documentoId/archivo`: admin con `aprobar_proveedor`. El documento debe ser del proveedor de la URL. La descarga se registra en el log del backend (no en `auditoria_log`: su enum no tiene una accion "ver").
+  - Los dos usan `leerArchivoDocumento` (application), que lee con `AlmacenArchivos.claveDeUrl` + `leer` y solo sirve claves bajo `proveedores/{id}/documentos/`. Responden el binario con el Content-Type detectado por firma, `Content-Disposition: inline; filename="<tipo>-<id>.<ext>"` y `Cache-Control: no-store` (`src/lib/archivo-documento.ts`).
+  - 404 `ARCHIVO_NO_DISPONIBLE` si la URL guardada no es del almacen (las del seed son de ejemplo) o el archivo ya no existe.
 
 ## Catalogo publico y comparador (KAN-145)
 
