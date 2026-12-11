@@ -13,6 +13,11 @@ abstract interface class CheckoutRepository {
   // como ValidationFailure con su code y detalle.
   Future<OrdenCreada> confirmar(PedidoCheckout pedido);
 
+  // GET /pagos/metodos (KAN-233, público): pasarelas habilitadas.
+  Future<MetodosPago> metodosPago();
+
   // POST /ordenes/:id/pago (KAN-148): con metodo y token para Webpay.
-  Future<InicioPago> iniciarPago(int ordenId, MedioPago medio);
+  // pasarela (KAN-233) solo cuando el comprador la eligió; sin ella el
+  // backend usa la por defecto.
+  Future<InicioPago> iniciarPago(int ordenId, MedioPago medio, {String? pasarela});
 }

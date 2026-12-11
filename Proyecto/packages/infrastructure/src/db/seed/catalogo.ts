@@ -73,7 +73,8 @@ const PERMISOS = [
   "liquidar_proveedor",
   "crear_usuario",
   "cambiar_permisos",
-  "ver_auditoria"
+  "ver_auditoria",
+  "gestionar_tareas"
 ] as const;
 
 type Nivel = "ninguno" | "parcial" | "total";

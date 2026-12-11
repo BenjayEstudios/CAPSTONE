@@ -185,7 +185,9 @@ function cambiosSobre(antes: OfertaProveedorDto, p: Pedido): { cambios: Partial<
 }
 
 export function importarOfertas(deps: DepsImportarOfertas) {
-  return async (planilla: PlanillaOfertas, usuarioId: number, opciones: { simular: boolean }): Promise<ResultadoImportacionOfertasDto> => {
+  // `motivo` (KAN-236): lo que queda en el historial de precios; por defecto, el de la importacion desde Excel.
+  return async (planilla: PlanillaOfertas, usuarioId: number, opciones: { simular: boolean; motivo?: string }): Promise<ResultadoImportacionOfertasDto> => {
+    const motivo = opciones.motivo ?? MOTIVO_IMPORTACION;
     const ctx = await proveedorDeSesion(deps, usuarioId);
     const { filas } = planilla;
     if (filas.length === 0) throw new ErrorAplicacion(400, "ARCHIVO_VACIO", "La planilla no tiene filas con datos");
@@ -227,7 +229,7 @@ export function importarOfertas(deps: DepsImportarOfertas) {
         const pedido = pedidoDeFila(f, columnas);
         const existente = await deps.ofertaRepository.buscarPorProductoYProveedor(producto.id, ctx.organizacion.id);
         const resultado = existente
-          ? await actualizarFila(deps, ctx, usuarioId, existente, pedido, opciones.simular)
+          ? await actualizarFila(deps, ctx, usuarioId, existente, pedido, opciones.simular, motivo)
           : await crearFila(deps, ctx, usuarioId, producto.id, pedido, opciones.simular);
         resultados.push({ ...base, producto: producto.nombre, ...resultado });
       } catch (e) {
@@ -291,10 +293,18 @@ async function crearFila(deps: DepsOfertas, ctx: Ctx, usuarioId: number, product
   return fila;
 }
 
-async function actualizarFila(deps: DepsOfertas, ctx: Ctx, usuarioId: number, antes: OfertaProveedorDto, p: Pedido, simular: boolean): Promise<ResultadoAccion> {
+async function actualizarFila(
+  deps: DepsOfertas,
+  ctx: Ctx,
+  usuarioId: number,
+  antes: OfertaProveedorDto,
+  p: Pedido,
+  simular: boolean,
+  motivo: string
+): Promise<ResultadoAccion> {
   const { cambios, textos } = cambiosSobre(antes, p);
   if (textos.length === 0) return { accion: "sin_cambios", ofertaId: antes.id, estado: antes.estado };
-  const preparada = await prepararCambiosOferta(deps, ctx, usuarioId, antes, { ...cambios, motivo: MOTIVO_IMPORTACION });
+  const preparada = await prepararCambiosOferta(deps, ctx, usuarioId, antes, { ...cambios, motivo });
   const fila: ResultadoAccion = { accion: "actualizar", ofertaId: antes.id, estado: cambios.estado ?? antes.estado, cambios: textos };
   if (simular) {
     if (preparada.cambiaPorUnidad && quedaEnRevision(preparada)) fila.revisionPrecio = true;

@@ -3,4 +3,5 @@
     <!-- AppColors.petroleo (lib/core/theme/app_theme.dart): fondo del splash de
          Flutter, para que la pantalla nativa de lanzamiento no destelle en blanco. -->
     <color name="tinta">#0B3C5D</color>
+    <color name="ic_launcher_background">#0B3C5D</color>
 </resources>

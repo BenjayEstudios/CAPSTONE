@@ -255,7 +255,7 @@ Table rol {
     catálogo de códigos válidos (crear_producto, cargar_imagenes,
     aprobar_proveedor, ver_todas_ordenes, ver_ordenes_propias,
     publicar_precio_stock, emitir_reembolso, liquidar_proveedor,
-    crear_usuario, cambiar_permisos, ver_auditoria) mantenido en
+    crear_usuario, cambiar_permisos, ver_auditoria, gestionar_tareas) mantenido en
     aplicación. Trade-off: la matriz de permisos del panel admin ya no
     se puede consultar/filtrar con SQL relacional (JOIN, WHERE por
     nivel); se lee/escribe el objeto completo y se filtra en la app.
@@ -878,6 +878,93 @@ Table inventario_movimiento {
 }
 
 // =======================================================================
+// 5.12 CORREO (KAN-234)
+// =======================================================================
+
+Table plantilla_correo {
+  id              int [pk, increment]
+  clave           varchar(60) [not null, unique, note: 'evento del sistema: confirmacion_compra, nueva_orden_proveedor, recuperacion_clave, invitacion_usuario']
+  nombre          varchar(120) [not null]
+  descripcion     varchar(255)
+  asunto          varchar(200) [not null, note: 'con variables {{variable}}']
+  cuerpo_html     text [not null, note: 'con variables {{variable}}; los valores se escapan al armar el correo']
+  cuerpo_texto    text [note: 'texto alternativo; NULL = se deriva del HTML']
+  activa          tinyint(1) [not null, default: 1, note: '0 = se envía el texto original del código']
+  variables       json [not null, note: '[{ nombre, descripcion, ejemplo }] que entrega el evento (copia del catálogo de domain)']
+  actualizado_por bigint [ref: > usuario.id, note: 'NULL = contenido del seed']
+  actualizado_en  datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  Note: 'Plantilla administrable de cada correo transaccional. Sin fila o inactiva, el backend envía el texto del código (respaldo): un correo nunca deja de salir por la plantilla.'
+}
+
+// =======================================================================
+// 5.13 TAREAS PROGRAMADAS (KAN-235)
+// =======================================================================
+
+Enum tarea_resultado {
+  ok
+  error
+}
+
+Enum tarea_ejecucion_estado {
+  en_curso
+  ok
+  error
+}
+
+Enum tarea_ejecucion_origen {
+  planificador [note: 'el planificador del backend (SCHEDULER_ENABLED=true)']
+  manual       [note: 'Ejecutar ahora del admin; usuario_id = quien la lanzó']
+  cron         [note: 'un script job:* lanzado por el cron del sistema']
+}
+
+Table tarea_programada {
+  id                 smallint [pk, increment]
+  clave              varchar(40) [unique, not null, note: 'liquidaciones | vigencia-documentos | webhooks | particiones (fija, una por job)']
+  nombre             varchar(80) [not null]
+  descripcion        varchar(240) [not null]
+  expresion_cron     varchar(120) [not null, note: '5 campos: minuto hora día-del-mes mes día-de-la-semana; validada con croner']
+  zona_horaria       varchar(60) [not null, default: 'America/Santiago', note: 'zona IANA en que se interpreta la expresión']
+  activa             tinyint(1) [not null, default: 1]
+  en_ejecucion       tinyint(1) [not null, default: 0, note: 'candado']
+  bloqueada_desde    "datetime(3)" [note: 'cuándo se tomó el candado; identifica al dueño al liberarlo. Vence a los 30 min (proceso caído)']
+  ultima_ejecucion   datetime
+  ultimo_resultado   tarea_resultado
+  ultima_duracion_ms "int unsigned"
+  ultimo_resumen     varchar(500) [note: 'resumen si ok, error si falló']
+  proxima_ejecucion  datetime [note: 'calculada; NULL si está pausada o nadie la calculó aún']
+  actualizado_en     datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  Note: '''
+    Configuración y estado de los jobs del backend, editables desde el
+    admin. El planificador la relee cada 30 s. El candado se toma con un
+    UPDATE condicional (en_ejecucion = 0 o candado vencido): de dos
+    intentos simultáneos (dos backends, o el backend y el cron del
+    sistema) gana uno solo. Las 4 filas las inserta la migración 0008.
+  '''
+}
+
+Table tarea_ejecucion {
+  id          bigint [pk, increment]
+  tarea_id    smallint [not null, ref: > tarea_programada.id]
+  inicio      "datetime(3)" [not null]
+  fin         "datetime(3)"
+  estado      tarea_ejecucion_estado [not null, default: 'en_curso']
+  origen      tarea_ejecucion_origen [not null]
+  usuario_id  bigint [ref: > usuario.id, note: 'solo origen = manual']
+  duracion_ms "int unsigned"
+  resumen     varchar(500)
+  error       varchar(1000) [note: 'truncado']
+
+  indexes {
+    (tarea_id, id) [name: 'ix_tarea_ejecucion_tarea']
+    inicio [name: 'ix_tarea_ejecucion_inicio']
+  }
+
+  Note: 'Historial de ejecuciones. Se conservan las últimas 500 por tarea (webhooks corre cada minuto).'
+}
+
+// =======================================================================
 // TABLE GROUPS (los nueve dominios, ajustados a las fusiones)
 // =======================================================================
 
@@ -939,4 +1026,13 @@ TableGroup "5.10 Integración de proveedores" {
 TableGroup "5.11 Inventario del proveedor" {
   inventario_stock
   inventario_movimiento
+}
+
+TableGroup "5.12 Correo" {
+  plantilla_correo
+}
+
+TableGroup "5.13 Tareas programadas" {
+  tarea_programada
+  tarea_ejecucion
 }

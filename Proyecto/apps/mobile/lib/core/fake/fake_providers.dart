@@ -1,10 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/auth/presentation/sesion_controller.dart';
+import '../config/app_config.dart';
 import 'fake_backend.dart';
 
-// Reloj de la app (rangos de estadísticas, "hoy" del fake). Los tests lo
-// fijan para que los resultados no dependan del día en que corren.
-final ahoraProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+// Día en que arranca el reloj del modo fake: el seed llega a octubre y
+// noviembre de 2026, así que el 18 de noviembre (el mismo día que usan los
+// tests y el recorrido del README) el Resumen y las Visitas salen con datos.
+final inicioRelojFake = DateTime(2026, 11, 18, 12);
+
+// Reloj de la app (rangos de estadísticas, "hoy" del fake, alertas).
+// - Con la API real (USE_FAKES=false): la hora real.
+// - Con fakes: parte el 18-11-2026 a las 12:00 y avanza con el tiempo que
+//   lleva abierta la app, para que las órdenes nuevas queden después de las
+//   del seed y el seguimiento del courier simulado avance. Sin esto, una
+//   demo en diciembre abre el Resumen en $0.
+// Los tests lo fijan con overridesDePrueba.
+final ahoraProvider = Provider<DateTime Function()>((ref) {
+  if (!ref.watch(appConfigProvider).usarFakes) return DateTime.now;
+  final transcurrido = Stopwatch()..start();
+  return () => inicioRelojFake.add(transcurrido.elapsed);
+});
 
 // Una sola instancia por ejecución de la app: todos los datasources fake
 // comparten el mismo estado (ver FakeBackend).

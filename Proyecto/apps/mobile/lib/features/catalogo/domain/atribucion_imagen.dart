@@ -16,9 +16,22 @@ class AtribucionImagen {
   final String? licenciaUrl;
   final String? urlFuente;
 
+  // Solo las licencias que exigen atribución traen licenciaUrl (las CC BY-SA
+  // de Open Food Facts). Las fotos referenciales (Jumbo.cl, Unsplash) no la
+  // traen y no se muestran, igual que en la web.
+  bool get exigida => licenciaUrl?.trim().isNotEmpty ?? false;
+
+  // El autor solo si viene y no repite la fuente (autor "Jumbo.cl" con fuente
+  // "Jumbo.cl" no se repite).
+  String? get autorVisible {
+    final a = autor?.trim();
+    if (a == null || a.isEmpty || a.toLowerCase() == fuente.trim().toLowerCase()) return null;
+    return a;
+  }
+
   // "Foto: Open Food Facts (autor) · CC BY-SA 3.0"
   String get texto => [
-        'Foto: $fuente${autor != null && autor!.isNotEmpty ? ' ($autor)' : ''}',
+        'Foto: $fuente${autorVisible != null ? ' ($autorVisible)' : ''}',
         licencia,
       ].join(' · ');
 

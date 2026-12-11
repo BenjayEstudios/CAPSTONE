@@ -63,6 +63,34 @@ describe("PASARELA=paypal (KAN-148)", () => {
   });
 });
 
+describe("PASARELAS (KAN-233)", () => {
+  it("sin PASARELAS la unica es PASARELA, como antes", async () => {
+    const { pasarelasHabilitadas } = await import("./env.js");
+    expect(pasarelasHabilitadas(loadEnv(base))).toEqual(["webpay"]);
+    expect(pasarelasHabilitadas(loadEnv({ ...base, PASARELA: "simulada" }))).toEqual(["simulada"]);
+    expect(loadEnv(base).PASARELAS).toBeUndefined();
+  });
+
+  it("lista separada por comas, en orden de preferencia; manda sobre PASARELA", async () => {
+    const { pasarelasHabilitadas } = await import("./env.js");
+    const { crearPasarelaPago, crearPasarelasPago } = await import("../lib/pasarela.js");
+    const env = loadEnv({ ...base, PASARELA: "paypal", PASARELAS: " simulada , webpay ", PAYPAL_CLIENT_ID: "id", PAYPAL_CLIENT_SECRET: "sec" });
+    expect(pasarelasHabilitadas(env)).toEqual(["simulada", "webpay"]);
+    expect(crearPasarelasPago(env).map((p) => p.nombre)).toEqual(["simulada", "webpay"]);
+    expect(crearPasarelaPago(env).nombre).toBe("simulada");
+  });
+
+  it("valida: codigos conocidos, sin repetir, credenciales de PayPal y nada de simulada en produccion", () => {
+    expect(() => loadEnv({ ...base, PASARELAS: "webpay,bitcoin" })).toThrow();
+    expect(() => loadEnv({ ...base, PASARELAS: "," })).toThrow(/vacia/);
+    expect(() => loadEnv({ ...base, PASARELAS: "webpay,webpay" })).toThrow(/repite/);
+    expect(() => loadEnv({ ...base, PASARELAS: "webpay,paypal" })).toThrow(/PAYPAL_CLIENT_ID/);
+    expect(() => loadEnv({ ...base, PASARELAS: "webpay,simulada", NODE_ENV: "production" })).toThrow(/PASARELAS=simulada/);
+    // PASARELA queda sin efecto si PASARELAS no la incluye: no exige credenciales de PayPal.
+    expect(() => loadEnv({ ...base, PASARELA: "paypal", PASARELAS: "webpay" })).not.toThrow();
+  });
+});
+
 describe("FASTIFY_TRUST_PROXY", () => {
   it("false por defecto y acepta true", () => {
     expect(loadEnv(base).FASTIFY_TRUST_PROXY).toBe(false);
@@ -83,5 +111,57 @@ describe("COURIER_DRIVER (KAN-215)", () => {
     expect(crearServicioCourier(loadEnv({ ...base, COURIER_DRIVER: "enviame", ENVIAME_API_KEY: "k", ENVIAME_EMPRESA_ID: "1" })).nombre).toBe("enviame");
     expect(loadEnv({ ...base, COURIER_CREAR_AL_DESPACHAR: "false" }).COURIER_CREAR_AL_DESPACHAR).toBe(false);
     expect(() => loadEnv({ ...base, COURIER_DRIVER: "bluex" })).toThrow();
+  });
+});
+
+describe("Carga con IA (KAN-236)", () => {
+  it("claude por defecto y apagado sin ANTHROPIC_API_KEY (vacia cuenta como no definida); falso solo fuera de produccion", async () => {
+    const { crearExtractorListaPrecios } = await import("../lib/ia.js");
+    const { ExtractorListaPreciosClaude, ExtractorListaPreciosFalso, MODELO_IA_POR_DEFECTO } = await import("@cotizapp/infrastructure");
+    const env = loadEnv({ ...base, ANTHROPIC_API_KEY: "" });
+    expect(env).toMatchObject({ IA_EXTRACTOR: "claude", IA_TIMEOUT_MS: 55_000, IA_RATE_LIMIT_MAX: 10, IA_RATE_LIMIT_WINDOW_SEC: 600 });
+    expect(crearExtractorListaPrecios(env)).toBeNull();
+    const conClave = crearExtractorListaPrecios(loadEnv({ ...base, ANTHROPIC_API_KEY: "sk-ant-solo-test" }));
+    expect(conClave).toBeInstanceOf(ExtractorListaPreciosClaude);
+    expect((conClave as InstanceType<typeof ExtractorListaPreciosClaude>).modelo).toBe(MODELO_IA_POR_DEFECTO);
+    const otroModelo = crearExtractorListaPrecios(loadEnv({ ...base, ANTHROPIC_API_KEY: "k", IA_MODELO: "claude-sonnet-5-5" }));
+    expect((otroModelo as InstanceType<typeof ExtractorListaPreciosClaude>).modelo).toBe("claude-sonnet-5-5");
+    expect(crearExtractorListaPrecios(loadEnv({ ...base, IA_EXTRACTOR: "falso" }))).toBeInstanceOf(ExtractorListaPreciosFalso);
+    expect(() => loadEnv({ ...base, IA_EXTRACTOR: "falso", NODE_ENV: "production" })).toThrow(/IA_EXTRACTOR=falso/);
+  });
+});
+
+describe("correo (KAN-234)", () => {
+  it("consola por defecto; SMTP_SECURE automatico si viene vacio; MAIL_REDIRIGIR_A opcional", () => {
+    const env = loadEnv({ ...base, SMTP_SECURE: "", MAIL_REDIRIGIR_A: "" });
+    expect(env.MAIL_DRIVER).toBe("consola");
+    expect(env.SMTP_SECURE).toBeUndefined();
+    expect(env.MAIL_REDIRIGIR_A).toBeUndefined();
+  });
+  it("smtp con secure explicito y redireccion", () => {
+    const env = loadEnv({
+      ...base,
+      MAIL_DRIVER: "smtp",
+      SMTP_HOST: "smtp-relay.brevo.com",
+      SMTP_PORT: "587",
+      SMTP_SECURE: "false",
+      SMTP_FROM: "Cotizapp <demo@gmail.com>",
+      MAIL_REDIRIGIR_A: "demo@gmail.com"
+    });
+    expect(env).toMatchObject({ SMTP_PORT: 587, SMTP_SECURE: false, MAIL_REDIRIGIR_A: "demo@gmail.com" });
+    expect(() => loadEnv({ ...base, MAIL_DRIVER: "smtp" })).toThrow(/SMTP_HOST/);
+    expect(() => loadEnv({ ...base, MAIL_REDIRIGIR_A: "no-es-correo" })).toThrow(/MAIL_REDIRIGIR_A/);
+    expect(() => loadEnv({ ...base, SMTP_SECURE: "si" })).toThrow();
+  });
+});
+
+describe("SCHEDULER_ENABLED (KAN-235)", () => {
+  it("apagado por defecto (local y tests no ejecutan nada); true lo enciende; intervalo 30 s", () => {
+    expect(loadEnv(base).SCHEDULER_ENABLED).toBe(false);
+    expect(loadEnv(base).SCHEDULER_INTERVAL_MS).toBe(30_000);
+    expect(loadEnv({ ...base, SCHEDULER_ENABLED: "true" }).SCHEDULER_ENABLED).toBe(true);
+    expect(loadEnv({ ...base, SCHEDULER_ENABLED: "" }).SCHEDULER_ENABLED).toBe(false);
+    expect(() => loadEnv({ ...base, SCHEDULER_ENABLED: "si" })).toThrow();
+    expect(() => loadEnv({ ...base, SCHEDULER_INTERVAL_MS: "10" })).toThrow();
   });
 });

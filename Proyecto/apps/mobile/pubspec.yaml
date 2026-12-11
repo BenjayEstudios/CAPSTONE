@@ -1,7 +1,7 @@
 name: cotizapp_mobile
 description: App móvil de Cotizapp para compradores (catálogo, comparador, carro multiproveedor, pedidos) y distribuidores (ventas, visitas, calificaciones, órdenes, alertas).
 publish_to: "none"
-version: 1.0.0+2
+version: 1.0.0+5
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -17,14 +17,21 @@ dependencies:
     sdk: flutter
   flutter_secure_storage: ^11.2.0
   url_launcher: ^6.3.3
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+
+  # Logo de Cotizapp (2026-12-11), copia de docs/diseno/logo/. Los PNG de
+  # assets/icono/ no se declaran: solo los usa flutter_launcher_icons.
+  assets:
+    - assets/marca/
 
   # Manrope (diseño Laguna), incluida en la app para que funcione sin
   # internet. Licencia SIL OFL 1.1: assets/fonts/manrope/OFL.txt.
@@ -41,3 +48,20 @@ flutter:
           weight: 700
         - asset: assets/fonts/manrope/Manrope-ExtraBold.ttf
           weight: 800
+
+# Ícono del launcher: `dart run flutter_launcher_icons` regenera
+# android/app/src/main/res/. Los PNG son copia de docs/diseno/logo/png/.
+# El foreground ya viene inscrito en la zona segura (66 %), así que va sin el
+# inset de 16 % que agrega el paquete por defecto. No hay carpeta ios/ todavía:
+# cuando se cree, cambiar `ios` a true (usa el ícono a sangre, sin alfa).
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  min_sdk_android: 21
+  image_path_android: "assets/icono/icono-app-1024.png"
+  image_path_ios: "assets/icono/icono-app-cuadrado-1024.png"
+  remove_alpha_ios: true
+  adaptive_icon_foreground: "assets/icono/android-adaptive-foreground-1024.png"
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_background: "#0B3C5D"
+  adaptive_icon_monochrome: "assets/icono/android-adaptive-monocromo-1024.png"

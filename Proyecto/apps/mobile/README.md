@@ -19,11 +19,36 @@ la API la cierra.
 
 ## Demo
 
+Para la presentación del 12-12 hay dos APK firmados con la keystore de la
+demo (ver [APK entregados](#apk-entregados)):
+
+| APK | Para qué | Datos |
+|---|---|---|
+| `cotizapp-qa-2026-12-12-logo.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
+| `cotizapp-fake-2026-12-12-logo.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
+
+Los dos son la versión 1.0.0+5, con el logo nuevo de Cotizapp en el ícono, el
+splash, el login y los encabezados (ver [Marca](#marca)).
+
+**Los dos tienen el mismo `applicationId`** (`cl.cotizapp.cotizapp_mobile`) y
+la misma firma: instalar uno reemplaza al otro. Para tener los dos a mano,
+el de respaldo va en otro teléfono o en el emulador; en el mismo teléfono
+hay que desinstalar (o instalar encima) para cambiar de uno a otro.
+
+### Modo fake (respaldo)
+
 Corre completa sin backend (`USE_FAKES=true` es el default): todo sale de
 un backend en memoria cargado con el seed (`lib/core/fake/`), con las mismas
 reglas que la API. Lo que hace el comprador lo ve el distribuidor y al
 revés. Reiniciar la app vuelve al seed. No hace falta levantar
 `apps/backend` ni la base.
+
+**Reloj fijo:** con `USE_FAKES=true` la app parte el **18-11-2026 a las
+12:00** y avanza con el tiempo que lleva abierta (`ahoraProvider`, en
+`lib/core/fake/fake_providers.dart`). El seed llega hasta octubre y
+noviembre, así que en cualquier fecha real el Resumen, las Visitas y las
+Alertas salen con los números de la tabla de abajo. Con `USE_FAKES=false` se
+usa la hora real del teléfono.
 
 Como el seed, el catálogo es solo de alimentos (KAN-222): la categoría
 "Aseo y desechables" está oculta y los guantes de nitrilo (producto 17)
@@ -57,6 +82,20 @@ está corriendo, `R` en la terminal de `flutter run` la reinicia (hot
 restart) sin reinstalar.
 
 ### 3. Recorrido
+
+Las cifras de la tabla son las del **modo fake** (APK de respaldo o
+`flutter run`), con el reloj en el 18-11-2026. Con el **APK de QA** los pasos
+son los mismos, con estas diferencias:
+
+- El login no tiene tarjetas de acceso rápido: escribir el correo y la clave
+  (`compras@elfogon.test` / `ventas@losandes.test`, clave común en
+  [CUENTAS-DE-PRUEBA.md](../../docs/desarrollo/CUENTAS-DE-PRUEBA.md)).
+- **Pagar** abre Webpay en el navegador (QA usa `PASARELA=webpay` en
+  integración, con la tarjeta de prueba de Transbank) y vuelve con **Volver
+  a Cotizapp** al enlace `cotizapp://app/...`. El folio es el que asigne QA,
+  no `CM-90012`.
+- El Resumen, las Visitas, las Reseñas y las Alertas muestran los datos de
+  QA a la fecha real, no los números de la tabla.
 
 **Comprador** (tarjeta **Comprador · El Fogón** en el login):
 
@@ -110,12 +149,20 @@ Casos extra para mostrar validaciones:
   crédito aparecen como "Próximamente", igual que en la web (decisión abierta
   16). En los pedidos, la tarjeta se nombra por la pasarela: "Tarjeta (Webpay)",
   o "Tarjeta (PayPal)" si la API manda `pasarela: "paypal"`.
+- Pasarela (KAN-233): con tarjeta, el paso 3 del checkout muestra **Pagar con**
+  (Webpay Plus o PayPal) cuando `GET /pagos/metodos` trae más de una; viene
+  marcada la por defecto. Con una sola, o si esa lectura falla, no aparece y el
+  pago va a la por defecto, como antes. Con los fakes se ven las dos, pero
+  ambas pagan en la pasarela simulada; el pedido queda como "Tarjeta (PayPal)"
+  si se eligió PayPal. PayPal (`metodo: "GET"`) se abre en el navegador
+  externo y vuelve con **Volver a Cotizapp**, igual que Webpay.
 
 ## Usuarios de prueba
 
 Los del seed (`packages/infrastructure/README.md`), clave `Cotizapp.2026`.
 Con `USE_FAKES=true` el login muestra tarjetas de acceso rápido (Comprador ·
 El Fogón y Distribuidor · Los Andes) que llenan el formulario e ingresan.
+Con `USE_FAKES=false` (APK de QA) se escribe el correo y la clave.
 
 | Correo | Perfil en la app |
 |---|---|
@@ -141,11 +188,13 @@ lib/
 │   ├── network/          # ApiClient (Dio) hacia apps/backend
 │   ├── router/           # go_router, redirect por perfil, enlaces cotizapp://app/<ruta>, shells
 │   ├── theme/            # ThemeData Laguna (AppColors, Manrope)
-│   └── widgets/          # marca Laguna (isotipo, ondas, encabezado, barra de estado), estados, gráficos
+│   └── widgets/          # marca (logo en SVG, ondas, encabezado Laguna), estados, gráficos
 ├── features/             # una por feature, Clean Architecture (ver su README)
 └── main.dart             # entrypoint (ProviderScope + runApp)
 test/                     # espejo de lib/
 test/integracion/         # contra un backend local real; se saltan sin --dart-define=API_LOCAL
+assets/marca/             # SVG del logo (copia de docs/diseno/logo/), empaquetados en la app
+assets/icono/             # PNG del ícono del launcher; solo los lee flutter_launcher_icons
 API_CONTRACT.md           # endpoints que usa la app: los que existen y los que faltan
 ```
 
@@ -159,18 +208,60 @@ Ver `lib/features/README.md` para las reglas de cada feature.
 - intl para formatos en es-CL.
 - flutter_secure_storage para guardar la sesión.
 - url_launcher para abrir la pasarela de pago en el navegador.
+- flutter_svg para el logo.
+- flutter_launcher_icons (dev) para generar el ícono del launcher.
+
+## Marca
+
+El logo de Cotizapp elegido el 2026-12-11 (detalle en
+[docs/diseno/logo/](../../docs/diseno/logo/README.md)). Los archivos son
+copias de los de `docs/diseno/logo/`: si el logo cambia, se regenera allá y
+se vuelven a copiar.
+
+- **En la app**, `LogoCotizapp` (`lib/core/widgets/marca.dart`) dibuja los
+  SVG de `assets/marca/` con `flutter_svg`:
+
+  | Constructor | Archivo | Dónde |
+  |---|---|---|
+  | `LogoCotizapp.horizontal()` | `logo-horizontal-fondo-oscuro.svg` | Login y splash de Flutter, sobre el degradado petróleo |
+  | `LogoCotizapp.isotipo()` | `isotipo-blanco.svg` | Encabezados del Inicio (comprador) y del Resumen (distribuidor) |
+  | `LogoCotizapp.horizontal(sobreOscuro: false)` | `logo-horizontal.svg` | Pie de la pestaña Cuenta, sobre fondo claro |
+  | `LogoCotizapp.isotipo(sobreOscuro: false)` | `isotipo.svg` | Sin uso por ahora |
+
+  El widget ocupa siempre su caja (alto por la proporción del SVG), así el
+  layout no salta mientras carga el asset. `flutter_svg` suma unos 480 KB de
+  código por ABI (unos 1,5 MB al APK universal).
+- **Ícono del launcher**: lo genera `flutter_launcher_icons` (configuración
+  al final de `pubspec.yaml`) desde `assets/icono/`:
+
+  ```bash
+  dart run flutter_launcher_icons
+  ```
+
+  Escribe `ic_launcher.png` (Android 7, ícono redondeado), el adaptive icon
+  (`drawable-*dpi/ic_launcher_foreground.png` sobre `#0B3C5D`) y el
+  monocromo de Android 13+ (`ic_launcher_monochrome.png`). El foreground ya
+  viene dentro de la zona segura, por eso `adaptive_icon_foreground_inset: 0`.
+  No hay carpeta `ios/`: la configuración de iOS (`icono-app-cuadrado-1024.png`
+  con `remove_alpha_ios: true`) queda lista con `ios: false`.
+- **Splash nativo**: fondo `#0B3C5D` con el isotipo blanco al centro. En
+  Android 12+ lo dibuja el sistema con el ícono adaptativo
+  (`values-v31/styles.xml`); en Android 7 a 11, `launch_background.xml` con
+  `drawable-*dpi/launch_logo.png` (el foreground a 160 dp, generado desde
+  `android-adaptive-foreground-1024.png`).
 
 ## Configuración
 
 | Variable | Default | Uso |
 |---|---|---|
 | `API_URL` | `http://10.0.2.2:8000` en Android, `http://localhost:8000` en el resto | Base URL de `apps/backend` |
-| `USE_FAKES` | `true` | `true`: datos fake del seed, sin backend. `false`: todo contra la API |
+| `USE_FAKES` | `true` | `true`: datos fake del seed, sin backend, con el reloj fijo en el 18-11-2026. `false`: todo contra la API, con la hora real |
 
-El backend ya tiene carro, órdenes, estadísticas y eventos, pero no un login
-para clientes y proveedores (`POST /auth/login`), así que con
-`USE_FAKES=false` no se pasa del login. [`API_CONTRACT.md`](API_CONTRACT.md)
-indica qué existe (forma real) y qué falta (especificado).
+Con `USE_FAKES=false` la app usa la API real en todo: login de compradores
+y distribuidores (`POST /auth/login`, sesión validada con `GET /auth/me`),
+catálogo, carro, checkout y pago, pedidos, panel del proveedor y ofertas.
+Todos los endpoints que usa existen en el backend
+([`API_CONTRACT.md`](API_CONTRACT.md) tiene la forma de cada uno).
 
 ## Cómo correrlo
 
@@ -198,18 +289,24 @@ si `GET /health-check` responde.
 
 ### Generar el APK
 
+Siempre en la carpeta principal del repo, donde están
+`android/key.properties` y la keystore (ver "Firma"); en otra carpeta sale
+firmado con la clave debug.
+
+El de respaldo, en modo fake (funciona completo sin backend y en cualquier
+teléfono):
+
 ```bash
 cd Proyecto/apps/mobile
 flutter build apk --release --dart-define=USE_FAKES=true
 # -> build/app/outputs/flutter-apk/app-release.apk (~58 MB, sirve en cualquier Android 7+)
 ```
 
-El APK de la demo va con `USE_FAKES=true`: funciona completo sin backend y
-en cualquier teléfono. Para uno más liviano por arquitectura:
+Para uno más liviano por arquitectura:
 `flutter build apk --release --split-per-abi --dart-define=USE_FAKES=true`
 (usar el `app-arm64-v8a-release.apk` en teléfonos actuales).
 
-Contra la API de QA (`https://cotizapp.duckdns.org/api`), probado el 2026-12-08:
+El principal, contra la API de QA (`https://cotizapp.duckdns.org/api`):
 
 ```bash
 cd Proyecto/apps/mobile
@@ -267,9 +364,13 @@ keyPassword=...
   y aceptar "Instalar apps de origen desconocido" para esa app. La primera
   vez Play Protect puede advertir que la app no es de la tienda: "Instalar de
   todas formas".
-- La versión sale de `pubspec.yaml` (`version: 1.0.0+2` desde el APK del
-  2026-12-10): subir el número de build (`+3`, ...) para que un APK nuevo se
+- La versión sale de `pubspec.yaml` (`version: 1.0.0+5` desde los APK con el
+  logo nuevo, `*-2026-12-12-logo.apk`): subir el número de build (`+4`, ...) para que un APK nuevo se
   instale encima del anterior.
+- El APK de QA y el de respaldo comparten `applicationId` y firma: en un
+  mismo teléfono solo puede haber uno. Para tener los dos, el de respaldo va
+  en otro teléfono o en el emulador; si no, desinstalar
+  (`adb uninstall cl.cotizapp.cotizapp_mobile`) o instalar encima el que toque.
 
 ### APK entregados
 
@@ -280,6 +381,19 @@ fecha en el nombre. Los anteriores no se borran.
 |---|---|---|---|
 | `cotizapp-qa-2026-12-09.apk` | 1.0.0+1 | QA (`USE_FAKES=false`) | Firmado con la keystore de la demo |
 | `cotizapp-qa-2026-12-10.apk` | 1.0.0+2 | QA (`USE_FAKES=false`) | Pestaña Ofertas y Reseñas desde el Resumen (KAN-229). Ofertas necesita en QA el backend del PR #27 |
+| `cotizapp-qa-2026-12-11.apk` | 1.0.0+3 | QA (`USE_FAKES=false`) | Atribución de la foto solo si la licencia la exige (como la web) |
+| `cotizapp-fake-2026-12-11.apk` | 1.0.0+3 | Ninguna (`USE_FAKES=true`) | Reloj fijo en el 18-11-2026 y la misma atribución. Mismo `applicationId` que el de QA |
+| `cotizapp-qa-2026-12-12.apk` | 1.0.0+4 | QA (`USE_FAKES=false`) | Selector de pasarela Webpay o PayPal (KAN-233). Mientras QA no tenga el backend de KAN-233, no muestra el selector y paga con Webpay como el +3 |
+| `cotizapp-fake-2026-12-12.apk` | 1.0.0+4 | Ninguna (`USE_FAKES=true`) | Reloj fijo en el 18-11-2026; el selector muestra Webpay Plus y PayPal, y los dos pagan en la pasarela simulada |
+| `cotizapp-qa-2026-12-12-logo.apk` | 1.0.0+5 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Lo del +4 con el logo nuevo: ícono del launcher, splash, login, encabezados y Cuenta |
+| `cotizapp-fake-2026-12-12-logo.apk` | 1.0.0+5 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Lo del +4 con el logo nuevo |
+
+Todos van firmados con la keystore de la demo (`CN=Cotizapp Demo`),
+verificado con `apksigner verify --print-certs`. El SHA-256 de cada archivo
+está en la [entrada del 2026-12-10](../../docs/cambios/2026-12-10-app-lista-para-la-demo.md)
+(hasta 1.0.0+3), en la [del 2026-12-11](../../docs/cambios/2026-12-11-apk-de-la-demo-con-selector-de-pasarela.md)
+(1.0.0+4) y en la [del logo nuevo](../../docs/cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)
+(1.0.0+5).
 
 ## Calidad
 

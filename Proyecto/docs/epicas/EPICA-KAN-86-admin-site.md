@@ -52,8 +52,29 @@ módulo) y quedó en los commits `2a44311` y `d726f39` (KAN-88).
 
 ## Pendiente
 
-- `features/en-construccion` ya no se usa en ninguna ruta: todos los
-  módulos del menú tienen pantalla propia. Se puede borrar.
+**Tickets nuevos del 11-12 (Sebastián).** La épica se reabrió el 11-12 con
+tickets para avanzar antes de la presentación, a partir de una revisión de los
+endpoints de administración que no tenían pantalla.
+Las ramas parten de `main` después del merge del PR #36 y entran por PR a
+`main`. Para que algo se vea en la demo del 12-12 tiene que estar mergeado y
+desplegado.
+
+| Ticket | Historia | Prioridad | Riesgo para la demo |
+|---|---|---|---|
+| KAN-252 | Pantalla de Documentos tributarios para ver y buscar (`GET /documentos-tributarios` global). El resto de los documentos por proveedor es KAN-232 y no se inicia | Alta | Bajo |
+| KAN-253 | Órdenes: buscar por folio o cliente (`q` aditivo en el backend) y botón "Reembolsar" | Alta | Bajo |
+| KAN-254 | Dashboard: ticket promedio, clientes que compraron y proveedores con ventas | Alta | Bajo |
+| KAN-255 | Exportar a CSV desde los listados | Media | Bajo |
+| KAN-256 | Ficha del proveedor con sus calificaciones (`GET /proveedores/:id/calificaciones`) | Media | Bajo |
+| KAN-257 | Proveedores: documentos vencidos o por vencer en el listado | Media | Bajo |
+| KAN-258 | Órdenes: seguimiento del courier y cambio de estado de cada envío | Baja | Medio |
+
+Además tiene KAN-226, KAN-242, KAN-243 y KAN-244, en
+[EPICA-KAN-88](EPICA-KAN-88-plataforma.md#asignados-al-equipo-el-11-12).
+
+Otros pendientes:
+
+- `features/en-construccion` ya se borró (revisión del 11-12).
 - No hubo entradas en [../cambios/](../cambios/README.md) por ticket de esta
   épica en octubre; la trazabilidad está en los commits de la tabla.
 

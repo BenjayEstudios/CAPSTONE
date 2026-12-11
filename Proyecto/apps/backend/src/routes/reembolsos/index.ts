@@ -1,24 +1,21 @@
 import type { FastifyRequest, RouteOptions } from "fastify";
 import { idParamSchema } from "@cotizapp/domain";
-import { buscarReembolsosPorCodigo, crearReembolso, listarReembolsosOrden } from "@cotizapp/application";
+import { buscarReembolsosPorCodigo, crearReembolso, devolverConPasarelaDelPago, listarReembolsosOrden } from "@cotizapp/application";
 import { DrizzleDocumentoTributarioRepository, DrizzleModeracionRepository } from "@cotizapp/infrastructure";
 import { logger } from "../../lib/logger.js";
+import { pasarelasDe } from "../../lib/pasarela.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 
 // KAN-120. Devolucion del dinero por la pasarela activa (KAN-148): Webpay y PayPal implementan
 // PasarelaPago.devolver; el caso de uso guarda el resultado (ok o error y referencias).
+// KAN-233: con varias pasarelas habilitadas se devuelve por la que cobro la orden.
 const deps = (request: FastifyRequest) => ({
   documentoRepository: new DrizzleDocumentoTributarioRepository(request.server.db),
   emisorRut: process.env.SII_EMISOR_RUT || undefined,
   // KAN-155: cada reembolso abre un caso de moderacion.
   moderacionRepository: new DrizzleModeracionRepository(request.server.db),
-  // KAN-148: si la pasarela activa sabe devolver (Webpay, PayPal), el reembolso tambien devuelve el dinero.
-  devolverDinero: request.server.pasarelaPago?.devolver
-    ? async (s: { monto: number; ordenCodigo: string; referenciaPasarela: string | null }) => {
-        if (!s.referenciaPasarela) throw new Error("la orden no tiene referencia de pasarela");
-        return request.server.pasarelaPago!.devolver!({ referencia: s.referenciaPasarela, monto: s.monto, ordenCompra: s.ordenCodigo });
-      }
-    : undefined,
+  // KAN-148: si la pasarela sabe devolver (Webpay, PayPal), el reembolso tambien devuelve el dinero.
+  devolverDinero: devolverConPasarelaDelPago(pasarelasDe(request.server)),
   pasarelaNombre: request.server.pasarelaPago?.nombre,
   log: (mensaje: string, error?: unknown) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
 });

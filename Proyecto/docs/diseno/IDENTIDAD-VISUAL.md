@@ -108,13 +108,57 @@ Diferencia deliberada: en el ecommerce `--color-accent` vale `#138a80` (igual
 que primary) y no `#1fa79d`, porque se usa como fondo de botones con texto
 blanco y el teal claro no da contraste. Las ondas del ecommerce son una
 imagen SVG en la variable `--ondas-laguna` (`styles.css`), usada en el pie, la
-portada y el panel de las pantallas de cuenta; el isotipo es el mismo SVG del
-admin-site, en línea en `app.component.html`.
+portada y el panel de las pantallas de cuenta. El logo es el de la sección
+[Logo](#logo), servido como archivo desde `src/marca/` en las dos apps.
+
+## Logo
+
+Desde el 2026-12-11 ([cambio](../cambios/2026-12-11-logo-nuevo.md)), el logo
+de Cotizapp reemplaza al isotipo Laguna de ondas y sol. Archivos, tamaños y
+cuándo usar cada variante en [logo/](logo/README.md).
+
+**El isotipo** es:
+
+- una C gruesa petróleo, abierta a la derecha;
+- un check turquesa claro que sale de su interior;
+- tres líneas de velocidad (arena, aqua y turquesa claro);
+- dos ruedas de carro.
+
+Junta las tres ideas del producto: **c**otizar, elegir bien y comprar en un
+carro.
+
+**El texto** es "Cotiz" en petróleo y "app" en turquesa claro, en Outfit
+SemiBold pasado a trazados.
+
+| Color | Hex | En el logo |
+|---|---|---|
+| Petróleo | `#0B3C5D` | C, ruedas, "Cotiz", fondo del ícono de app |
+| Turquesa claro | `#1FA6A0` | Check, "app", tercera línea |
+| Aqua | `#9BE7DB` | Segunda línea |
+| Arena | `#F6D29A` | Primera línea; más oscura que el `arena` de la paleta (`#F2E3C6`) para que se lea sobre blanco |
+
+Son los mismos colores de la paleta Laguna. El turquesa `#13807B` sigue
+siendo el color de acción de las interfaces; en el logo va el turquesa claro,
+como en la hoja de diseño.
+
+**Reglas de uso:**
+
+- **Fondo claro:** `logo-horizontal.svg`.
+- **Fondo petróleo u oscuro:** `logo-horizontal-fondo-oscuro.svg`, con la C,
+  las ruedas y "Cotiz" en blanco.
+- **A una tinta:** `logo-monocromo.svg`.
+- **Tamaños chicos:**
+  - bajo 64 px el ícono va sin líneas de velocidad;
+  - a 16 px tampoco lleva ruedas: solo la C y el check.
+- **Web:** en la cabecera del ecommerce va a 54 px de alto (40 en teléfono),
+  y bajo 360 px de ancho de pantalla queda solo el isotipo.
 
 ## Marca en Android
 
 Ícono adaptativo y splash nativo con la marca, sin el logo de Flutter ni el
-destello blanco al abrir (`android/app/src/main/res/`). El ícono es el
-isotipo Laguna (cuadrado petróleo, dos ondas y un sol arena) sobre fondo
-petróleo `#0B3C5D`. Los PNG se generan a partir del mismo trazado que
-`LogoCotizapp` en `lib/core/widgets/marca.dart`.
+destello blanco al abrir (`android/app/src/main/res/`). Desde la versión
+1.0.0+5 (2026-12-11) es el logo nuevo: el isotipo blanco sobre petróleo
+`#0B3C5D`, con su versión monocroma para los íconos temáticos de Android 13+,
+generado con `flutter_launcher_icons` desde [logo/png/](logo/README.md#png-e-ico-png).
+Dentro de la app, `LogoCotizapp` (`lib/core/widgets/marca.dart`) dibuja los
+mismos SVG que la web ([dónde va cada uno](logo/README.md#dónde-se-usa)).

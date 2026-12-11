@@ -5,15 +5,18 @@ import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { errorHandler } from "../lib/error-handler.js";
-import { createDbClient } from "@cotizapp/infrastructure";
+import { crearPlanificador } from "@cotizapp/application";
+import { createDbClient, DrizzleTareaProgramadaRepository, EvaluadorCronCroner } from "@cotizapp/infrastructure";
 import type { Env } from "../config/env.js";
 import { crearAlmacenArchivos } from "../lib/storage.js";
 import { crearServicioCorreo } from "../lib/mail.js";
-import { crearPasarelaPago } from "../lib/pasarela.js";
+import { crearPasarelasPago } from "../lib/pasarela.js";
 import { crearServicioCourier } from "../lib/courier.js";
 import { crearEmisorWebhook } from "../lib/integracion.js";
+import { crearExtractorListaPrecios } from "../lib/ia.js";
 import { logger, opcionesLoggerFastify } from "../lib/logger.js";
 import { registerRoutes } from "../routes/index.js";
+import { crearEjecutoresTareas } from "../lib/tareas-programadas.js";
 import { registrarCabecerasSeguridad } from "../plugins/seguridad.js";
 
 export async function buildApp(env: Env) {
@@ -40,10 +43,14 @@ export async function buildApp(env: Env) {
   const uploadsMaxBytes = Math.floor(env.UPLOADS_MAX_MB * 1024 * 1024);
   app.decorate("uploadsMaxBytes", uploadsMaxBytes);
   app.decorate("almacenArchivos", crearAlmacenArchivos(env));
-  app.decorate("servicioCorreo", crearServicioCorreo(env));
+  // Correo con plantillas de la base (KAN-234) y MAIL_REDIRIGIR_A (lib/mail.ts).
+  app.decorate("servicioCorreo", crearServicioCorreo(env, db));
   app.decorate("adminSiteUrl", env.ADMIN_SITE_URL);
   app.decorate("ecommerceUrl", env.ECOMMERCE_URL);
-  app.decorate("pasarelaPago", crearPasarelaPago(env));
+  // KAN-233: un adaptador por pasarela habilitada (PASARELAS o PASARELA); la primera es la por defecto.
+  const pasarelas = crearPasarelasPago(env);
+  app.decorate("pasarelasPago", pasarelas);
+  app.decorate("pasarelaPago", pasarelas[0]!);
   // Courier preparado via Envíame (KAN-215); por defecto, el simulado.
   app.decorate("servicioCourier", crearServicioCourier(env, (m) => logger.warn(m)));
   app.decorate("courierCrearAlDespachar", env.COURIER_CREAR_AL_DESPACHAR);
@@ -51,6 +58,35 @@ export async function buildApp(env: Env) {
   app.decorate("emisorWebhook", crearEmisorWebhook(env));
   app.decorate("webhookPermitirRedLocal", env.WEBHOOK_PERMITIR_RED_LOCAL);
   app.decorate("publicBaseUrl", env.PUBLIC_BASE_URL.replace(/\/$/, ""));
+  // Carga de la lista de precios con IA (KAN-236): null sin ANTHROPIC_API_KEY.
+  app.decorate("extractorListaPrecios", crearExtractorListaPrecios(env, (m) => logger.warn(m)));
+  // Tareas programadas (KAN-235): los jobs como funciones ("Ejecutar ahora"
+  // del admin) y, con SCHEDULER_ENABLED=true, el planificador que los corre
+  // segun la configuracion de tarea_programada. Se detiene en preClose, antes
+  // de que onClose cierre el pool.
+  const logTareas = (m: string, e?: unknown) => logger.warn(m, e instanceof Error ? { error: e.message } : e === undefined ? undefined : { error: String(e) });
+  const ejecutoresTareas = crearEjecutoresTareas({ db, pool, emisorWebhook: app.emisorWebhook, log: logTareas });
+  app.decorate("ejecutoresTareas", ejecutoresTareas);
+  const planificador = env.SCHEDULER_ENABLED
+    ? crearPlanificador({
+        tareaRepository: new DrizzleTareaProgramadaRepository(db),
+        evaluadorCron: new EvaluadorCronCroner(),
+        ejecutores: ejecutoresTareas,
+        intervaloMs: env.SCHEDULER_INTERVAL_MS,
+        log: logTareas
+      })
+    : null;
+  app.decorate("planificador", planificador);
+  if (planificador) {
+    app.addHook("onReady", async () => {
+      planificador.iniciar();
+      logger.info("Planificador de tareas programadas iniciado", { intervaloMs: env.SCHEDULER_INTERVAL_MS });
+    });
+    app.addHook("preClose", async () => {
+      await planificador.detener();
+      logger.warn("Planificador de tareas programadas detenido");
+    });
+  }
   // Webpay devuelve al comprador con un formulario (POST x-www-form-urlencoded).
   app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_req, cuerpo, listo) => {
     listo(null, Object.fromEntries(new URLSearchParams(cuerpo as string)));

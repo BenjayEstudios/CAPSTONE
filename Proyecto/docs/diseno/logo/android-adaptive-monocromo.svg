@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="t">
+  <title id="t">Cotizapp</title>
+  <g transform="translate(262.277 284.341) scale(2.006)">
+  <path fill="#FFFFFF" d="M11 55.5L61.29 55.5A108 108 0 0 0 55.35 77.5L11 77.5A11 11 0 0 1 11 55.5Z"/>
+  <path fill="#FFFFFF" d="M19 93.5L54 93.5A108 108 0 0 0 56.06 115.5L19 115.5A11 11 0 0 1 19 93.5Z"/>
+  <path fill="#FFFFFF" d="M42 130.5L60.18 130.5A108 108 0 0 0 70.9 152.5L42 152.5A11 11 0 0 1 42 130.5Z"/>
+  <path fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18" stroke-linejoin="round" d="M220.72 32.35A85.5 85.5 0 1 0 219.15 158.09L201.03 154.11A67 67 0 1 1 200.44 39.53Z"/>
+  <path fill="none" stroke="#FFFFFF" stroke-width="27" stroke-linecap="round" stroke-linejoin="round" d="M159 93.5L185.5 120L236.5 69"/>
+  <circle fill="#FFFFFF" cx="128.5" cy="211.5" r="15.5"/>
+  <circle fill="#FFFFFF" cx="191" cy="211.5" r="15.5"/>
+  </g>
+</svg>

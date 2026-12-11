@@ -73,15 +73,55 @@ services:
       CORS_ORIGIN: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN},${PUBLIC_SCHEME:-http}://${ADMIN_DOMAIN}
       # Link al panel que va en los correos de invitación.
       ADMIN_SITE_URL: ${PUBLIC_SCHEME:-http}://${ADMIN_DOMAIN}
+      # Base del ecommerce: a ella redirige el retorno de Webpay/PayPal
+      # (/checkout/resultado, /carro) y con ella se arman los enlaces de
+      # recuperación de clave y del panel del proveedor en los correos. Sin
+      # ella vale http://localhost:4200 y el comprador cae en localhost.
+      ECOMMERCE_URL: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN}
       # Archivos subidos: disco local (volumen cotizapp-uploads). Las URL
       # públicas quedan como <esquema>://APP_DOMAIN/uploads/... y las sirve Nginx.
       STORAGE_DRIVER: local
       UPLOADS_DIR: /data/uploads
       UPLOADS_MAX_MB: ${UPLOADS_MAX_MB:-5}
       PUBLIC_BASE_URL: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN}
-      # Webpay (KAN-148) devuelve el navegador a esta base + /pagos/webpay/retorno/...
-      # Detrás de Nginx la API está bajo /api, por eso no sirve PUBLIC_BASE_URL.
+      # OJO: hoy el backend NO lee esta variable. La return_url de Webpay y
+      # PayPal se arma con PUBLIC_BASE_URL + /pagos/<pasarela>/retorno (sin
+      # /api), y Nginx enruta /pagos/ al backend (nginx/snippets/sitio-ecommerce.conf).
+      # Se deja por si el backend pasa a leerla (base con /api).
       PAGOS_RETORNO_BASE_URL: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN}/api
+      # Pasarelas habilitadas (KAN-233), separadas por coma; la primera es la
+      # por defecto y el comprador elige en el checkout. Sin PASARELAS en
+      # infra/.env queda solo webpay (integracion), como antes. Con paypal en
+      # la lista, PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET son obligatorios
+      # (el backend no arranca sin ellos). Vacias = no definidas (env.ts).
+      PASARELAS: ${PASARELAS:-webpay}
+      PAYPAL_ENTORNO: ${PAYPAL_ENTORNO:-sandbox}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-}
+      PAYPAL_CLP_POR_USD: ${PAYPAL_CLP_POR_USD:-950}
+      # Carga de la lista de precios con IA (KAN-236). Vacía = apagada: el
+      # backend responde 503 IA_NO_CONFIGURADA y el resto funciona igual.
+      # IA_MODELO vacío = el modelo por defecto del backend.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      IA_MODELO: ${IA_MODELO:-}
+      # Correo (KAN-234, docs/desarrollo/CORREO.md). Por defecto "consola": no
+      # envia nada (solo deja asunto y destinatario en el log). Con "smtp" usa
+      # SMTP_* (Brevo o Gmail) y SMTP_FROM, que debe ser el remitente
+      # verificado. MAIL_REDIRIGIR_A (solo demo/QA) manda TODOS los correos a
+      # esa casilla con "[para: <destinatario>]" en el asunto. Vacias = sin definir.
+      MAIL_DRIVER: ${MAIL_DRIVER:-consola}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      MAIL_REDIRIGIR_A: ${MAIL_REDIRIGIR_A:-}
+      # Planificador de tareas programadas (KAN-235): webhooks, liquidaciones,
+      # vigencia de documentos y particiones, con el horario del admin. Con
+      # "true" hay que quitar esas 4 líneas del crontab del droplet
+      # (docs/desarrollo/TAREAS-PROGRAMADAS.md); el candado evita dobles igual.
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-false}
     volumes:
       - cotizapp-uploads:/data/uploads
     healthcheck:
