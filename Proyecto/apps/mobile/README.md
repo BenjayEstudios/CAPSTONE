@@ -24,12 +24,14 @@ demo (ver [APK entregados](#apk-entregados)):
 
 | APK | Para qué | Datos |
 |---|---|---|
-| `cotizapp-qa-2026-12-12-v6.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
-| `cotizapp-fake-2026-12-12-v6.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
+| `cotizapp-qa-2026-12-12-v7.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
+| `cotizapp-fake-2026-12-12-v7.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
 
-Los dos son la versión 1.0.0+6, con el logo nuevo de Cotizapp en el ícono, el
-splash, el login y los encabezados, y el isotipo animado en las cargas
-(ver [Marca](#marca)).
+Los dos son la versión 1.0.0+7, con el logo nuevo de Cotizapp en el ícono, el
+splash, el login y los encabezados, el isotipo animado en las cargas
+(ver [Marca](#marca)) y la pantalla del distribuidor en revisión (KAN-259).
+Con el APK de QA, esa pantalla necesita el backend de KAN-259 en QA; sin él,
+`contacto@laspalmas.test` no entra (`USUARIO_NO_ACTIVO`).
 
 **Los dos tienen el mismo `applicationId`** (`cl.cotizapp.cotizapp_mobile`) y
 la misma firma: instalar uno reemplaza al otro. Para tener los dos a mano,
@@ -388,8 +390,8 @@ keyPassword=...
   y aceptar "Instalar apps de origen desconocido" para esa app. La primera
   vez Play Protect puede advertir que la app no es de la tienda: "Instalar de
   todas formas".
-- La versión sale de `pubspec.yaml` (`version: 1.0.0+6` desde los APK con el
-  isotipo animado en las cargas, `*-2026-12-12-v6.apk`): subir el número de build (`+4`, ...) para que un APK nuevo se
+- La versión sale de `pubspec.yaml` (`version: 1.0.0+7` desde los APK con la
+  pantalla del distribuidor en revisión, `*-2026-12-12-v7.apk`): subir el número de build (`+4`, ...) para que un APK nuevo se
   instale encima del anterior.
 - El APK de QA y el de respaldo comparten `applicationId` y firma: en un
   mismo teléfono solo puede haber uno. Para tener los dos, el de respaldo va
@@ -411,8 +413,10 @@ fecha en el nombre. Los anteriores no se borran.
 | `cotizapp-fake-2026-12-12.apk` | 1.0.0+4 | Ninguna (`USE_FAKES=true`) | Reloj fijo en el 18-11-2026; el selector muestra Webpay Plus y PayPal, y los dos pagan en la pasarela simulada |
 | `cotizapp-qa-2026-12-12-logo.apk` | 1.0.0+5 | QA (`USE_FAKES=false`) | Lo del +4 con el logo nuevo: ícono del launcher, splash, login, encabezados y Cuenta |
 | `cotizapp-fake-2026-12-12-logo.apk` | 1.0.0+5 | Ninguna (`USE_FAKES=true`) | Lo del +4 con el logo nuevo |
-| `cotizapp-qa-2026-12-12-v6.apk` | 1.0.0+6 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Lo del +5 con el isotipo animado en las cargas (KAN-260) |
-| `cotizapp-fake-2026-12-12-v6.apk` | 1.0.0+6 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Lo del +5 con el isotipo animado en las cargas |
+| `cotizapp-qa-2026-12-12-v6.apk` | 1.0.0+6 | QA (`USE_FAKES=false`) | Lo del +5 con el isotipo animado en las cargas (KAN-260) |
+| `cotizapp-fake-2026-12-12-v6.apk` | 1.0.0+6 | Ninguna (`USE_FAKES=true`) | Lo del +5 con el isotipo animado en las cargas |
+| `cotizapp-qa-2026-12-12-v7.apk` | 1.0.0+7 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Lo del +6 con la pantalla del distribuidor en revisión (KAN-259); en QA necesita el backend de KAN-259 |
+| `cotizapp-fake-2026-12-12-v7.apk` | 1.0.0+7 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Lo del +6 con la pantalla de revisión (`contacto@laspalmas.test`) |
 
 Todos van firmados con la keystore de la demo (`CN=Cotizapp Demo`),
 verificado con `apksigner verify --print-certs`. El SHA-256 de cada archivo
@@ -420,7 +424,8 @@ está en la [entrada del 2026-12-10](../../docs/cambios/2026-12-10-app-lista-par
 (hasta 1.0.0+3), en la [del 2026-12-11](../../docs/cambios/2026-12-11-apk-de-la-demo-con-selector-de-pasarela.md)
 (1.0.0+4), en la [del logo nuevo](../../docs/cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)
 (1.0.0+5) y en la [del loading](../../docs/cambios/2026-12-11-loading-en-la-app.md)
-(1.0.0+6).
+(1.0.0+6) y en la [de la pantalla de revisión](../../docs/cambios/2026-12-11-apk-v7-pantalla-de-revision.md)
+(1.0.0+7).
 
 ## Calidad
 
