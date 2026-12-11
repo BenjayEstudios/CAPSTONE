@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Observable, Subject, catchError, debounceTime, map, of, switchMap } from "rxjs";
 import { Previsualizacion, TareaProgramada } from "../../core/models/tareas-programadas.models";
 import { SessionState } from "../../core/state/session.state";
+import { ColaTrabajosComponent } from "./cola-trabajos.component";
 import { HistorialEjecucionesComponent } from "./historial-ejecuciones.component";
 import { TareasProgramadasService } from "./tareas-programadas.service";
 import {
@@ -24,7 +25,7 @@ const DEBOUNCE_MS = 300;
 @Component({
   selector: "app-tareas-programadas",
   standalone: true,
-  imports: [DatePipe, HistorialEjecucionesComponent],
+  imports: [DatePipe, HistorialEjecucionesComponent, ColaTrabajosComponent],
   templateUrl: "./tareas-programadas.component.html",
   styleUrl: "./tareas-programadas.component.css"
 })

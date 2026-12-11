@@ -197,7 +197,7 @@ describe("casos de uso del admin", () => {
     const { repo } = await conFallido();
     const { cola } = colaFalsa();
     expect(await estadoColaTrabajos({ colaTrabajos: cola, trabajoFallidoRepository: repo })()).toMatchObject({ modo: "redis", conectada: true, fallidos: { pendiente: 1 } });
-    expect(await listarTrabajosFallidos({ trabajoFallidoRepository: repo })({ estado: "pendiente" })).toMatchObject({ total: 1, pagina: 1, tamano: 20 });
+    expect(await listarTrabajosFallidos({ trabajoFallidoRepository: repo })({ estado: "pendiente" })).toMatchObject({ total: 1, pagina: 1, tamano: 20, totalPaginas: 1 });
     await expect(listarTrabajosFallidos({ trabajoFallidoRepository: repo })({ estado: "otro" })).rejects.toMatchObject({ code: "VALIDACION" });
   });
 

@@ -48,6 +48,9 @@ describe("TareasProgramadasComponent (KAN-235)", () => {
     http.expectOne(LISTA).flush({ planificadorActivo, items: [tarea(), tarea({ clave: "webhooks", nombre: "Reintento de webhooks", activa: false, proximaEjecucion: null, proximas: [] })] });
     f.detectChanges();
     http.expectOne(esHistorial).flush(historialVacio);
+    // Cola de trabajos (KAN-237), debajo del historial.
+    http.expectOne(`${base}/cola-trabajos`).flush({ modo: "memoria", conectada: true, colas: [], fallidos: {} });
+    http.expectOne((r) => r.url.startsWith(`${base}/cola-trabajos/fallidos`)).flush(historialVacio);
     f.detectChanges();
     return f;
   }

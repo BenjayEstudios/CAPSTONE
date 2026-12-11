@@ -1,0 +1,99 @@
+<section class="historial" aria-labelledby="h-cola">
+  <div class="historial-cab">
+    <h3 id="h-cola">Cola de trabajos</h3>
+    <div class="filtros">
+      <div class="field">
+        <label for="f-estado-fallido">Fallidos</label>
+        <select id="f-estado-fallido" class="input" (change)="onFiltro($any($event.target).value)">
+          <option value="pendiente" [selected]="filtro() === 'pendiente'">Pendientes</option>
+          <option value="reencolado" [selected]="filtro() === 'reencolado'">En la cola</option>
+          <option value="resuelto" [selected]="filtro() === 'resuelto'">Resueltos</option>
+          <option value="descartado" [selected]="filtro() === 'descartado'">Descartados</option>
+          <option value="" [selected]="filtro() === ''">Todos</option>
+        </select>
+      </div>
+      <button type="button" class="btn btn-secondary" [disabled]="cargando()" (click)="cargar()">
+        {{ cargando() ? "Actualizando…" : "Actualizar" }}
+      </button>
+    </div>
+  </div>
+
+  @if (estado(); as e) {
+    @if (e.modo === "memoria") {
+      <p class="estado-chico">Sin Redis en este entorno: los correos se envían directo, como siempre. Igual se pueden reintentar los fallidos de abajo.</p>
+    } @else if (!e.conectada) {
+      <p class="mensaje" role="alert">Redis no responde: los correos se están enviando directo hasta que vuelva. {{ e.error }}</p>
+    } @else {
+      <div class="tabla-wrap">
+        <table class="tabla">
+          <thead>
+            <tr><th>Cola</th><th class="num">Esperando</th><th class="num">En proceso</th><th class="num">Reintentando</th><th class="num">Completados</th><th class="num">Fallidos</th></tr>
+          </thead>
+          <tbody>
+            @for (c of e.colas; track c.cola) {
+              <tr>
+                <td>{{ c.cola }}</td>
+                <td class="num">{{ c.esperando }}</td>
+                <td class="num">{{ c.enProceso }}</td>
+                <td class="num">{{ c.reintentando }}</td>
+                <td class="num">{{ c.completados }}</td>
+                <td class="num">{{ c.fallidos }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (e.memoria; as m) {
+        <p class="estado-chico">Memoria de Redis: {{ megas(m.usadaBytes) }} de {{ megas(m.maximaBytes) }}.</p>
+      }
+    }
+  }
+
+  @if (aviso()) {
+    <p class="aviso" role="status">{{ aviso() }}</p>
+  }
+  @if (error()) {
+    <p class="mensaje" role="alert">{{ error() }}</p>
+  }
+
+  @if (cargando() && items().length === 0) {
+    <p class="estado" role="status">Cargando trabajos fallidos…</p>
+  } @else if (items().length === 0 && !error()) {
+    <p class="estado">No hay trabajos fallidos{{ filtro() ? " en este estado" : "" }}.</p>
+  } @else if (items().length > 0) {
+    <div class="tabla-wrap" [class.cargando]="cargando()">
+      <table class="tabla">
+        <thead>
+          <tr><th>Trabajo</th><th>Último fallo</th><th class="num">Intentos</th><th>Estado</th><th>Error</th>@if (puedeEscribir()) {<th>Acciones</th>}</tr>
+        </thead>
+        <tbody>
+          @for (t of items(); track t.id) {
+            <tr>
+              <td><span class="truncado" [title]="describir(t)">{{ describir(t) }}</span></td>
+              <td class="nowrap">{{ t.ultimoFalloEn | date: "dd-MM-yyyy HH:mm" }}</td>
+              <td class="num">{{ t.intentos }}@if (t.reintentosManuales) {<span class="sub">{{ t.reintentosManuales }} a mano</span>}</td>
+              <td><span [class]="'badge ' + clase[t.estado]">{{ etiqueta[t.estado] }}</span></td>
+              <td><span class="truncado error-texto" [title]="t.error">{{ t.error }}</span></td>
+              @if (puedeEscribir()) {
+                <td class="nowrap">
+                  @if (t.estado === "pendiente" || t.estado === "descartado") {
+                    <button type="button" class="btn btn-secondary" [disabled]="ocupado() === t.id" (click)="reintentar(t)">Reintentar</button>
+                  }
+                  @if (t.estado === "pendiente") {
+                    <button type="button" class="btn btn-secondary" [disabled]="ocupado() === t.id" (click)="descartar(t)">Descartar</button>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="paginacion" aria-label="Paginación de trabajos fallidos">
+      <span>{{ total() }} trabajos · página {{ pagina() }} de {{ totalPaginas() }}</span>
+      <button type="button" class="btn btn-secondary" [disabled]="pagina() <= 1" (click)="irAPagina(pagina() - 1)">Anterior</button>
+      <button type="button" class="btn btn-secondary" [disabled]="pagina() >= totalPaginas()" (click)="irAPagina(pagina() + 1)">Siguiente</button>
+    </nav>
+  }
+</section>

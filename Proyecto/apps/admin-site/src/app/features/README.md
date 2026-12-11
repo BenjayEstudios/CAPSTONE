@@ -22,7 +22,7 @@ rol (`permisoGuard` y el menú del shell), no el nombre del rol.
 | `liquidaciones` | Cortes semanales a proveedores | KAN-123 |
 | `auditoria` | Registro de auditoría con diff antes/después | KAN-124 |
 | `plantillas-correo` | Asunto y cuerpo de los correos del sistema, variables, vista previa, activar y correo de prueba | KAN-234 |
-| `tareas-programadas` | Horario de los jobs (cron + zona) con vista previa, activar/pausar, ejecutar ahora e historial de ejecuciones. Escribir exige `gestionar_tareas` en total; con parcial es solo lectura | KAN-235 |
+| `tareas-programadas` | Horario de los jobs (cron + zona) con vista previa, activar/pausar, ejecutar ahora e historial de ejecuciones. Debajo, **Cola de trabajos** (KAN-237, `cola-trabajos.component`): estado de Redis y de la cola, y los trabajos agotados para reintentar o descartar. Escribir exige `gestionar_tareas` en total; con parcial es solo lectura | KAN-235, KAN-237 |
 
 Para agregar una feature nueva: carpeta con su `<feature>.routes.ts`, ruta
 lazy en `app.routes.ts` con el `permisoGuard` que corresponda, y entrada en el

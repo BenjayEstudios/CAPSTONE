@@ -142,7 +142,7 @@ export function listarTrabajosFallidos(deps: Pick<DepsColaAdmin, "trabajoFallido
   return async (query: unknown) => {
     const q = validar(listarTrabajosFallidosQuerySchema, query ?? {});
     const r = await deps.trabajoFallidoRepository.listar(q);
-    return { ...r, pagina: q.pagina, tamano: q.tamano };
+    return { ...r, pagina: q.pagina, tamano: q.tamano, totalPaginas: Math.max(1, Math.ceil(r.total / q.tamano)) };
   };
 }
 
