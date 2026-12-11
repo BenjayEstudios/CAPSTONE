@@ -55,3 +55,4 @@
 .solicitud-enviada .etiqueta { color: var(--color-ok); margin: 0; }
 .solicitud-enviada h2 { margin: 0; }
 .solicitud-enviada p { margin: 0; }
+.legal-form { margin: 0; font-size: 13px; color: var(--color-text-soft); }

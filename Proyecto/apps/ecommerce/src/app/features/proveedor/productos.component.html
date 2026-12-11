@@ -33,6 +33,9 @@
       @if (!ofertas().length) {
         <div class="vacio"><p>Todavía no ofreces productos.</p><a routerLink="/proveedor/asignar" class="btn btn-primary">Asignarme un producto</a></div>
       } @else {
+        @if (incompleto()) {
+          <p class="mensaje aviso incompleto" role="status">Mostrando {{ entero(ofertas().length) }} de {{ entero(totalServidor()) }} productos: los contadores y filtros cubren solo los cargados. <button type="button" class="btn-link" (click)="cargar()">Volver a cargar</button></p>
+        }
         <div class="tabla-contenedor">
           <table class="tabla">
             <thead>

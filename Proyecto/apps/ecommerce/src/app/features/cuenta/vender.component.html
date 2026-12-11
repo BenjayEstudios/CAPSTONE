@@ -107,6 +107,8 @@
           </div>
         </fieldset>
 
+        <p class="legal-form">Al enviar la solicitud aceptas los <a routerLink="/terminos">Términos y condiciones</a> y la <a routerLink="/privacidad">Política de privacidad</a>. Tus datos de inventario y ventas son tuyos.</p>
+
         <button type="submit" class="btn btn-primary btn-block" [disabled]="cargando()">
           {{ cargando() ? "Enviando la solicitud..." : "Enviar solicitud" }}
         </button>

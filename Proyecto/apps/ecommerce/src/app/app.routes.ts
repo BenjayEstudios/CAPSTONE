@@ -106,6 +106,12 @@ export const routes: Routes = [
         title: "Documentos · Cotizapp para distribuidores"
       },
       {
+        // KAN-246: lo que dijeron los compradores (en la app, "Reseñas").
+        path: "calificaciones",
+        loadComponent: () => import("./features/proveedor/calificaciones.component").then((m) => m.CalificacionesProveedorComponent),
+        title: "Calificaciones · Cotizapp para distribuidores"
+      },
+      {
         path: "liquidaciones",
         loadComponent: () => import("./features/proveedor/liquidaciones.component").then((m) => m.LiquidacionesProveedorComponent),
         title: "Liquidaciones · Cotizapp para distribuidores"
@@ -162,5 +168,21 @@ export const routes: Routes = [
     path: "estado",
     loadComponent: () => import("./features/status/status.component").then((m) => m.StatusComponent)
   },
-  { path: "**", redirectTo: "" }
+  {
+    // KAN-247: textos legales, borrador para la demo.
+    path: "privacidad",
+    loadComponent: () => import("./features/legal/privacidad.component").then((m) => m.PrivacidadComponent),
+    title: "Política de privacidad · Cotizapp"
+  },
+  {
+    path: "terminos",
+    loadComponent: () => import("./features/legal/terminos.component").then((m) => m.TerminosComponent),
+    title: "Términos y condiciones · Cotizapp"
+  },
+  {
+    // KAN-247: una URL inexistente muestra la 404 en vez de volver a la portada sin avisar.
+    path: "**",
+    loadComponent: () => import("./features/legal/no-encontrada.component").then((m) => m.NoEncontradaComponent),
+    title: "Página no encontrada · Cotizapp"
+  }
 ];

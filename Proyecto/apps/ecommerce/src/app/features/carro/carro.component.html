@@ -17,6 +17,7 @@
       <a routerLink="/catalogo" class="btn btn-primary">Ir al catálogo</a>
     </div>
   } @else {
+    @if (avisoCompra(); as a) { <p [class]="a.tono === 'ok' ? 'mensaje ok aviso-compra' : 'aviso aviso-compra'" role="status">{{ a.texto }}</p> }
     @if (error(); as e) { <p class="mensaje error" role="alert">{{ e }}</p> }
 
     @if (resumen().cambiosDePrecio.length) {

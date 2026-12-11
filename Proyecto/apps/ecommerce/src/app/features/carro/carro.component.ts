@@ -28,6 +28,8 @@ export class CarroComponent {
 
   readonly guardando = signal<number | "todo" | null>(null);
   readonly error = signal<string | null>(null);
+  /** Lo que dejo "Volver a comprar" (KAN-248); se muestra una vez. */
+  readonly avisoCompra = signal(this.carro.tomarAviso());
 
   readonly resumen = computed(() => armarCarro(this.carro.items(), this.fichas()));
 

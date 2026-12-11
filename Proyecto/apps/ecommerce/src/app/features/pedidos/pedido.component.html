@@ -17,7 +17,13 @@
         <div class="titulo-pedido">
           <h1>Pedido {{ o.codigo }}</h1>
           <span class="estado" [attr.data-tono]="tonoOrden(o)">{{ estadoOrden(o) }}</span>
+          @if (puedeVolverAComprar()) {
+            <button type="button" class="btn btn-secondary volver-a-comprar" [disabled]="comprando()" (click)="volverAComprar()">
+              {{ comprando() ? "Agregando al carro…" : "Volver a comprar" }}
+            </button>
+          }
         </div>
+        @if (errorCompra(); as e) { <p class="mensaje error" role="alert">{{ e }}</p> }
         @if (o.estado === "pendiente_pago") {
           <div class="pendiente">
             <p>Este pedido no está pagado. Los distribuidores lo preparan cuando se confirma el pago de {{ clp(o.total) }}.</p>

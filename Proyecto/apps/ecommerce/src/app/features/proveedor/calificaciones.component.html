@@ -1,0 +1,59 @@
+<section aria-labelledby="titulo-calificaciones">
+  <h2 id="titulo-calificaciones">Calificaciones @if (datos(); as d) { <small>{{ d.resumen.cantidad }} {{ d.resumen.cantidad === 1 ? "calificación" : "calificaciones" }}</small> }</h2>
+  <p class="bajada">Lo que tus compradores dijeron de ti tras cada entrega. El promedio es el que ven junto a tu precio en el comparador.</p>
+
+  @switch (estado()) {
+    @case ("cargando") { <p class="cargando">Cargando tus calificaciones…</p> }
+    @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus calificaciones. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
+    @default {
+      @if (datos(); as d) {
+        @if (!d.resumen.cantidad) {
+          <p class="vacio">Todavía no tienes calificaciones. Los compradores califican cada envío cuando lo reciben, y aparecen aquí.</p>
+        } @else {
+          <div class="resumen">
+            <div class="cifras">
+              <p class="promedio"><span class="valor">{{ promedio(d.resumen.promedio) }}</span> <span class="estrellas" aria-hidden="true">{{ estrellas(d.resumen.promedio ?? 0) }}</span>
+                <span class="suave">promedio de 5, con {{ d.resumen.cantidad }} {{ d.resumen.cantidad === 1 ? "calificación" : "calificaciones" }}</span></p>
+              @if (porcentaje(d.entregasATiempoPct); as pct) {
+                <p class="a-tiempo"><span class="valor">{{ pct }}</span> <span class="suave">de entregas a tiempo</span></p>
+              }
+            </div>
+
+            <table class="distribucion">
+              <caption class="visualmente-oculto">Cuántas calificaciones recibiste con cada puntaje</caption>
+              <thead class="visualmente-oculto"><tr><th scope="col">Puntaje</th><th scope="col">Proporción</th><th scope="col">Calificaciones</th></tr></thead>
+              <tbody>
+                @for (f of distribucion(); track f.puntaje) {
+                  <tr>
+                    <th scope="row">{{ f.puntaje }} <span aria-hidden="true">★</span><span class="visualmente-oculto">{{ f.puntaje === "1" ? "estrella" : "estrellas" }}</span></th>
+                    <td class="barra-celda"><span class="barra" aria-hidden="true"><span [style.width.%]="f.pct"></span></span><span class="visualmente-oculto">{{ f.pct }} %</span></td>
+                    <td class="num">{{ f.cantidad }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="subtitulo">Comentarios y puntajes</h3>
+          <ul class="lista">
+            @for (c of items(); track c.id) {
+              <li>
+                <div class="cabeza">
+                  <span class="estrellas" role="img" [attr.aria-label]="c.puntaje + ' de 5 estrellas'">{{ estrellas(c.puntaje) }}</span>
+                  <span class="cliente">{{ c.cliente }}</span>
+                  <span class="suave">{{ c.ordenCodigo }} · <time [attr.datetime]="c.creadaEn">{{ fecha(c.creadaEn) }}</time></span>
+                </div>
+                @if (c.comentario) { <p class="comentario">{{ c.comentario }}</p> } @else { <p class="comentario sin">Sin comentario.</p> }
+              </li>
+            }
+          </ul>
+          @if (items().length < d.total) {
+            <p class="mas"><button type="button" class="btn btn-secondary" [disabled]="cargandoMas()" (click)="verMas()">{{ cargandoMas() ? "Cargando…" : "Ver más calificaciones" }}</button>
+              <span class="suave">{{ items().length }} de {{ d.total }}</span>
+              @if (errorMas()) { <span class="mensaje error" role="alert">No pudimos cargar más. Vuelve a intentarlo.</span> }</p>
+          }
+        }
+      }
+    }
+  }
+</section>

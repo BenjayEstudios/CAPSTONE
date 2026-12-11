@@ -21,9 +21,42 @@
           (input)="codigo.set($any($event.target).value)"
         />
         <button type="submit" class="btn btn-secondary" [disabled]="buscando() || !codigo().trim()">{{ buscando() ? "Buscando…" : "Buscar" }}</button>
+        <button type="button" class="btn-link buscar-nombre" aria-controls="busqueda-nombre" [attr.aria-expanded]="porNombre()" (click)="alternarBusqueda()">
+          {{ porNombre() ? "Volver al lector" : "Buscar por nombre" }}
+        </button>
       </div>
-      <p id="ayuda-lector" class="ayuda">El lector manda el código y Enter. Escanear otra vez el mismo producto suma una caja.</p>
+      <p id="ayuda-lector" class="ayuda">El lector manda el código y Enter. Escanear otra vez el mismo producto suma una caja. ¿Sin código de barras? Búscalo por nombre.</p>
     </form>
+
+    @if (porNombre()) {
+      <form id="busqueda-nombre" class="por-nombre" role="search" (submit)="$event.preventDefault(); buscarPorNombre()">
+        <label for="campo-nombre" class="etiqueta">Busca entre tus productos por nombre o SKU</label>
+        <div class="fila-lector">
+          <input #campoNombre id="campo-nombre" class="input" type="search" autocomplete="off" placeholder="Aceite, leche, SKU…"
+            [value]="consulta()" (input)="consulta.set($any($event.target).value)" />
+          <button type="submit" class="btn btn-secondary" [disabled]="buscandoNombre() || !consulta().trim()">{{ buscandoNombre() ? "Buscando…" : "Buscar" }}</button>
+        </div>
+        @if (errorNombre()) {
+          <p class="mensaje error" role="alert">No pudimos buscar tus productos. Inténtalo de nuevo.</p>
+        }
+        @if (resultados(); as rs) {
+          @if (rs.length) {
+            <ul class="resultados-nombre" aria-label="Productos encontrados">
+              @for (o of rs; track o.id) {
+                <li>
+                  <button type="button" class="opcion" (click)="elegirOferta(o)">
+                    <strong>{{ o.producto.nombre }}</strong>
+                    <small>{{ o.producto.formato ?? "—" }} · SKU {{ o.producto.sku }} · oferta {{ o.estado }}</small>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="suave sin-resultados" role="status">No encontramos productos tuyos con «{{ consulta().trim() }}». Solo aparecen los que ya ofreces; para otro, asígnatelo primero en «Mis productos».</p>
+          }
+        }
+      </form>
+    }
 
     @if (aviso(); as a) {
       <p class="mensaje" [class.ok]="a.tono === 'ok'" [class.error]="a.tono === 'error'" [attr.role]="a.tono === 'error' ? 'alert' : 'status'">{{ a.texto }}</p>

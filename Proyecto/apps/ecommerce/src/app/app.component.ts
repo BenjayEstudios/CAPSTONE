@@ -34,6 +34,17 @@ export class AppComponent implements OnInit {
   );
   busqueda = "";
 
+  /**
+   * "Saltar al contenido" (KAN-249): lleva el foco al <main> sin pasar por el
+   * router (un href="#contenido" solo cambiaria la URL y no movería el foco).
+   */
+  saltarAlContenido(e: Event): void {
+    e.preventDefault();
+    const main = document.getElementById("contenido");
+    main?.focus({ preventScroll: true });
+    main?.scrollIntoView({ block: "start" });
+  }
+
   ngOnInit(): void {
     void this.catalogo.cargarResumen();
   }

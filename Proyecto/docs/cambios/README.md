@@ -10,6 +10,13 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-11 | [Inventario: buscar un producto por nombre si no tiene EAN](2026-12-11-inventario-buscar-por-nombre.md) | KAN-85 | KAN-251 |
+| 2026-12-11 | [Mis productos muestra todas las ofertas cuando pasan de 100](2026-12-11-mis-productos-todas-las-ofertas.md) | KAN-85 | KAN-250 |
+| 2026-12-11 | [Scroll al cambiar de página, "Saltar al contenido" y foco visible](2026-12-11-scroll-saltar-al-contenido-y-foco.md) | KAN-85 | KAN-249 |
+| 2026-12-11 | [Volver a comprar desde el detalle de un pedido](2026-12-11-volver-a-comprar.md) | KAN-85 | KAN-248 |
+| 2026-12-11 | [Páginas de Privacidad, Términos y 404](2026-12-11-privacidad-terminos-y-404.md) | KAN-85 | KAN-247 |
+| 2026-12-11 | [Calificaciones recibidas en el panel del proveedor](2026-12-11-calificaciones-recibidas-del-proveedor.md) | KAN-85 | KAN-246 |
+| 2026-12-11 | [Detalle de cada orden en Órdenes del proveedor](2026-12-11-detalle-de-orden-en-ventas-del-proveedor.md) | KAN-85 | KAN-245 |
 | 2026-12-11 | [Logo nuevo de Cotizapp en la app mobile (1.0.0+5)](2026-12-11-logo-nuevo-en-la-app-mobile.md) | KAN-87 | — |
 | 2026-12-11 | [Logo nuevo de Cotizapp en la web (SVG, favicon e íconos)](2026-12-11-logo-nuevo.md) | KAN-85, KAN-86 | — |
 | 2026-12-11 | [Script para cargar los secretos de QA](2026-12-11-script-cargar-secretos-qa.md) | KAN-88 | KAN-233, KAN-234, KAN-235, KAN-236, KAN-237 |

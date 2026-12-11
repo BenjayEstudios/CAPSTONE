@@ -1,0 +1,28 @@
+:host { display: block; }
+.cargando, .suave { color: var(--color-text-soft); }
+.cargando { margin: 0; font-size: 14px; }
+.mensaje { margin: 0; }
+
+.detalle { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(240px, 0.9fr); gap: 20px 28px; }
+@media (max-width: 900px) { .detalle { grid-template-columns: 1fr; } }
+
+h3 { font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-soft); font-family: var(--font-body); font-weight: 600; margin: 0 0 8px; }
+p { margin: 0 0 6px; font-size: 14px; }
+
+.lineas { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lineas th, .lineas td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--color-divider); vertical-align: top; }
+.lineas thead th { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-soft); font-weight: 600; }
+.lineas tbody th { font-weight: 600; }
+.lineas small { display: block; font-size: 12px; font-weight: 400; color: var(--color-text-soft); }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.lugar { display: grid; gap: 2px; }
+.cliente { margin-top: 10px; }
+.cliente .suave { display: block; font-size: 12px; }
+
+.montos { margin: 0; display: grid; gap: 4px; font-size: 14px; }
+.montos div { display: flex; justify-content: space-between; gap: 12px; }
+.montos dt { color: var(--color-text-soft); }
+.montos dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.montos .fuerte { border-top: 1px solid var(--color-divider); padding-top: 6px; margin-top: 2px; font-family: var(--font-heading); font-weight: 600; }
+.montos .fuerte dt { color: var(--color-text); }
