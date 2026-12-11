@@ -1,11 +1,15 @@
 import {
+  NOMBRE_PASARELA,
   PREFIJO_RETORNO_APP,
   iniciarPagoSchema,
   irAPagoSchema,
+  pasarelaDeOrden,
+  type CodigoPasarela,
   retornoWebpaySchema,
   type Orden,
   type OrdenRepository,
   type PasarelaPago,
+  type SolicitudDevolucionPasarela,
   type TransaccionPago,
   type UsuarioRepository
 } from "@cotizapp/domain";
@@ -16,18 +20,58 @@ import { validar } from "../validacion.js";
 // pendiente_pago con POST /carro/confirmar; aqui se cobra una vez por el total
 // de la orden en la pasarela y, al volver el comprador, se confirma.
 
+// KAN-233: varias pasarelas habilitadas a la vez. `pasarela` es la por
+// defecto y `pasarelas` todas las habilitadas (la primera es la por defecto);
+// sin `pasarelas`, la unica habilitada es `pasarela` y todo funciona como antes.
+
+/** Pasarelas habilitadas: `pasarelas` o, si no se entrega, solo la por defecto. */
+const habilitadas = (deps: { pasarela: PasarelaPago; pasarelas?: PasarelaPago[] }): PasarelaPago[] =>
+  deps.pasarelas && deps.pasarelas.length > 0 ? deps.pasarelas : [deps.pasarela];
+
+/**
+ * La pasarela con que se inicio el pago de una orden, para confirmarlo,
+ * rearmar su formulario o devolverlo: la que se deduce de la forma de
+ * referencia_pasarela (pasarelaDeOrden: 64 hex = Webpay, 17 caracteres =
+ * PayPal, sim-<uuid> = simulada) si esta habilitada; si no se reconoce o no
+ * esta habilitada, `respaldo` (la de la ruta de retorno, o la por defecto).
+ */
+export function pasarelaParaOrden(
+  pasarelas: PasarelaPago[],
+  orden: Pick<Orden, "medioPago" | "referenciaPasarela">,
+  respaldo: PasarelaPago
+): PasarelaPago {
+  const nombre = pasarelaDeOrden(orden, null);
+  return (nombre && pasarelas.find((p) => p.nombre === nombre)) || respaldo;
+}
+
+/** Una URL fija o una por pasarela (cada pasarela vuelve a su propia ruta de retorno). */
+type UrlPorPasarela = string | ((pasarela: string) => string);
+const urlPara = (u: UrlPorPasarela, pasarela: string) => (typeof u === "function" ? u(pasarela) : u);
+
 interface DepsInicio {
   ordenRepository: OrdenRepository;
   usuarioRepository: UsuarioRepository;
+  /** Pasarela por defecto: la que se usa si el body no elige una. */
   pasarela: PasarelaPago;
-  /** URL publica de nuestro retorno (GET|POST /pagos/webpay/retorno). */
-  urlRetorno: string;
+  /** KAN-233: todas las habilitadas, la por defecto primero. Sin esto, solo `pasarela`. */
+  pasarelas?: PasarelaPago[];
+  /** URL publica de nuestro retorno (GET|POST /pagos/webpay/retorno), o una por pasarela. */
+  urlRetorno: UrlPorPasarela;
   /**
    * El mismo retorno marcado como pago desde la app (ej. con ?origen=app). Se
    * usa si el body trae un urlRetorno que empieza con PREFIJO_RETORNO_APP;
    * cualquier otro urlRetorno se ignora. Sin el, siempre urlRetorno.
    */
-  urlRetornoApp?: string;
+  urlRetornoApp?: UrlPorPasarela;
+}
+
+/**
+ * GET /pagos/metodos (KAN-233): las pasarelas habilitadas con su nombre
+ * visible, en orden de preferencia; porDefecto es la primera.
+ */
+export function listarMetodosPago(pasarelas: PasarelaPago[]) {
+  const metodos = pasarelas.map((p) => ({ codigo: p.nombre, nombre: NOMBRE_PASARELA[p.nombre as CodigoPasarela] ?? p.nombre }));
+  return { metodos, porDefecto: metodos[0]?.codigo ?? null };
 }
 
 /** El body pide volver a la app mobile: urlRetorno empieza exactamente con cotizapp://app/. */
@@ -58,18 +102,25 @@ export function iniciarPago(deps: DepsInicio) {
     if (dto.medioPago !== "tarjeta") {
       throw new ErrorAplicacion(409, "MEDIO_PAGO_NO_DISPONIBLE", "Por ahora solo se puede pagar con tarjeta (Webpay)");
     }
+    // KAN-233: la pasarela elegida tiene que estar habilitada; sin eleccion, la por defecto.
+    let pasarela = deps.pasarela;
+    if (dto.pasarela) {
+      const elegida = habilitadas(deps).find((p) => p.nombre === dto.pasarela);
+      if (!elegida) throw new ErrorAplicacion(400, "PASARELA_NO_HABILITADA", `La pasarela ${dto.pasarela} no esta habilitada`);
+      pasarela = elegida;
+    }
     const oc = await deps.ordenRepository.buscarPorId(ordenId, { tipo: "cliente", usuarioId });
     if (!oc) throw new ErrorAplicacion(404, "ORDEN_NO_ENCONTRADA", "Orden no encontrada");
     if (oc.orden.estado !== "pendiente_pago") throw new ErrorAplicacion(409, "ORDEN_YA_PAGADA", "La orden ya fue pagada");
 
-    const inicio = await deps.pasarela.iniciar({
+    const inicio = await pasarela.iniciar({
       ordenCompra: ordenCompraDe(oc.orden),
       sesionId: sesionDeOrden(oc.orden.id),
       monto: oc.orden.total,
-      urlRetorno: esRetornoApp(dto.urlRetorno) && deps.urlRetornoApp ? deps.urlRetornoApp : deps.urlRetorno
+      urlRetorno: urlPara(esRetornoApp(dto.urlRetorno) && deps.urlRetornoApp ? deps.urlRetornoApp : deps.urlRetorno, pasarela.nombre)
     });
     await deps.ordenRepository.registrarInicioPago(oc.orden.id, inicio.token);
-    return { ordenId: oc.orden.id, codigo: oc.orden.codigo, total: oc.orden.total, pasarela: deps.pasarela.nombre, urlPago: inicio.url, token: inicio.token, metodo: inicio.metodo ?? "POST" };
+    return { ordenId: oc.orden.id, codigo: oc.orden.codigo, total: oc.orden.total, pasarela: pasarela.nombre, urlPago: inicio.url, token: inicio.token, metodo: inicio.metodo ?? "POST" };
   };
 }
 
@@ -81,7 +132,7 @@ export function iniciarPago(deps: DepsInicio) {
  * - 404 PAGO_NO_ENCONTRADO si no es el token vigente de una orden pendiente;
  * - 409 PAGO_SIN_FORMULARIO si la pasarela no usa formulario (PayPal: GET).
  */
-export function formularioPago(deps: { ordenRepository: OrdenRepository; pasarela: PasarelaPago }) {
+export function formularioPago(deps: { ordenRepository: OrdenRepository; pasarela: PasarelaPago; pasarelas?: PasarelaPago[] }) {
   return async (input: unknown): Promise<{ accion: string; token: string }> => {
     const p = irAPagoSchema.safeParse(input ?? {});
     if (!p.success) throw new ErrorAplicacion(400, "TOKEN_INVALIDO", "El enlace de pago no es valido");
@@ -90,7 +141,10 @@ export function formularioPago(deps: { ordenRepository: OrdenRepository; pasarel
     if (!orden || orden.estado !== "pendiente_pago") {
       throw new ErrorAplicacion(404, "PAGO_NO_ENCONTRADO", "El pago no existe o ya fue procesado");
     }
-    const accion = deps.pasarela.urlFormulario?.(token) ?? null;
+    // KAN-233: la pasarela que inicio este pago (con varias habilitadas, la ruta es la de Webpay
+    // pero el token puede ser de la simulada).
+    const pasarela = pasarelaParaOrden(habilitadas(deps), orden, deps.pasarela);
+    const accion = pasarela.urlFormulario?.(token) ?? null;
     if (!accion || !/^https?:\/\//.test(accion)) {
       throw new ErrorAplicacion(409, "PAGO_SIN_FORMULARIO", "Esta pasarela no usa formulario de pago");
     }
@@ -100,7 +154,10 @@ export function formularioPago(deps: { ordenRepository: OrdenRepository; pasarel
 
 interface DepsRetorno {
   ordenRepository: OrdenRepository;
+  /** La pasarela de la ruta de retorno (respaldo si el token no se reconoce). */
   pasarela: PasarelaPago;
+  /** KAN-233: todas las habilitadas; se confirma con la que inicio el pago de la orden. */
+  pasarelas?: PasarelaPago[];
   /** Se llama al aprobar (emitirDocumentosOrden). Un error no revierte el pago. */
   alAprobar?: (ordenId: number) => Promise<unknown>;
   /** Se llama al aprobar (correos, KAN-156). Independiente de alAprobar; un error no revierte el pago. */
@@ -136,9 +193,10 @@ export function confirmarRetornoPago(deps: DepsRetorno) {
       if (orden.estado !== "pendiente_pago") {
         return { ordenId: orden.id, resultado: orden.estadoPago === "pagado" ? "aprobado" : "rechazado" };
       }
+      const pasarela = pasarelaParaOrden(habilitadas(deps), orden, deps.pasarela);
       let tx: TransaccionPago;
       try {
-        tx = await deps.pasarela.confirmar(token);
+        tx = await pasarela.confirmar(token);
       } catch (err) {
         deps.log?.(`No se pudo confirmar el pago de la orden ${orden.id}`, err);
         return { ordenId: orden.id, resultado: "error" };
@@ -156,7 +214,7 @@ export function confirmarRetornoPago(deps: DepsRetorno) {
           datosAntes: { estado: orden.estado, estadoPago: orden.estadoPago },
           datosDespues: {
             operacion: aprobado ? "pago_aprobado" : "pago_rechazado",
-            pasarela: deps.pasarela.nombre,
+            pasarela: pasarela.nombre,
             monto: tx.monto,
             codigoAutorizacion: tx.codigoAutorizacion,
             codigoRespuesta: tx.codigoRespuesta,
@@ -202,7 +260,7 @@ export function confirmarRetornoPago(deps: DepsRetorno) {
             entidadId: orden.id,
             accion: "editar",
             datosAntes: { estado: orden.estado, estadoPago: orden.estadoPago },
-            datosDespues: { operacion: "pago_anulado", pasarela: deps.pasarela.nombre }
+            datosDespues: { operacion: "pago_anulado", pasarela: pasarelaParaOrden(habilitadas(deps), orden, deps.pasarela).nombre }
           }
         );
       }
@@ -210,5 +268,31 @@ export function confirmarRetornoPago(deps: DepsRetorno) {
     }
 
     return { ordenId: ordenDeSesion(sesion), resultado: "anulado" };
+  };
+}
+
+/**
+ * KAN-233: devolucion por la pasarela con que se pago la orden (la que llega
+ * en `pasarela`, deducida de la referencia; ver crearReembolso). Si esa no se
+ * reconoce, la por defecto; si se reconoce pero no esta habilitada y hay
+ * varias, lanza (la devolucion queda "error" para hacerla a mano). Con una
+ * sola pasarela habilitada se usa siempre esa, como antes. undefined si
+ * ninguna habilitada sabe devolver (reembolso "no_integrada").
+ */
+export function devolverConPasarelaDelPago(pasarelas: PasarelaPago[]) {
+  if (!pasarelas.some((p) => p.devolver)) return undefined;
+  return async (s: { monto: number; ordenCodigo: string; referenciaPasarela: string | null; pasarela?: string | null }) => {
+    const p =
+      (s.pasarela ? pasarelas.find((x) => x.nombre === s.pasarela) : undefined) ??
+      (pasarelas.length === 1 || !s.pasarela ? pasarelas[0] : undefined);
+    if (!p) throw Object.assign(new Error(`la orden se pago con ${s.pasarela}, que no esta habilitada`), { pasarela: s.pasarela });
+    try {
+      if (!p.devolver) throw new Error(`la pasarela ${p.nombre} no devuelve dinero`);
+      if (!s.referenciaPasarela) throw new Error("la orden no tiene referencia de pasarela");
+      const solicitud: SolicitudDevolucionPasarela = { referencia: s.referenciaPasarela, monto: s.monto, ordenCompra: s.ordenCodigo };
+      return { ...(await p.devolver(solicitud)), pasarela: p.nombre };
+    } catch (err) {
+      throw Object.assign(err instanceof Error ? err : new Error(String(err)), { pasarela: p.nombre });
+    }
   };
 }

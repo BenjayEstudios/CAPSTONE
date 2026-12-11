@@ -6,6 +6,12 @@
 #   crontab /opt/cotizapp/Proyecto/infra/deploy/crontab.ejemplo           # REEMPLAZA el crontab
 #   crontab -l
 #
+# KAN-235: con SCHEDULER_ENABLED=true en infra/.env, el planificador del
+# backend corre webhooks, particiones, liquidaciones y vigencia (horario en el
+# admin). En ese caso se QUITAN las cuatro lineas de jobs (particiones,
+# webhooks, liquidaciones y vigencia) y quedan solo respaldar.sh y
+# vigilar.sh. Comandos en docs/desarrollo/TAREAS-PROGRAMADAS.md.
+#
 # Horas en UTC (el reloj del droplet): 03:30 UTC = 00:30 en Chile (verano).
 # Los logs van a ~/logs/*.log; los rota /etc/logrotate.d/cotizapp
 # (lo instala deploy/endurecer.sh). Guía: infra/deploy/README.md.
@@ -32,3 +38,15 @@ PATH=/usr/local/bin:/usr/bin:/bin
 # venció (backoff exponencial, hasta 10 intentos). Seguro en paralelo con el
 # backend: la toma de cada entrega es un UPDATE condicional.
 * * * * * cd /opt/cotizapp/Proyecto/infra && docker compose -f docker-compose.prod.yml exec -T backend node apps/backend/dist/jobs/webhooks.js >> "$HOME/logs/webhooks.log" 2>&1
+
+# Liquidaciones semanales (KAN-152): los lunes a las 05:00 UTC (02:00 en Chile
+# en verano), liquida la semana anterior completa (lunes a domingo, hora de
+# Chile). Idempotente: solo toma envíos entregados sin liquidación.
+0 5 * * 1 cd /opt/cotizapp/Proyecto/infra && docker compose -f docker-compose.prod.yml exec -T backend node apps/backend/dist/jobs/liquidaciones.js >> "$HOME/logs/liquidaciones.log" 2>&1
+
+# Vigencia de documentos de proveedores (KAN-150): diario a las 05:30 UTC.
+# Recalcula al_dia / por_vencer / vencido; idempotente (solo toca lo que cambió
+# y deja cada cambio en auditoria_log).
+# Liquidaciones y vigencia salen de este crontab cuando se active el
+# planificador del backend (KAN-235).
+30 5 * * * cd /opt/cotizapp/Proyecto/infra && docker compose -f docker-compose.prod.yml exec -T backend node apps/backend/dist/jobs/vigencia-documentos.js >> "$HOME/logs/vigencia-documentos.log" 2>&1

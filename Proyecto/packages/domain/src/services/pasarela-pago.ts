@@ -3,6 +3,21 @@
 // PasarelaEnMemoria (tests). El reparto entre proveedores no pasa por la
 // pasarela: se cobra una vez y se liquida en nuestra base (liquidacion).
 
+/**
+ * Codigos de las pasarelas que conoce Cotizapp (PasarelaPago.nombre de cada
+ * adaptador). KAN-233: el backend puede habilitar varias a la vez
+ * (PASARELAS=webpay,paypal) y el comprador elige una al pagar.
+ */
+export const PASARELAS_PAGO = ["webpay", "paypal", "simulada"] as const;
+export type CodigoPasarela = (typeof PASARELAS_PAGO)[number];
+
+/** Nombre visible de cada pasarela en el checkout (GET /pagos/metodos). */
+export const NOMBRE_PASARELA: Record<CodigoPasarela, string> = {
+  webpay: "Webpay Plus",
+  paypal: "PayPal",
+  simulada: "Pago de prueba"
+};
+
 export interface SolicitudPago {
   /** Orden de compra visible en la pasarela: el folio de la orden (CM-90012). */
   ordenCompra: string;

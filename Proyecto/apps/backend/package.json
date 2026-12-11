@@ -12,7 +12,8 @@
     "job:liquidaciones": "tsx src/jobs/liquidaciones.ts",
     "job:vigencia-documentos": "tsx src/jobs/vigencia-documentos.ts",
     "job:datos-de-prueba": "tsx src/jobs/datos-de-prueba.ts",
-    "job:webhooks": "tsx src/jobs/webhooks.ts"
+    "job:webhooks": "tsx src/jobs/webhooks.ts",
+    "job:particiones": "tsx src/jobs/particiones.ts"
   },
   "dependencies": {
     "@cotizapp/application": "workspace:*",

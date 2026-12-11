@@ -14,6 +14,7 @@ import type {
 import { ErrorAplicacion } from "../errors.js";
 import { desglosarIva, emitirDocumentosOrden } from "./documentos-tributarios.use-cases.js";
 import { generarPdfDocumento } from "./documento-pdf.js";
+import { devolverConPasarelaDelPago } from "./pagos.use-cases.js";
 import { buscarReembolsosPorCodigo, crearReembolso, listarReembolsosOrden } from "./reembolsos.use-cases.js";
 
 const orden = (id: number, extra: Partial<Orden> = {}): Orden => ({
@@ -295,7 +296,8 @@ describe("reembolsos", () => {
     const r = await crearReembolso({ ...deps(repo), devolverDinero: async (s) => void llamadas.push(s) })(7, 1, { monto: 100, motivo: "x" });
     const original = repo.docs.find((d) => d.tipoDte === 33) as DocumentoTributario;
     expect((repo.audit.find((a) => a.accion === "reembolsar")?.datosDespues as { documentoOriginalId: number }).documentoOriginalId).toBe(original.id);
-    expect(llamadas).toEqual([{ ordenId: 1, ordenCodigo: "CM-1", monto: 100, referenciaPasarela: "ref", notaCreditoId: r.notaCredito.id }]);
+    // pasarela: la que cobro la orden (KAN-233); "ref" no tiene la forma de ninguna -> null.
+    expect(llamadas).toEqual([{ ordenId: 1, ordenCodigo: "CM-1", monto: 100, referenciaPasarela: "ref", notaCreditoId: r.notaCredito.id, pasarela: null }]);
     expect(r.devolucionPasarela).toBe("ok");
     const sin = await crearReembolso(deps(repo))(7, 1, { monto: 100, motivo: "x" });
     expect(sin.devolucionPasarela).toBe("no_integrada");
@@ -369,6 +371,43 @@ describe("reembolsos", () => {
     const r = await crearReembolso({ ...deps(repo), devolverDinero: async () => ({ referencia: "R1" }), log: (m) => logs.push(m) })(7, 1, { monto: 100, motivo: "x" });
     expect(r.devolucionPasarela).toBe("ok");
     expect(logs).toEqual(["No se pudo registrar el resultado de la devolucion de la orden 1"]);
+  });
+
+  it("KAN-233: con varias pasarelas devuelve por la que cobro la orden y la registra", async () => {
+    const devueltas: string[] = [];
+    const pasarela = (nombre: string) => ({
+      nombre,
+      iniciar: async () => ({ token: "t", url: "u" }),
+      confirmar: async () => { throw new Error("no"); },
+      devolver: async () => { devueltas.push(nombre); return { referencia: `${nombre}-dev`, tipo: "COMPLETED" }; }
+    });
+    // Id de orden de PayPal (17 caracteres): la cobro PayPal aunque la por defecto sea Webpay.
+    const repo = nuevoRepo(orden(1, { medioPago: "tarjeta", referenciaPasarela: "5O190127TN364715T" }));
+    const r = await crearReembolso({
+      ...deps(repo),
+      pasarelaNombre: "webpay",
+      devolverDinero: devolverConPasarelaDelPago([pasarela("webpay"), pasarela("paypal")])
+    })(7, 1, { motivo: "total" });
+    expect(r.devolucionPasarela).toBe("ok");
+    expect(devueltas).toEqual(["paypal"]);
+    expect(repo.devoluciones[0]!.datosDespues).toMatchObject({ pasarela: "paypal", referenciaDevolucion: "paypal-dev", resultado: "ok" });
+  });
+
+  it("KAN-233: si la pasarela que cobro ya no esta habilitada, la devolucion queda error con esa pasarela", async () => {
+    const pasarela = (nombre: string) => ({
+      nombre,
+      iniciar: async () => ({ token: "t", url: "u" }),
+      confirmar: async () => { throw new Error("no"); },
+      devolver: async () => ({ referencia: "x", tipo: null })
+    });
+    const repo = nuevoRepo(orden(1, { medioPago: "tarjeta", referenciaPasarela: "5O190127TN364715T" }));
+    const r = await crearReembolso({
+      ...deps(repo),
+      pasarelaNombre: "webpay",
+      devolverDinero: devolverConPasarelaDelPago([pasarela("webpay"), pasarela("simulada")])
+    })(7, 1, { motivo: "total" });
+    expect(r.devolucionPasarela).toBe("error");
+    expect(repo.devoluciones[0]!.datosDespues).toMatchObject({ pasarela: "paypal", resultado: "error" });
   });
 
   it("listar y buscar por codigo", async () => {

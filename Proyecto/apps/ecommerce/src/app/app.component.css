@@ -13,10 +13,11 @@
 .marca-fila { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: clamp(16px, 3vw, 40px); align-items: center; padding-block: 18px 14px; }
 
 .marca { display: flex; flex-direction: column; text-decoration: none; color: var(--color-text); }
-.nombre { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-heading); font-weight: 800; font-size: 30px; letter-spacing: -0.02em; line-height: 1.05; }
+/* Logo horizontal (docs/diseno/logo): a 54 px de alto "Cotizapp" pesa como
+   el nombre en texto de 30 px que había antes. */
+.logo { display: block; align-self: flex-start; }
+.logo img { display: block; height: 54px; width: auto; max-width: 100%; }
 .lema { font-size: 12px; color: var(--color-text-soft); }
-/* Isotipo Laguna (el mismo del admin-site): sol crema sobre dos olas. */
-.tintas { flex: none; }
 
 .buscador { display: flex; max-width: 560px; width: 100%; justify-self: center; }
 .buscador .input { border-radius: var(--radius-pill) 0 0 var(--radius-pill); background: #fff; padding-left: 20px; }
@@ -42,7 +43,9 @@
 /* Pie marino con ondas arriba, como las superficies oscuras del admin-site. */
 .pie { position: relative; margin-top: 90px; padding-block: 22px 24px; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.8); background: linear-gradient(180deg, var(--tinta-clara) 0%, var(--tinta) 100%); }
 .pie::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 60px; background: var(--ondas-laguna) center bottom / 100% 100% no-repeat; pointer-events: none; }
-.pie-fila { display: flex; gap: 22px; flex-wrap: wrap; }
+.pie-fila { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; }
+/* Variante para fondo oscuro del logo. */
+.logo-pie { display: block; height: 30px; width: auto; }
 .pie a { color: inherit; text-decoration: none; }
 .pie-fin { margin-left: auto; text-transform: none; letter-spacing: 0; }
 
@@ -61,7 +64,15 @@
   /* En un telefono no cabe todo en la fila de la marca: queda el carro y
      Salir o Ingresar ("Crear cuenta" sigue a un toque desde Ingresar). */
   .saludo, .cuenta .btn-primary { display: none; }
-  .nombre { font-size: 24px; }
+  /* Hasta 156 px de ancho (40 de alto); se achica entero, sin recortarse. Bajo
+     360 px el <picture> cambia al isotipo (ver app.component.html). */
+  .logo { width: min(100%, 156px); }
+  .logo img { width: 100%; height: auto; max-height: 40px; }
   .acciones { gap: 10px; }
   .cuenta .btn-primary { padding: 8px 10px; }
+}
+@media (max-width: 359px) {
+  /* Solo el isotipo (el <source> del <picture>). */
+  .logo { width: auto; }
+  .logo img { width: auto; height: 40px; }
 }

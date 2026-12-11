@@ -2,6 +2,7 @@ import type { Orden, OrdenEstado, PagoMedio } from "../entities/orden.entity.js"
 import type { OrdenEnvio, OrdenEnvioEstado, OrdenEnvioModalidad } from "../entities/orden-envio.entity.js";
 import type { OrdenLinea } from "../entities/orden-linea.entity.js";
 import type { RegistroAuditoria } from "./proveedor.repository.js";
+import { PASARELAS_PAGO, type CodigoPasarela } from "../services/pasarela-pago.js";
 
 export type AlcanceOrdenes =
   | { tipo: "todas" }
@@ -40,8 +41,8 @@ export interface DireccionEntregaInfo {
   regionNombre: string;
 }
 
-export const PASARELAS_ORDEN = ["webpay", "paypal", "simulada"] as const;
-export type PasarelaOrden = (typeof PASARELAS_ORDEN)[number];
+export const PASARELAS_ORDEN = PASARELAS_PAGO;
+export type PasarelaOrden = CodigoPasarela;
 
 /**
  * Pasarela con la que se pago o se inicio el pago de la orden (para nombrar el

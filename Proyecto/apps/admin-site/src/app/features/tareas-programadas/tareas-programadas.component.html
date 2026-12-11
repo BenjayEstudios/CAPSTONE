@@ -1,0 +1,192 @@
+<header class="cabecera">
+  <h2>Tareas programadas</h2>
+</header>
+
+@if (!planificadorActivo()) {
+  <p class="aviso aviso-planificador" role="note">
+    El planificador está apagado en este servidor (SCHEDULER_ENABLED=false). La configuración se guarda, pero las
+    ejecuciones automáticas las hace el cron del sistema.
+  </p>
+}
+
+@if (!puedeEscribir()) {
+  <p class="estado solo-lectura">Tienes acceso de solo lectura: puedes revisar los horarios y el historial, pero no cambiarlos.</p>
+}
+
+<div class="avisos" #avisos tabindex="-1">
+  @if (aviso()) { <p class="aviso" role="status">{{ aviso() }}</p> }
+  @if (errorAccion()) { <p class="mensaje" role="alert">{{ errorAccion() }}</p> }
+</div>
+
+<div class="layout" [class.con-detalle]="editando() !== null">
+  <section class="lista" aria-label="Tareas programadas">
+    @if (error()) {
+      <p class="mensaje" role="alert">
+        {{ error() }} <button type="button" class="btn btn-secondary" (click)="reintentar()">Reintentar</button>
+      </p>
+    } @else if (cargando() && tareas().length === 0) {
+      <p class="estado" role="status">Cargando tareas…</p>
+    } @else if (tareas().length === 0) {
+      <p class="estado">No hay tareas programadas configuradas.</p>
+    } @else {
+      <div class="tabla-wrap" [class.cargando]="cargando()">
+        <table class="tabla">
+          <thead>
+            <tr>
+              <th>Tarea</th><th>Horario</th><th>Estado</th><th>Última ejecución</th><th>Próxima ejecución</th>
+              @if (puedeEscribir()) { <th>Acciones</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of tareas(); track t.clave) {
+              <tr [class.activa]="editando()?.clave === t.clave">
+                <td class="col-tarea">
+                  <strong>{{ t.nombre }}</strong>
+                  <small class="sub">{{ t.descripcion }}</small>
+                </td>
+                <td>
+                  {{ t.descripcionHorario }}
+                  <small class="sub"><code class="cron">{{ t.expresionCron }}</code> · {{ t.zonaHoraria }}</small>
+                </td>
+                <td>
+                  <span [class]="'badge ' + estadoTarea(t).clase">{{ estadoTarea(t).etiqueta }}</span>
+                  @if (t.enEjecucion && t.bloqueadaDesde) {
+                    <small class="sub">desde {{ t.bloqueadaDesde | date: "HH:mm" }}</small>
+                  }
+                </td>
+                <td>
+                  @if (t.ultimaEjecucion) {
+                    <span class="nowrap">{{ t.ultimaEjecucion | date: "dd-MM-yyyy HH:mm" }}</span>
+                    <small class="sub">
+                      <span [class]="'badge ' + (t.ultimoResultado ?? 'sin-resultado')">{{ etiquetaResultado(t.ultimoResultado) }}</span>
+                      {{ duracion(t.ultimaDuracionMs) }}
+                    </small>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="nowrap">{{ t.proximaEjecucion ? (t.proximaEjecucion | date: "dd-MM-yyyy HH:mm") : "—" }}</td>
+                @if (puedeEscribir()) {
+                  <td class="acciones">
+                    <button
+                      type="button"
+                      role="switch"
+                      class="switch"
+                      [attr.aria-checked]="t.activa"
+                      [attr.aria-label]="'Tarea activa: ' + t.nombre"
+                      [disabled]="cambiandoActiva() !== null"
+                      (click)="alternarActiva(t)"
+                    >
+                      <span class="pista" aria-hidden="true"></span>
+                      <span aria-hidden="true">{{ t.activa ? "Activa" : "Pausada" }}</span>
+                    </button>
+                    @if (confirmandoEjecutar() !== t.clave) {
+                      <div class="botones">
+                        <button type="button" class="btn btn-secondary" (click)="abrirEditar(t)">Editar horario</button>
+                        <button type="button" class="btn btn-secondary" [disabled]="t.enEjecucion || ejecutando() !== null" (click)="pedirEjecutar(t)">
+                          Ejecutar ahora
+                        </button>
+                      </div>
+                    } @else {
+                      <div class="confirmar">
+                        <p class="confirma">
+                          ¿Ejecutar «{{ t.nombre }}» ahora, fuera de su horario?
+                          @if (t.clave === "liquidaciones") { Genera los cortes pendientes de los proveedores; no duplica los ya creados. }
+                        </p>
+                        <div class="botones">
+                          <button type="button" class="btn btn-primary" [disabled]="ejecutando() !== null" (click)="confirmarEjecutar(t)">
+                            {{ ejecutando() === t.clave ? "Ejecutando…" : "Confirmar" }}
+                          </button>
+                          <button type="button" class="btn btn-secondary" [disabled]="ejecutando() !== null" (click)="cancelarEjecutar()">Cancelar</button>
+                        </div>
+                      </div>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (editando(); as t) {
+    <aside class="panel" aria-labelledby="h-editar">
+      <div class="panel-cab">
+        <h3 id="h-editar">Horario de «{{ t.nombre }}»</h3>
+        <button type="button" class="btn btn-secondary" (click)="cerrarEditar()">Cerrar</button>
+      </div>
+
+      <div class="form-horario">
+        <div class="field">
+          <label for="e-cron">Expresión cron</label>
+          <input
+            #campoExpresion
+            id="e-cron"
+            class="input cron"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="e-cron-ayuda"
+            [value]="expresion()"
+            (input)="onExpresion($any($event.target).value)"
+          />
+          <small id="e-cron-ayuda" class="ayuda">Formato: <code>minuto hora día-del-mes mes día-de-la-semana</code> (0 = domingo).</small>
+        </div>
+
+        <div class="field">
+          <label for="e-zona">Zona horaria</label>
+          <select id="e-zona" class="input" (change)="onZona($any($event.target).value)">
+            @for (z of zonas(); track z.valor) {
+              <option [value]="z.valor" [selected]="zona() === z.valor">{{ z.etiqueta }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <p class="ejemplos-titulo" id="e-ejemplos">Ejemplos rápidos</p>
+          <div class="ejemplos" role="group" aria-labelledby="e-ejemplos">
+            @for (ej of ejemplos; track ej.expresion) {
+              <button type="button" class="chip" [class.activo]="expresion().trim() === ej.expresion" (click)="usarEjemplo(ej.expresion)">
+                {{ ej.etiqueta }} <code>{{ ej.expresion }}</code>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="previa" aria-live="polite">
+          <p class="previa-titulo">Vista previa</p>
+          @if (previa()?.tipo === "cargando") {
+            <p class="estado-chico">Calculando…</p>
+          }
+          @if (previaFallo(); as f) {
+            <p class="mensaje">{{ f }}</p>
+          }
+          @if (previaRespuesta(); as r) {
+            @if (r.valida) {
+              <p class="previa-desc">{{ r.descripcion }}</p>
+              <p class="ayuda">Próximas ejecuciones (hora de tu navegador):</p>
+              <ul class="proximas">
+                @for (p of r.proximas; track p) { <li>{{ fechaHoraConDia(p) }}</li> }
+              </ul>
+            } @else {
+              <p class="mensaje">{{ r.error }}</p>
+            }
+          }
+        </div>
+
+        @if (errorGuardar()) { <p class="mensaje" role="alert">{{ errorGuardar() }}</p> }
+
+        <div class="botones">
+          <button type="button" class="btn btn-primary" [disabled]="guardando() || sinCambios() || previaInvalida()" (click)="guardarHorario()">
+            {{ guardando() ? "Guardando…" : "Guardar horario" }}
+          </button>
+          <button type="button" class="btn btn-secondary" [disabled]="guardando()" (click)="cerrarEditar()">Cancelar</button>
+        </div>
+      </div>
+    </aside>
+  }
+</div>
+
+<app-historial-ejecuciones [tareas]="tareas()" />

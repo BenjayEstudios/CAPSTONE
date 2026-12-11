@@ -249,7 +249,9 @@ class _Heroe extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.hardEdge,
           children: [
-            Positioned(left: -60, top: -50, child: _anillo(200, 0.22)),
+            // Metido en la esquina: más abajo o a la derecha cruza la C del
+            // logo horizontal.
+            Positioned(left: -80, top: -90, child: _anillo(180, 0.22)),
             Positioned(
               right: -30,
               top: 60,
@@ -287,30 +289,18 @@ class _Heroe extends StatelessWidget {
             Positioned.fill(
               top: alto * 0.14,
               bottom: 28,
-              child: FittedBox(
+              child: const FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.topCenter,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 96,
-                      height: 96,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(30),
-                        color: AppColors.aqua.withValues(alpha: 0.12),
-                        border: Border.all(color: AppColors.aqua.withValues(alpha: 0.35)),
-                        boxShadow: const [
-                          BoxShadow(color: Color(0x66000000), blurRadius: 40, offset: Offset(0, 20), spreadRadius: -20)
-                        ],
-                      ),
-                      alignment: Alignment.center,
-                      child: const LogoCotizapp(tamano: 72),
-                    ),
-                    const SizedBox(height: 18),
-                    const NombreCotizapp(tamano: 40),
-                    const SizedBox(height: 12),
-                    const SizedBox(
+                    // Logo horizontal blanco sobre el degradado petróleo: ya
+                    // trae el nombre, así que reemplaza al isotipo Laguna y al
+                    // "Cotizapp" en texto.
+                    LogoCotizapp.horizontal(alto: 64),
+                    SizedBox(height: 16),
+                    SizedBox(
                       width: 260,
                       child: Text(
                         'Compara, cotiza y compra tus insumos al mejor precio.',

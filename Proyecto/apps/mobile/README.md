@@ -24,8 +24,11 @@ demo (ver [APK entregados](#apk-entregados)):
 
 | APK | Para qué | Datos |
 |---|---|---|
-| `cotizapp-qa-2026-12-11.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
-| `cotizapp-fake-2026-12-11.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
+| `cotizapp-qa-2026-12-12-logo.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
+| `cotizapp-fake-2026-12-12-logo.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
+
+Los dos son la versión 1.0.0+5, con el logo nuevo de Cotizapp en el ícono, el
+splash, el login y los encabezados (ver [Marca](#marca)).
 
 **Los dos tienen el mismo `applicationId`** (`cl.cotizapp.cotizapp_mobile`) y
 la misma firma: instalar uno reemplaza al otro. Para tener los dos a mano,
@@ -146,6 +149,13 @@ Casos extra para mostrar validaciones:
   crédito aparecen como "Próximamente", igual que en la web (decisión abierta
   16). En los pedidos, la tarjeta se nombra por la pasarela: "Tarjeta (Webpay)",
   o "Tarjeta (PayPal)" si la API manda `pasarela: "paypal"`.
+- Pasarela (KAN-233): con tarjeta, el paso 3 del checkout muestra **Pagar con**
+  (Webpay Plus o PayPal) cuando `GET /pagos/metodos` trae más de una; viene
+  marcada la por defecto. Con una sola, o si esa lectura falla, no aparece y el
+  pago va a la por defecto, como antes. Con los fakes se ven las dos, pero
+  ambas pagan en la pasarela simulada; el pedido queda como "Tarjeta (PayPal)"
+  si se eligió PayPal. PayPal (`metodo: "GET"`) se abre en el navegador
+  externo y vuelve con **Volver a Cotizapp**, igual que Webpay.
 
 ## Usuarios de prueba
 
@@ -178,11 +188,13 @@ lib/
 │   ├── network/          # ApiClient (Dio) hacia apps/backend
 │   ├── router/           # go_router, redirect por perfil, enlaces cotizapp://app/<ruta>, shells
 │   ├── theme/            # ThemeData Laguna (AppColors, Manrope)
-│   └── widgets/          # marca Laguna (isotipo, ondas, encabezado, barra de estado), estados, gráficos
+│   └── widgets/          # marca (logo en SVG, ondas, encabezado Laguna), estados, gráficos
 ├── features/             # una por feature, Clean Architecture (ver su README)
 └── main.dart             # entrypoint (ProviderScope + runApp)
 test/                     # espejo de lib/
 test/integracion/         # contra un backend local real; se saltan sin --dart-define=API_LOCAL
+assets/marca/             # SVG del logo (copia de docs/diseno/logo/), empaquetados en la app
+assets/icono/             # PNG del ícono del launcher; solo los lee flutter_launcher_icons
 API_CONTRACT.md           # endpoints que usa la app: los que existen y los que faltan
 ```
 
@@ -196,6 +208,47 @@ Ver `lib/features/README.md` para las reglas de cada feature.
 - intl para formatos en es-CL.
 - flutter_secure_storage para guardar la sesión.
 - url_launcher para abrir la pasarela de pago en el navegador.
+- flutter_svg para el logo.
+- flutter_launcher_icons (dev) para generar el ícono del launcher.
+
+## Marca
+
+El logo de Cotizapp elegido el 2026-12-11 (detalle en
+[docs/diseno/logo/](../../docs/diseno/logo/README.md)). Los archivos son
+copias de los de `docs/diseno/logo/`: si el logo cambia, se regenera allá y
+se vuelven a copiar.
+
+- **En la app**, `LogoCotizapp` (`lib/core/widgets/marca.dart`) dibuja los
+  SVG de `assets/marca/` con `flutter_svg`:
+
+  | Constructor | Archivo | Dónde |
+  |---|---|---|
+  | `LogoCotizapp.horizontal()` | `logo-horizontal-fondo-oscuro.svg` | Login y splash de Flutter, sobre el degradado petróleo |
+  | `LogoCotizapp.isotipo()` | `isotipo-blanco.svg` | Encabezados del Inicio (comprador) y del Resumen (distribuidor) |
+  | `LogoCotizapp.horizontal(sobreOscuro: false)` | `logo-horizontal.svg` | Pie de la pestaña Cuenta, sobre fondo claro |
+  | `LogoCotizapp.isotipo(sobreOscuro: false)` | `isotipo.svg` | Sin uso por ahora |
+
+  El widget ocupa siempre su caja (alto por la proporción del SVG), así el
+  layout no salta mientras carga el asset. `flutter_svg` suma unos 480 KB de
+  código por ABI (unos 1,5 MB al APK universal).
+- **Ícono del launcher**: lo genera `flutter_launcher_icons` (configuración
+  al final de `pubspec.yaml`) desde `assets/icono/`:
+
+  ```bash
+  dart run flutter_launcher_icons
+  ```
+
+  Escribe `ic_launcher.png` (Android 7, ícono redondeado), el adaptive icon
+  (`drawable-*dpi/ic_launcher_foreground.png` sobre `#0B3C5D`) y el
+  monocromo de Android 13+ (`ic_launcher_monochrome.png`). El foreground ya
+  viene dentro de la zona segura, por eso `adaptive_icon_foreground_inset: 0`.
+  No hay carpeta `ios/`: la configuración de iOS (`icono-app-cuadrado-1024.png`
+  con `remove_alpha_ios: true`) queda lista con `ios: false`.
+- **Splash nativo**: fondo `#0B3C5D` con el isotipo blanco al centro. En
+  Android 12+ lo dibuja el sistema con el ícono adaptativo
+  (`values-v31/styles.xml`); en Android 7 a 11, `launch_background.xml` con
+  `drawable-*dpi/launch_logo.png` (el foreground a 160 dp, generado desde
+  `android-adaptive-foreground-1024.png`).
 
 ## Configuración
 
@@ -311,8 +364,8 @@ keyPassword=...
   y aceptar "Instalar apps de origen desconocido" para esa app. La primera
   vez Play Protect puede advertir que la app no es de la tienda: "Instalar de
   todas formas".
-- La versión sale de `pubspec.yaml` (`version: 1.0.0+3` desde los APK del
-  2026-12-11): subir el número de build (`+4`, ...) para que un APK nuevo se
+- La versión sale de `pubspec.yaml` (`version: 1.0.0+5` desde los APK con el
+  logo nuevo, `*-2026-12-12-logo.apk`): subir el número de build (`+4`, ...) para que un APK nuevo se
   instale encima del anterior.
 - El APK de QA y el de respaldo comparten `applicationId` y firma: en un
   mismo teléfono solo puede haber uno. Para tener los dos, el de respaldo va
@@ -328,12 +381,19 @@ fecha en el nombre. Los anteriores no se borran.
 |---|---|---|---|
 | `cotizapp-qa-2026-12-09.apk` | 1.0.0+1 | QA (`USE_FAKES=false`) | Firmado con la keystore de la demo |
 | `cotizapp-qa-2026-12-10.apk` | 1.0.0+2 | QA (`USE_FAKES=false`) | Pestaña Ofertas y Reseñas desde el Resumen (KAN-229). Ofertas necesita en QA el backend del PR #27 |
-| `cotizapp-qa-2026-12-11.apk` | 1.0.0+3 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Atribución de la foto solo si la licencia la exige (como la web) |
-| `cotizapp-fake-2026-12-11.apk` | 1.0.0+3 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Reloj fijo en el 18-11-2026 y la misma atribución. Mismo `applicationId` que el de QA |
+| `cotizapp-qa-2026-12-11.apk` | 1.0.0+3 | QA (`USE_FAKES=false`) | Atribución de la foto solo si la licencia la exige (como la web) |
+| `cotizapp-fake-2026-12-11.apk` | 1.0.0+3 | Ninguna (`USE_FAKES=true`) | Reloj fijo en el 18-11-2026 y la misma atribución. Mismo `applicationId` que el de QA |
+| `cotizapp-qa-2026-12-12.apk` | 1.0.0+4 | QA (`USE_FAKES=false`) | Selector de pasarela Webpay o PayPal (KAN-233). Mientras QA no tenga el backend de KAN-233, no muestra el selector y paga con Webpay como el +3 |
+| `cotizapp-fake-2026-12-12.apk` | 1.0.0+4 | Ninguna (`USE_FAKES=true`) | Reloj fijo en el 18-11-2026; el selector muestra Webpay Plus y PayPal, y los dos pagan en la pasarela simulada |
+| `cotizapp-qa-2026-12-12-logo.apk` | 1.0.0+5 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Lo del +4 con el logo nuevo: ícono del launcher, splash, login, encabezados y Cuenta |
+| `cotizapp-fake-2026-12-12-logo.apk` | 1.0.0+5 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Lo del +4 con el logo nuevo |
 
 Todos van firmados con la keystore de la demo (`CN=Cotizapp Demo`),
 verificado con `apksigner verify --print-certs`. El SHA-256 de cada archivo
-está en la [entrada del 2026-12-10](../../docs/cambios/2026-12-10-app-lista-para-la-demo.md).
+está en la [entrada del 2026-12-10](../../docs/cambios/2026-12-10-app-lista-para-la-demo.md)
+(hasta 1.0.0+3), en la [del 2026-12-11](../../docs/cambios/2026-12-11-apk-de-la-demo-con-selector-de-pasarela.md)
+(1.0.0+4) y en la [del logo nuevo](../../docs/cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)
+(1.0.0+5).
 
 ## Calidad
 

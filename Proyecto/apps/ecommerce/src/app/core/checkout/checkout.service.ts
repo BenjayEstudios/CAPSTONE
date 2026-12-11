@@ -4,20 +4,22 @@ import { firstValueFrom } from "rxjs";
 import { ApiClient } from "../api/api.client";
 import {
   CalificacionEnvio,
+  CodigoPasarela,
   Comuna,
   ConfirmarCarroRequest,
   DocumentoTributario,
   MedioPago,
+  MetodosPago,
   OpcionesEntrega,
   OrdenCreada,
   OrdenDetalle,
   PagoIniciado
 } from "../models/checkout.models";
 
-// Llamadas del checkout (KAN-95, KAN-148). El backend crea la transaccion en
-// la pasarela configurada y dice como llevar al comprador: Webpay pide un
-// formulario POST con token_ws; PayPal, una redireccion GET a su URL de
-// aprobacion.
+// Llamadas del checkout (KAN-95, KAN-148, KAN-233). El backend crea la
+// transaccion en la pasarela elegida (o la por defecto) y dice como llevar al
+// comprador: Webpay pide un formulario POST con token_ws; PayPal, una
+// redireccion GET a su URL de aprobacion.
 @Injectable({ providedIn: "root" })
 export class CheckoutService {
   private readonly api = inject(ApiClient);
@@ -39,8 +41,18 @@ export class CheckoutService {
     return firstValueFrom(this.api.post<OrdenCreada>("/carro/confirmar", body));
   }
 
-  iniciarPago(ordenId: number, medioPago: MedioPago = "tarjeta"): Promise<PagoIniciado> {
-    return firstValueFrom(this.api.post<PagoIniciado>(`/ordenes/${ordenId}/pago`, { medioPago }));
+  /** Pasarelas habilitadas para pagar con tarjeta (KAN-233). Publico. */
+  metodosPago(): Promise<MetodosPago> {
+    return firstValueFrom(this.api.get<MetodosPago>("/pagos/metodos"));
+  }
+
+  /**
+   * Inicia el pago de la orden. `pasarela` solo viaja si el comprador eligio
+   * una (KAN-233); sin ella el backend usa la pasarela por defecto.
+   */
+  iniciarPago(ordenId: number, medioPago: MedioPago = "tarjeta", pasarela?: CodigoPasarela): Promise<PagoIniciado> {
+    const body = pasarela ? { medioPago, pasarela } : { medioPago };
+    return firstValueFrom(this.api.post<PagoIniciado>(`/ordenes/${ordenId}/pago`, body));
   }
 
   orden(id: number): Promise<OrdenDetalle> {

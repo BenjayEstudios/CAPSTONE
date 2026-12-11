@@ -40,6 +40,13 @@ valida sin escribir y otro que guarda: `validarNuevoProducto` /
 ofertas (`crearOferta` y `actualizarOferta` son esos dos pasos seguidos). Así
 la simulación (`simular=true`) valida exactamente lo que aplicaría.
 
+La carga de la lista de precios con IA (`importar-ofertas-ia.use-case.ts`,
+KAN-236) no tiene reglas de ofertas propias: recibe el puerto
+`ExtractorListaPrecios` por parámetro (null = sin clave, 503), asocia cada
+fila al catálogo con `asociar-producto-lista.ts` (EAN, SKU o nombre + marca
+con puntaje y confianza) y convierte las filas asociadas en una planilla que
+pasa por `importarOfertas` tal cual (solo cambia el motivo del historial).
+
 Las reglas de editar una oferta viven en un solo lugar,
 `prepararCambiosValidados` (valida sin escribir), y `guardarCambiosOferta`
 escribe el cambio, su historial y, si se le pasa, una fila de `auditoria_log`
@@ -49,12 +56,32 @@ inventario, KAN-230),
 `prepararCambiosOferta` (la importación, KAN-227) y `aplicarCambiosOferta`
 (la API de integración, KAN-228).
 
+## Plantillas de correo (KAN-234)
+
+`use-cases/plantillas-correo.use-cases.ts`: render de `{{variable}}`
+(escapa HTML en el cuerpo, asunto en una línea, texto alternativo derivado
+del HTML si no hay uno), el decorador `conPlantillasCorreo` que envuelve el
+`ServicioCorreo` (plantilla activa o, si no, el texto de `correos.ts`) y los
+casos de uso del admin (listar, guardar, restaurar, vista previa y correo de
+prueba). `correos.ts` sigue siendo el respaldo: su texto y el contenido por
+defecto del catálogo de domain deben coincidir (lo comprueba el test).
+
 ## Primitivas inyectadas
 
 `application` no importa `node:crypto` ni JWT: las primitivas llegan en
 `deps` desde `apps/backend` (recuperación de clave, 2FA y, desde KAN-228,
 `CriptoIntegracion` para los tokens de API y la firma HMAC del webhook en
 `integracion.use-cases.ts` / `aviso-venta.use-cases.ts`).
+
+## Tareas programadas (KAN-235)
+
+`tareas-programadas.use-cases.ts` concentra las reglas: validar y describir
+el horario (`describir-cron.ts`, en lenguaje natural), el candado y el
+historial (`ejecutarTarea`), y "Ejecutar ahora" con espera acotada.
+`planificador.ts` es el ciclo que relee la base cada 30 s. Los relojes y los
+temporizadores llegan por `deps` (`ahora`, `temporizadores`), así que los
+tests usan un reloj falso. Los jobs llegan ya armados (`EjecutoresTareas`)
+desde `apps/backend`.
 
 ## Dependencias
 

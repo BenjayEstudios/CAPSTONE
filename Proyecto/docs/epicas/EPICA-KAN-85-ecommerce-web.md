@@ -113,6 +113,28 @@ documentos, liquidaciones).
 | KAN-110 | Documentos del proveedor | ✅ [entrada](../cambios/2026-11-20-documentos-del-proveedor.md) |
 | KAN-111 | Liquidaciones | ✅ [entrada](../cambios/2026-11-20-liquidaciones-del-proveedor.md) |
 
+## Pendiente: tickets nuevos del 11-12 (Benjamín)
+
+Reabierta el 11-12 con tickets para avanzar antes de la presentación, a partir
+de una revisión de lo que el backend ya ofrece y la web no muestra.
+Las ramas parten de `main` después del merge del PR #36 y entran por PR a
+`main`. Para que algo se vea en la demo del 12-12 tiene que estar mergeado y
+desplegado.
+
+| Ticket | Historia | Prioridad | Riesgo para la demo |
+|---|---|---|---|
+| KAN-245 | Detalle de cada orden en Órdenes del proveedor: qué preparar, dirección o retiro, desglose de lo que recibe (`GET /ordenes/:id` con alcance de proveedor) | Alta | Bajo |
+| KAN-246 | Calificaciones recibidas en el panel del proveedor (`GET /calificaciones/recibidas`) | Alta | Bajo |
+| KAN-247 | Páginas de Privacidad, Términos y 404 (pregunta 20 del banco) | Alta | Bajo |
+| KAN-248 | Volver a comprar desde el detalle de un pedido | Media | Bajo a medio |
+| KAN-249 | Scroll al inicio al cambiar de página, "Saltar al contenido" y foco visible | Media | Bajo a medio |
+| KAN-250 | Mis productos muestra todas las ofertas cuando pasan de 100 | Media | Bajo |
+| KAN-251 | Inventario: elegir un producto por nombre si no tiene EAN | Baja | Medio |
+
+Además tiene KAN-238 (regresión en QA), KAN-239 (protección de ramas), KAN-240
+(cobertura) y KAN-241 (búsquedas sin resultado para el proveedor), en
+[EPICA-KAN-88](EPICA-KAN-88-plataforma.md#asignados-al-equipo-el-11-12).
+
 ## Dependencias
 
 Casi todo depende de la API (KAN-88): auth (KAN-144), catálogo y comparador

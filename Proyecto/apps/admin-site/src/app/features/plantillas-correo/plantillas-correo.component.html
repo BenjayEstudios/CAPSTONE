@@ -1,0 +1,159 @@
+<header class="cabecera">
+  <div>
+    <h2>Plantillas de correo</h2>
+    <p class="resumen">Asunto y contenido de los correos que envía Cotizapp. Una plantilla inactiva envía el texto original del sistema.</p>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="mensaje" role="alert">
+    {{ error() }} <button type="button" class="btn btn-secondary" (click)="cargar()">Reintentar</button>
+  </p>
+} @else if (cargando() && plantillas().length === 0) {
+  <p class="estado" role="status">Cargando plantillas…</p>
+} @else {
+  <div class="layout">
+    <nav class="lista" aria-label="Correos del sistema">
+      @for (p of plantillas(); track p.clave) {
+        <button
+          type="button"
+          class="item"
+          [class.seleccionada]="p.clave === seleccion()"
+          [attr.aria-current]="p.clave === seleccion() ? 'true' : null"
+          (click)="elegir(p.clave)"
+        >
+          <span class="item-nombre">{{ p.nombre }}</span>
+          <small>{{ p.descripcion }}</small>
+          <span class="badges">
+            <span class="badge" [class.activa]="p.activa" [class.inactiva]="!p.activa">{{ p.activa ? "Activa" : "Inactiva" }}</span>
+            @if (p.modificada) { <span class="badge editada">Editada</span> }
+          </span>
+        </button>
+      }
+    </nav>
+
+    @if (actual(); as p) {
+      @if (borrador(); as b) {
+        <section class="editor panel" [attr.aria-label]="'Editar ' + p.nombre">
+          <div class="editor-cabecera">
+            <div>
+              <h3>{{ p.nombre }}</h3>
+              <p class="meta">
+                <code>{{ p.clave }}</code> ·
+                @if (p.actualizadoEn && p.actualizadoPor) {
+                  Última edición {{ p.actualizadoEn | date: "dd-MM-yyyy HH:mm" }} por {{ p.actualizadoPor.nombre || "usuario " + p.actualizadoPor.id }}
+                } @else {
+                  Contenido original del sistema
+                }
+              </p>
+            </div>
+            <label class="interruptor">
+              <input type="checkbox" [checked]="b.activa" (change)="cambiarActiva($any($event.target).checked)" />
+              Plantilla activa
+            </label>
+          </div>
+
+          @if (cambioPendiente()) {
+            <div class="confirmacion" role="alertdialog" aria-label="Cambios sin guardar">
+              <p>Tienes cambios sin guardar en «{{ p.nombre }}». Si cambias de correo se pierden.</p>
+              <button type="button" class="btn btn-primary" (click)="confirmarCambio()">Descartar y cambiar</button>
+              <button type="button" class="btn btn-secondary" (click)="cancelarCambio()">Seguir editando</button>
+            </div>
+          }
+
+          <div class="field">
+            <label for="asunto">Asunto</label>
+            <input #campoAsunto id="asunto" class="input" maxlength="200" [value]="b.asunto"
+              (focus)="campoActivo.set('asunto')" (input)="editar('asunto', $any($event.target).value)" />
+          </div>
+
+          <div class="variables">
+            <span class="variables-titulo">Variables disponibles (clic para insertar en
+              {{ campoActivo() === "asunto" ? "el asunto" : campoActivo() === "cuerpoHtml" ? "el cuerpo HTML" : "el texto alternativo" }}):</span>
+            <ul>
+              @for (v of p.variables; track v.nombre) {
+                <li>
+                  <button type="button" class="chip" [title]="v.descripcion + ' · ej.: ' + v.ejemplo" (mousedown)="$event.preventDefault()" (click)="insertarVariable(v.nombre)">
+                    {{ marcaVariable(v.nombre) }}
+                  </button>
+                  <small>{{ v.descripcion }}</small>
+                </li>
+              }
+            </ul>
+          </div>
+
+          <div class="field">
+            <label for="cuerpo-html">Cuerpo (HTML)</label>
+            <textarea #campoHtml id="cuerpo-html" class="input codigo" rows="10" [value]="b.cuerpoHtml"
+              (focus)="campoActivo.set('cuerpoHtml')" (input)="editar('cuerpoHtml', $any($event.target).value)"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="cuerpo-texto">Texto alternativo (opcional)</label>
+            <textarea #campoTexto id="cuerpo-texto" class="input codigo" rows="6" [value]="b.cuerpoTexto ?? ''"
+              placeholder="Vacío: se genera a partir del HTML"
+              (focus)="campoActivo.set('cuerpoTexto')" (input)="editar('cuerpoTexto', $any($event.target).value)"></textarea>
+            <span class="nota">Lo ven los clientes de correo que no muestran HTML.</span>
+          </div>
+
+          @if (vista()?.variablesDesconocidas?.length) {
+            <p class="mensaje" role="alert">
+              Este correo no entrega {{ vista()!.variablesDesconocidas.join(", ") }}: corrige esas variables antes de guardar.
+            </p>
+          }
+          @if (ok()) { <p class="ok" role="status">{{ ok() }}</p> }
+          @if (errorAccion()) { <p class="mensaje" role="alert">{{ errorAccion() }}</p> }
+
+          @if (confirmandoRestaurar()) {
+            <div class="confirmacion" role="alertdialog" aria-label="Restaurar contenido original">
+              <p>Se reemplazan el asunto y los cuerpos por el contenido original del sistema. La plantilla mantiene su estado (activa o inactiva).</p>
+              <button type="button" class="btn btn-primary" [disabled]="guardando()" (click)="restaurar()">Restaurar</button>
+              <button type="button" class="btn btn-secondary" [disabled]="guardando()" (click)="cancelarRestaurar()">Cancelar</button>
+            </div>
+          }
+
+          <div class="botones">
+            <button type="button" class="btn btn-primary" [disabled]="!sucio() || guardando()" (click)="guardar()">
+              {{ guardando() ? "Guardando…" : "Guardar" }}
+            </button>
+            <button type="button" class="btn btn-secondary" [disabled]="!sucio() || guardando()" (click)="descartar()">Descartar cambios</button>
+            <button type="button" class="btn btn-secondary" [disabled]="!p.modificada || guardando()" (click)="pedirRestaurar()">Restaurar original</button>
+          </div>
+        </section>
+
+        <section class="vista panel" aria-label="Vista previa">
+          <div class="vista-cabecera">
+            <h3>Vista previa</h3>
+            <div class="pestanas" role="tablist">
+              <button type="button" role="tab" class="btn btn-secondary" [class.activa]="!verTexto()" [attr.aria-selected]="!verTexto()" (click)="verTexto.set(false)">HTML</button>
+              <button type="button" role="tab" class="btn btn-secondary" [class.activa]="verTexto()" [attr.aria-selected]="verTexto()" (click)="verTexto.set(true)">Texto</button>
+            </div>
+          </div>
+          <p class="nota">Con datos de ejemplo. Lo que ves es lo que se envía.</p>
+          @if (vista(); as v) {
+            <p class="asunto-vista"><span>Asunto:</span> {{ v.asunto }}</p>
+            @if (verTexto()) {
+              <pre class="texto-vista">{{ v.texto }}</pre>
+            } @else {
+              <iframe class="html-vista" title="Vista previa del correo" sandbox="" [srcdoc]="htmlVista()"></iframe>
+            }
+          } @else {
+            <p class="estado">Generando vista previa…</p>
+          }
+
+          <form class="prueba" (submit)="$event.preventDefault(); enviarPrueba()">
+            <label for="para-prueba">Enviar correo de prueba</label>
+            <div class="prueba-fila">
+              <input id="para-prueba" class="input" type="email" placeholder="tu@correo.cl" [value]="paraPrueba()"
+                (input)="paraPrueba.set($any($event.target).value)" />
+              <button type="submit" class="btn btn-primary" [disabled]="!paraPrueba().trim() || enviando()">
+                {{ enviando() ? "Enviando…" : "Enviar prueba" }}
+              </button>
+            </div>
+            <span class="nota">Usa lo que estás editando (aunque no esté guardado), con los datos de ejemplo y «[Prueba]» en el asunto.</span>
+          </form>
+        </section>
+      }
+    }
+  </div>
+}

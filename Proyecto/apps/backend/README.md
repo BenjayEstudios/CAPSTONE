@@ -16,7 +16,7 @@ src/
 ├── routes/          # un grupo de rutas por módulo de negocio
 │   ├── auth/          # login, registro, recuperacion de clave y 2FA TOTP
 │   ├── catalogo/       # catalogo publico del comprador y comparador (KAN-145)
-│   ├── ofertas/        # ofertas del proveedor (KAN-146); importar.ts: carga desde Excel (KAN-227)
+│   ├── ofertas/        # ofertas del proveedor (KAN-146); importar.ts: carga desde Excel (KAN-227); importar-ia.ts: lista de precios con IA (KAN-236)
 │   ├── inventario/     # inventario del proveedor con lector de codigos (KAN-230)
 │   ├── pedidos/        # (pendiente)
 │   └── pagos/           # (pendiente)
@@ -98,6 +98,7 @@ Variables de entorno:
 | `WEBPAY_ENTORNO` | `integracion` | Ambiente de Webpay Plus (`integracion` o `produccion`). En integración, sin credenciales, usa las públicas de prueba de Transbank. |
 | `WEBPAY_CODIGO_COMERCIO` / `WEBPAY_API_KEY` | (vacíos) | Credenciales de Webpay; obligatorias con `WEBPAY_ENTORNO=produccion`. |
 | `PASARELA` | `webpay` | `simulada` (KAN-164) aprueba todo pago sin Transbank: la "página de pago" es el retorno del backend. Para las pruebas end-to-end y demos; el servidor no arranca con `simulada` en producción (`NODE_ENV=production` o `WEBPAY_ENTORNO=produccion`). |
+| `PASARELAS` | (vacía) | KAN-233: varias pasarelas separadas por coma, en orden de preferencia (`webpay,paypal`); la primera es la por defecto y el comprador elige al pagar. Si se define, manda sobre `PASARELA`. Valida códigos conocidos, sin repetir, credenciales de PayPal si la incluye y nada de `simulada` en producción. |
 
 Extension a DigitalOcean Spaces (no implementado): crear `AlmacenSpaces`
 (S3-compatible) en `packages/infrastructure` que implemente `AlmacenArchivos`
@@ -155,11 +156,26 @@ Correo (`ServicioCorreo`, `packages/domain/src/services`; selector en `src/lib/m
 | Variable | Default | Descripcion |
 | --- | --- | --- |
 | `MAIL_DRIVER` | `consola` | `consola` (no envia; registra destinatario y asunto, nunca el cuerpo) o `smtp` (nodemailer). |
-| `MAIL_OUT_DIR` | vacio | Solo `consola`: si se define, escribe el cuerpo de cada correo como .txt en ese directorio (util en dev para ver la clave temporal). No usar en produccion. |
-| `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | - | Con `smtp`, `SMTP_HOST` y `SMTP_FROM` son obligatorios. Credenciales solo por entorno. |
+| `MAIL_OUT_DIR` | vacio | Solo `consola`: si se define, escribe el cuerpo de cada correo como .txt (y .html si trae HTML) en ese directorio (util en dev para ver la clave temporal). No usar en produccion. |
+| `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | - | Con `smtp`, `SMTP_HOST` y `SMTP_FROM` son obligatorios. Credenciales solo por entorno. `SMTP_FROM` debe ser el remitente verificado en el proveedor (Brevo o Gmail: [CORREO.md](../../docs/desarrollo/CORREO.md)). |
+| `SMTP_SECURE` | vacio | `true` = TLS desde el inicio; vacio = automatico (solo con el puerto 465). Con 587 se sube a TLS con STARTTLS. |
+| `MAIL_REDIRIGIR_A` | vacio | Solo demo/QA (KAN-234): TODOS los correos van a esta casilla y el asunto lleva el destinatario original (`[para: compras@elfogon.test] ...`). |
 | `ADMIN_SITE_URL` | `http://localhost:4300` | Enlace al panel en la invitacion. |
 
-Plantillas en `packages/application/src/use-cases/correos.ts` (invitacion, nueva orden al proveedor, confirmacion de compra con folio, recuperacion de contrasena); las tres ultimas aun sin disparador. Tests usan `CorreoEnMemoria`.
+Correos que envia el sistema: invitacion al panel (`POST /usuarios` con `modo: "invitacion"`), confirmacion de compra al comprador y aviso de venta a cada proveedor (`alPagar` del retorno de la pasarela) y recuperacion de clave (`POST /auth/recuperar`). Su texto original esta en `packages/application/src/use-cases/correos.ts` y es el respaldo. Tests usan `CorreoEnMemoria`.
+
+### Plantillas de correo (KAN-234)
+
+`src/lib/mail.ts` arma el `ServicioCorreo` en capas: **plantillas** (`conPlantillasCorreo` de application, con `DrizzlePlantillaCorreoRepository`) → **redireccion** (`CorreoRedirigido`, si hay `MAIL_REDIRIGIR_A`) → **transporte** (consola o SMTP). Cada correo lleva la clave de su evento y sus variables: si en `plantilla_correo` hay una fila **activa** con esa clave, el asunto y los cuerpos salen de ella (`{{variable}}`, escapada en el HTML); si no existe, esta inactiva o la base falla, sale el texto del codigo. Un correo nunca deja de enviarse por la plantilla.
+
+Endpoints para el admin-site (`src/routes/plantillas-correo/`), todos con `requirePermiso({ codigo: "cambiar_permisos", minimo: "total" })`, el mismo de la matriz de roles:
+
+- `GET /plantillas-correo` -> `{ plantillas: [...] }`: una por correo del sistema (catalogo de domain), con `guardada` (existe la fila), `modificada` (difiere del original), `activa`, `variables` `[{ nombre, descripcion, ejemplo }]` y ultima edicion.
+- `GET /plantillas-correo/:clave` -> la plantilla. `404 PLANTILLA_NO_ENCONTRADA` si la clave no es del sistema.
+- `PUT /plantillas-correo/:clave { asunto, cuerpoHtml, cuerpoTexto?, activa? }` -> `{ plantilla, cambiado }`. Crea la fila si no existe. `400 VARIABLE_DESCONOCIDA` si usa una variable que el evento no entrega. Auditoria `plantilla_correo` (crear/editar, solo los campos que cambian) en la misma transaccion.
+- `POST /plantillas-correo/:clave/restaurar` -> vuelve al contenido original (mantiene `activa`). Auditado.
+- `POST /plantillas-correo/:clave/vista-previa { asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ asunto, html, texto, variablesDesconocidas }` con los datos de ejemplo. No guarda.
+- `POST /plantillas-correo/:clave/prueba { para, asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ enviado, para, asunto }`: envia el borrador con datos de ejemplo y `[Prueba]` en el asunto por el `ServicioCorreo` real. `502 CORREO_NO_ENVIADO` con el motivo si el SMTP falla. Cada intento deja una fila `correo_prueba` en `auditoria_log`.
 
 ## Ofertas del proveedor (KAN-146)
 
@@ -171,6 +187,7 @@ Plantillas en `packages/application/src/use-cases/correos.ts` (invitacion, nueva
 - `POST /ofertas { productoId, precioUnitario, unidadesPorCaja?, cajasDisponibles?, minimoCompra?, plazoHoras?, modalidadEntrega, notasCliente?, estado? }` (`precioUnitario` = precio de la caja, `minimoCompra` en cajas) -> `201 { oferta, revisionPrecio }`. Una por producto x proveedor (`409 OFERTA_DUPLICADA`).
 - `PATCH /ofertas/:id` (mismos campos + `estado: publicada|pausada` + `motivo?`). `DELETE /ofertas/:id` solo borradores sin ventas.
 - `POST /ofertas/importar?simular=true|false` (KAN-227, `routes/ofertas/importar.ts`): multipart con un `.xlsx` (`lib/planilla-ofertas.ts` lo lee; hoja `Ofertas` o la primera). Columnas `sku` o `ean` (producto del catalogo; si vienen los dos deben ser del mismo), `precio_caja`, `minimo_cajas`, `cajas_disponibles`, `unidades_por_caja` y `estado` (`publicada|pausada`); los encabezados se reconocen sin importar tildes ni mayusculas. `simular=true` (default) solo valida; `false` aplica fila a fila. Si el proveedor ya tiene oferta para el producto la actualiza (solo lo que cambia; celda vacia = no se cambia, salvo `cajas_disponibles` con la columna presente = sin cifra); si no, la crea (`precio_caja` obligatorio, `modalidadEntrega: ambos`, `plazoHoras: 24`, publicada por defecto; pedida `pausada` nace `borrador`). Cada fila pasa por las reglas de `POST`/`PATCH` (tope, empresa activa, producto publicado) y deja su fila de `oferta_precio_historial` (motivo `Importacion desde Excel`). Respuesta `{ simulacion, totalFilas, resumen: { creadas, actualizadas, sinCambios, errores }, filas: [{ fila, sku, ean, producto?, accion: crear|actualizar|sin_cambios|error, ofertaId?, estado?, cambios?, aviso?, revisionPrecio?, error? }] }`. Errores de toda la carga: `400 ARCHIVO_REQUERIDO|ARCHIVO_INVALIDO|PLANTILLA_INVALIDA|ARCHIVO_VACIO|DEMASIADAS_FILAS` (maximo 2000 filas), `413` si supera `UPLOADS_MAX_MB`.
+- `POST /ofertas/importar-ia?simular=true|false` (KAN-236, `routes/ofertas/importar-ia.ts`): carga de la lista de precios con IA. Multipart con `archivo` (JPG, PNG, PDF, `.txt`/`.csv`, tipo por los bytes) o el campo `texto`; o JSON `{ texto }` / `{ filas }` (filas confirmadas de la simulacion: aplica sin llamar a la IA). El extractor (`request.server.extractorListaPrecios`, `lib/ia.ts`: `IA_EXTRACTOR`, `ANTHROPIC_API_KEY`, `IA_MODELO`, `IA_TIMEOUT_MS`) lee filas, `importarOfertasIA` las asocia al catalogo (EAN, SKU o nombre + marca, con confianza) y las pasa por `importarOfertas` de KAN-227. Sin clave: `503 IA_NO_CONFIGURADA`. Limite por usuario `IA_RATE_LIMIT_MAX` por `IA_RATE_LIMIT_WINDOW_SEC` (solo las lecturas con IA). El archivo no se guarda. Detalle en `docs/cambios/2026-12-11-lista-de-precios-con-ia.md`.
 - `GET /ofertas/importar/plantilla` (KAN-227): `plantilla-ofertas.xlsx` con la hoja `Ofertas` (encabezados y una fila de ejemplo con un SKU que no existe) y la hoja `Instrucciones`.
 
 Precio sobre referencia + tope %: la referencia es por unidad, asi que se compara el **precio por unidad** de la caja (KAN-212; cambiar `unidadesPorCaja` tambien se revisa). Una oferta que queda publicada responde `409 PRECIO_SOBRE_TOPE` (`detalle.precioMaximo` por unidad, `precioPorUnidad`, `unidadesPorCaja`, `precioMaximoPorCaja`); `revisionPrecio` agrega `precioPorUnidad` y `precioMaximoPorCaja`; como borrador o pausada se guarda y abre el caso `precio_fuera_rango` (uno por oferta abierto) con `revisionPrecio != null` (KAN-102). `GET /ofertas/productos-disponibles` trae `contenido`. `GET /proveedor/cobertura` (`miCobertura`): corte, despacho gratis desde y zonas del proveedor de la sesion. Cada alta y cada cambio de precio o cajas inserta en `oferta_precio_historial` en la misma transaccion.
@@ -303,7 +320,7 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Idempotente: un envio con `liquidacion_id` no se vuelve a liquidar; re-ejecutar el mismo periodo no crea nada.
 - Ejecucion manual: `pnpm job:liquidaciones` (semana anterior) o `pnpm job:liquidaciones 2026-10-12 [2026-10-18]`. Sale con codigo 1 si algun proveedor falla.
 - API: `POST /liquidaciones/generar {desde?,hasta?}`, `GET /liquidaciones`, `GET /liquidaciones/:id`, `POST /liquidaciones/:id/pagar {fechaPago}`, `GET /liquidaciones/mias` y `GET /liquidaciones/mias/:id` (proveedor: solo las de su organizacion, con los envios en el detalle; una ajena = 404, KAN-111). Permiso `liquidar_proveedor` (lectura cualquier nivel, escritura total).
-- **Programarlo en produccion** (no se instala scheduler; el repo no lo incluye). Se liquida los martes sobre la semana anterior. Cron del host/contenedor, hora de Chile:
+- **Programarlo en produccion**: desde KAN-235 lo corre el planificador del backend (`SCHEDULER_ENABLED=true`, martes 06:00 hora de Chile, editable en el admin); ver [Tareas programadas](#tareas-programadas-kan-235). Con el planificador apagado, cron del host/contenedor, hora de Chile:
   `0 6 * * 2  cd /app/apps/backend && TZ=America/Santiago node dist/jobs/liquidaciones.js >> /var/log/liquidaciones.log 2>&1`
   (tras `pnpm build`; en dev `pnpm job:liquidaciones` usa tsx). Alternativas: Cron Job de DigitalOcean App Platform o GitHub Actions `schedule` ejecutando el mismo comando. Al ser idempotente, es seguro reintentar.
 
@@ -312,7 +329,7 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Caso de uso `actualizarVigenciaDocumentos`: recalcula `proveedor_documento.estado` (`al_dia` / `por_vencer` / `vencido`) con la misma regla que usa el panel (`vigenciaDocumento`: vencido si la fecha ya pasó, por vencer si faltan <= 45 días). Fecha de hoy en hora de Chile. Solo toca los documentos cuya vigencia guardada difiere de la calculada y deja cada cambio en `auditoria_log` (entidad `proveedor_documento`, usuario null).
 - Idempotente; un documento que falla no frena a los demás; sale con código 1 si hubo errores.
 - Ejecución manual: `pnpm job:vigencia-documentos` (imprime un JSON con revisados, actualizados y cuántos pasaron a cada vigencia).
-- **Programarlo en producción** (no se instala scheduler). Una vez al día, hora de Chile:
+- **Programarlo en producción**: desde KAN-235 lo corre el planificador del backend (05:00 hora de Chile, editable en el admin). Con el planificador apagado, una vez al día por cron, hora de Chile:
   `0 5 * * *  cd /app/apps/backend && TZ=America/Santiago node dist/jobs/vigencia-documentos.js >> /var/log/vigencia-documentos.log 2>&1`
 
 ### Datos de prueba de movimientos
@@ -324,7 +341,30 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 ### Webhooks de aviso de venta (KAN-228)
 
 - `pnpm --filter=@cotizapp/backend job:webhooks` (`src/jobs/webhooks.ts`): envía las entregas de `proveedor_webhook_entrega` cuyo próximo intento venció, con backoff exponencial (1, 2, 4... min, tope 6 h) hasta 10 intentos. Imprime `{"procesadas","entregadas","reprogramadas","fallidas","errores"}`; sale con 1 si hubo errores de base.
-- **Programarlo cada minuto** (no hay scheduler). En el droplet corre dentro del contenedor del backend (`node apps/backend/dist/jobs/webhooks.js`); la línea lista está en `infra/deploy/crontab.ejemplo`. Es seguro en paralelo con el backend (la toma de cada entrega es un UPDATE condicional).
+- **Programarlo cada minuto**: desde KAN-235 lo hace el planificador del backend (`SCHEDULER_ENABLED=true`). Con el planificador apagado, en el droplet corre dentro del contenedor del backend (`node apps/backend/dist/jobs/webhooks.js`); la línea lista está en `infra/deploy/crontab.ejemplo`. Es seguro en paralelo con el backend (la tarea tiene candado y la toma de cada entrega es un UPDATE condicional).
+
+### Tareas programadas (KAN-235)
+
+- **Planificador dentro del backend**, apagado por defecto. Se enciende con `SCHEDULER_ENABLED=true` (`SCHEDULER_INTERVAL_MS`, por defecto 30 s, solo para pruebas).
+  - Corre `webhooks`, `liquidaciones`, `vigencia-documentos` y `particiones` según `tarea_programada`, que se edita en el admin.
+  - Se arma en `server/app.ts`: arranca en `onReady` y se detiene en `preClose`, antes de cerrar el pool, esperando la ejecución en curso.
+- **Lógica:**
+  - Jobs invocables: `src/lib/tareas-programadas.ts` (`crearEjecutoresTareas`). Es la única implementación de cada job.
+  - Reglas, candado e historial: `@cotizapp/application` (`tareas-programadas.use-cases.ts` y `planificador.ts`).
+- **Scripts `job:liquidaciones`, `job:vigencia-documentos`, `job:webhooks` y `job:particiones`** (nuevo). Pasan por `src/jobs/correr-tarea.ts`:
+  - toman el mismo candado y, si la tarea ya corre, imprimen `{"omitida":true,...}` y salen con 0;
+  - quedan en el historial con origen `cron`;
+  - imprimen el mismo JSON que antes.
+
+  Sin la migración 0008 corren directo, como antes.
+- **API** (permiso `gestionar_tareas`: leer con parcial, escribir con total):
+  - `GET /tareas-programadas`;
+  - `GET /tareas-programadas/previsualizar?expresion=&zona=`;
+  - `PATCH /tareas-programadas/:clave` con `{ expresionCron?, zonaHoraria?, activa? }`;
+  - `POST /tareas-programadas/:clave/ejecutar` (200, 202 o 409);
+  - `GET /tareas-programadas/ejecuciones?clave=&pagina=&tamano=`.
+
+  Ejemplos, operación y cómo activarlo en QA, en [docs/desarrollo/TAREAS-PROGRAMADAS.md](../../docs/desarrollo/TAREAS-PROGRAMADAS.md).
 
 ## API para proveedores (KAN-228)
 
@@ -379,7 +419,9 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - `GET|POST /pagos/webpay/retorno` (público, lo llama el navegador al volver de Webpay): `confirmarRetornoPago` confirma, marca la orden y emite documentos; redirige a `ECOMMERCE_URL/checkout/resultado`. Acepta el formulario `x-www-form-urlencoded` de Webpay (parser en `server/app.ts`).
 - **Desde la app mobile** (KAN-148): si el body de `POST /ordenes/:id/pago` trae `urlRetorno` que empieza exactamente con `cotizapp://app/`, la `return_url` de la pasarela lleva `?origen=app` (Webpay y PayPal; sin columnas nuevas). El retorno con `origen=app` responde una página HTML (`src/lib/paginas-pago.ts`) con el resultado y el botón "Volver a Cotizapp" a `cotizapp://app/comprador/pedidos/<ordenId>/pago`, armado por el backend; nunca redirige al `urlRetorno` del cliente. `GET /pagos/webpay/ir?token_ws=` (público, `formularioPago`) responde el formulario auto-enviado que hace el POST de `token_ws` a Webpay (`PasarelaPago.urlFormulario`), porque la app solo abre URLs con GET. Valida el formato del token, exige que sea el de una orden pendiente y escapa todo; las páginas llevan CSP con nonce y `Cache-Control: no-store`.
 
-La pasarela es el puerto `PasarelaPago`; `src/lib/pasarela.ts` arma `WebpayPlus` según `WEBPAY_ENTORNO`, o `PasarelaSimulada` con `PASARELA=simulada` (KAN-164). En tests se usa `PasarelaEnMemoria`. El ambiente de integración de Transbank bloquea (Imperva, 403) un POST cuyo `Origin` es `http://[::1]:…`: para probar en local usar `http://localhost:4200`.
+La pasarela es el puerto `PasarelaPago`; `src/lib/pasarela.ts` arma `WebpayPlus` según `WEBPAY_ENTORNO`, o `PasarelaSimulada` con `PASARELA=simulada` (KAN-164).
+
+**Pasarela elegible (KAN-233).** Con `PASARELAS=webpay,paypal`, `crearPasarelasPago` arma un adaptador por pasarela y `app.ts` los decora en `pasarelasPago` (la primera también en `pasarelaPago`, la por defecto). `GET /pagos/metodos` (público) lista las habilitadas con su nombre visible (`{ metodos: [{ codigo, nombre }], porDefecto }`) y `POST /ordenes/:id/pago` acepta `pasarela` (400 `PASARELA_NO_HABILITADA` si no está habilitada; sin ella, la por defecto). Cada pasarela vuelve a su ruta (PayPal a `/pagos/paypal/retorno`, Webpay y la simulada a `/pagos/webpay/retorno`) y el retorno, `GET /pagos/webpay/ir` y la devolución de un reembolso usan la pasarela que inició el pago de la orden, deducida de la forma de `referencia_pasarela` (`pasarelaDeOrden`, sin columnas nuevas); con una sola habilitada todo funciona como antes. En tests se usa `PasarelaEnMemoria`. El ambiente de integración de Transbank bloquea (Imperva, 403) un POST cuyo `Origin` es `http://[::1]:…`: para probar en local usar `http://localhost:4200`.
 
 ## Courier preparado vía Envíame (KAN-215)
 

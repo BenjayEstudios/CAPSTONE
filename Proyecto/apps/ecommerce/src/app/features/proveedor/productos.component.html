@@ -12,12 +12,16 @@
       <label class="buscar"><span class="visualmente-oculto">Buscar en mis productos</span>
         <input class="input" type="search" placeholder="Buscar por nombre o SKU" [ngModel]="q()" (ngModelChange)="q.set($event)" />
       </label>
-      <button type="button" class="btn btn-secondary" [attr.aria-expanded]="importando()" (click)="importando.set(!importando())">Importar desde Excel</button>
+      <button type="button" class="btn btn-secondary" [attr.aria-expanded]="importando()" (click)="importando.set(!importando()); cargandoIA.set(false)">Importar desde Excel</button>
+      <button type="button" class="btn btn-secondary" [attr.aria-expanded]="cargandoIA()" (click)="cargandoIA.set(!cargandoIA()); importando.set(false)">Cargar lista con IA</button>
     </div>
   </div>
 
   @if (importando()) {
     <app-importar-ofertas (aplicado)="cargar()" (cerrar)="importando.set(false)" />
+  }
+  @if (cargandoIA()) {
+    <app-cargar-lista-ia (aplicado)="cargar()" (cerrar)="cargandoIA.set(false)" />
   }
 
   @if (aviso(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }

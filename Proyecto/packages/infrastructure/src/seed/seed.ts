@@ -22,7 +22,8 @@ const CODIGOS_PERMISO = [
   "liquidar_proveedor",
   "crear_usuario",
   "cambiar_permisos",
-  "ver_auditoria"
+  "ver_auditoria",
+  "gestionar_tareas"
 ] as const;
 
 const RUT_INTERNA = "00000000-0";
