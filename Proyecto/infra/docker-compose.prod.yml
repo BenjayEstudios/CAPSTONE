@@ -73,14 +73,21 @@ services:
       CORS_ORIGIN: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN},${PUBLIC_SCHEME:-http}://${ADMIN_DOMAIN}
       # Link al panel que va en los correos de invitación.
       ADMIN_SITE_URL: ${PUBLIC_SCHEME:-http}://${ADMIN_DOMAIN}
+      # Base del ecommerce: a ella redirige el retorno de Webpay/PayPal
+      # (/checkout/resultado, /carro) y con ella se arman los enlaces de
+      # recuperación de clave y del panel del proveedor en los correos. Sin
+      # ella vale http://localhost:4200 y el comprador cae en localhost.
+      ECOMMERCE_URL: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN}
       # Archivos subidos: disco local (volumen cotizapp-uploads). Las URL
       # públicas quedan como <esquema>://APP_DOMAIN/uploads/... y las sirve Nginx.
       STORAGE_DRIVER: local
       UPLOADS_DIR: /data/uploads
       UPLOADS_MAX_MB: ${UPLOADS_MAX_MB:-5}
       PUBLIC_BASE_URL: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN}
-      # Webpay (KAN-148) devuelve el navegador a esta base + /pagos/webpay/retorno/...
-      # Detrás de Nginx la API está bajo /api, por eso no sirve PUBLIC_BASE_URL.
+      # OJO: hoy el backend NO lee esta variable. La return_url de Webpay y
+      # PayPal se arma con PUBLIC_BASE_URL + /pagos/<pasarela>/retorno (sin
+      # /api), y Nginx enruta /pagos/ al backend (nginx/snippets/sitio-ecommerce.conf).
+      # Se deja por si el backend pasa a leerla (base con /api).
       PAGOS_RETORNO_BASE_URL: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN}/api
     volumes:
       - cotizapp-uploads:/data/uploads
