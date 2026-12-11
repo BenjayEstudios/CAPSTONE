@@ -17,7 +17,7 @@ QA (droplet, ver [OPERAR-LA-BASE.md](OPERAR-LA-BASE.md#base-de-qa-droplet-de-dig
 | ventas@losandes.test | proveedor | Los Andes Food Service | Distribuidor principal de la demo (mejor calificado, 4,67). |
 | pedidos@vallecentral.test | proveedor | Valle Central Mayorista | Distribuidor con peor calificación (3,80), para contrastar en el comparador. |
 | comercial@frigosur.test | proveedor | FrigoSur | Tercer distribuidor (4,40). |
-| contacto@laspalmas.test | proveedor (invitado) | Las Palmas | Cuenta **en revisión**: prueba el rechazo de cuentas no activas. Tiene sus tres documentos (carpeta tributaria, resolución sanitaria y vigencia) pendientes: aprobando los tres en el admin-site se puede aprobar el proveedor. |
+| contacto@laspalmas.test | proveedor (invitado) | Las Palmas | Cuenta **en revisión**. Desde KAN-259 (2026-12-11) **entra** con acceso restringido: en la web ve el panel en revisión (aviso, sus tres documentos y su perfil; lo demás responde 403 `PROVEEDOR_EN_REVISION`) y en la app, una pantalla que le pide subir los documentos desde la web. Tiene sus tres documentos (carpeta tributaria, resolución sanitaria y vigencia) pendientes: aprobando los tres en el admin-site se puede aprobar el proveedor. Sus documentos del seed tienen URL de ejemplo, así que **Ver** responde "no tiene archivo"; para mostrar **Ver** hay que subir uno nuevo. |
 | compras@elfogon.test | comprador | Restaurante El Fogón | Comprador principal de la demo. |
 | compras@dulcehogar.test | comprador | Pastelería Dulce Hogar | Segundo comprador. |
 

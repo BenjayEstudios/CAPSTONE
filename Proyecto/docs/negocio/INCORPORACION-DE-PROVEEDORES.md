@@ -19,6 +19,41 @@ como tal; lo demás es hoja de ruta.
   trazabilidad del stock. Tampoco se toman fotos ni fichas de retailers (Líder
   y similares): tienen derechos de autor y sus términos lo prohíben.
 
+## El alta: cómo entra hoy un proveedor nuevo
+
+**Existe** (KAN-100 y, desde el 2026-12-11, KAN-259,
+[entrada](../cambios/2026-12-11-proveedor-en-revision.md)). Hasta el 11-12
+un proveedor nuevo no podía ser aprobado: el login lo rechazaba mientras
+estuviera en revisión, y sin sesión no podía subir los documentos que exige
+la aprobación. El flujo real ahora es:
+
+1. **Solicitud en `/vender`:** datos de la empresa, del representante y de
+   acceso. Queda la organización **en revisión**, con su usuario activo, y se
+   abre el caso de moderación "alta de proveedor".
+2. **Ingresa de inmediato** con su correo y clave a un **panel restringido**:
+   un aviso "Cuenta en revisión", los tres documentos que se piden
+   (carpeta tributaria, resolución sanitaria y certificado de vigencia) con
+   su estado (falta, en revisión, aprobado o rechazado con el motivo) y su
+   perfil de empresa. Puede subir cada documento (PDF, JPG o PNG de hasta
+   5 MB) y abrirlo con **Ver**. Nada más: publicar ofertas, ventas,
+   inventario, API y lo demás responde "en revisión" hasta que lo aprueben.
+   En la app móvil ve una pantalla que le pide subir los documentos desde la
+   web.
+3. **El equipo revisa** en el admin (ficha del proveedor): abre cada
+   documento con **Ver documento**, lo aprueba o lo rechaza con un motivo, y
+   la ficha dice qué falta para aprobar.
+4. **Aprobación:** con los tres documentos aprobados se aprueba la empresa
+   (opcionalmente con su comisión). Al volver a ingresar, o con "Revisar si
+   ya está aprobada" en el aviso, el proveedor tiene el panel completo.
+
+**Privacidad:** los documentos nunca quedan en una URL pública. Solo los
+abren el proveedor dueño y un administrador con el permiso de aprobar
+proveedores.
+
+**Pendiente:** no hay un correo que le avise al proveedor cuando se aprueba
+(hoy se entera al ingresar), y los documentos siguen en el disco del
+servidor hasta que exista el almacenamiento en Spaces.
+
 ## La idea central: el cupo Cotizapp
 
 **No necesitamos conocer todo el inventario del proveedor, solo lo que nos

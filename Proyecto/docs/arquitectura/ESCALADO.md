@@ -25,7 +25,7 @@ plan, no algo implementado. Ninguna etapa requiere rehacer el sistema.
 |---|---|---|
 | 1. Vertical | La CPU o la memoria del droplet se saturan | Agrandar el droplet. Es un cambio de minutos y no toca el código. |
 | 2. Base aparte | La base compite con el backend por memoria, o hacen falta respaldos administrados | Mover MySQL a la base administrada de DigitalOcean, con respaldos y nodo de reserva. Las réplicas de lectura sirven al BI (Metabase) y a los reportes sin cargar la principal. |
-| 3. Archivos en Spaces | Antes de tener más de una copia del backend | Implementar el adaptador `spaces` del almacenamiento, con CDN para las imágenes. Resuelve además la [decisión abierta 19](../decisiones/DECISIONES-ABIERTAS.md#19-documentos-del-proveedor-en-una-url-pública) (documentos privados). |
+| 3. Archivos en Spaces | Antes de tener más de una copia del backend | Implementar el adaptador `spaces` del almacenamiento, con CDN para las imágenes. Los documentos privados ya se sirven por un endpoint con permisos ([era la decisión abierta 19](../decisiones/DECISIONES-CERRADAS.md#documentos-del-proveedor-por-un-endpoint-con-permisos-era-la-abierta-19), KAN-259); con Spaces pasan a un bucket privado con URLs firmadas. |
 | 4. Horizontal | Un droplet grande ya no alcanza o se quiere tolerar la caída de uno | Varias copias del backend detrás del balanceador de carga de DigitalOcean. Mover el límite de intentos a Redis administrado. |
 | 5. Módulos aparte | El módulo de inventario o las integraciones generan mucha carga propia | Separarlos en su propio servicio o en una cola de trabajos, compartiendo la base y el catálogo maestro. |
 
