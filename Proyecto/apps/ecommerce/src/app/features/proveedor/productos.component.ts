@@ -14,6 +14,7 @@ import {
 import { cajas as textoCajas, precioPorUnidad, unidadesDeCaja } from "../../shared/compra";
 import { formatearClp, formatearEntero, plazo } from "../../shared/formato";
 import { ImportarOfertasComponent } from "./importar-ofertas.component";
+import { CargarListaIAComponent } from "./cargar-lista-ia.component";
 
 /** Ofertas publicadas con este numero de cajas o menos se marcan como stock bajo (igual que el panel). */
 export const STOCK_BAJO = 20;
@@ -77,11 +78,12 @@ const ERRORES: Record<string, string> = {
 // reactivar, publicar un borrador o borrarlo. Cada cambio de precio o stock
 // queda en oferta_precio_historial (lo hace el backend en la misma
 // transaccion) y se ve en "Historial" de la oferta. "Importar desde Excel"
-// (KAN-227) crea o actualiza ofertas en masa y al aplicar recarga la tabla.
+// (KAN-227) y "Cargar lista con IA" (KAN-236) crean o actualizan ofertas en
+// masa y al aplicar recargan la tabla.
 @Component({
   selector: "app-mis-productos",
   standalone: true,
-  imports: [FormsModule, RouterLink, ImportarOfertasComponent],
+  imports: [FormsModule, RouterLink, ImportarOfertasComponent, CargarListaIAComponent],
   templateUrl: "./productos.component.html",
   styleUrl: "./productos.component.css"
 })
@@ -108,6 +110,8 @@ export class MisProductosComponent {
   readonly aviso = signal<string | null>(null);
   /** Panel "Importar desde Excel" abierto (KAN-227). */
   readonly importando = signal(false);
+  /** Panel "Cargar lista con IA" abierto (KAN-236). */
+  readonly cargandoIA = signal(false);
 
   readonly clp = formatearClp;
   readonly entero = formatearEntero;

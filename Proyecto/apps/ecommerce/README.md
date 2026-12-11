@@ -104,6 +104,8 @@ Para probar el pago en local usar `http://localhost:4200`: el ambiente de integr
 
 "Importar desde Excel" (KAN-227, `features/proveedor/importar-ofertas.component.ts`, abierto desde la barra de herramientas de "Mis productos"): descarga la plantilla (`GET /ofertas/importar/plantilla`), elige el `.xlsx`, **simula** (`POST /ofertas/importar?simular=true`) mostrando el resultado fila a fila (se crea, se actualiza con qué cambia, sin cambios o el error) y solo entonces deja **aplicar** (`simular=false`). Al aplicar emite `aplicado` y la pantalla recarga la tabla y la comparación.
 
+"Cargar lista con IA" (KAN-236, `features/proveedor/cargar-lista-ia.component.ts`, junto a "Importar desde Excel"): subir una foto, un PDF o un `.txt`/`.csv`, o pegar el texto → **Leer y simular** (`POST /ofertas/importar-ia?simular=true`) → tabla con lo que leyó la IA, el producto del catálogo con su confianza en color (alta teal, media crema, baja salmón), el resultado y el detalle. Las filas que se crearían o actualizarían traen casilla (las de confianza baja empiezan desmarcadas); **Aplicar** reenvía solo las marcadas como `{ filas }` con `simular=false`, sin volver a leer el archivo. Con `IA_NO_CONFIGURADA` muestra "La carga con IA no está configurada en este entorno".
+
 Arriba de la tabla, "Cómo se compara tu precio" (KAN-104): por cada oferta publicada, posición entre las del mismo producto ("2.º de 5"), diferencia con el más bajo y el precio más bajo (`GET /ofertas/comparacion`). Se recalcula al cambiar precio o estado.
 
 ## Inventario (KAN-230)
