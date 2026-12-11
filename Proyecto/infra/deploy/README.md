@@ -378,7 +378,35 @@ Verificado por Infraestructura el 2026-12-10 con el crontab del usuario
 | `vigilar.sh` (KAN-163) | cada 5 min | Activo en QA desde el 10-12-2026 |
 | `job:webhooks` (KAN-228) | cada minuto | Activo en QA desde el 10-12-2026 |
 | `db:particiones` (KAN-143) | día 1 de cada mes, 04:00 | Activo en QA desde el 10-12-2026; particiones creadas hasta `p202703` |
+| `job:liquidaciones` (KAN-152) | lunes 05:00 | Activo en QA desde el 11-12-2026 (UTC); log en `~/logs/liquidaciones.log` |
+| `job:vigencia-documentos` (KAN-150) | diario 05:30 | Activo en QA desde el 11-12-2026 (UTC); log en `~/logs/vigencia-documentos.log` |
 | Rotación de `~/logs` | — | Pendiente: la instala `endurecer.sh` (KAN-162) |
+
+**Liquidaciones y vigencia** (agregadas el 11-12-2026 02:17 UTC, con OK de
+Samuel). Se agregaron al final del crontab sin tocar las otras líneas, y el
+anterior quedó en `~/crontab-respaldos/crontab-2026-12-11_021720.txt`.
+Liquidaciones corre el lunes a las 05:00 UTC (02:00 en Chile en verano) y
+liquida la semana anterior completa, de lunes a domingo en hora de Chile.
+Los dos jobs son idempotentes:
+
+- liquidaciones solo toma envíos `entregado` sin `liquidacion_id`, dentro de
+  una transacción con `FOR UPDATE`;
+- vigencia solo cambia los documentos cuyo estado guardado difiere del que
+  corresponde hoy, y deja cada cambio en `auditoria_log`.
+
+Primera corrida a mano, con el mismo comando del cron (exit 0 en las dos):
+
+- liquidaciones, período del 30-11 al 06-12: 0 creadas (no había envíos
+  pendientes);
+- vigencia: 27 documentos revisados y 1 pasó a `vencido`.
+
+Las dos líneas se retiran cuando se active el planificador del backend
+(KAN-235), junto con las de webhooks y particiones (ver la sección
+siguiente). Ojo con el horario: el planificador usa el de `tarea_programada`
+(la migración 0008 deja liquidaciones el martes a las 06:00 y vigencia a
+diario a las 05:00, hora de Chile), que no es el mismo de estas líneas de
+cron. Si se quiere conservar el de QA, ajustarlo en el admin (**Tareas
+programadas**) al activar el planificador.
 
 El 10-12 a las 18:53 UTC el droplet se reinició desde el panel de
 DigitalOcean (apagado ordenado) por una actualización de Ubuntu. Volvió en
