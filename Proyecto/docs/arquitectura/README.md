@@ -12,6 +12,7 @@ Cómo son las cosas hoy. La historia de cómo llegaron a serlo vive en
 | [MODELO-INDICES-Y-ANALITICA.md](MODELO-INDICES-Y-ANALITICA.md) | Índices y restricciones especiales, precio por caja, `evento_analitico` particionada y las consultas de analítica de los paneles. |
 | [MODELO-TABLAS-DEL-PROVEEDOR.md](MODELO-TABLAS-DEL-PROVEEDOR.md) | Calificaciones, integración de proveedores (token y webhook) e inventario del proveedor. |
 | [INFRA-OBJETIVO.md](INFRA-OBJETIVO.md) | Infraestructura actual (QA) frente a la objetivo de producción, orden de migración, costo estimado, CI/CD hoy y objetivo, y observabilidad. |
+| [INFRA-COMO-CODIGO.md](INFRA-COMO-CODIGO.md) | Qué de la infraestructura está como código y qué se hizo a mano, cómo se levanta un ambiente nuevo, el objetivo con Terraform y el almacenamiento de archivos (local hoy, Spaces después). |
 | [diagramas/](diagramas/README.md) | Diagramas de la infraestructura actual, la objetivo y el CI/CD (SVG y PNG 16:9, con el script que los genera). |
 
 El modelo entidad-relación completo (DBML) es

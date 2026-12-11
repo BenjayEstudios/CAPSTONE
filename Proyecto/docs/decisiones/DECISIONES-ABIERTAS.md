@@ -178,6 +178,14 @@ con URLs firmadas que expiren. La otra es un endpoint
 proveedor dueño o un admin. Cualquiera de las dos se resuelve al implementar
 el adaptador de DigitalOcean Spaces (ver `apps/backend/src/lib/storage.ts`).
 
+**Estado al 2026-12-11:** en QA los documentos ya no se abren con la URL,
+porque nginx solo sirve `/uploads/productos/*.jpg|png` y responde 404 al
+resto, igual que `/api/uploads/`. Pero tampoco hay todavía un endpoint con
+permisos, así que se guardan y no se pueden descargar desde la web. En
+desarrollo local, el backend los sirve sin autenticación en `:8000/uploads/`.
+El plan con Spaces está en
+[INFRA-COMO-CODIGO.md](../arquitectura/INFRA-COMO-CODIGO.md#almacenamiento-de-archivos).
+
 ## 20. Precios por presentación y por volumen (KAN-231)
 
 > **⚠ No implementar hasta que el equipo cierre esta decisión; avance
