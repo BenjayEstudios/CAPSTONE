@@ -9,7 +9,7 @@ import { createDbClient } from "@cotizapp/infrastructure";
 import type { Env } from "../config/env.js";
 import { crearAlmacenArchivos } from "../lib/storage.js";
 import { crearServicioCorreo } from "../lib/mail.js";
-import { crearPasarelaPago } from "../lib/pasarela.js";
+import { crearPasarelasPago } from "../lib/pasarela.js";
 import { crearServicioCourier } from "../lib/courier.js";
 import { crearEmisorWebhook } from "../lib/integracion.js";
 import { logger, opcionesLoggerFastify } from "../lib/logger.js";
@@ -43,7 +43,10 @@ export async function buildApp(env: Env) {
   app.decorate("servicioCorreo", crearServicioCorreo(env));
   app.decorate("adminSiteUrl", env.ADMIN_SITE_URL);
   app.decorate("ecommerceUrl", env.ECOMMERCE_URL);
-  app.decorate("pasarelaPago", crearPasarelaPago(env));
+  // KAN-233: un adaptador por pasarela habilitada (PASARELAS o PASARELA); la primera es la por defecto.
+  const pasarelas = crearPasarelasPago(env);
+  app.decorate("pasarelasPago", pasarelas);
+  app.decorate("pasarelaPago", pasarelas[0]!);
   // Courier preparado via Envíame (KAN-215); por defecto, el simulado.
   app.decorate("servicioCourier", crearServicioCourier(env, (m) => logger.warn(m)));
   app.decorate("courierCrearAlDespachar", env.COURIER_CREAR_AL_DESPACHAR);

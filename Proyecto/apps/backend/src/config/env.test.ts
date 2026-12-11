@@ -63,6 +63,34 @@ describe("PASARELA=paypal (KAN-148)", () => {
   });
 });
 
+describe("PASARELAS (KAN-233)", () => {
+  it("sin PASARELAS la unica es PASARELA, como antes", async () => {
+    const { pasarelasHabilitadas } = await import("./env.js");
+    expect(pasarelasHabilitadas(loadEnv(base))).toEqual(["webpay"]);
+    expect(pasarelasHabilitadas(loadEnv({ ...base, PASARELA: "simulada" }))).toEqual(["simulada"]);
+    expect(loadEnv(base).PASARELAS).toBeUndefined();
+  });
+
+  it("lista separada por comas, en orden de preferencia; manda sobre PASARELA", async () => {
+    const { pasarelasHabilitadas } = await import("./env.js");
+    const { crearPasarelaPago, crearPasarelasPago } = await import("../lib/pasarela.js");
+    const env = loadEnv({ ...base, PASARELA: "paypal", PASARELAS: " simulada , webpay ", PAYPAL_CLIENT_ID: "id", PAYPAL_CLIENT_SECRET: "sec" });
+    expect(pasarelasHabilitadas(env)).toEqual(["simulada", "webpay"]);
+    expect(crearPasarelasPago(env).map((p) => p.nombre)).toEqual(["simulada", "webpay"]);
+    expect(crearPasarelaPago(env).nombre).toBe("simulada");
+  });
+
+  it("valida: codigos conocidos, sin repetir, credenciales de PayPal y nada de simulada en produccion", () => {
+    expect(() => loadEnv({ ...base, PASARELAS: "webpay,bitcoin" })).toThrow();
+    expect(() => loadEnv({ ...base, PASARELAS: "," })).toThrow(/vacia/);
+    expect(() => loadEnv({ ...base, PASARELAS: "webpay,webpay" })).toThrow(/repite/);
+    expect(() => loadEnv({ ...base, PASARELAS: "webpay,paypal" })).toThrow(/PAYPAL_CLIENT_ID/);
+    expect(() => loadEnv({ ...base, PASARELAS: "webpay,simulada", NODE_ENV: "production" })).toThrow(/PASARELAS=simulada/);
+    // PASARELA queda sin efecto si PASARELAS no la incluye: no exige credenciales de PayPal.
+    expect(() => loadEnv({ ...base, PASARELA: "paypal", PASARELAS: "webpay" })).not.toThrow();
+  });
+});
+
 describe("FASTIFY_TRUST_PROXY", () => {
   it("false por defecto y acepta true", () => {
     expect(loadEnv(base).FASTIFY_TRUST_PROXY).toBe(false);

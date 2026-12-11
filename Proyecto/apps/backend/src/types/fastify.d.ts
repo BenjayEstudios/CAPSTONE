@@ -9,8 +9,10 @@ declare module "fastify" {
     servicioCorreo: ServicioCorreo;
     adminSiteUrl: string;
     ecommerceUrl: string;
-    /** Pasarela de pago (Webpay Plus) y URL publica del backend para su retorno. */
+    /** Pasarela de pago por defecto y URL publica del backend para su retorno. */
     pasarelaPago: PasarelaPago;
+    /** KAN-233: todas las pasarelas habilitadas (PASARELAS), la por defecto primero. */
+    pasarelasPago: PasarelaPago[];
     publicBaseUrl: string;
     /** Courier (KAN-215): simulado o Envíame, segun COURIER_DRIVER. */
     servicioCourier: ServicioCourier;
