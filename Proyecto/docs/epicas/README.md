@@ -1,9 +1,9 @@
 # Épicas — Cotizapp
 
-El plan del proyecto vive en Jira (proyecto KAN): 7 épicas y 141 tickets al
-2026-12-10, contando KAN-231 y KAN-232, que se registraron ese día para
-después de la presentación. La presentación, el guion y la Gantt dicen 139,
-la cifra sin esos dos. Las cuatro épicas de producto (KAN-85 a KAN-88) tienen un archivo
+El plan del proyecto vive en Jira (proyecto KAN): 7 épicas y 167 tickets al
+2026-12-11, sin contar las épicas: 115 finalizados, 16 en revisión, 9 en
+curso y 27 por hacer (conteo con la API de Jira). La presentación, el guion,
+el informe y la carta Gantt usan esa cifra. Las cuatro épicas de producto (KAN-85 a KAN-88) tienen un archivo
 cada una, con su alcance, el estado de cada ticket y lo pendiente. Las de
 documentación y de Fase 3 se siguen en las carpetas que se indican en la
 tabla.

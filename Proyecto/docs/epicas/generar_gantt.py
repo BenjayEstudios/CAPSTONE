@@ -11,9 +11,11 @@ Las barras, estados y fechas salen del Excel. Lo de abajo se edita a mano.
 """
 import sys, zipfile, re, html, datetime as dt
 
-TICKETS, EPICAS, COMMITS = 139, 7, 179   # Jira al 10-12 (sin épicas) y git log --oneline dev-smy
-NOTA_FASE3 = ("Lo implementado del 08 al 10-12 está en el PR #27 (CI en verde): figura en revisión, "
-              "como en Jira, hasta que se mergee y se despliegue en QA. KAN-226 queda para después de la presentación.")
+TICKETS, EPICAS, COMMITS = 167, 7, 235   # Jira al 11-12 (sin épicas) y git rev-list --count dev-smy
+DESGLOSE = "115 finalizados, 16 en revisión, 9 en curso y 27 por hacer"   # Jira al 11-12
+NOTA_FASE3 = ("Lo implementado del 08 al 11-12 está desplegado en QA (deploys del 10-12 y del 11-12, 53049e9); "
+              "en Jira figura en revisión hasta el ensayo. El 11-12 se repartieron KAN-226 y KAN-238 a KAN-258 entre "
+              "Benjamín y Sebastián, y KAN-237 (colas con Redis) se integra después de la presentación.")
 
 xlsx, salida = sys.argv[1], sys.argv[2]
 z = zipfile.ZipFile(xlsx)
@@ -56,7 +58,7 @@ def grafico(grupos, d0, d1, ticks, etq_tick, etiqueta_barra, hitos, centrar=Fals
     for titulo, items in grupos:
         out.append(f'<div class="grupo">{E(titulo)}</div>')
         for f in items:
-            sub = " · ".join(p for p in (f["resp"] if f["fase"] != "Fase 3" else "", f["ticket"]) if p)
+            sub = " · ".join(p for p in (f["resp"] if f["fase"] != "Fase 3" or f["resp"] not in ("Samuel Alarcón", "") else "", f["ticket"]) if p)
             if f.get("sub"): sub = f["sub"]
             x0, x1 = px(f["ini"]), px(f["fin"] + dt.timedelta(days=1))
             out.append(f'<div class="fila"><div class="lbl" style="width:{ancho_lbl}px"><b>{E(f["tarea"])}</b><small>{E(sub)}</small></div>'
@@ -88,16 +90,18 @@ GRUPOS3 = [
     ("Planificación", ["KAN-202 · KAN-203", "KAN-207"]),
     ("Modelo de negocio (KAN-202)", ["KAN-219", "KAN-204", "KAN-205", "KAN-206"]),
     ("Feedback de Fase 2 y app móvil (KAN-87, KAN-88)", ["KAN-201", "KAN-218", "KAN-212", "KAN-213", "KAN-215", "KAN-216", "KAN-214"]),
-    ("Pagos, plataforma y seguridad (KAN-88)", ["KAN-148", "KAN-217", "KAN-220", "KAN-221", "KAN-222", "KAN-223", "KAN-224", "KAN-160 · KAN-162 · KAN-163", "KAN-226"]),
+    ("Pagos, plataforma y seguridad (KAN-88)", ["KAN-148", "KAN-217", "KAN-220", "KAN-221", "KAN-222", "KAN-223", "KAN-224", "KAN-160 · KAN-162 · KAN-163"]),
     ("Incorporación de proveedores (KAN-87, KAN-88)", ["KAN-227", "KAN-228", "KAN-229", "KAN-230"]),
+    ("Funciones nuevas en QA y colas (KAN-88)", ["KAN-233 a 236", "KAN-237"]),
+    ("Reparto del 11-12, para después de la presentación", ["KAN-238 a 241, 245 a 251", "KAN-226, 242 a 244, 252 a 258"]),
     ("Puesta en marcha y documentación (KAN-203)", ["KAN-225", "KAN-165", "KAN-208", "KAN-211", "KAN-209", "KAN-210"]),
 ]
 por_ticket = {tk(f): f for f in f3}
 usados = [t for _, ts in GRUPOS3 for t in ts]
 faltan = [t for t in por_ticket if t not in usados]
 assert not faltan, f"tickets sin grupo: {faltan}"
-dias3 = [dt.date(2026, 12, 5) + dt.timedelta(days=i) for i in range(10)]
-g3 = grafico([(t, [por_ticket[k] for k in ts]) for t, ts in GRUPOS3], dt.date(2026, 12, 5), dt.date(2026, 12, 15),
+dias3 = [dt.date(2026, 12, 5) + dt.timedelta(days=i) for i in range(15)]
+g3 = grafico([(t, [por_ticket[k] for k in ts]) for t, ts in GRUPOS3], dt.date(2026, 12, 5), dt.date(2026, 12, 20),
              dias3, diad, rango_d, hitos, centrar=True)
 
 hitos_lista = "".join(f'<div class="hi"><b>{h["ini"].day}-{h["ini"].month:02d}</b> {E(h["tarea"])}</div>' for h in hitos)
@@ -108,7 +112,7 @@ leyenda = ('<div class="ley"><span><i class="barra real"></i>Realizado</span><sp
            '<span><i class="rombo l"></i>Hito</span></div>')
 
 doc = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>
-@page {{ size: 400mm 560mm; margin: 0; }}
+@page {{ size: 400mm 590mm; margin: 0; }}
 * {{ box-sizing: border-box; }}
 body {{ margin: 0; padding: 36px 70px 40px; width: 1500px; font-family: 'Manrope','Inter','Helvetica Neue',Arial,sans-serif; color: #12384a; background: #fff; }}
 .kicker {{ color: #0e7c7b; font-weight: 700; font-size: 13px; }}
@@ -152,10 +156,10 @@ section {{ break-inside: avoid; }}
 </style></head><body>
 <div class="kicker">Cotizapp · Proyecto de Título APT · KAN-207 · actualizado el {HOY.day} de {MESES_L[HOY.month-1]} de {HOY.year}</div>
 <h1>De la idea a la comisión en 13 semanas: dos fases realizadas y la última semana en marcha</h1>
-<div class="intro">Fase 1 y Fase 2 muestran lo que realmente se hizo, fechado con el historial de git y la bitácora del repo. Fase 3 muestra, día a día, lo hecho y lo que falta hasta la presentación ante la comisión del sábado 12 de diciembre.</div>
+<div class="intro">Fase 1 y Fase 2 muestran lo que realmente se hizo, fechado con el historial de git y la bitácora del repo. Fase 3 muestra, día a día, lo hecho y lo que falta hasta la presentación ante la comisión del sábado 12 de diciembre, y lo asignado al equipo para después.</div>
 <div class="stats">
  <div class="stat"><b>12-09 → 12-12</b><span>duración del proyecto</span></div>
- <div class="stat"><b>{TICKETS}</b><span>tickets en Jira (KAN), en {EPICAS} épicas</span></div>
+ <div class="stat"><b>{TICKETS}</b><span>tickets en Jira (KAN), en {EPICAS} épicas: {DESGLOSE}</span></div>
  <div class="stat"><b>{COMMITS}</b><span>commits entre septiembre y diciembre</span></div>
  <div class="stat"><b>{n3}</b><span>tareas de Fase 3: {cuenta['Realizado'] + cuenta['En revisión']} listas, {cuenta['En curso']} en curso, {cuenta['Por hacer']} por hacer, {cuenta['En pausa']} en pausa</span></div>
 </div>
@@ -163,7 +167,7 @@ section {{ break-inside: avoid; }}
 <div class="bajada">Barras oscuras: trabajo realizado (primer y último commit de cada frente). Rombos: hitos. La línea roja marca hoy.</div>
 {g1}
 <div class="hilist">{hitos_lista}</div></section>
-<section><h2>Fase 3, día a día hasta la presentación</h2>
+<section><h2>Fase 3, día a día hasta la presentación y la semana siguiente</h2>
 <div class="bajada">{E(NOTA_FASE3)}</div>
 {g3}
 {leyenda}</section>
