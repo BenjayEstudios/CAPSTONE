@@ -19,6 +19,7 @@ src/
 ├── pagos/                  # adaptadores de PasarelaPago (Webpay Plus, PayPal, simulada, en memoria)
 ├── courier/                # adaptadores de ServicioCourier (KAN-215): simulado y Envíame
 │                            (esqueleto sin probar contra la red)
+├── ia/                     # ExtractorListaPrecios (KAN-236): Claude con @anthropic-ai/sdk (vision, salida estructurada) y uno falso determinista
 ├── webhook/                # EmisorWebhook (KAN-228): fetch con timeout, solo https y sin red local; y uno en memoria
 test/                         # tests de integración (vitest) contra el seed local
 scripts/fotos-off/            # fotos de productos desde Open Food Facts (pnpm fotos:off, KAN-222)

@@ -30,6 +30,12 @@ export interface ProductoRepository {
   buscarPorId(id: number): Promise<Producto | null>;
   buscarPorSku(sku: string): Promise<Producto | null>;
   buscarPorEan(ean: string): Promise<Producto | null>;
+  /**
+   * Productos PUBLICADOS cuyo nombre o marca se parece al texto (FULLTEXT del
+   * nombre, con cualquiera de las palabras, o LIKE de la marca), del mas al
+   * menos relevante. Para asociar una fila de una lista de precios (KAN-236).
+   */
+  buscarCandidatos(texto: string, limite: number): Promise<Producto[]>;
   resumenOfertas(productoId: number): Promise<ResumenOfertas>;
   /** `auditoria` (si viene) se inserta en auditoria_log en la MISMA transaccion; recibe el producto creado. */
   crear(input: NuevoProducto, auditoria?: (creado: Producto) => RegistroAuditoria): Promise<Producto>;

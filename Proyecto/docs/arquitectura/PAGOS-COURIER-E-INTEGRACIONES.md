@@ -147,6 +147,13 @@ cuerpo y agrega auditoría con el prefijo del token) son composiciones de esos
 dos pasos. Las ofertas nuevas siguen el mismo patrón con
 `prepararNuevaOferta` / `guardarNuevaOferta`.
 
+La carga de la lista de precios con IA (`POST /ofertas/importar-ia`, KAN-236)
+no es una quinta copia: el puerto `ExtractorListaPrecios`
+(`packages/domain/src/services`; adaptadores Claude y falso en
+`packages/infrastructure/src/ia`, elegidos en `apps/backend/src/lib/ia.ts`)
+solo lee filas, y `importarOfertasIA` las asocia al catálogo y las entrega a
+`importarOfertas` de KAN-227 como una planilla más.
+
 ## Lo que se engancha al pago aprobado
 
 `confirmarRetornoPago` (`packages/application/src/use-cases/pagos.use-cases.ts`)

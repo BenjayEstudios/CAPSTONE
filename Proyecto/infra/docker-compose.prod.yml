@@ -99,6 +99,11 @@ services:
       PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
       PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-}
       PAYPAL_CLP_POR_USD: ${PAYPAL_CLP_POR_USD:-950}
+      # Carga de la lista de precios con IA (KAN-236). Vacía = apagada: el
+      # backend responde 503 IA_NO_CONFIGURADA y el resto funciona igual.
+      # IA_MODELO vacío = el modelo por defecto del backend.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      IA_MODELO: ${IA_MODELO:-}
     volumes:
       - cotizapp-uploads:/data/uploads
     healthcheck:

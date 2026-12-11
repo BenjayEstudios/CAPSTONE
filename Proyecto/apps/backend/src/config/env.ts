@@ -89,6 +89,19 @@ const envSchema = z.object({
   // Solo desarrollo: acepta webhooks http:// y hacia la red local (un receptor en
   // el mismo computador). Prohibido en produccion: abriria la puerta a SSRF.
   WEBHOOK_PERMITIR_RED_LOCAL: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // Carga de la lista de precios con IA (KAN-236, lib/ia.ts). "claude" usa la
+  // API de Anthropic y sin ANTHROPIC_API_KEY queda apagada (503 IA_NO_CONFIGURADA);
+  // "falso" lee texto sin IA y devuelve una lista de ejemplo para fotos y PDF
+  // (demo local sin clave; prohibido en produccion).
+  IA_EXTRACTOR: z.enum(["claude", "falso"]).default("claude"),
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  // Vacio = el modelo por defecto del adaptador (MODELO_IA_POR_DEFECTO).
+  IA_MODELO: z.string().min(1).optional(),
+  // Bajo los 60 s con que Nginx corta una solicitud.
+  IA_TIMEOUT_MS: z.coerce.number().int().positive().default(55_000),
+  // Lecturas con IA maximas por usuario en la ventana (leido en routes/ofertas/importar-ia.ts).
+  IA_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  IA_RATE_LIMIT_WINDOW_SEC: z.coerce.number().int().positive().default(600),
   NODE_ENV: z.string().optional(),
   // Logs (KAN-163, lib/logger.ts). LOG_FORMAT vacio = json con
   // NODE_ENV=production y pretty en el resto. LOG_LEVEL aplica al formato json.
@@ -117,6 +130,9 @@ const envSchema = z.object({
   }
   if (v.WEBHOOK_PERMITIR_RED_LOCAL && v.NODE_ENV === "production") {
     ctx.addIssue({ code: "custom", path: ["WEBHOOK_PERMITIR_RED_LOCAL"], message: "WEBHOOK_PERMITIR_RED_LOCAL=true no se permite en produccion" });
+  }
+  if (v.IA_EXTRACTOR === "falso" && v.NODE_ENV === "production") {
+    ctx.addIssue({ code: "custom", path: ["IA_EXTRACTOR"], message: "IA_EXTRACTOR=falso no se permite en produccion" });
   }
   if (v.MAIL_DRIVER === "smtp") {
     for (const k of ["SMTP_HOST", "SMTP_FROM"] as const) {

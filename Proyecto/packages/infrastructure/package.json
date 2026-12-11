@@ -19,6 +19,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "~1.18.0",
     "@cotizapp/domain": "workspace:*",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.44.0",

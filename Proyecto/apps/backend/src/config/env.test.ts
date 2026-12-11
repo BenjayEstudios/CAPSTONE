@@ -113,3 +113,20 @@ describe("COURIER_DRIVER (KAN-215)", () => {
     expect(() => loadEnv({ ...base, COURIER_DRIVER: "bluex" })).toThrow();
   });
 });
+
+describe("Carga con IA (KAN-236)", () => {
+  it("claude por defecto y apagado sin ANTHROPIC_API_KEY (vacia cuenta como no definida); falso solo fuera de produccion", async () => {
+    const { crearExtractorListaPrecios } = await import("../lib/ia.js");
+    const { ExtractorListaPreciosClaude, ExtractorListaPreciosFalso, MODELO_IA_POR_DEFECTO } = await import("@cotizapp/infrastructure");
+    const env = loadEnv({ ...base, ANTHROPIC_API_KEY: "" });
+    expect(env).toMatchObject({ IA_EXTRACTOR: "claude", IA_TIMEOUT_MS: 55_000, IA_RATE_LIMIT_MAX: 10, IA_RATE_LIMIT_WINDOW_SEC: 600 });
+    expect(crearExtractorListaPrecios(env)).toBeNull();
+    const conClave = crearExtractorListaPrecios(loadEnv({ ...base, ANTHROPIC_API_KEY: "sk-ant-solo-test" }));
+    expect(conClave).toBeInstanceOf(ExtractorListaPreciosClaude);
+    expect((conClave as InstanceType<typeof ExtractorListaPreciosClaude>).modelo).toBe(MODELO_IA_POR_DEFECTO);
+    const otroModelo = crearExtractorListaPrecios(loadEnv({ ...base, ANTHROPIC_API_KEY: "k", IA_MODELO: "claude-sonnet-5-5" }));
+    expect((otroModelo as InstanceType<typeof ExtractorListaPreciosClaude>).modelo).toBe("claude-sonnet-5-5");
+    expect(crearExtractorListaPrecios(loadEnv({ ...base, IA_EXTRACTOR: "falso" }))).toBeInstanceOf(ExtractorListaPreciosFalso);
+    expect(() => loadEnv({ ...base, IA_EXTRACTOR: "falso", NODE_ENV: "production" })).toThrow(/IA_EXTRACTOR=falso/);
+  });
+});

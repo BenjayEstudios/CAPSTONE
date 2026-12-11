@@ -45,8 +45,18 @@ vende en su local sale del resto de su bodega.
 1. **Elige productos del catálogo maestro** en vez de crearlos: nombre,
    formato y foto ya están. Solo pone precio por caja, mínimo y cupo
    (ya existe, KAN-212).
-2. **Carga asistida la primera vez:** el equipo de Cotizapp carga su lista de
-   precios (foto, PDF o Excel) y el proveedor la revisa.
+2. **Carga asistida la primera vez:** el proveedor (o el equipo de Cotizapp
+   con él) sube su lista de precios como la tiene, una foto, un PDF o el
+   texto, y la IA la convierte en ofertas que él revisa antes de publicar.
+   **Existe como MVP** (KAN-236,
+   [entrada](../cambios/2026-12-11-lista-de-precios-con-ia.md)): "Cargar
+   lista con IA" en Mis productos. La IA lee cada producto con su precio por
+   caja, lo asocia al catálogo maestro (por EAN, SKU o nombre y marca) con
+   una confianza alta, media o baja, y lo simula con las mismas reglas que la
+   importación por Excel; el proveedor desmarca lo que no quiera y aplica. El
+   archivo no se guarda. Necesita una clave de la API de Anthropic
+   (≈ US$0,10 por una lista de 30 productos,
+   [IA-LISTA-DE-PRECIOS.md](../desarrollo/IA-LISTA-DE-PRECIOS.md)).
 3. **Empieza con sus 10 productos más vendidos**, no con todo el catálogo.
 4. **Después, si quiere, el módulo de inventario** (abajo).
 
@@ -58,6 +68,7 @@ de menor a mayor esfuerzo:
 
 | Nivel | Cómo | Estado |
 |---|---|---|
+| 0. Su lista tal cual | Foto, PDF o texto de la lista de precios que ya usa con sus clientes; la IA la lee | **Existe como MVP** (KAN-236): `POST /ofertas/importar-ia`, "Cargar lista con IA" en Mis productos |
 | 1. Excel | Exporta de su sistema y lo sube. Casi todo ERP exporta Excel. | Existe la importación de **productos** (`POST /productos/importar`) y, desde KAN-227, la de **ofertas** (precio, mínimo y cupo: `POST /ofertas/importar`, "Importar desde Excel" en Mis productos) |
 | 2. Archivo programado | Su sistema deja el archivo en una URL o carpeta y Cotizapp lo lee cada día | Hoja de ruta |
 | 3. API con token | Su informático o su proveedor de software envía stock y precios; Cotizapp le avisa cada venta | **Existe** (KAN-228): token desde el panel, `/integracion/v1` para cupo, precio y estado, y webhook `venta.pagada` firmado ([API-PARA-PROVEEDORES.md](../desarrollo/API-PARA-PROVEEDORES.md)); además del aviso por correo |
@@ -131,11 +142,14 @@ reconocida en el banco de preguntas (pregunta 20).
 - **Paga solo si vende**, y los primeros 6 meses no paga.
 - **Cobro asegurado** y liquidación semanal.
 - **Sabe cómo está su precio** frente a la competencia.
-- **Entrar no cuesta trabajo:** cupo, catálogo maestro y carga asistida.
+- **Entrar no cuesta trabajo:** cupo, catálogo maestro y carga asistida
+  (una foto de su lista basta, KAN-236).
 
 ## Qué falta decidir
 
 - Si el equipo adopta el cupo como política y lo pone en el contrato.
-- Quién hace la carga asistida y cuánto cuesta por proveedor.
+- Quién hace la carga asistida y cuánto cuesta por proveedor (con la IA, el
+  costo de la API es de centavos de dólar por lista; falta decidir si la
+  hace el proveedor solo o con alguien del equipo).
 - El plazo para confirmar un pedido y qué pasa si no se confirma.
 - Qué plan incluye el módulo de inventario y la API.
