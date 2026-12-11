@@ -6,7 +6,7 @@ Cómo son las cosas hoy. La historia de cómo llegaron a serlo vive en
 | Archivo | Qué contiene |
 |---|---|
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Monorepo, capas y regla de dependencia, cada app (backend, ecommerce, admin-site, mobile) e infraestructura. |
-| [PAGOS-COURIER-E-INTEGRACIONES.md](PAGOS-COURIER-E-INTEGRACIONES.md) | Pasarela de pago, courier, API para proveedores con token y webhook, reglas compartidas de edición de ofertas y lo que se engancha al pago aprobado. |
+| [PAGOS-COURIER-E-INTEGRACIONES.md](PAGOS-COURIER-E-INTEGRACIONES.md) | Pasarela de pago, courier, API para proveedores con token y webhook, reglas compartidas de edición de ofertas (también la carga con IA, KAN-236) y lo que se engancha al pago aprobado. |
 | [ESCALADO.md](ESCALADO.md) | Cómo está desplegado hoy, qué lo ata a un solo servidor y en qué etapas crecería en DigitalOcean. |
 | [MODELO-DE-DATOS.md](MODELO-DE-DATOS.md) | Base MySQL: tablas, migraciones, cliente de base de datos y tests de repositorios. Es el índice del modelo: lo demás está en los dos archivos siguientes. |
 | [MODELO-INDICES-Y-ANALITICA.md](MODELO-INDICES-Y-ANALITICA.md) | Índices y restricciones especiales, precio por caja, `evento_analitico` particionada y las consultas de analítica de los paneles. |

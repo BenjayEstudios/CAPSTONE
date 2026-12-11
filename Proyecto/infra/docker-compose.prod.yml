@@ -89,6 +89,11 @@ services:
       # /api), y Nginx enruta /pagos/ al backend (nginx/snippets/sitio-ecommerce.conf).
       # Se deja por si el backend pasa a leerla (base con /api).
       PAGOS_RETORNO_BASE_URL: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN}/api
+      # Carga de la lista de precios con IA (KAN-236). Vacía = apagada: el
+      # backend responde 503 IA_NO_CONFIGURADA y el resto funciona igual.
+      # IA_MODELO vacío = el modelo por defecto del backend.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      IA_MODELO: ${IA_MODELO:-}
     volumes:
       - cotizapp-uploads:/data/uploads
     healthcheck:
