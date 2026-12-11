@@ -40,6 +40,13 @@ valida sin escribir y otro que guarda: `validarNuevoProducto` /
 ofertas (`crearOferta` y `actualizarOferta` son esos dos pasos seguidos). Así
 la simulación (`simular=true`) valida exactamente lo que aplicaría.
 
+La carga de la lista de precios con IA (`importar-ofertas-ia.use-case.ts`,
+KAN-236) no tiene reglas de ofertas propias: recibe el puerto
+`ExtractorListaPrecios` por parámetro (null = sin clave, 503), asocia cada
+fila al catálogo con `asociar-producto-lista.ts` (EAN, SKU o nombre + marca
+con puntaje y confianza) y convierte las filas asociadas en una planilla que
+pasa por `importarOfertas` tal cual (solo cambia el motivo del historial).
+
 Las reglas de editar una oferta viven en un solo lugar,
 `prepararCambiosValidados` (valida sin escribir), y `guardarCambiosOferta`
 escribe el cambio, su historial y, si se le pasa, una fila de `auditoria_log`

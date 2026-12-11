@@ -1,4 +1,4 @@
-import type { AlmacenArchivos, EmisorWebhook, PasarelaPago, ServicioCorreo, ServicioCourier } from "@cotizapp/domain";
+import type { AlmacenArchivos, EmisorWebhook, ExtractorListaPrecios, PasarelaPago, ServicioCorreo, ServicioCourier } from "@cotizapp/domain";
 import type { DbClient } from "@cotizapp/infrastructure";
 
 declare module "fastify" {
@@ -19,5 +19,7 @@ declare module "fastify" {
     /** Webhooks de aviso de venta (KAN-228): emisor HTTP y si se aceptan URL locales (solo desarrollo). */
     emisorWebhook: EmisorWebhook;
     webhookPermitirRedLocal: boolean;
+    /** Carga de la lista de precios con IA (KAN-236). null = sin clave de API: 503 IA_NO_CONFIGURADA. */
+    extractorListaPrecios: ExtractorListaPrecios | null;
   }
 }

@@ -18,6 +18,8 @@ export * from "./crear-producto.use-case.js";
 export * from "./actualizar-producto.use-case.js";
 export * from "./importar-productos.use-case.js";
 export * from "./importar-ofertas.use-case.js";
+export * from "./importar-ofertas-ia.use-case.js";
+export * from "./asociar-producto-lista.js";
 export * from "./reemplazar-imagenes-producto.use-case.js";
 export * from "./verificar-permisos.use-case.js";
 export * from "./subir-imagen-producto.use-case.js";
