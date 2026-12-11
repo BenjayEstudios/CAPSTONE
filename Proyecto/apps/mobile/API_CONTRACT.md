@@ -120,14 +120,22 @@ cuenta:
     "organizacionId": 6,
     "rol": "comprador",
     "permisos": { "ver_ordenes_propias": "total" },
-    "organizacion": { "id": 6, "nombre": "El Fogón", "tipo": "cliente" }
+    "organizacion": { "id": 6, "nombre": "El Fogón", "tipo": "cliente", "estado": "activa" }
   }
 }
 ```
 
 - `organizacion.nombre` = `nombre_fantasia` (o `razon_social` si es NULL).
+- `organizacion.estado` (KAN-259, aditivo): `activa | en_revision | suspendida`.
+  Un distribuidor con la organización `en_revision` **sí entra** (200), pero la
+  API le responde `403 PROVEEDOR_EN_REVISION` en todo salvo documentos y perfil,
+  que se suben desde la web. La app no le muestra el shell del distribuidor:
+  lo manda a `/en-revision` ("Tu cuenta está en revisión. Sube tus documentos
+  desde la web en cotizapp.duckdns.org", con **Cerrar sesión**). Sin el campo
+  (backend anterior o sesión guardada antes), la app asume `activa`.
 - Errores: `401 CREDENCIALES_INVALIDAS` (email o clave), `403 USUARIO_NO_ACTIVO`
-  (usuario no `activo` u organización no `activa`, ej. `contacto@laspalmas.test`),
+  (usuario `suspendido`, organización `suspendida`, o cliente/interna no
+  `activa`; el usuario `invitado` entra y su primer acceso lo activa),
   `400 VALIDACION`; `403` si el usuario no es de una organización cliente. Sin `POST /auth/logout`: el JWT no guarda estado.
 
 ## ✅ `GET /auth/me` — KAN-126
@@ -138,11 +146,15 @@ explícito en el header): `401` → vuelve al login (el JWT dura 8 h); `200` →
 refresca `nombre`, `email` y `rol`; sin red → sigue con lo guardado.
 
 Response `200`: el mismo `usuario` del login (`UsuarioSesionConOrgDto`), sin token:
-`{ "id": 8, "nombre": "...", "email": "...", "organizacionId": 6, "rol": "comprador", "permisos": {}, "organizacion": { "id": 6, "nombre": "El Fogón", "tipo": "cliente" } }`.
+`{ "id": 8, "nombre": "...", "email": "...", "organizacionId": 6, "rol": "comprador", "permisos": {}, "organizacion": { "id": 6, "nombre": "El Fogón", "tipo": "cliente", "estado": "activa" } }`.
 Si `id` u `organizacionId` no calzan con la sesión guardada, se descarta.
 `organizacion` existe desde el 2026-12-08 (aditivo): la app refresca con ella
 el nombre de la organización guardada; si el `id` no calza o el `tipo` ya no da
 el mismo perfil, descarta la sesión. Sin el campo, usa la guardada.
+`organizacion.estado` (KAN-259) también se refresca: si aprobaron al
+distribuidor en revisión, al abrir la app pasa de `/en-revision` a su inicio
+(y al revés si la organización volvió a revisión). Sin `estado`, se mantiene el
+guardado.
 
 ## ✅ `GET /catalogo/productos` — KAN-127, KAN-128 (implementado en KAN-145)
 

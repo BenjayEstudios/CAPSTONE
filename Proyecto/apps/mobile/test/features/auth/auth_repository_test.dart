@@ -3,6 +3,7 @@ import 'package:cotizapp_mobile/features/auth/data/auth_datasource.dart';
 import 'package:cotizapp_mobile/features/auth/data/auth_fake_datasource.dart';
 import 'package:cotizapp_mobile/features/auth/data/auth_remote_datasource.dart';
 import 'package:cotizapp_mobile/features/auth/data/auth_repository_impl.dart';
+import 'package:cotizapp_mobile/features/auth/data/sesion_json.dart';
 import 'package:cotizapp_mobile/features/auth/domain/perfil.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,11 +50,53 @@ void main() {
     );
   });
 
-  test('proveedor invitado (Las Palmas, en revisión) no puede entrar', () {
-    expect(
-      repo.iniciarSesion(email: 'contacto@laspalmas.test', clave: 'Cotizapp.2026'),
-      throwsA(isA<ForbiddenFailure>()),
-    );
+  test('proveedor en revisión (Las Palmas) entra con la organización en_revision (KAN-259)', () async {
+    final sesion = await repo.iniciarSesion(email: 'contacto@laspalmas.test', clave: 'Cotizapp.2026');
+    expect(sesion.perfil, Perfil.proveedor);
+    expect(sesion.usuario.organizacion.estado, 'en_revision');
+    expect(sesion.enRevision, isTrue);
+    // El estado se guarda y vuelve al restaurar.
+    expect((await repo.sesionGuardada())!.enRevision, isTrue);
+  });
+
+  group('organizacion.estado (KAN-259)', () {
+    Map<String, dynamic> login(String tipo, [String? estado]) => {
+          'token': 't',
+          'usuario': {
+            'id': 1,
+            'nombre': 'x',
+            'email': 'x@x.cl',
+            'rol': 'x',
+            'organizacion': {'id': 2, 'nombre': 'Org', 'tipo': tipo, if (estado != null) 'estado': estado},
+          },
+        };
+
+    test('se lee del login; sin el campo (sesión guardada antes) queda activa', () {
+      expect(sesionDesdeJson(login('proveedor', 'en_revision')).enRevision, isTrue);
+      final antigua = sesionDesdeJson(login('proveedor'));
+      expect(antigua.usuario.organizacion.estado, 'activa');
+      expect(antigua.enRevision, isFalse);
+      // Solo el distribuidor queda restringido.
+      expect(sesionDesdeJson(login('cliente', 'en_revision')).enRevision, isFalse);
+    });
+
+    test('sobrevive al guardado y se refresca con /auth/me', () {
+      final guardada = sesionDesdeJson(sesionAJson(sesionDesdeJson(login('proveedor', 'en_revision'))));
+      expect(guardada.enRevision, isTrue);
+      Map<String, dynamic> yo(Map<String, dynamic>? org) => {
+            'id': 1,
+            'nombre': 'x',
+            'email': 'x@x.cl',
+            'organizacionId': 2,
+            'rol': 'x',
+            if (org != null) 'organizacion': org,
+          };
+      expect(sesionActualizada(guardada, yo({'id': 2, 'nombre': 'Org', 'tipo': 'proveedor', 'estado': 'activa'}))
+          .enRevision, isFalse);
+      // Sin estado (o sin organizacion) en /auth/me se mantiene el guardado.
+      expect(sesionActualizada(guardada, yo({'id': 2, 'nombre': 'Org', 'tipo': 'proveedor'})).enRevision, isTrue);
+      expect(sesionActualizada(guardada, yo(null)).enRevision, isTrue);
+    });
   });
 
   test('roles internos se rechazan y no se guarda nada', () async {

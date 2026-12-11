@@ -127,7 +127,9 @@ son los mismos, con estas diferencias:
 Casos extra para mostrar validaciones:
 
 - Clave incorrecta (`compras@elfogon.test` / `otra`): "Correo o clave incorrectos."
-- Cuenta en revisión (`contacto@laspalmas.test` / `Cotizapp.2026`): no entra, la cuenta no está activa.
+- Distribuidor en revisión (`contacto@laspalmas.test` / `Cotizapp.2026`, KAN-259): entra, pero en vez de la
+  navegación del distribuidor ve "Tu cuenta está en revisión. Sube tus documentos desde la web en
+  cotizapp.duckdns.org" con **Cerrar sesión** (la API le niega todo salvo documentos y perfil, que están en la web).
 - Rol interno (`admin@cotizapp.test` / `Cotizapp.2026`): no entra, usa el panel de administración.
 - Botón Atrás de Android en cualquier pestaña: vuelve a la primera pestaña del perfil.
 - **Rechazar pago** en la pasarela: la orden queda guardada y se puede reintentar (también desde Mis pedidos).
@@ -171,7 +173,7 @@ Con `USE_FAKES=false` (APK de QA) se escribe el correo y la clave.
 | ventas@losandes.test | Distribuidor (Los Andes) |
 | pedidos@vallecentral.test | Distribuidor (Valle Central) |
 | comercial@frigosur.test | Distribuidor (FrigoSur) |
-| contacto@laspalmas.test | Rechazado: cuenta en revisión |
+| contacto@laspalmas.test | Distribuidor en revisión: solo la pantalla de revisión (KAN-259) |
 | admin@cotizapp.test | Rechazado: rol interno |
 
 ## Estructura

@@ -83,6 +83,34 @@ void main() {
     expect(find.text('Los Andes Food Service'), findsOneWidget);
   });
 
+  testWidgets('proveedor en revisión ve la pantalla de revisión y puede cerrar sesión (KAN-259)', (tester) async {
+    final local = SesionEnMemoria();
+    await tester.pumpWidget(_app(tester, local));
+    await tester.pumpAndSettle();
+    await _ingresar(tester, 'contacto@laspalmas.test', 'Cotizapp.2026');
+
+    expect(find.text('Tu cuenta está en revisión'), findsOneWidget);
+    expect(find.textContaining('Sube tus documentos desde la web en cotizapp.duckdns.org'), findsOneWidget);
+    expect(find.text('Las Palmas'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(local.guardada, isNotNull);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Ingresar'), findsOneWidget);
+    expect(local.guardada, isNull);
+  });
+
+  testWidgets('con la sesión guardada en revisión abre directo en la pantalla de revisión', (tester) async {
+    final json = (await tester.runAsync(() => const AuthFakeDatasource(latencia: Duration.zero)
+        .login(email: 'contacto@laspalmas.test', clave: 'Cotizapp.2026')))!;
+    await tester.pumpWidget(_app(tester, SesionEnMemoria(sesionAJson(sesionDesdeJson(json)))));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tu cuenta está en revisión'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
   testWidgets('atrás desde otra pestaña vuelve a la primera', (tester) async {
     await tester.pumpWidget(_app(tester, SesionEnMemoria()));
     await tester.pumpAndSettle();

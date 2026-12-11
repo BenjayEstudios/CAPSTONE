@@ -23,6 +23,9 @@ abstract final class Rutas {
   static const proveedorCalificaciones = '/proveedor/calificaciones';
   static const proveedorAlertas = '/proveedor/alertas';
   static const proveedorCuenta = '/proveedor/cuenta';
+  // Distribuidor con la organización en revisión (KAN-259): fuera del shell
+  // y del prefijo /proveedor, es lo único que ve hasta que lo aprueben.
+  static const enRevision = '/en-revision';
 
   // Listado / búsqueda del catálogo (KAN-127/128). buscar=true abre con el
   // teclado en el campo de búsqueda.
