@@ -11,6 +11,7 @@ Cómo son las cosas hoy. La historia de cómo llegaron a serlo vive en
 | [MODELO-DE-DATOS.md](MODELO-DE-DATOS.md) | Base MySQL: tablas, migraciones, cliente de base de datos y tests de repositorios. Es el índice del modelo: lo demás está en los dos archivos siguientes. |
 | [MODELO-INDICES-Y-ANALITICA.md](MODELO-INDICES-Y-ANALITICA.md) | Índices y restricciones especiales, precio por caja, `evento_analitico` particionada y las consultas de analítica de los paneles. |
 | [MODELO-TABLAS-DEL-PROVEEDOR.md](MODELO-TABLAS-DEL-PROVEEDOR.md) | Calificaciones, integración de proveedores (token y webhook) e inventario del proveedor. |
+| [INFRA-OBJETIVO.md](INFRA-OBJETIVO.md) | Infraestructura actual (QA) frente a la objetivo de producción, orden de migración, costo estimado, CI/CD hoy y objetivo, y observabilidad. |
 
 El modelo entidad-relación completo (DBML) es
 [`DataBase/dbDiagram.sql`](../../DataBase/dbDiagram.sql); las notas de cada
