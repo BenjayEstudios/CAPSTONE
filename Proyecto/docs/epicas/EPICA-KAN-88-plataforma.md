@@ -111,6 +111,23 @@ Al integrar, la migración de KAN-234 quedó como `0007` y la de KAN-235 como
 | KAN-235 | Tareas programadas configurables desde el admin: planificador en el backend (`SCHEDULER_ENABLED`), candado, historial y "Ejecutar ahora"; permiso `gestionar_tareas` | 🔄 [entrada](../cambios/2026-12-11-tareas-programadas.md) — migración `0008`; en `dev-smy`, pendiente de desplegar (al activarlo en QA se quitan del crontab las líneas de jobs) |
 | KAN-236 | Carga de la lista de precios con IA (foto, PDF o texto) en Mis productos, con simulación antes de aplicar (`ANTHROPIC_API_KEY`, `IA_EXTRACTOR`); sin migración | 🔄 [entrada](../cambios/2026-12-11-lista-de-precios-con-ia.md) — en `dev-smy`, pendiente de desplegar |
 
+## Asignados al equipo el 11-12
+
+Tickets nuevos con lo que falta en el sistema, repartidos según los roles del
+informe: Benjamín, ecommerce y calidad; Sebastián, API y administración. Las
+ramas parten de `main` después del merge del PR #36 y entran por PR.
+
+| Ticket | Historia | Responsable | Cuándo |
+|---|---|---|---|
+| KAN-238 | Regresión manual en QA con `DEMO-12-12-CHECKLIST-QA.md` después del deploy | Benjamín | Antes del 12-12 |
+| KAN-239 | Protección de `main` y `dev` con los checks Node y E2E obligatorios, sin exigir revisiones (Benjamín es el administrador del repo) | Benjamín | Después del deploy del PR #36 |
+| KAN-240 | Medir la cobertura de pruebas en CI, sin bloquear al principio | Benjamín | Después del 12-12 |
+| KAN-241 | Búsquedas sin resultado en el panel del proveedor (analítica del plan Premium) | Benjamín | Después del 12-12 |
+| KAN-226 | Vencer las órdenes impagas y devolver su stock (ver abajo) | Sebastián | Después del 12-12 |
+| KAN-242 | Health-check de disponibilidad que pruebe MySQL y Redis | Sebastián | Después del 12-12 |
+| KAN-243 | Plan del proveedor y control de acceso por plan. **Requiere decisión:** niveles o un solo premium ([PLANES-DEL-PROVEEDOR.md](../negocio/PLANES-DEL-PROVEEDOR.md)) | Sebastián | Después del 12-12 |
+| KAN-244 | Escaneo de seguridad en CI (CodeQL, `pnpm audit`, Trivy) | Sebastián | Después del 12-12 |
+
 ## Pendiente transversal
 
 - **KAN-226, vencer órdenes impagas y devolver su stock (después del
