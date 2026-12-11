@@ -1,6 +1,6 @@
 # Matriz de objetivos y evidencias de cumplimiento
 
-**Ticket:** KAN-208 · **Actualizada:** 2026-12-08 · **Fuente de los
+**Ticket:** KAN-208 · **Actualizada:** 2026-12-11 · **Fuente de los
 objetivos:** informe final de Fase 2
 (`Fase 2/2.Evidencias Grupales/2.6_GuiaEstudiante_Fase 2_Informe Final Proyecto APT.docx`,
 sección 2) y diapositiva 3 del guion de Fase 3
@@ -24,24 +24,24 @@ Estado: ✅ completo · 🔄 parcial · ⏳ pendiente.
 | 3 | Página de administración | ✅ |
 | 4 | Carro multiproveedor, pago único y reparto simulado | ✅ (pasarelas en sandbox, como define el alcance) |
 | 5 | App móvil para clientes y distribuidores | ✅ Ambos perfiles; pago con Webpay desde la app y vuelta a la app desde el 2026-12-08 (KAN-148) |
-| 6 | Despliegue con contenedores, CI/CD, seguridad y respaldos | 🔄 Despliegue, CI/CD, HTTPS y cabeceras de seguridad listos; respaldos, hardening y monitoreo con scripts listos, falta activarlos en el droplet |
-| 7 | Validación funcional y de usabilidad con usuarios piloto | 🔄 Pruebas funcionales automatizadas listas; usabilidad ⏳ |
+| 6 | Despliegue con contenedores, CI/CD, seguridad y respaldos | 🔄 Despliegue, CI/CD, HTTPS y cabeceras de seguridad listos; respaldo diario y vigilancia activos en QA desde el 2026-12-10; falta el hardening, la copia fuera del droplet y el simulacro de restauración |
+| 7 | Validación funcional y de usabilidad con usuarios piloto | 🔄 1.354 pruebas automatizadas y E2E en CI; usabilidad ⏳ |
 
 ## Tests y CI (evidencia transversal)
 
-Conteo de la rama `noche-integrada` al 2026-12-09 (trabajo nocturno y
-correcciones del recorrido integrados), con `pnpm test`, `flutter test` y
-`flutter analyze` en verde:
+Conteo del 2026-12-10 en `dev-smy` (`800d803`), un caso por `it()`/`test()`:
+`vitest run` (domain, application, backend), `vitest list` (infrastructure,
+que necesita MySQL), `ng test` y `flutter test`. **1.354 pruebas, 197 archivos**:
 
 | Paquete | Archivos de prueba | Tests | Qué prueba |
 |---|---|---|---|
 | `packages/domain` | 2 | 7 | Validaciones del dominio |
-| `packages/application` | 33 | 388 | Casos de uso con dobles (reglas de negocio) |
-| `packages/infrastructure` | 26 | 151 | Repositorios contra MySQL con el seed, `EXPLAIN`, particiones, `fotos:off`. En CI se saltan los de MySQL porque no hay base |
-| `apps/backend` | 31 | 171 | Rutas Fastify: permisos (401/403), validación y respuestas |
-| `apps/ecommerce` | 28 | 149 | Karma + Jasmine |
-| `apps/admin-site` | 25 | 168 | Karma + Jasmine |
-| `apps/mobile` | 30 | 157 | `flutter test` |
+| `packages/application` | 37 | 434 | Casos de uso con dobles (reglas de negocio) |
+| `packages/infrastructure` | 30 | 179 | Repositorios contra MySQL con el seed, `EXPLAIN`, particiones, `fotos:off`. En CI se saltan los de MySQL porque no hay base |
+| `apps/backend` | 35 | 191 | Rutas Fastify: permisos (401/403), validación y respuestas |
+| `apps/ecommerce` | 32 | 182 | Karma + Jasmine |
+| `apps/admin-site` | 25 | 170 | Karma + Jasmine |
+| `apps/mobile` | 36 | 191 | `flutter test` (189 pasan y 2 se saltan sin backend local) |
 
 - **CI:** `.github/workflows/ci.yml` (raíz del repo) en cada pull request:
   `check-types`, `lint`, `test` y `build` con Turborepo; **E2E con Newman**
@@ -80,7 +80,7 @@ Catálogo multidistribuidor, precios por volumen y usuarios con roles.
 
 | Construido | Evidencia verificable |
 |---|---|
-| 22 tablas en Drizzle, 1:1 con el DBML | `packages/infrastructure/src/db/schema/`, `DataBase/dbDiagram.sql`; diseño de Fase 2: `Fase 2/3.Evidencias Proyecto/2. Documentos de Diseño/5.Modelo de BDD.drawio` y `dbDiagram-Script.sql` |
+| 27 tablas en Drizzle, 1:1 con el DBML | `packages/infrastructure/src/db/schema/`, `DataBase/dbDiagram.sql`; diseño de Fase 2: `Fase 2/3.Evidencias Proyecto/2. Documentos de Diseño/5.Modelo de BDD.drawio` y `dbDiagram-Script.sql` |
 | Migraciones versionadas `0000`–`0006` | `packages/infrastructure/migrations/`; tabla en [MODELO-DE-DATOS.md](../arquitectura/MODELO-DE-DATOS.md) |
 | CHECK, FULLTEXT, particiones mensuales, índices revisados con `EXPLAIN` | `test/restricciones.test.ts`, `test/particiones.test.ts`, `test/analitica.repository.test.ts`; [índices 0004](../cambios/2026-12-08-indices-evento-analitico.md) |
 | Roles y permisos en la base (matriz `rol.permisos`) | seed `src/db/seed/catalogo.ts`; [decisión](../decisiones/DECISIONES-CERRADAS.md) "Permisos por matriz" |
@@ -125,9 +125,9 @@ Fuera de alcance, declarado: cobro real y facturación ante el SII.
 
 | Construido | Evidencia verificable |
 |---|---|
-| Una app Flutter con los dos perfiles: catálogo, comparador, carro, checkout, pedidos; estadísticas, visitas, calificaciones, órdenes, alertas | `apps/mobile/lib/features/`; 23 archivos de test; [EPICA-KAN-87](../epicas/EPICA-KAN-87-app-mobile.md); entradas `2026-11-18-mobile-*` en [../cambios/](../cambios/README.md) |
+| Una app Flutter con los dos perfiles: catálogo, comparador, carro, checkout, pedidos; estadísticas, visitas, calificaciones, órdenes, alertas | `apps/mobile/lib/features/`; 36 archivos de test; [EPICA-KAN-87](../epicas/EPICA-KAN-87-app-mobile.md); entradas `2026-11-18-mobile-*` en [../cambios/](../cambios/README.md) |
 | Probada contra la API de QA | [prueba contra la API de QA](../cambios/2026-11-21-mobile-prueba-con-la-api-productiva.md), [integración en `main`](../cambios/2026-12-08-mobile-laguna-y-api-real-integrados.md) |
-| APK de demo | `flutter build apk --release --dart-define=USE_FAKES=true` ([build de release](../cambios/2026-11-18-mobile-build-de-release.md)) |
+| APK de demo | Principal contra QA y respaldo con datos simulados (`USE_FAKES=true`), los dos firmados ([APK de QA y de respaldo](../cambios/2026-12-10-app-lista-para-la-demo.md), [build de release](../cambios/2026-11-18-mobile-build-de-release.md)) |
 
 Desde el 2026-12-08: [pago con Webpay desde la app y vuelta a la
 app](../cambios/2026-12-08-pago-webpay-desde-mobile.md) (KAN-148),
@@ -149,9 +149,12 @@ Desde el 2026-12-08: [cabeceras de seguridad con helmet](../cambios/2026-12-08-c
 (KAN-160), [hardening](../cambios/2026-12-08-hardening-del-droplet.md) (KAN-162)
 y [monitoreo y logs](../cambios/2026-12-08-monitoreo-y-logs.md) (KAN-163).
 
-**Por qué parcial:** respaldos, hardening y monitoreo tienen sus scripts
-listos, pero falta activarlos en el droplet (cron, `endurecer.sh`,
-crontab de `vigilar.sh`). Ver la [épica KAN-88](../epicas/EPICA-KAN-88-plataforma.md).
+**Activo en QA desde el 2026-12-10:** `respaldar.sh` diario, `vigilar.sh`
+cada 5 min, `job:webhooks` y `db:particiones` en el crontab
+([QA lista](../cambios/2026-12-10-qa-lista-para-la-demo.md)).
+**Por qué parcial:** falta correr `endurecer.sh` (hardening y rotación de
+logs), copiar los respaldos fuera del droplet y hacer el simulacro de
+restauración, después del 12-12. Ver la [épica KAN-88](../epicas/EPICA-KAN-88-plataforma.md).
 
 ## 7. Validación funcional y de usabilidad 🔄
 
@@ -175,14 +178,15 @@ actas 001 a 009.
 
 ## Qué capturar para la presentación
 
-Faltan por tomar (guardar en una carpeta compartida y enlazarlas acá):
+Ya están en la presentación del 11-12: catálogo, comparador del aceite,
+«Mis productos», Gantt, Metabase y los diagramas de QA y de CI/CD. Faltan
+(guardar en una carpeta compartida y enlazarlas acá):
 
 1. **Video completo de la demo** en QA (plan B si falla la red), siguiendo
    [DEMO-12-12.md](../desarrollo/DEMO-12-12.md).
 2. Pipeline de CI en verde de un PR, con el job de Newman abierto.
 3. Deploy en GitHub Actions y las imágenes en GHCR.
-4. Comparador de "Aceite vegetal maravilla" en QA y el carro con dos
-   proveedores.
+4. El carro con dos proveedores en QA.
 5. Pago en Webpay de integración y "Mis pedidos" con la orden pagada.
 6. Panel del proveedor Los Andes: dashboard, "cómo se compara tu precio",
    demanda por comuna y liquidaciones.
@@ -190,9 +194,8 @@ Faltan por tomar (guardar en una carpeta compartida y enlazarlas acá):
    permisos y la pantalla de 2FA.
 8. Dashboard del editor de catálogo (cuenta de catálogo).
 9. App móvil: estadísticas del distribuidor y pedido del comprador.
-10. Tablero de Metabase ([guía](../desarrollo/METABASE.md)), si se levanta.
-11. Tablero de Jira con las épicas y el Gantt.
-12. Salida de `pnpm test` con los conteos de la tabla de tests.
-13. `https://cotizapp.duckdns.org/api/health-check` respondiendo en HTTPS.
-14. Cuando existan: fotos o actas de las sesiones de usabilidad y el informe
+10. Tablero de Jira con las épicas.
+11. Salida de `pnpm test` con los conteos de la tabla de tests.
+12. `https://cotizapp.duckdns.org/api/health-check` respondiendo en HTTPS.
+13. Cuando existan: fotos o actas de las sesiones de usabilidad y el informe
     de hallazgos.
