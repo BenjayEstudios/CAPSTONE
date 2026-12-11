@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { DrizzleAnaliticaRepository } from "../src/repositories/analitica.repository.js";
 import { consultar } from "../src/db/client.js";
 import { orden } from "../src/db/schema/orden.schema.js";
+import { eventoAnalitico } from "../src/db/schema/evento-analitico.schema.js";
 import { describeDb } from "./db.js";
 
 const LOS_ANDES = 2;
@@ -204,5 +205,35 @@ describeDb("DrizzleAnaliticaRepository", (db) => {
     await db().execute(sql`UPDATE evento_analitico SET usuario_id = NULL
                            WHERE usuario_id IN (SELECT id FROM usuario WHERE organizacion_id = 7)`);
     expect((await repo().potencialesPorComuna(LOS_ANDES, RANGO)).map((p) => p.comuna)).toEqual(["Ñuñoa"]);
+  });
+
+  // KAN-241. Enero de 2027 (particion vacia): solo cuentan estos eventos.
+  // Los Andes cubre las regiones 05 y 13 completas.
+  it("terminosSinResultadosEnCobertura: solo comunas cubiertas; sin comuna usa la de la organizacion del comprador", async () => {
+    const ENERO = { desde: new Date("2027-01-01T00:00:00Z"), hasta: new Date("2027-02-01T00:00:00Z") };
+    const ev = (termino: string, extra: { comunaId?: number; usuarioId?: number; resultados?: number } = {}) => ({
+      tipoEvento: "busqueda" as const, sesionId: "kan241-0000-0000-0000-000000000001", termino, resultados: 0,
+      creadoEn: new Date("2027-01-10T12:00:00Z"), ...extra
+    });
+    await db().insert(eventoAnalitico).values([
+      ev("levadura", { comunaId: 20 }), ev("levadura", { comunaId: 20 }),
+      ev("levadura", { comunaId: 34 }),
+      ev("levadura", { comunaId: 36 }), // Concepcion (08): no la cubre
+      ev("mantequilla", { usuarioId: 8 }), // El Fogon, sin comuna en el evento: su direccion es Nunoa
+      ev("sin donde"), // anonimo y sin comuna: no se cuenta
+      ev("aceite", { comunaId: 20, resultados: 2 }) // con resultados
+    ]);
+    const r = await repo().terminosSinResultadosEnCobertura(LOS_ANDES, ENERO, 10);
+    expect(r.map((t) => [t.termino, t.veces, t.comunas.length])).toEqual([["levadura", 3, 2], ["mantequilla", 1, 1]]);
+    expect(r[0]!.comunas[0]).toBe("Ñuñoa");
+    expect(r[1]!.comunas).toEqual(["Ñuñoa"]);
+    expect(await repo().terminosSinResultadosEnCobertura(LOS_ANDES, ENERO, 1)).toHaveLength(1);
+  });
+
+  it("vocabularioDeMisCategorias: categorias de mis ofertas, su padre y los productos en ellas", async () => {
+    const v = await repo().vocabularioDeMisCategorias(LOS_ANDES);
+    expect(v).toContainEqual({ categoria: "Leches y cremas", texto: "Leches y cremas" });
+    expect(v).toContainEqual({ categoria: "Leches y cremas", texto: "Leche entera" });
+    expect(v).toContainEqual({ categoria: "Abarrotes", texto: "Abarrotes" }); // padre de Aceites
   });
 });

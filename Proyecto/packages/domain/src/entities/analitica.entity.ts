@@ -108,6 +108,24 @@ export interface TerminoSinResultados {
   veces: number;
 }
 
+// Busqueda sin resultado hecha desde una comuna que el proveedor cubre
+// (KAN-241). La comuna es la del evento o, si no la trae, la de la direccion
+// de la organizacion del comprador; sin ninguna de las dos no se cuenta.
+export interface TerminoSinResultadosEnCobertura {
+  termino: string;
+  veces: number;
+  /** Comunas cubiertas desde donde se busco, de mas a menos busquedas. */
+  comunas: string[];
+}
+
+// Nombres de las categorias que vende un proveedor (las de sus ofertas no
+// borrador y sus categorias padre) y de los productos del catalogo en ellas
+// (KAN-241). Sirve para relacionar un termino sin resultado con lo que vende.
+export interface VocabularioCategoria {
+  categoria: string;
+  texto: string;
+}
+
 // Busquedas del rango y cuantas no devolvieron resultados (dashboard del
 // editor de catalogo, KAN-223). Solo eventos, sin ordenes.
 export interface ResumenBusquedas {
