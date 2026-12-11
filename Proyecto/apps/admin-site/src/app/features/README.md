@@ -21,6 +21,7 @@ rol (`permisoGuard` y el menú del shell), no el nombre del rol.
 | `roles` | Matriz rol × permiso | KAN-122 |
 | `liquidaciones` | Cortes semanales a proveedores | KAN-123 |
 | `auditoria` | Registro de auditoría con diff antes/después | KAN-124 |
+| `tareas-programadas` | Horario de los jobs (cron + zona) con vista previa, activar/pausar, ejecutar ahora e historial de ejecuciones. Escribir exige `gestionar_tareas` en total; con parcial es solo lectura | KAN-235 |
 
 Para agregar una feature nueva: carpeta con su `<feature>.routes.ts`, ruta
 lazy en `app.routes.ts` con el `permisoGuard` que corresponda, y entrada en el
