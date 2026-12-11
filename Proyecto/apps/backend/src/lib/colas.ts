@@ -1,4 +1,13 @@
-import { claveTrabajo, COLA_CORREOS, correoEnCola, manejadorEnviarCorreo, TRABAJO_ENVIAR_CORREO, type ManejadoresTrabajos } from "@cotizapp/application";
+import {
+  claveTrabajo,
+  COLA_CORREOS,
+  correoEnCola,
+  manejadorEntregarWebhook,
+  manejadorEnviarCorreo,
+  TRABAJO_ENVIAR_CORREO,
+  type DepsAvisoVenta,
+  type ManejadoresTrabajos
+} from "@cotizapp/application";
 import type { ColaTrabajos, ServicioCorreo } from "@cotizapp/domain";
 import { ColaTrabajosBullMQ, ColaTrabajosEnMemoria } from "@cotizapp/infrastructure";
 import type { Env } from "../config/env.js";
@@ -23,8 +32,23 @@ export function crearColaTrabajos(env: EnvCola, log: Log): ColaTrabajos {
 }
 
 /** Lo que sabe procesar la cola. Agregar un trabajo nuevo = su manejador aca y su nombre en TRABAJOS_POR_COLA (domain). */
-export function crearManejadoresTrabajos(deps: { servicioCorreo: ServicioCorreo }): ManejadoresTrabajos {
-  return { [claveTrabajo(COLA_CORREOS, TRABAJO_ENVIAR_CORREO)]: manejadorEnviarCorreo(deps.servicioCorreo) };
+export function crearManejadoresTrabajos(deps: { servicioCorreo: ServicioCorreo; avisoVenta?: DepsAvisoVenta }): ManejadoresTrabajos {
+  return {
+    [claveTrabajo(COLA_CORREOS, TRABAJO_ENVIAR_CORREO)]: manejadorEnviarCorreo(deps.servicioCorreo),
+    // KAN-237: despacho de una entrega del outbox proveedor_webhook_entrega.
+    ...(deps.avisoVenta ? { [claveTrabajo("webhooks", "entregar")]: manejadorEntregarWebhook(deps.avisoVenta) } : {})
+  };
+}
+
+/**
+ * Para los scripts job:* (otro proceso, sin workers): la misma cola, solo
+ * para agendar. Espera la conexion un momento; si Redis no esta, sigue igual
+ * (lo no agendado lo recoge el siguiente barrido).
+ */
+export async function crearColaParaScript(env: EnvCola, log: Log): Promise<ColaTrabajos> {
+  const cola = crearColaTrabajos(env, log);
+  if (cola instanceof ColaTrabajosBullMQ && !(await cola.esperarConexion(3000))) log("Redis no respondio a tiempo: el script sigue sin la cola");
+  return cola;
 }
 
 /**

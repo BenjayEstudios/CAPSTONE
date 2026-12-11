@@ -17,9 +17,12 @@ export interface EstadoColaTrabajos {
   modo: "redis" | "memoria";
   conectada: boolean;
   colas: ConteoCola[];
-  memoria?: { usadaBytes: number; maximaBytes: number | null } | null;
+  /** politica: maxmemory-policy de Redis; BullMQ necesita "noeviction". */
+  memoria?: { usadaBytes: number; maximaBytes: number | null; politica?: string | null } | null;
   error?: string | null;
   fallidos: Partial<Record<EstadoTrabajoFallido, number>>;
+  /** KAN-237: entregas de webhooks en su tabla (la fuente de verdad), por estado. */
+  entregasWebhook?: Partial<Record<"pendiente" | "enviando" | "entregada" | "fallida", number>>;
 }
 
 export interface TrabajoFallido {

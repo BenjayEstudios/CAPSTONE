@@ -332,6 +332,14 @@ export class DrizzleWebhookProveedorRepository implements WebhookProveedorReposi
       .where(eq(proveedorWebhookEntrega.id, id));
   }
 
+  async contarPorEstado(): Promise<Partial<Record<"pendiente" | "enviando" | "entregada" | "fallida", number>>> {
+    const filas = await this.db
+      .select({ estado: proveedorWebhookEntrega.estado, n: count() })
+      .from(proveedorWebhookEntrega)
+      .groupBy(proveedorWebhookEntrega.estado);
+    return Object.fromEntries(filas.map((f) => [f.estado, Number(f.n)]));
+  }
+
   async ultimas(organizacionId: number, limite: number): Promise<EntregaWebhookDto[]> {
     const filas = await this.db
       .select({

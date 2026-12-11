@@ -32,9 +32,10 @@ const conRedis: EstadoColaTrabajos = {
   modo: "redis",
   conectada: true,
   colas: [{ cola: "correos", esperando: 0, enProceso: 0, reintentando: 2, completados: 4, fallidos: 3 }],
-  memoria: { usadaBytes: 2 * 1024 * 1024, maximaBytes: 64 * 1024 * 1024 },
+  memoria: { usadaBytes: 2 * 1024 * 1024, maximaBytes: 64 * 1024 * 1024, politica: "noeviction" },
   error: null,
-  fallidos: { pendiente: 1 }
+  fallidos: { pendiente: 1 },
+  entregasWebhook: { entregada: 7, fallida: 1 }
 };
 
 describe("ColaTrabajosComponent (KAN-237)", () => {
@@ -72,6 +73,13 @@ describe("ColaTrabajosComponent (KAN-237)", () => {
     expect(t).toContain("Memoria de Redis: 2 MB de 64 MB");
     expect(t).toContain("Confirmacion de compra CM-90012 → compras@elfogon.test");
     expect(t).toContain("ECONNREFUSED");
+    expect(t).toContain("7 entregados y 1 fallidos");
+    expect(t).not.toContain("política de expulsión");
+  });
+
+  it("avisa si la politica de expulsion de Redis no es noeviction", () => {
+    const f = montar("total", { ...conRedis, memoria: { usadaBytes: 1, maximaBytes: null, politica: "volatile-lru" } }, []);
+    expect(texto(f)).toContain("«volatile-lru»");
   });
 
   it("sin Redis avisa que los correos salen directo; Redis caido se muestra como alerta", () => {

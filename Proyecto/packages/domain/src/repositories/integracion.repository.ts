@@ -124,6 +124,8 @@ export interface WebhookProveedorRepository {
    */
   tomar(id: number, ahora: Date, abandonoMs: number): Promise<EntregaPorEnviar | null>;
   registrarResultado(id: number, r: ResultadoEntregaWebhook): Promise<void>;
+  /** Entregas por estado, de todos los proveedores (KAN-237: Cola de trabajos del admin). */
+  contarPorEstado(): Promise<Partial<Record<"pendiente" | "enviando" | "entregada" | "fallida", number>>>;
   /** Las ultimas entregas de la organizacion, de la mas nueva a la mas vieja. */
   ultimas(organizacionId: number, limite: number): Promise<EntregaWebhookDto[]>;
 }

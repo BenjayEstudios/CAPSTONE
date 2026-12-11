@@ -122,15 +122,19 @@ services:
       # "true" hay que quitar esas 4 líneas del crontab del droplet
       # (docs/desarrollo/TAREAS-PROGRAMADAS.md); el candado evita dobles igual.
       SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-false}
-      # Cola de trabajos con reintentos (KAN-237, docs/desarrollo/COLAS-Y-REINTENTOS.md).
-      # Vacía (default) = como antes: los correos salen directo y no se usa
-      # Redis. Para activarla: COMPOSE_PROFILES=redis y REDIS_URL=redis://redis:6379
-      # en infra/.env. Sin depends_on a propósito: si Redis no está o se cae,
-      # el backend arranca igual y envía directo hasta que vuelva.
+      # Cola de trabajos con reintentos (KAN-237, docs/desarrollo/COLAS-Y-REINTENTOS.md):
+      # correos del pago y despacho de los webhooks a proveedores.
+      # Vacía (default) = como antes: correos directos, webhooks por job:webhooks.
+      # Para activarla con el contenedor: COMPOSE_PROFILES=redis y
+      # REDIS_URL=redis://redis:6379 en infra/.env. Con Redis Cloud: solo
+      # REDIS_URL (redis:// o rediss://) y COLA_PREFIJO si la base se comparte.
+      # Sin depends_on a propósito: si Redis no está o se cae, el backend
+      # arranca igual y envía directo hasta que vuelva.
       REDIS_URL: ${REDIS_URL:-}
       COLA_INTENTOS: ${COLA_INTENTOS:-5}
       COLA_BACKOFF_MS: ${COLA_BACKOFF_MS:-10000}
       COLA_CONCURRENCIA: ${COLA_CONCURRENCIA:-2}
+      COLA_PREFIJO: ${COLA_PREFIJO:-cotizapp}
     volumes:
       - cotizapp-uploads:/data/uploads
     healthcheck:

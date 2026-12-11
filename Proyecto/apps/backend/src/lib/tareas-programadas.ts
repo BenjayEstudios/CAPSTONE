@@ -1,10 +1,11 @@
 import {
   actualizarVigenciaDocumentos,
   generarLiquidaciones,
+  HUERFANA_TRAS_MS,
   procesarEntregasWebhook,
   type EjecutoresTareas
 } from "@cotizapp/application";
-import type { EmisorWebhook } from "@cotizapp/domain";
+import type { ColaTrabajos, EmisorWebhook } from "@cotizapp/domain";
 import {
   asegurarParticiones,
   DrizzleLiquidacionRepository,
@@ -25,6 +26,8 @@ export interface DepsEjecutores {
   db: DbClient;
   pool: Pool;
   emisorWebhook: EmisorWebhook;
+  /** KAN-237: con una cola con Redis, job:webhooks solo barre las huerfanas y agenda sus siguientes intentos en la cola. */
+  colaTrabajos?: ColaTrabajos;
   log?: (mensaje: string, error?: unknown) => void;
 }
 
@@ -61,11 +64,16 @@ export function crearEjecutoresTareas(deps: DepsEjecutores): EjecutoresTareas {
         detalle: r
       };
     },
+    // Sin Redis: todas las pendientes vencidas (como siempre). Con Redis las
+    // despacha la cola y esto es el barrido de respaldo: solo las huerfanas.
     webhooks: async () => {
-      const r = await procesarEntregasWebhook({ ...depsAvisoVenta(deps.db, deps.emisorWebhook), log })();
+      const conCola = deps.colaTrabajos?.modo === "redis";
+      const r = await procesarEntregasWebhook({ ...depsAvisoVenta(deps.db, deps.emisorWebhook, deps.colaTrabajos), log })(
+        conCola ? { soloHuerfanasMs: HUERFANA_TRAS_MS } : {}
+      );
       return {
         ok: r.errores === 0,
-        resumen: `${r.procesadas} entregas procesadas: ${r.entregadas} entregadas, ${r.reprogramadas} reprogramadas, ${r.fallidas} fallidas`,
+        resumen: `${r.procesadas} entregas ${conCola ? "huérfanas " : ""}procesadas: ${r.entregadas} entregadas, ${r.reprogramadas} reprogramadas, ${r.fallidas} fallidas`,
         error: r.errores ? `${r.errores} entregas no se pudieron procesar (error de base)` : null,
         detalle: r
       };

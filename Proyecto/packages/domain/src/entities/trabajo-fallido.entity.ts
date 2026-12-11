@@ -4,12 +4,14 @@
 // mano desde el admin. Las colas y los nombres de trabajo son fijos: solo se
 // reintenta lo que el backend sabe procesar.
 
-export const COLAS_TRABAJO = ["correos"] as const;
+export const COLAS_TRABAJO = ["correos", "webhooks"] as const;
 export type NombreCola = (typeof COLAS_TRABAJO)[number];
 
 /** Trabajos conocidos, por cola. */
 export const TRABAJOS_POR_COLA: Readonly<Record<NombreCola, readonly string[]>> = {
-  correos: ["enviar"]
+  correos: ["enviar"],
+  // Despacho de una entrega de proveedor_webhook_entrega (outbox): la fila manda.
+  webhooks: ["entregar"]
 };
 
 /**

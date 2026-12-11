@@ -10,7 +10,8 @@ import {
   type ServicioCorreo,
   type TrabajoEnCola,
   type TrabajoFallido,
-  type TrabajoFallidoRepository
+  type TrabajoFallidoRepository,
+  type WebhookProveedorRepository
 } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
 import { validar } from "../validacion.js";
@@ -129,12 +130,18 @@ export interface DepsColaAdmin {
 
 export interface EstadoColaVista extends EstadoCola {
   fallidos: Partial<Record<EstadoTrabajoFallido, number>>;
+  /** Entregas de webhooks en proveedor_webhook_entrega (la fuente de verdad de los webhooks), por estado. */
+  entregasWebhook?: Partial<Record<"pendiente" | "enviando" | "entregada" | "fallida", number>>;
 }
 
-export function estadoColaTrabajos(deps: DepsColaAdmin) {
+export function estadoColaTrabajos(deps: DepsColaAdmin & { webhookRepository?: Pick<WebhookProveedorRepository, "contarPorEstado"> }) {
   return async (): Promise<EstadoColaVista> => {
-    const [estado, fallidos] = await Promise.all([deps.colaTrabajos.estado(), deps.trabajoFallidoRepository.contarPorEstado()]);
-    return { ...estado, fallidos };
+    const [estado, fallidos, entregasWebhook] = await Promise.all([
+      deps.colaTrabajos.estado(),
+      deps.trabajoFallidoRepository.contarPorEstado(),
+      deps.webhookRepository?.contarPorEstado()
+    ]);
+    return { ...estado, fallidos, ...(entregasWebhook ? { entregasWebhook } : {}) };
   };
 }
 

@@ -45,7 +45,16 @@
       </div>
       @if (e.memoria; as m) {
         <p class="estado-chico">Memoria de Redis: {{ megas(m.usadaBytes) }} de {{ megas(m.maximaBytes) }}.</p>
+        @if (m.politica && m.politica !== "noeviction") {
+          <p class="mensaje" role="alert">Redis tiene la política de expulsión «{{ m.politica }}»: la cola necesita «noeviction», o Redis puede borrar trabajos al llenarse.</p>
+        }
       }
+    }
+    @if (e.entregasWebhook; as w) {
+      <p class="estado-chico">
+        Webhooks a proveedores (su historial está en la base): {{ w.pendiente ?? 0 }} pendientes, {{ w.enviando ?? 0 }} enviándose,
+        {{ w.entregada ?? 0 }} entregados y {{ w.fallida ?? 0 }} fallidos. Los fallidos los ve cada proveedor en su panel de Integraciones.
+      </p>
     }
   }
 

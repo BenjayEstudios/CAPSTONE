@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type {
+  ColaTrabajos,
   DatosVentaPagada,
   EmisorWebhook,
   EntregaPorEnviar,
@@ -16,10 +17,15 @@ import {
   ABANDONO_ENVIO_MS,
   MAX_INTENTOS_WEBHOOK,
   backoffWebhook,
+  despacharEntregasWebhook,
   encolarAvisoVenta,
   encolarEventoPrueba,
   entregarWebhook,
-  procesarEntregasWebhook
+  HUERFANA_TRAS_MS,
+  manejadorEntregarWebhook,
+  MARGEN_PROGRAMACION_MS,
+  procesarEntregasWebhook,
+  programarEnCola
 } from "./aviso-venta.use-cases.js";
 import type { CriptoIntegracion } from "./integracion.use-cases.js";
 
@@ -235,5 +241,140 @@ describe("job:webhooks (KAN-228)", () => {
     avanzar(60_000);
     expect(await procesarEntregasWebhook(deps)()).toMatchObject({ procesadas: 1, entregadas: 1 });
     expect(filas.map((f) => f.estado)).toEqual(["entregada", "entregada"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// KAN-237: outbox + cola "webhooks". Una cola falsa que guarda los jobs
+// agendados (con su retraso e id unico) y un "worker" que los corre cuando el
+// reloj llega a su hora, con el manejador real.
+
+function conCola(o: Parameters<typeof montar>[0] = {}) {
+  const m = montar(o);
+  const jobs: Array<{ entregaId: number; retrasoMs: number; idUnico: string; corre: number }> = [];
+  const vistos = new Set<string>();
+  let caida = false;
+  const cola = {
+    modo: "redis",
+    encolar: async (t: { datos: Record<string, unknown>; retrasoMs?: number; idUnico?: string }) => {
+      if (caida) throw new Error("Redis no disponible");
+      if (t.idUnico && vistos.has(t.idUnico)) return;
+      if (t.idUnico) vistos.add(t.idUnico);
+      jobs.push({ entregaId: Number(t.datos.entregaId), retrasoMs: t.retrasoMs ?? 0, idUnico: t.idUnico ?? "", corre: m.deps.ahora().getTime() + (t.retrasoMs ?? 0) });
+    }
+  } as unknown as ColaTrabajos;
+  const deps = { ...m.deps, programar: programarEnCola(cola, m.deps.ahora) };
+  const worker = manejadorEntregarWebhook(deps);
+  /** Corre el proximo job agendado, avanzando el reloj hasta su hora. */
+  const correrSiguiente = async () => {
+    const j = jobs.shift();
+    if (!j) return false;
+    const falta = j.corre - deps.ahora().getTime();
+    if (falta > 0) m.avanzar(falta);
+    await worker({ entregaId: j.entregaId });
+    return true;
+  };
+  return { ...m, deps, jobs, correrSiguiente, caer: (v: boolean) => (caida = v) };
+}
+
+describe("cola webhooks con Redis (KAN-237)", () => {
+  it("al pagar se encola un job inmediato por entrega (id entrega+intento) y no se envia en el momento", async () => {
+    const { deps, jobs, enviados } = conCola();
+    const ids = await encolarAvisoVenta(deps)(VENTA.ordenId);
+    await despacharEntregasWebhook(deps)(ids);
+    expect(jobs.map((j) => [j.entregaId, j.retrasoMs, j.idUnico])).toEqual([[1, 0, "webhook-1-0"], [2, 0, "webhook-2-0"]]);
+    expect(enviados).toHaveLength(0);
+  });
+
+  it("el worker envia firmado; si falla, agenda el siguiente intento con el mismo calendario (1, 2, 4... min) hasta fallida", async () => {
+    const caida = { ok: false, codigoHttp: 503, error: "Respuesta HTTP 503" };
+    const { deps, jobs, filas, enviados, correrSiguiente } = conCola({
+      webhooks: [{ organizacionId: 2, url: "https://erp-andes.example.cl/cotizapp", secreto: "whsec_andes", activo: true, actualizadoEn: new Date() }],
+      respuestas: Array(MAX_INTENTOS_WEBHOOK).fill(caida)
+    });
+    const [id] = await encolarAvisoVenta(deps)(VENTA.ordenId);
+    await despacharEntregasWebhook(deps)([id!]);
+    const retrasos: number[] = [];
+    while (jobs.length) {
+      retrasos.push(jobs[0]!.retrasoMs);
+      await correrSiguiente();
+    }
+    expect(enviados).toHaveLength(MAX_INTENTOS_WEBHOOK);
+    expect(firmaValida("whsec_andes", enviados[0]!.cuerpo, enviados[0]!.cabeceras["X-Cotizapp-Firma"])).toBe(true);
+    expect(enviados.map((e) => e.cabeceras["X-Cotizapp-Intento"])).toEqual(Array.from({ length: MAX_INTENTOS_WEBHOOK }, (_, i) => String(i + 1)));
+    // Primer job inmediato; despues, el backoff de KAN-228 mas el margen.
+    expect(retrasos).toEqual([0, ...Array.from({ length: MAX_INTENTOS_WEBHOOK - 1 }, (_, i) => backoffWebhook(i + 1) + MARGEN_PROGRAMACION_MS)]);
+    expect(filas[0]).toMatchObject({ estado: "fallida", intentos: MAX_INTENTOS_WEBHOOK });
+  });
+
+  it("si el receptor falla 2 veces y despues responde, queda entregada al tercer intento", async () => {
+    const caida = { ok: false, codigoHttp: 500, error: "Respuesta HTTP 500" };
+    const { deps, filas, correrSiguiente } = conCola({
+      webhooks: [{ organizacionId: 2, url: "https://erp-andes.example.cl/cotizapp", secreto: "whsec_andes", activo: true, actualizadoEn: new Date() }],
+      respuestas: [caida, caida]
+    });
+    const [id] = await encolarAvisoVenta(deps)(VENTA.ordenId);
+    await despacharEntregasWebhook(deps)([id!]);
+    while (await correrSiguiente());
+    expect(filas[0]).toMatchObject({ estado: "entregada", intentos: 3 });
+  });
+
+  it("el barrido y el worker sobre la misma entrega vencida: se envia una sola vez", async () => {
+    const { deps, jobs, enviados, filas } = conCola();
+    const [id] = await encolarAvisoVenta(deps)(VENTA.ordenId);
+    await despacharEntregasWebhook(deps)([id!]);
+    const worker = manejadorEntregarWebhook(deps);
+    const [, barrido] = await Promise.all([worker({ entregaId: jobs[0]!.entregaId }), procesarEntregasWebhook(deps)()]);
+    expect(enviados.filter((e) => e.cabeceras["X-Cotizapp-Entrega"] === String(id))).toHaveLength(1);
+    expect(filas[0]!.estado).toBe("entregada");
+    // El barrido solo se llevo la otra entrega (proveedor 3).
+    expect(barrido.procesadas).toBe(1);
+    expect(enviados).toHaveLength(2);
+  });
+
+  it("un job que llega cuando la entrega ya no esta lista no envia nada; sin entregaId lanza", async () => {
+    const { deps, enviados } = conCola();
+    const [id] = await encolarAvisoVenta(deps)(VENTA.ordenId);
+    await entregarWebhook(deps)(id!);
+    await manejadorEntregarWebhook(deps)({ entregaId: id });
+    expect(enviados).toHaveLength(1);
+    await expect(manejadorEntregarWebhook(deps)({})).rejects.toThrow("falta entregaId");
+  });
+
+  it("con Redis el barrido solo toma huerfanas (vencidas hace mas de 5 min) y agenda su siguiente intento en la cola", async () => {
+    const caida = { ok: false, codigoHttp: 502, error: "Respuesta HTTP 502" };
+    const { deps, jobs, filas, avanzar, enviados } = conCola({ respuestas: [caida] });
+    await encolarAvisoVenta(deps)(VENTA.ordenId); // sin despachar: como si Redis hubiera perdido los jobs
+    avanzar(60_000);
+    expect((await procesarEntregasWebhook(deps)({ soloHuerfanasMs: HUERFANA_TRAS_MS })).procesadas).toBe(0);
+    avanzar(HUERFANA_TRAS_MS);
+    expect(await procesarEntregasWebhook(deps)({ soloHuerfanasMs: HUERFANA_TRAS_MS })).toMatchObject({ procesadas: 2, entregadas: 1, reprogramadas: 1 });
+    expect(enviados).toHaveLength(2);
+    const pendiente = filas.find((f) => f.estado === "pendiente")!;
+    expect(jobs).toEqual([expect.objectContaining({ entregaId: pendiente.id, idUnico: `webhook-${pendiente.id}-1`, retrasoMs: 60_000 + MARGEN_PROGRAMACION_MS })]);
+  });
+
+  it("Redis caido: el aviso se envia en el momento (como antes) y el intento que no se pudo agendar queda pendiente para el barrido", async () => {
+    const caida = { ok: false, codigoHttp: 500, error: "Respuesta HTTP 500" };
+    const { deps, filas, enviados, errores, caer, jobs } = conCola({ respuestas: [caida] });
+    caer(true);
+    const ids = await encolarAvisoVenta(deps)(VENTA.ordenId);
+    await despacharEntregasWebhook(deps)(ids);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(enviados).toHaveLength(2);
+    expect(jobs).toHaveLength(0);
+    expect(filas.map((f) => f.estado).sort()).toEqual(["entregada", "pendiente"]);
+    expect(errores.some((e) => e.includes("se envia en el momento"))).toBe(true);
+    expect(errores.some((e) => e.includes("lo recoge job:webhooks"))).toBe(true);
+  });
+
+  it("sin cola (sin REDIS_URL) todo como antes: envio en el momento y el barrido toma todas las vencidas", async () => {
+    const { deps, enviados, avanzar } = montar({ respuestas: [{ ok: false, codigoHttp: 500, error: "x" }] });
+    const ids = await encolarAvisoVenta(deps)(VENTA.ordenId);
+    await despacharEntregasWebhook(deps)(ids);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(enviados).toHaveLength(2);
+    avanzar(60_000);
+    expect((await procesarEntregasWebhook(deps)()).procesadas).toBe(1);
   });
 });

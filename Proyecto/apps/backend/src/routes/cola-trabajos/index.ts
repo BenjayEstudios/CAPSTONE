@@ -1,7 +1,7 @@
 import type { FastifyRequest, RouteOptions } from "fastify";
 import { idParamSchema } from "@cotizapp/domain";
 import { descartarTrabajoFallido, estadoColaTrabajos, listarTrabajosFallidos, reintentarTrabajoFallido } from "@cotizapp/application";
-import { DrizzleTrabajoFallidoRepository } from "@cotizapp/infrastructure";
+import { DrizzleTrabajoFallidoRepository, DrizzleWebhookProveedorRepository } from "@cotizapp/infrastructure";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
 
 // Cola de trabajos (KAN-237), dentro del modulo Tareas programadas del admin.
@@ -17,12 +17,13 @@ const lectura = [requireAuth, requirePermiso("gestionar_tareas")];
 const escritura = [requireAuth, requirePermiso({ codigo: "gestionar_tareas", minimo: "total" })];
 const idDe = (request: FastifyRequest) => idParamSchema.parse(request.params).id;
 
-// { modo: "redis"|"memoria", conectada, colas: [{ cola, esperando, enProceso, reintentando, completados, fallidos }], memoria, error, fallidos: { pendiente: n, ... } }
+// { modo: "redis"|"memoria", conectada, colas: [{ cola, esperando, enProceso, reintentando, completados, fallidos }], memoria, error,
+//   fallidos: { pendiente: n, ... }, entregasWebhook: { pendiente, enviando, entregada, fallida } }
 const estadoRoute: RouteOptions = {
   method: "GET",
   url: "/cola-trabajos",
   preHandler: lectura,
-  handler: async (request) => estadoColaTrabajos(deps(request))()
+  handler: async (request) => estadoColaTrabajos({ ...deps(request), webhookRepository: new DrizzleWebhookProveedorRepository(request.server.db) })()
 };
 
 // ?estado=pendiente|reencolado|resuelto|descartado&cola=&pagina=&tamano= (mas reciente primero)

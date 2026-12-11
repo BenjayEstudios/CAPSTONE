@@ -13,7 +13,7 @@ import { crearServicioCorreo } from "../lib/mail.js";
 import { crearColaTrabajos, crearCorreoDiferido, crearManejadoresTrabajos } from "../lib/colas.js";
 import { crearPasarelasPago } from "../lib/pasarela.js";
 import { crearServicioCourier } from "../lib/courier.js";
-import { crearEmisorWebhook } from "../lib/integracion.js";
+import { crearEmisorWebhook, depsAvisoVenta } from "../lib/integracion.js";
 import { crearExtractorListaPrecios } from "../lib/ia.js";
 import { logger, opcionesLoggerFastify } from "../lib/logger.js";
 import { registerRoutes } from "../routes/index.js";
@@ -54,13 +54,6 @@ export async function buildApp(env: Env) {
   // resultado en el momento (correo de prueba, invitacion, recuperacion).
   const logCola = (m: string, e?: unknown) => logger.warn(m, e instanceof Error ? { error: e.message } : e === undefined ? undefined : { error: String(e) });
   const colaTrabajos = crearColaTrabajos(env, logCola);
-  colaTrabajos.iniciar(
-    crearProcesadorTrabajos({
-      manejadores: crearManejadoresTrabajos({ servicioCorreo }),
-      trabajoFallidoRepository: new DrizzleTrabajoFallidoRepository(db),
-      log: logCola
-    })
-  );
   app.decorate("colaTrabajos", colaTrabajos);
   app.decorate("correoDiferido", crearCorreoDiferido(colaTrabajos, servicioCorreo, logCola));
   if (colaTrabajos.modo === "redis") logger.info("Cola de trabajos con Redis activa", { intentos: env.COLA_INTENTOS, backoffMs: env.COLA_BACKOFF_MS });
@@ -80,6 +73,15 @@ export async function buildApp(env: Env) {
   // API para proveedores (KAN-228): emisor del webhook de aviso de venta.
   app.decorate("emisorWebhook", crearEmisorWebhook(env));
   app.decorate("webhookPermitirRedLocal", env.WEBHOOK_PERMITIR_RED_LOCAL);
+  // Workers de la cola (KAN-237): correos y, con Redis, el despacho de las
+  // entregas de webhooks (outbox proveedor_webhook_entrega + cola "webhooks").
+  colaTrabajos.iniciar(
+    crearProcesadorTrabajos({
+      manejadores: crearManejadoresTrabajos({ servicioCorreo, avisoVenta: depsAvisoVenta(db, app.emisorWebhook, colaTrabajos) }),
+      trabajoFallidoRepository: new DrizzleTrabajoFallidoRepository(db),
+      log: logCola
+    })
+  );
   app.decorate("publicBaseUrl", env.PUBLIC_BASE_URL.replace(/\/$/, ""));
   // Carga de la lista de precios con IA (KAN-236): null sin ANTHROPIC_API_KEY.
   app.decorate("extractorListaPrecios", crearExtractorListaPrecios(env, (m) => logger.warn(m)));
@@ -88,7 +90,7 @@ export async function buildApp(env: Env) {
   // segun la configuracion de tarea_programada. Se detiene en preClose, antes
   // de que onClose cierre el pool.
   const logTareas = (m: string, e?: unknown) => logger.warn(m, e instanceof Error ? { error: e.message } : e === undefined ? undefined : { error: String(e) });
-  const ejecutoresTareas = crearEjecutoresTareas({ db, pool, emisorWebhook: app.emisorWebhook, log: logTareas });
+  const ejecutoresTareas = crearEjecutoresTareas({ db, pool, emisorWebhook: app.emisorWebhook, colaTrabajos, log: logTareas });
   app.decorate("ejecutoresTareas", ejecutoresTareas);
   const planificador = env.SCHEDULER_ENABLED
     ? crearPlanificador({

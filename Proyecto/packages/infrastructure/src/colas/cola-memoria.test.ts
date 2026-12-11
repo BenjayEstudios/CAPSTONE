@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ProcesadorTrabajos, TrabajoEnCola } from "@cotizapp/domain";
 import { ColaTrabajosEnMemoria } from "./cola-memoria.js";
-import { memoriaDeInfo } from "./cola-bullmq.js";
+import { avisoPolitica, memoriaDeInfo, politicaDeInfo } from "./cola-bullmq.js";
 
 // Cola en memoria (KAN-237): la que usa el backend sin REDIS_URL (sincrona,
 // un intento) y la que simula los reintentos de BullMQ en los tests.
@@ -28,7 +28,7 @@ describe("ColaTrabajosEnMemoria", () => {
     expect(p.ejecutar).toHaveBeenCalledTimes(1);
     expect(p.alAgotar).toHaveBeenCalledWith(trabajo, "fallo 1", 1);
     expect(p.alCompletar).not.toHaveBeenCalled();
-    expect(await cola.estado()).toMatchObject({ modo: "memoria", conectada: true, colas: [{ cola: "correos", esperando: 0, fallidos: 1 }] });
+    expect(await cola.estado()).toMatchObject({ modo: "memoria", conectada: true, colas: [{ cola: "correos", esperando: 0, fallidos: 1 }, { cola: "webhooks", fallidos: 0 }] });
     expect(await cola.disponible()).toBe(true);
   });
 
@@ -69,10 +69,35 @@ describe("ColaTrabajosEnMemoria", () => {
   });
 });
 
-describe("memoriaDeInfo", () => {
-  it("lee used_memory y maxmemory de INFO memory (0 = sin tope)", () => {
-    expect(memoriaDeInfo("# Memory\r\nused_memory:1048576\r\nused_memory_human:1.00M\r\nmaxmemory:67108864\r\n")).toEqual({ usadaBytes: 1048576, maximaBytes: 67108864 });
-    expect(memoriaDeInfo("used_memory:10\r\nmaxmemory:0\r\n")).toEqual({ usadaBytes: 10, maximaBytes: null });
+describe("ColaTrabajosEnMemoria: id unico (KAN-237)", () => {
+  it("el mismo idUnico no se agrega dos veces (como el jobId de BullMQ); el retraso queda guardado", async () => {
+    const cola = new ColaTrabajosEnMemoria({ procesarAlEncolar: false });
+    const t = { cola: "webhooks" as const, nombre: "entregar", datos: { entregaId: 7 }, retrasoMs: 61_500, idUnico: "webhook-7-1" };
+    await cola.encolar(t);
+    await cola.encolar({ ...t });
+    expect(cola.enEspera()).toEqual([t]);
+    const p = procesador(0);
+    cola.iniciar(p);
+    await cola.drenar();
+    expect(p.ejecutar).toHaveBeenCalledTimes(1);
+    expect((await cola.estado()).colas.find((c) => c.cola === "webhooks")).toMatchObject({ completados: 1, fallidos: 0 });
+    expect((await cola.estado()).colas.find((c) => c.cola === "correos")).toMatchObject({ completados: 0 });
+  });
+});
+
+describe("memoriaDeInfo, politica de expulsion", () => {
+  it("lee used_memory, maxmemory (0 = sin tope) y maxmemory_policy de INFO memory", () => {
+    expect(memoriaDeInfo("# Memory\r\nused_memory:1048576\r\nused_memory_human:1.00M\r\nmaxmemory:67108864\r\nmaxmemory_policy:noeviction\r\n")).toEqual({
+      usadaBytes: 1048576, maximaBytes: 67108864, politica: "noeviction"
+    });
+    expect(memoriaDeInfo("used_memory:10\r\nmaxmemory:0\r\n")).toEqual({ usadaBytes: 10, maximaBytes: null, politica: null });
     expect(memoriaDeInfo("nada")).toBeNull();
+  });
+
+  it("avisa si la politica no es noeviction (Redis Cloud trae volatile-lru) o si no se puede leer", () => {
+    expect(avisoPolitica("noeviction")).toBeNull();
+    expect(avisoPolitica("volatile-lru")).toContain("maxmemory-policy=volatile-lru");
+    expect(avisoPolitica(null)).toContain("No se pudo leer maxmemory-policy");
+    expect(politicaDeInfo("maxmemory_policy:allkeys-lru\r\n")).toBe("allkeys-lru");
   });
 });

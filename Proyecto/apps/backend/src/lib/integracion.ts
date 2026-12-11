@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { encolarAvisoVenta, entregarWebhook, type CriptoIntegracion, type DepsAvisoVenta } from "@cotizapp/application";
-import type { EmisorWebhook } from "@cotizapp/domain";
+import { despacharEntregasWebhook, encolarAvisoVenta, programarEnCola, type CriptoIntegracion, type DepsAvisoVenta } from "@cotizapp/application";
+import type { ColaTrabajos, EmisorWebhook } from "@cotizapp/domain";
 import { DrizzleWebhookProveedorRepository, EmisorWebhookFetch, type DbClient } from "@cotizapp/infrastructure";
 import type { Env } from "../config/env.js";
 import { logger } from "./logger.js";
@@ -23,24 +23,34 @@ export function crearEmisorWebhook(env: Pick<Env, "WEBHOOK_TIMEOUT_MS" | "WEBHOO
 const logError = (mensaje: string, error?: unknown) =>
   logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) });
 
-export function depsAvisoVenta(db: DbClient, emisor: EmisorWebhook): DepsAvisoVenta {
-  return { webhookRepository: new DrizzleWebhookProveedorRepository(db), emisor, cripto: criptoIntegracion, log: logError };
+/**
+ * Con una cola con Redis (KAN-237), los intentos se agendan en la cola
+ * "webhooks" (programar); sin cola o sin Redis, todo como en KAN-228: el
+ * primer envio en el momento y los reintentos por job:webhooks.
+ */
+export function depsAvisoVenta(db: DbClient, emisor: EmisorWebhook, cola?: ColaTrabajos): DepsAvisoVenta {
+  return {
+    webhookRepository: new DrizzleWebhookProveedorRepository(db),
+    emisor,
+    cripto: criptoIntegracion,
+    log: logError,
+    ...(cola?.modo === "redis" ? { programar: programarEnCola(cola) } : {})
+  };
 }
 
 /**
  * Se llama cuando una orden queda pagada. Encola el aviso venta.pagada para
- * los proveedores con webhook (await: es un INSERT) y lanza el primer envio
- * sin esperarlo. Nunca lanza ni demora el pago por la red del proveedor: si
- * el envio inmediato falla, el job job:webhooks lo reintenta.
+ * los proveedores con webhook (await: es un INSERT en el outbox) y lo
+ * despacha sin esperar la red del proveedor: con Redis, un job inmediato en
+ * la cola "webhooks"; sin Redis (o si encolar falla), el primer envio en el
+ * momento, como antes. Nunca lanza ni demora el pago: lo que no salga lo
+ * reintenta la cola o job:webhooks.
  */
-export function avisarVentaPagada(app: Pick<FastifyInstance, "db" | "emisorWebhook">) {
+export function avisarVentaPagada(app: Pick<FastifyInstance, "db" | "emisorWebhook"> & { colaTrabajos?: ColaTrabajos }) {
   return async (ordenId: number): Promise<void> => {
     try {
-      const deps = depsAvisoVenta(app.db, app.emisorWebhook);
-      const ids = await encolarAvisoVenta(deps)(ordenId);
-      for (const id of ids) {
-        void entregarWebhook(deps)(id).catch((err) => logError(`Fallo el primer envio del webhook ${id} (lo reintenta job:webhooks)`, err));
-      }
+      const deps = depsAvisoVenta(app.db, app.emisorWebhook, app.colaTrabajos);
+      await despacharEntregasWebhook(deps)(await encolarAvisoVenta(deps)(ordenId));
     } catch (err) {
       logError(`No se pudo avisar la venta de la orden ${ordenId} por webhook`, err);
     }

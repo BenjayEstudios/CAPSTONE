@@ -48,8 +48,8 @@ function conTimeout<T>(promesa: Promise<T>, ms: number, que: string): Promise<T>
   return Promise.race([promesa, limite]).finally(() => clearTimeout(id));
 }
 
-/** Parsea `INFO memory` (used_memory y maxmemory). */
-export function memoriaDeInfo(info: string): { usadaBytes: number; maximaBytes: number | null } | null {
+/** Parsea `INFO memory` (used_memory, maxmemory y maxmemory_policy). */
+export function memoriaDeInfo(info: string): { usadaBytes: number; maximaBytes: number | null; politica: string | null } | null {
   const valor = (k: string) => {
     const m = new RegExp(`^${k}:(\\d+)`, "m").exec(info);
     return m ? Number(m[1]) : null;
@@ -57,7 +57,23 @@ export function memoriaDeInfo(info: string): { usadaBytes: number; maximaBytes: 
   const usada = valor("used_memory");
   if (usada === null) return null;
   const maxima = valor("maxmemory");
-  return { usadaBytes: usada, maximaBytes: maxima ? maxima : null };
+  return { usadaBytes: usada, maximaBytes: maxima ? maxima : null, politica: politicaDeInfo(info) };
+}
+
+/** maxmemory_policy de `INFO memory`; null si el servidor no la informa (algunos Redis gestionados la ocultan). */
+export function politicaDeInfo(info: string): string | null {
+  return /^maxmemory_policy:(\S+)/m.exec(info)?.[1] ?? null;
+}
+
+/**
+ * Aviso sobre la politica de expulsion. BullMQ necesita "noeviction": con
+ * otra, Redis puede borrar claves de la cola al llenarse (Redis Cloud usa
+ * volatile-lru por defecto). null = esta bien.
+ */
+export function avisoPolitica(politica: string | null): string | null {
+  if (politica === "noeviction") return null;
+  if (politica === null) return "No se pudo leer maxmemory-policy de Redis: verifica que sea noeviction (BullMQ lo necesita)";
+  return `Redis tiene maxmemory-policy=${politica}: BullMQ necesita noeviction, o Redis puede borrar trabajos de la cola al llenarse. Cámbiala en la configuración del servidor (en Redis Cloud: Data eviction policy = No eviction)`;
 }
 
 export class ColaTrabajosBullMQ implements ColaTrabajos {
@@ -73,6 +89,7 @@ export class ColaTrabajosBullMQ implements ColaTrabajos {
   private readonly log: (mensaje: string, error?: unknown) => void;
   private ultimoErrorLog = 0;
   private caida = false;
+  private politicaRevisada = false;
 
   constructor(private readonly opciones: OpcionesColaBullMQ) {
     this.log = opciones.log ?? (() => {});
@@ -107,8 +124,32 @@ export class ColaTrabajosBullMQ implements ColaTrabajos {
     r.on("ready", () => {
       if (this.caida) this.log(`Redis disponible de nuevo (${nombre})`);
       this.caida = false;
+      if (nombre === "colas" && !this.politicaRevisada) {
+        this.politicaRevisada = true;
+        void this.revisarPolitica(r);
+      }
     });
     return r;
+  }
+
+  /** Al conectar por primera vez: avisa si la politica de expulsion no sirve para BullMQ. Nunca lanza. */
+  private async revisarPolitica(r: Redis): Promise<void> {
+    try {
+      const aviso = avisoPolitica(politicaDeInfo(await conTimeout(r.info("memory"), 2000, "INFO")));
+      if (aviso) this.log(aviso);
+    } catch (e) {
+      this.log("No se pudo revisar maxmemory-policy de Redis", e);
+    }
+  }
+
+  /** Espera la conexion (para los scripts job:*, que encolan apenas arrancan). true si quedo lista a tiempo. */
+  async esperarConexion(ms = 3000): Promise<boolean> {
+    const fin = Date.now() + ms;
+    while (this.conexion.status !== "ready") {
+      if (Date.now() > fin || this.conexion.status === "end") return false;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return true;
   }
 
   /** Registra los errores de conexion a lo mas una vez por minuto (ioredis reintenta seguido). */
@@ -126,7 +167,12 @@ export class ColaTrabajosBullMQ implements ColaTrabajos {
     // Sin conexion lista se falla al instante (quien llama tiene respaldo), sin esperar la reconexion.
     if (this.conexion.status !== "ready") throw new Error(`Redis no disponible (estado ${this.conexion.status})`);
     const datos: DatosJob = { datos: trabajo.datos, ...(trabajo.trabajoFallidoId ? { trabajoFallidoId: trabajo.trabajoFallidoId } : {}) };
-    await conTimeout(q.add(trabajo.nombre, datos, this.opcionesJob), this.timeoutEncolarMs, "Encolar");
+    const opciones: JobsOptions = {
+      ...this.opcionesJob,
+      ...(trabajo.retrasoMs ? { delay: Math.round(trabajo.retrasoMs) } : {}),
+      ...(trabajo.idUnico ? { jobId: trabajo.idUnico } : {})
+    };
+    await conTimeout(q.add(trabajo.nombre, datos, opciones), this.timeoutEncolarMs, "Encolar");
   }
 
   iniciar(procesador: ProcesadorTrabajos): void {

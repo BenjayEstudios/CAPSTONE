@@ -33,6 +33,11 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
       return usuarios[id] ?? null;
     }
   },
+  DrizzleWebhookProveedorRepository: class {
+    async contarPorEstado() {
+      return { entregada: 7, fallida: 1 };
+    }
+  },
   DrizzleTrabajoFallidoRepository: class {
     async registrar(t: Omit<TrabajoFallido, "id">, ahora: Date) {
       const id = filas.length + 1;
@@ -116,7 +121,14 @@ describe("de punta a punta: correo fallido -> trabajo_fallido -> reintento", () 
 
     const estado = await app.inject({ method: "GET", url: "/cola-trabajos", headers: bearer("2") });
     expect(estado.statusCode).toBe(200);
-    expect(estado.json()).toMatchObject({ modo: "memoria", conectada: true, fallidos: { pendiente: 1 }, colas: [{ cola: "correos" }] });
+    expect(estado.json()).toMatchObject({
+      modo: "memoria",
+      conectada: true,
+      fallidos: { pendiente: 1 },
+      colas: [{ cola: "correos" }, { cola: "webhooks" }],
+      // KAN-237: las entregas de webhooks se cuentan desde su tabla (la fuente de verdad).
+      entregasWebhook: { entregada: 7, fallida: 1 }
+    });
 
     const lista = await app.inject({ method: "GET", url: "/cola-trabajos/fallidos?estado=pendiente", headers: bearer("2") });
     expect(lista.json()).toMatchObject({ total: 1, items: [{ id: 1, cola: "correos", nombre: "enviar", intentos: 5, error: "535 Authentication failed", datos: { correo } }] });

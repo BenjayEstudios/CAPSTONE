@@ -34,6 +34,25 @@ describe("ColaTrabajosBullMQ sin Redis", () => {
   });
 });
 
+// TLS (rediss://, como Redis Cloud de pago): solo con REDIS_TLS_URL_PRUEBA y
+// la CA del servidor en NODE_EXTRA_CA_CERTS (ver docs/desarrollo/COLAS-Y-REINTENTOS.md).
+const urlTls = process.env.REDIS_TLS_URL_PRUEBA;
+
+describe.skipIf(!urlTls)("ColaTrabajosBullMQ con TLS (rediss://)", () => {
+  it("conecta por TLS, encola y procesa", async () => {
+    const cola = new ColaTrabajosBullMQ({ url: urlTls as string, prefijo: `cotizapp-tls-${process.pid}` });
+    abiertas.push(cola);
+    expect(await cola.esperarConexion(5000)).toBe(true);
+    const hechos: TrabajoEnCola[] = [];
+    cola.iniciar({ ejecutar: async (t) => void hechos.push(t), alAgotar: async () => {}, alCompletar: async () => {} });
+    await cola.encolar(trabajo(9));
+    const fin = Date.now() + 5000;
+    while (!hechos.length && Date.now() < fin) await new Promise((r) => setTimeout(r, 50));
+    expect(hechos).toEqual([trabajo(9)]);
+    expect(await cola.disponible()).toBe(true);
+  });
+});
+
 const url = process.env.REDIS_URL_PRUEBA;
 
 describe.skipIf(!url)("ColaTrabajosBullMQ con Redis real", () => {
@@ -79,6 +98,38 @@ describe.skipIf(!url)("ColaTrabajosBullMQ con Redis real", () => {
     expect(e.colas[0]).toMatchObject({ cola: "correos", fallidos: 1 });
     expect(e.memoria?.usadaBytes).toBeGreaterThan(0);
     expect(await cola.disponible()).toBe(true);
+  });
+
+  it("webhooks: un job con retraso corre despues de ese tiempo y el mismo idUnico no se agrega dos veces", async () => {
+    const cola = await nuevaCola();
+    const corridas: Array<{ t: TrabajoEnCola; en: number }> = [];
+    cola.iniciar({ ejecutar: async (t) => void corridas.push({ t, en: Date.now() }), alAgotar: async () => {}, alCompletar: async () => {} });
+    const inicio = Date.now();
+    const t: TrabajoEnCola = { cola: "webhooks", nombre: "entregar", datos: { entregaId: 7 }, retrasoMs: 400, idUnico: "webhook-7-1" };
+    await cola.encolar(t);
+    await cola.encolar({ ...t });
+    await esperar(() => corridas.length === 1);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(corridas).toHaveLength(1);
+    expect(corridas[0]!.t).toEqual({ cola: "webhooks", nombre: "entregar", datos: { entregaId: 7 } });
+    expect(corridas[0]!.en - inicio).toBeGreaterThanOrEqual(380);
+    expect((await cola.estado()).colas.map((c) => c.cola)).toEqual(["correos", "webhooks"]);
+  });
+
+  it("al conectar avisa si maxmemory-policy no es noeviction", async () => {
+    const admin = new (await import("ioredis")).Redis(url as string);
+    const antes = (await admin.config("GET", "maxmemory-policy")) as string[];
+    await admin.config("SET", "maxmemory-policy", "volatile-lru");
+    try {
+      const log = vi.fn();
+      const cola = new ColaTrabajosBullMQ({ url: url as string, prefijo, log });
+      abiertas.push(cola);
+      await esperar(() => log.mock.calls.some(([m]) => String(m).includes("maxmemory-policy=volatile-lru")));
+      expect((await cola.estado()).memoria?.politica).toBe("volatile-lru");
+    } finally {
+      await admin.config("SET", "maxmemory-policy", antes[1] ?? "noeviction");
+      await admin.quit();
+    }
   });
 
   it("un reintento manual lleva su trabajoFallidoId; si funciona al segundo intento, alCompletar y no alAgotar", async () => {

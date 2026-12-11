@@ -2,6 +2,7 @@ import { ejecutarTarea, ErrorAplicacion, type EjecutoresTareas } from "@cotizapp
 import type { ClaveTarea } from "@cotizapp/domain";
 import { createDbClient, DrizzleTareaProgramadaRepository, EvaluadorCronCroner } from "@cotizapp/infrastructure";
 import { loadEnv } from "../config/env.js";
+import { crearColaParaScript } from "../lib/colas.js";
 import { crearEmisorWebhook } from "../lib/integracion.js";
 import { crearEjecutoresTareas } from "../lib/tareas-programadas.js";
 
@@ -26,8 +27,11 @@ export async function correrTareaDesdeScript(clave: ClaveTarea, args: string[] =
   const env = loadEnv();
   const { db, pool } = createDbClient(env.DATABASE_URL);
   let codigo = 0;
+  // KAN-237: con REDIS_URL, job:webhooks barre solo las huerfanas y agenda en
+  // la cola los siguientes intentos (sin workers: los corre el backend).
+  const colaTrabajos = clave === "webhooks" && env.REDIS_URL ? await crearColaParaScript(env, log) : undefined;
   try {
-    const base = crearEjecutoresTareas({ db, pool, emisorWebhook: crearEmisorWebhook(env), log });
+    const base = crearEjecutoresTareas({ db, pool, emisorWebhook: crearEmisorWebhook(env), colaTrabajos, log });
     let detalle: unknown;
     const ejecutores: EjecutoresTareas = {
       ...base,
@@ -68,6 +72,7 @@ export async function correrTareaDesdeScript(clave: ClaveTarea, args: string[] =
     console.error(e instanceof Error ? e.message : e);
     codigo = 1;
   } finally {
+    await colaTrabajos?.cerrar();
     await pool.end();
   }
   process.exit(codigo);

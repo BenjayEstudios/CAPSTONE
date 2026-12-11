@@ -114,6 +114,14 @@ describeDb("DrizzleWebhookProveedorRepository (KAN-228)", (db) => {
       await new Promise((r) => setTimeout(r, 137));
     }
   });
+
+  it("contarPorEstado (KAN-237): entregas por estado de todos los proveedores", async () => {
+    const antes = await repo().contarPorEstado();
+    const [id] = await repo().encolar([{ organizacionId: LOS_ANDES, evento: "prueba", ordenId: null, payload: "{}" }]);
+    await repo().registrarResultado(id!, { estado: "fallida", intentos: 1, proximoIntentoEn: null, codigoHttp: 500, error: "x", entregadaEn: null });
+    const despues = await repo().contarPorEstado();
+    expect((despues.fallida ?? 0) - (antes.fallida ?? 0)).toBe(1);
+  });
 });
 
 describeDb("DrizzleOfertaRepository: lo que usa la API (KAN-228)", (db) => {

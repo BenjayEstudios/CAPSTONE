@@ -15,6 +15,10 @@ export interface TrabajoEnCola {
   datos: Record<string, unknown>;
   /** Si es el reintento manual de una fila de trabajo_fallido, su id: al terminar se actualiza esa fila en vez de crear otra. */
   trabajoFallidoId?: number;
+  /** Esperar esto antes de procesarlo (ms). */
+  retrasoMs?: number;
+  /** Id del trabajo en la cola: si ya existe uno con este id, no se agrega otro (idempotencia). */
+  idUnico?: string;
 }
 
 /** Lo que la cola llama al procesar. Lo arma application (crearProcesadorTrabajos). */
@@ -47,7 +51,7 @@ export interface EstadoCola {
   /** Conteos por cola; vacio si Redis no responde. */
   colas: ConteoCola[];
   /** Solo con Redis: memoria usada y tope (maxmemory; null = sin tope). */
-  memoria?: { usadaBytes: number; maximaBytes: number | null } | null;
+  memoria?: { usadaBytes: number; maximaBytes: number | null; politica?: string | null } | null;
   error?: string | null;
 }
 
