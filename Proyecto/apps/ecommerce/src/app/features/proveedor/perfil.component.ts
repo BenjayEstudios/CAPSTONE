@@ -4,6 +4,7 @@ import { FormsModule } from "@angular/forms";
 import { CheckoutService } from "../../core/checkout/checkout.service";
 import { Comuna } from "../../core/models/checkout.models";
 import { AlertasProveedor, CambiosPerfil, PanelProveedorService, PerfilProveedor } from "../../core/proveedor/panel-proveedor.service";
+import { SessionState } from "../../core/state/session.state";
 import { verificacionCuenta } from "./verificacion";
 import { formatearRut } from "./clientes.component";
 
@@ -111,6 +112,7 @@ const MES = new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric", t
 export class PerfilProveedorComponent {
   private readonly panel = inject(PanelProveedorService);
   private readonly checkout = inject(CheckoutService);
+  private readonly session = inject(SessionState);
 
   readonly perfil = signal<PerfilProveedor | null>(null);
   readonly comunas = signal<Comuna[]>([]);
@@ -150,6 +152,9 @@ export class PerfilProveedorComponent {
 
   constructor() {
     void this.cargar();
+    // KAN-259: con la empresa en revision /alertas/proveedor responde 403; la
+    // insignia sale solo del estado del perfil ("Cuenta en revisión").
+    if (this.session.enRevision()) return;
     this.panel.alertas().then(
       (a) => this.documentos.set(a.documentos),
       () => this.documentos.set(null)

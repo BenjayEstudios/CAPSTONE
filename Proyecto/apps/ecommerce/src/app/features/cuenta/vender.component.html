@@ -5,8 +5,8 @@
     <p class="bajada">Publica tus precios donde los restaurantes y pymes comparan antes de comprar. Ellos pagan una vez; tú recibes tu parte en la liquidación semanal.</p>
     <ul class="razones">
       <li><div><strong>1 · Envías la solicitud</strong><span>Datos legales de la empresa, de quien la representa y de contacto.</span></div></li>
-      <li><div><strong>2 · La revisamos</strong><span>El equipo de Cotizapp valida la empresa. Te avisamos por correo cuando esté aprobada.</span></div></li>
-      <li><div><strong>3 · Publicas tus ofertas</strong><span>Con la cuenta activa ingresas, eliges productos del catálogo y fijas precio, stock y entrega.</span></div></li>
+      <li><div><strong>2 · Subes tus documentos</strong><span>Ingresas con tu correo y clave y subes la carpeta tributaria, la resolución sanitaria y el certificado de vigencia. El equipo de Cotizapp los revisa.</span></div></li>
+      <li><div><strong>3 · Publicas tus ofertas</strong><span>Cuando aprobamos tu empresa se abre el panel completo: eliges productos del catálogo y fijas precio, stock y entrega.</span></div></li>
     </ul>
   </aside>
 
@@ -15,9 +15,12 @@
       <div class="solicitud-enviada" role="status">
         <p class="etiqueta">Solicitud enviada</p>
         <h2 id="titulo-vender">Recibimos la solicitud de {{ e.empresa }}</h2>
-        <p>Quedó <strong>en revisión</strong>. Te escribiremos a <strong>{{ e.email }}</strong> cuando el equipo de Cotizapp la apruebe; mientras tanto no podrás ingresar ni publicar ofertas.</p>
-        <p class="sub">Si te falta algún dato o documento, te lo pediremos por correo.</p>
-        <a routerLink="/catalogo" class="btn btn-secondary">Ver el catálogo</a>
+        <p>Quedó <strong>en revisión</strong>. Ya puedes ingresar con <strong>{{ e.email }}</strong> y tu clave para subir los documentos de la empresa; cuando los revisemos y aprobemos tu empresa, tendrás el panel completo para publicar tus ofertas.</p>
+        <p class="sub">Necesitas la carpeta tributaria, la resolución sanitaria y el certificado de vigencia, en PDF, JPG o PNG de hasta 5 MB.</p>
+        <div class="acciones-enviada">
+          <a routerLink="/ingresar" [queryParams]="{ returnUrl: '/proveedor/documentos' }" class="btn btn-primary">Ingresar y subir documentos</a>
+          <a routerLink="/catalogo" class="btn btn-secondary">Ver el catálogo</a>
+        </div>
       </div>
     } @else {
       <h2 id="titulo-vender">Solicitar el alta de mi empresa</h2>
@@ -111,7 +114,7 @@
           {{ cargando() ? "Enviando la solicitud..." : "Enviar solicitud" }}
         </button>
 
-        <p class="pie-form">¿Tu empresa ya fue aprobada? <a routerLink="/ingresar">Ingresa</a></p>
+        <p class="pie-form">¿Ya enviaste la solicitud? <a routerLink="/ingresar">Ingresa</a> para subir tus documentos o ver tu panel.</p>
       </form>
     }
   </section>

@@ -96,11 +96,23 @@ Para probar el pago en local usar `http://localhost:4200`: el ambiente de integr
 
 ## Vender en Cotizapp (KAN-100)
 
-`features/cuenta/vender.component.ts`: `/vender` (solo sin sesión) para que una distribuidora pida su alta: datos legales de la empresa, representante y acceso (`POST /auth/registro/proveedor`). Queda en revisión con su caso de moderación; no inicia sesión. Enlazado en el pie y en "Ingresar".
+`features/cuenta/vender.component.ts`: `/vender` (solo sin sesión) para que una distribuidora pida su alta: datos legales de la empresa, representante y acceso (`POST /auth/registro/proveedor`). Queda en revisión con su caso de moderación; el registro no inicia sesión. Enlazado en el pie y en "Ingresar".
+
+Desde KAN-259 la confirmación dice que ya puede ingresar con su correo y clave para subir sus documentos, con el botón **Ingresar y subir documentos** (`/ingresar?returnUrl=/proveedor/documentos`).
 
 ## Panel del proveedor (KAN-101)
 
 `features/proveedor/`: `/proveedor` (guard `proveedorGuard`) con el marco del panel (`panel-proveedor.component.ts`: franja de la empresa y pestañas en `PESTANAS_PROVEEDOR`; cada historia del proveedor agrega su ruta hija y su pestaña) y el dashboard (`dashboard.component.ts`): KPIs del mes vs. el mismo tramo del anterior, venta semanal de 12 semanas (barras con tooltip y tabla accesible), más vendidos y "Requiere atención". Datos de `core/proveedor/panel-proveedor.service.ts`; fechas y cifras en `dashboard.calculo.ts`. Un proveedor que ingresa sin destino llega al panel y ve "Mi panel" en la cabecera.
+
+## Proveedor en revisión (KAN-259)
+
+Un proveedor con la empresa `en_revision` ya puede ingresar, pero con el panel restringido. El estado sale de la sesión (`usuario.organizacion.estado`, que trae el login y refresca `GET /auth/me`; `SessionState.enRevision`). Una sesión guardada sin `estado` se trata como activa.
+
+- **Guard:** `proveedorEnRevisionGuard` (`core/auth/guards.ts`, `canActivateChild` de `/proveedor`) es lista blanca: en revisión solo abren `documentos` y `perfil`. Todo lo demás, el inicio del panel incluido, lleva a `/proveedor/documentos`, igual que el backend, que responde 403 `PROVEEDOR_EN_REVISION` fuera de documentos, perfil y `/auth/me`.
+- **Marco:** `PanelProveedorComponent` muestra el banner **Cuenta en revisión** (los tres documentos y qué pasa después), solo las pestañas Documentos y Perfil de empresa (`PESTANAS_PROVEEDOR_EN_REVISION`) y no llama a `/alertas/proveedor`.
+  - **Revisar si ya está aprobada:** vuelve a leer `/auth/me` (`AuthService.refrescarSesion`). Si la empresa ya está activa, abre el panel completo sin recargar la página.
+- **Perfil:** en revisión no pide `/alertas/proveedor`; la insignia dice "Cuenta en revisión".
+- **Suspendido:** el login sigue respondiendo `USUARIO_NO_ACTIVO`, con el texto "Tu cuenta no está activa en este momento…".
 
 ## Asignarme un producto (KAN-102)
 
@@ -151,7 +163,8 @@ En el checkout, `checkout.component.ts` usa `coberturas` de `GET /carro/opciones
 ## Documentos del proveedor (KAN-110)
 
 `features/proveedor/documentos.component.ts`: pestaña "Documentos" (`/proveedor/documentos`).
-- **Tarjetas:** una por documento exigido, con "Al día", "Vence en N días", "Vencido" o "Falta", la fecha de vencimiento, el enlace al archivo y la revisión del admin.
+- **Tarjetas:** una por documento exigido, con "Al día", "Vence en N días", "Vencido" o "Falta", la etiqueta de revisión ("En revisión", "Aprobado" o "Rechazado", con el motivo debajo), la fecha de vencimiento y la revisión del admin.
+- **Ver (KAN-259):** el archivo ya no se sirve en una URL pública. El botón **Ver** lo baja con el token desde `GET /proveedor/documentos/:id/archivo` (blob) y lo abre en otra pestaña. Un 404 se muestra en la tarjeta: `ARCHIVO_NO_DISPONIBLE` dice que es un dato de ejemplo sin archivo (los documentos del seed) y `DOCUMENTO_NO_ENCONTRADO` pide recargar. El código se lee del cuerpo `Blob` con `core/api/error-blob.ts`.
 - **Subida:** el formulario envía el archivo en `FormData` (`POST /proveedor/documentos?tipo=&venceEn=`). Antes de enviar revisa que haya archivo, el tamaño y el vencimiento.
 - **Al subir:** avisa que el documento queda pendiente de revisión.
 
