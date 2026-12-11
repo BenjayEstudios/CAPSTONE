@@ -14,6 +14,7 @@ qué, y qué archivos toca.
 | 2026-12-11 | [Correo real en QA y plantillas de correo administrables](2026-12-11-correo-real-y-plantillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [Tareas programadas configurables desde el admin (migración `0008`)](2026-12-11-tareas-programadas.md) | KAN-88 | KAN-235 |
 | 2026-12-11 | [Carga de la lista de precios con IA](2026-12-11-lista-de-precios-con-ia.md) | KAN-88 | KAN-236 |
+| 2026-12-11 | [Cifras del modelo (30 tablas, migraciones `0000`–`0008`) y banco de preguntas con KAN-233 a KAN-236](2026-12-11-cifras-y-preguntas-funciones-nuevas.md) | KAN-203 | KAN-210, KAN-211 |
 | 2026-12-11 | [Presentación reestructurada: 14 diapositivas, 20:00 y evidencia en imágenes](2026-12-11-presentacion-reestructurada.md) | KAN-203 | KAN-210, KAN-211 |
 | 2026-12-11 | [Retorno de pago en QA: `ECOMMERCE_URL` en el compose y ruta `/pagos/` en Nginx](2026-12-11-ecommerce-url-en-qa.md) | KAN-88 | KAN-225 |
 | 2026-12-10 | [App móvil lista para la demo: atribución, reloj del fake y APK de QA y de respaldo](2026-12-10-app-lista-para-la-demo.md) | KAN-87 | KAN-201, KAN-229 |

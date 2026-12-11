@@ -80,8 +80,8 @@ Catálogo multidistribuidor, precios por volumen y usuarios con roles.
 
 | Construido | Evidencia verificable |
 |---|---|
-| 27 tablas en Drizzle, 1:1 con el DBML | `packages/infrastructure/src/db/schema/`, `DataBase/dbDiagram.sql`; diseño de Fase 2: `Fase 2/3.Evidencias Proyecto/2. Documentos de Diseño/5.Modelo de BDD.drawio` y `dbDiagram-Script.sql` |
-| Migraciones versionadas `0000`–`0006` | `packages/infrastructure/migrations/`; tabla en [MODELO-DE-DATOS.md](../arquitectura/MODELO-DE-DATOS.md) |
+| 30 tablas en Drizzle, 1:1 con el DBML | `packages/infrastructure/src/db/schema/`, `DataBase/dbDiagram.sql`; diseño de Fase 2: `Fase 2/3.Evidencias Proyecto/2. Documentos de Diseño/5.Modelo de BDD.drawio` y `dbDiagram-Script.sql` |
+| Migraciones versionadas `0000`–`0008` | `packages/infrastructure/migrations/`; tabla en [MODELO-DE-DATOS.md](../arquitectura/MODELO-DE-DATOS.md) |
 | CHECK, FULLTEXT, particiones mensuales, índices revisados con `EXPLAIN` | `test/restricciones.test.ts`, `test/particiones.test.ts`, `test/analitica.repository.test.ts`; [índices 0004](../cambios/2026-12-08-indices-evento-analitico.md) |
 | Roles y permisos en la base (matriz `rol.permisos`) | seed `src/db/seed/catalogo.ts`; [decisión](../decisiones/DECISIONES-CERRADAS.md) "Permisos por matriz" |
 | Datos semilla coherentes para demo y tests | `pnpm db:seed`; [datos semilla](../cambios/2026-10-23-datos-semilla.md), [datos de QA](../cambios/2026-11-20-datos-de-qa.md) |

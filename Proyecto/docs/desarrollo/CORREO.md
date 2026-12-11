@@ -30,6 +30,21 @@ timeout 5 bash -c '</dev/tcp/smtp.gmail.com/587' && echo "gmail 587 abierto" || 
 - **Todo bloqueado:** pedir el desbloqueo a soporte de DigitalOcean (tarda),
   o mostrar los correos en la demo con el plan B del final.
 
+### Resultado en el droplet de QA (verificado el 2026-12-11)
+
+| Destino | Resultado |
+|---|---|
+| `smtp-relay.brevo.com:587` | bloqueado |
+| `smtp.gmail.com:587` | bloqueado |
+| `smtp.gmail.com:465` | bloqueado |
+| `smtp-relay.brevo.com:2525` | **abierto** |
+
+Por lo tanto, **en QA se usa Brevo por el puerto 2525** (opción A con
+`SMTP_PORT=2525` y `SMTP_SECURE=false`, es decir, STARTTLS sobre el 2525).
+Gmail (opción B) no sirve desde este droplet: solo ofrece 587 y 465. Si el
+droplet se recrea o se cambia de proveedor de nube, repetir la prueba de
+arriba (agregando `smtp.gmail.com/465`) antes de tocar `infra/.env`.
+
 ## Opción A: Brevo (SMTP gratis, remitente individual sin dominio)
 
 Plan gratuito con un tope diario de envíos (suficiente para la demo). Verifica una dirección
@@ -44,7 +59,8 @@ suelta como remitente, sin DNS.
    confirmarlo.
 3. **Credenciales SMTP:** menú *SMTP & API* → pestaña *SMTP*. Anotar:
    - *SMTP server*: `smtp-relay.brevo.com`
-   - *Port*: `587` (o `2525` si el droplet bloquea el 587)
+   - *Port*: `587` (o `2525` si el droplet bloquea el 587; en el droplet de
+     QA, `2525`, ver arriba)
    - *Login*: algo como `xxxxxx@smtp-brevo.com`
    - *Generate a new SMTP key* → copiar la clave (se ve una sola vez).
 4. Si Brevo pide **activar la cuenta** para enviar (formulario con datos de
