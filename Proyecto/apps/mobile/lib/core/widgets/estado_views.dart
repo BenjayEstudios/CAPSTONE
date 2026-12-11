@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../error/failure.dart';
+import 'cargando.dart';
 
 // Vistas de carga / error / vacío comunes a todas las pantallas, para que
 // cada feature no reinvente su spinner.
 
+// Carga de una pantalla o sección: el isotipo animado (KAN-260).
 class CargandoView extends StatelessWidget {
-  const CargandoView({super.key});
+  const CargandoView({super.key, this.texto});
+
+  final String? texto;
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: CircularProgressIndicator());
+    return CargandoCotizapp(texto: texto);
   }
 }
 

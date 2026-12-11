@@ -1,7 +1,7 @@
 name: cotizapp_mobile
 description: App móvil de Cotizapp para compradores (catálogo, comparador, carro multiproveedor, pedidos) y distribuidores (ventas, visitas, calificaciones, órdenes, alertas).
 publish_to: "none"
-version: 1.0.0+5
+version: 1.0.0+6
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
