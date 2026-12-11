@@ -4,7 +4,10 @@ import 'package:cotizapp_mobile/features/catalogo/presentation/widgets/atribucio
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// KAN-222: atribución CC BY-SA de las fotos de Open Food Facts en la ficha.
+// KAN-222: atribución de la foto en la ficha. Solo se ve cuando la licencia la
+// exige (trae licenciaUrl, las CC BY-SA de Open Food Facts), igual que en la
+// web: las fotos referenciales (Jumbo.cl, Unsplash) y las propias no muestran
+// nada.
 void main() {
   const off = {
     'fuente': 'Open Food Facts',
@@ -12,6 +15,18 @@ void main() {
     'licencia': 'CC BY-SA 3.0',
     'licenciaUrl': 'https://creativecommons.org/licenses/by-sa/3.0/deed.es',
     'urlFuente': 'https://world.openfoodfacts.org/product/7801234567890',
+  };
+  const jumbo = {
+    'fuente': 'Jumbo.cl',
+    'autor': 'Jumbo.cl',
+    'licencia': 'Imagen referencial, solo demo',
+    'urlFuente': 'https://www.jumbo.cl/aceite-vegetal-belmont-1-l-0-colesterol/p',
+  };
+  const unsplash = {
+    'fuente': 'Unsplash',
+    'autor': 'John Vid',
+    'licencia': 'Licencia Unsplash',
+    'urlFuente': 'https://unsplash.com/photos/an-avocado-cut-in-half-on-a-white-surface-G2dOfCLm4OA',
   };
 
   Map<String, dynamic> ficha([Object? atribucion]) => {
@@ -42,7 +57,7 @@ void main() {
   Future<void> pintar(WidgetTester tester, AtribucionImagen? a, Future<void> Function(Uri) abrir) =>
       tester.pumpWidget(MaterialApp(home: Scaffold(body: AtribucionFoto(atribucion: a, abrir: abrir))));
 
-  testWidgets('muestra la atribución y al tocarla abre la página de origen', (tester) async {
+  testWidgets('Open Food Facts con licenciaUrl: se ve y al tocarla abre la página de origen', (tester) async {
     final abiertas = <Uri>[];
     await pintar(tester, AtribucionImagen.desdeJson(off), (u) async => abiertas.add(u));
     expect(find.text('Foto: Open Food Facts (contribuidor-off) · CC BY-SA 3.0'), findsOneWidget);
@@ -50,12 +65,38 @@ void main() {
     expect(abiertas, [Uri.parse(off['urlFuente']!)]);
   });
 
-  testWidgets('sin URL no es enlace; sin atribución no muestra nada', (tester) async {
+  testWidgets('con licenciaUrl y sin urlFuente: enlaza a la licencia; el autor igual a la fuente no se repite', (tester) async {
     final abiertas = <Uri>[];
-    await pintar(tester, const AtribucionImagen(fuente: 'Open Food Facts', licencia: 'CC BY-SA 3.0'), (u) async => abiertas.add(u));
+    const a = AtribucionImagen(
+      fuente: 'Open Food Facts',
+      autor: ' open food facts ',
+      licencia: 'CC BY-SA 3.0',
+      licenciaUrl: 'https://creativecommons.org/licenses/by-sa/3.0/deed.es',
+    );
+    await pintar(tester, a, (u) async => abiertas.add(u));
     expect(find.text('Foto: Open Food Facts · CC BY-SA 3.0'), findsOneWidget);
-    expect(find.byType(InkWell), findsNothing);
-    await pintar(tester, null, (u) async => abiertas.add(u));
+    await tester.tap(find.byKey(const Key('atribucion-foto')));
+    expect(abiertas, [Uri.parse(a.licenciaUrl!)]);
+  });
+
+  testWidgets('Jumbo.cl y Unsplash sin licenciaUrl: no se ve nada ni ocupa espacio', (tester) async {
+    for (final j in [jumbo, unsplash]) {
+      final a = AtribucionImagen.desdeJson(j)!;
+      expect(a.exigida, isFalse);
+      await pintar(tester, a, (u) async {});
+      expect(find.byKey(const Key('atribucion-foto')), findsNothing);
+      expect(find.textContaining('Foto:'), findsNothing);
+      expect(find.textContaining('referencia'), findsNothing);
+      expect(find.byType(InkWell), findsNothing);
+      expect(tester.getSize(find.byType(AtribucionFoto)), Size.zero);
+    }
+    // licenciaUrl vacía cuenta como ausente.
+    expect(AtribucionImagen.desdeJson({...off, 'licenciaUrl': '  '})!.exigida, isFalse);
+  });
+
+  testWidgets('sin atribución (foto propia): no se ve nada', (tester) async {
+    await pintar(tester, null, (u) async {});
     expect(find.byKey(const Key('atribucion-foto')), findsNothing);
+    expect(tester.getSize(find.byType(AtribucionFoto)), Size.zero);
   });
 }

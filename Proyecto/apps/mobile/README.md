@@ -19,11 +19,33 @@ la API la cierra.
 
 ## Demo
 
+Para la presentación del 12-12 hay dos APK firmados con la keystore de la
+demo (ver [APK entregados](#apk-entregados)):
+
+| APK | Para qué | Datos |
+|---|---|---|
+| `cotizapp-qa-2026-12-11.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
+| `cotizapp-fake-2026-12-11.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
+
+**Los dos tienen el mismo `applicationId`** (`cl.cotizapp.cotizapp_mobile`) y
+la misma firma: instalar uno reemplaza al otro. Para tener los dos a mano,
+el de respaldo va en otro teléfono o en el emulador; en el mismo teléfono
+hay que desinstalar (o instalar encima) para cambiar de uno a otro.
+
+### Modo fake (respaldo)
+
 Corre completa sin backend (`USE_FAKES=true` es el default): todo sale de
 un backend en memoria cargado con el seed (`lib/core/fake/`), con las mismas
 reglas que la API. Lo que hace el comprador lo ve el distribuidor y al
 revés. Reiniciar la app vuelve al seed. No hace falta levantar
 `apps/backend` ni la base.
+
+**Reloj fijo:** con `USE_FAKES=true` la app parte el **18-11-2026 a las
+12:00** y avanza con el tiempo que lleva abierta (`ahoraProvider`, en
+`lib/core/fake/fake_providers.dart`). El seed llega hasta octubre y
+noviembre, así que en cualquier fecha real el Resumen, las Visitas y las
+Alertas salen con los números de la tabla de abajo. Con `USE_FAKES=false` se
+usa la hora real del teléfono.
 
 Como el seed, el catálogo es solo de alimentos (KAN-222): la categoría
 "Aseo y desechables" está oculta y los guantes de nitrilo (producto 17)
@@ -57,6 +79,20 @@ está corriendo, `R` en la terminal de `flutter run` la reinicia (hot
 restart) sin reinstalar.
 
 ### 3. Recorrido
+
+Las cifras de la tabla son las del **modo fake** (APK de respaldo o
+`flutter run`), con el reloj en el 18-11-2026. Con el **APK de QA** los pasos
+son los mismos, con estas diferencias:
+
+- El login no tiene tarjetas de acceso rápido: escribir el correo y la clave
+  (`compras@elfogon.test` / `ventas@losandes.test`, clave común en
+  [CUENTAS-DE-PRUEBA.md](../../docs/desarrollo/CUENTAS-DE-PRUEBA.md)).
+- **Pagar** abre Webpay en el navegador (QA usa `PASARELA=webpay` en
+  integración, con la tarjeta de prueba de Transbank) y vuelve con **Volver
+  a Cotizapp** al enlace `cotizapp://app/...`. El folio es el que asigne QA,
+  no `CM-90012`.
+- El Resumen, las Visitas, las Reseñas y las Alertas muestran los datos de
+  QA a la fecha real, no los números de la tabla.
 
 **Comprador** (tarjeta **Comprador · El Fogón** en el login):
 
@@ -116,6 +152,7 @@ Casos extra para mostrar validaciones:
 Los del seed (`packages/infrastructure/README.md`), clave `Cotizapp.2026`.
 Con `USE_FAKES=true` el login muestra tarjetas de acceso rápido (Comprador ·
 El Fogón y Distribuidor · Los Andes) que llenan el formulario e ingresan.
+Con `USE_FAKES=false` (APK de QA) se escribe el correo y la clave.
 
 | Correo | Perfil en la app |
 |---|---|
@@ -165,12 +202,13 @@ Ver `lib/features/README.md` para las reglas de cada feature.
 | Variable | Default | Uso |
 |---|---|---|
 | `API_URL` | `http://10.0.2.2:8000` en Android, `http://localhost:8000` en el resto | Base URL de `apps/backend` |
-| `USE_FAKES` | `true` | `true`: datos fake del seed, sin backend. `false`: todo contra la API |
+| `USE_FAKES` | `true` | `true`: datos fake del seed, sin backend, con el reloj fijo en el 18-11-2026. `false`: todo contra la API, con la hora real |
 
-El backend ya tiene carro, órdenes, estadísticas y eventos, pero no un login
-para clientes y proveedores (`POST /auth/login`), así que con
-`USE_FAKES=false` no se pasa del login. [`API_CONTRACT.md`](API_CONTRACT.md)
-indica qué existe (forma real) y qué falta (especificado).
+Con `USE_FAKES=false` la app usa la API real en todo: login de compradores
+y distribuidores (`POST /auth/login`, sesión validada con `GET /auth/me`),
+catálogo, carro, checkout y pago, pedidos, panel del proveedor y ofertas.
+Todos los endpoints que usa existen en el backend
+([`API_CONTRACT.md`](API_CONTRACT.md) tiene la forma de cada uno).
 
 ## Cómo correrlo
 
@@ -198,18 +236,24 @@ si `GET /health-check` responde.
 
 ### Generar el APK
 
+Siempre en la carpeta principal del repo, donde están
+`android/key.properties` y la keystore (ver "Firma"); en otra carpeta sale
+firmado con la clave debug.
+
+El de respaldo, en modo fake (funciona completo sin backend y en cualquier
+teléfono):
+
 ```bash
 cd Proyecto/apps/mobile
 flutter build apk --release --dart-define=USE_FAKES=true
 # -> build/app/outputs/flutter-apk/app-release.apk (~58 MB, sirve en cualquier Android 7+)
 ```
 
-El APK de la demo va con `USE_FAKES=true`: funciona completo sin backend y
-en cualquier teléfono. Para uno más liviano por arquitectura:
+Para uno más liviano por arquitectura:
 `flutter build apk --release --split-per-abi --dart-define=USE_FAKES=true`
 (usar el `app-arm64-v8a-release.apk` en teléfonos actuales).
 
-Contra la API de QA (`https://cotizapp.duckdns.org/api`), probado el 2026-12-08:
+El principal, contra la API de QA (`https://cotizapp.duckdns.org/api`):
 
 ```bash
 cd Proyecto/apps/mobile
@@ -267,9 +311,13 @@ keyPassword=...
   y aceptar "Instalar apps de origen desconocido" para esa app. La primera
   vez Play Protect puede advertir que la app no es de la tienda: "Instalar de
   todas formas".
-- La versión sale de `pubspec.yaml` (`version: 1.0.0+2` desde el APK del
-  2026-12-10): subir el número de build (`+3`, ...) para que un APK nuevo se
+- La versión sale de `pubspec.yaml` (`version: 1.0.0+3` desde los APK del
+  2026-12-11): subir el número de build (`+4`, ...) para que un APK nuevo se
   instale encima del anterior.
+- El APK de QA y el de respaldo comparten `applicationId` y firma: en un
+  mismo teléfono solo puede haber uno. Para tener los dos, el de respaldo va
+  en otro teléfono o en el emulador; si no, desinstalar
+  (`adb uninstall cl.cotizapp.cotizapp_mobile`) o instalar encima el que toque.
 
 ### APK entregados
 
@@ -280,6 +328,12 @@ fecha en el nombre. Los anteriores no se borran.
 |---|---|---|---|
 | `cotizapp-qa-2026-12-09.apk` | 1.0.0+1 | QA (`USE_FAKES=false`) | Firmado con la keystore de la demo |
 | `cotizapp-qa-2026-12-10.apk` | 1.0.0+2 | QA (`USE_FAKES=false`) | Pestaña Ofertas y Reseñas desde el Resumen (KAN-229). Ofertas necesita en QA el backend del PR #27 |
+| `cotizapp-qa-2026-12-11.apk` | 1.0.0+3 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Atribución de la foto solo si la licencia la exige (como la web) |
+| `cotizapp-fake-2026-12-11.apk` | 1.0.0+3 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Reloj fijo en el 18-11-2026 y la misma atribución. Mismo `applicationId` que el de QA |
+
+Todos van firmados con la keystore de la demo (`CN=Cotizapp Demo`),
+verificado con `apksigner verify --print-certs`. El SHA-256 de cada archivo
+está en la [entrada del 2026-12-10](../../docs/cambios/2026-12-10-app-lista-para-la-demo.md).
 
 ## Calidad
 

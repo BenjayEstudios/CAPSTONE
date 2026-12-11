@@ -30,20 +30,27 @@ Reglas:
   que hace un perfil lo ve el otro. Cada fake recibe el usuario actual
   (`usuarioFakeProvider`, sale del token como en el backend) y la latencia
   (`latenciaFakeProvider`, cero en los tests).
+- El reloj (`ahoraProvider`, en `core/fake/fake_providers.dart`) es la hora
+  real con la API y, con fakes, parte el 18-11-2026 a las 12:00, la fecha
+  del seed, para que el panel del proveedor salga con datos en cualquier
+  fecha. Los tests lo fijan en el mismo día con `overridesDePrueba`.
+
+Todos los endpoints de la tabla existen en el backend (verificados contra
+QA); el fake queda para la demo sin red y para los tests.
 
 La app sirve a los dos perfiles del marketplace (epic KAN-87):
 
-| Feature | Perfil | Ticket | API (✅ existe · ⏳ falta, usa fake) |
+| Feature | Perfil | Ticket | API (✅ existe en el backend) |
 |---|---|---|---|
 | `conexion` — diagnóstico de API (ejemplo de referencia) | ambos | KAN-125 | ✅ `/health-check` |
-| `auth` — login, sesión, cuenta y navegación según perfil | ambos | KAN-126 | ⏳ `POST /auth/login` |
-| `catalogo` — inicio, categorías, búsqueda, filtros, ficha con comparador | comprador | KAN-127/128/129 | ✅ `/categorias` · ⏳ `/catalogo/productos` |
+| `auth` — login, sesión, cuenta y navegación según perfil | ambos | KAN-126 | ✅ `POST /auth/login`, `GET /auth/me` |
+| `catalogo` — inicio, categorías, búsqueda, filtros, ficha con comparador | comprador | KAN-127/128/129 | ✅ `/categorias`, `/catalogo/productos`, `/catalogo/productos/:id` |
 | `carro` — carro multiproveedor | comprador | KAN-130 | ✅ `GET/PUT /carro` |
 | `checkout` — checkout, pasarela y resultado del pago | comprador | KAN-131 | ✅ `/carro/confirmar`, opciones de entrega, comunas, `/ordenes/:id/pago` (Webpay por `/pagos/webpay/ir`, PayPal directo) |
-| `ordenes` — mis pedidos (`presentation/cliente`) y órdenes vigentes (`presentation/proveedor`) | ambos | KAN-132, KAN-136, KAN-215 | ✅ `/ordenes`, `PATCH .../estado` (con `envioCourier`), `/ordenes/envios/:id/seguimiento` · ⏳ calificar envío |
-| `estadisticas` — ventas, visitas y conversión (pestaña Resumen) | proveedor | KAN-133/134 | ✅ `/estadisticas/proveedor` · ⏳ `.../ventas` |
-| `calificaciones` — reseñas recibidas | proveedor | KAN-135 | ⏳ `/calificaciones/recibidas` |
-| `alertas` — requiere atención y por cobrar | proveedor | KAN-137 | ⏳ `/alertas/proveedor` |
+| `ordenes` — mis pedidos (`presentation/cliente`) y órdenes vigentes (`presentation/proveedor`) | ambos | KAN-132, KAN-136, KAN-215 | ✅ `/ordenes`, `PATCH .../estado` (con `envioCourier`), `/ordenes/envios/:id/seguimiento`, `POST /ordenes/envios/:id/calificacion` |
+| `estadisticas` — ventas, visitas y conversión (pestaña Resumen) | proveedor | KAN-133/134 | ✅ `/estadisticas/proveedor`, `/estadisticas/proveedor/ventas` |
+| `calificaciones` — reseñas recibidas | proveedor | KAN-135 | ✅ `/calificaciones/recibidas` |
+| `alertas` — requiere atención y por cobrar | proveedor | KAN-137 | ✅ `/alertas/proveedor` |
 | `ofertas` — mis ofertas: pausar, reanudar, publicar un borrador, cupo y precio por caja (pestaña Ofertas) | proveedor | KAN-229 | ✅ `GET /ofertas`, `PATCH /ofertas/:id` |
 
 `ofertas` (KAN-229): `MisOfertasController` (AsyncNotifier) pide hasta 100

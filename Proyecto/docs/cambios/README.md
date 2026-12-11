@@ -11,6 +11,7 @@ qué, y qué archivos toca.
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
 | 2026-12-11 | [Retorno de pago en QA: `ECOMMERCE_URL` en el compose y ruta `/pagos/` en Nginx](2026-12-11-ecommerce-url-en-qa.md) | KAN-88 | KAN-225 |
+| 2026-12-10 | [App móvil lista para la demo: atribución, reloj del fake y APK de QA y de respaldo](2026-12-10-app-lista-para-la-demo.md) | KAN-87 | KAN-201, KAN-229 |
 | 2026-12-10 | [Documentos tributarios por proveedor registrados como avance posterior (NO iniciar)](2026-12-10-documentos-tributarios-registrado.md) | KAN-88 | KAN-232 |
 | 2026-12-10 | [Precios por presentación y por volumen registrados como avance posterior (NO iniciar)](2026-12-10-precios-por-presentacion-registrado.md) | KAN-88 | KAN-231 |
 | 2026-12-10 | [QA lista para la demo del 12-12](2026-12-10-qa-lista-para-la-demo.md) | KAN-88 | KAN-225, KAN-160, KAN-163 |
