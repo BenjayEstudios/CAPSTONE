@@ -145,6 +145,17 @@ Límite de tamaño con **una sola variable**, `UPLOADS_MAX_MB` (default 5): el
 backend rechaza con 413, y Nginx corta el body en `UPLOADS_MAX_MB + 1` MB
 (holgura para el multipart) respondiendo el mismo JSON de error.
 
+### Pasarelas de pago (KAN-233)
+
+El compose pasa al backend `PASARELAS` (default `webpay`, el comportamiento
+de siempre), `PAYPAL_ENTORNO` (`sandbox`), `PAYPAL_CLIENT_ID`,
+`PAYPAL_CLIENT_SECRET` y `PAYPAL_CLP_POR_USD` (950) desde `infra/.env`. Con
+`PASARELAS=webpay,paypal` el comprador elige en el checkout; las dos
+credenciales de PayPal son obligatorias (sin ellas el backend no arranca) y
+son secretos: solo en `infra/.env` del droplet. Cada pasarela vuelve a
+`/pagos/<pasarela>/retorno`, que Nginx ya enruta al backend. Pasos para QA en
+`docs/desarrollo/DEMO-12-12.md`.
+
 **Ojo**: `producto.imagenes` guarda la URL absoluta
 (`PUBLIC_BASE_URL=<PUBLIC_SCHEME>://APP_DOMAIN`). Un cambio de dominio o el
 paso a `https` (KAN-159) rompe las URL ya guardadas. Al activar HTTPS en QA

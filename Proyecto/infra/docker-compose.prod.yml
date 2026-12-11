@@ -89,6 +89,16 @@ services:
       # /api), y Nginx enruta /pagos/ al backend (nginx/snippets/sitio-ecommerce.conf).
       # Se deja por si el backend pasa a leerla (base con /api).
       PAGOS_RETORNO_BASE_URL: ${PUBLIC_SCHEME:-http}://${APP_DOMAIN}/api
+      # Pasarelas habilitadas (KAN-233), separadas por coma; la primera es la
+      # por defecto y el comprador elige en el checkout. Sin PASARELAS en
+      # infra/.env queda solo webpay (integracion), como antes. Con paypal en
+      # la lista, PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET son obligatorios
+      # (el backend no arranca sin ellos). Vacias = no definidas (env.ts).
+      PASARELAS: ${PASARELAS:-webpay}
+      PAYPAL_ENTORNO: ${PAYPAL_ENTORNO:-sandbox}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-}
+      PAYPAL_CLP_POR_USD: ${PAYPAL_CLP_POR_USD:-950}
     volumes:
       - cotizapp-uploads:/data/uploads
     healthcheck:
