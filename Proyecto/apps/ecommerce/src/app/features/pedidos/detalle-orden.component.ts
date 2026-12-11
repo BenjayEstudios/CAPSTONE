@@ -6,6 +6,7 @@ import { formatearClp, plazo } from "../../shared/formato";
 import { CalificarEnvioComponent } from "./calificar-envio.component";
 import { SeguimientoCourierComponent } from "./seguimiento-courier.component";
 import { estadoEnvio, PasoSeguimiento, pasosEnvio } from "./estados";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 // Medio de pago. Con tarjeta se nombra la pasarela con la que se pago
 // (campo `pasarela` de la orden, el mismo criterio que la app):
@@ -65,7 +66,7 @@ export function entregaEstimada(o: Pick<OrdenDetalle, "pagadoEn">, e: Pick<Envio
 @Component({
   selector: "app-detalle-orden",
   standalone: true,
-  imports: [CalificarEnvioComponent, SeguimientoCourierComponent],
+  imports: [CargandoComponent, CalificarEnvioComponent, SeguimientoCourierComponent],
   templateUrl: "./detalle-orden.component.html",
   styleUrl: "./detalle-orden.component.css"
 })

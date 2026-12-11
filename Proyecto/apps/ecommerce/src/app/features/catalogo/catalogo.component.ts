@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { CatalogoService } from "../../core/catalogo/catalogo.service";
 import { FiltrosCatalogo, OrdenCatalogo, PaginaCatalogo } from "../../core/models/catalogo.models";
 import { formatearClp, plazo, precioPorMedida } from "../../shared/formato";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 export const POR_PAGINA = 24;
 export type Vista = "tarjetas" | "lista";
@@ -26,7 +27,7 @@ const entero = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : undefin
 @Component({
   selector: "app-catalogo",
   standalone: true,
-  imports: [RouterLink],
+  imports: [CargandoComponent, RouterLink],
   templateUrl: "./catalogo.component.html",
   styleUrl: "./catalogo.component.css"
 })

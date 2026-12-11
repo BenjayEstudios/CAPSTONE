@@ -7,7 +7,7 @@
       <a routerLink="/catalogo" class="btn btn-secondary">Ver el catálogo</a>
     </div>
   } @else if (!carro.cargado() || !opciones()) {
-    <p class="cargando">Preparando tu pago…</p>
+    <app-cargando texto="Preparando tu pago…" />
   } @else if (!resumen().productos && !enviando()) {
     <div class="vacio">
       <h2>Tu carro está vacío</h2>
@@ -187,7 +187,7 @@
           <p class="mensaje error" role="alert">{{ e.texto }} @if (e.alCarro) { <a routerLink="/carro">Volver al carro</a> }</p>
         }
         <button type="button" class="btn btn-primary btn-block pagar" [disabled]="enviando()" (click)="pagar()">
-          {{ enviando() ? "Te llevamos a la pasarela de pago…" : "Pagar " + clp(total()) }}
+          @if (enviando()) { <app-cargando tamano="mini" sobreOscuro /> Te llevamos a la pasarela de pago… } @else { {{ "Pagar " + clp(total()) }} }
         </button>
         <a routerLink="/carro" class="btn btn-secondary btn-block">Volver al carro</a>
         <p class="letra-chica">El despacho se calcula para la comuna de destino; si cambia, la pasarela muestra el monto final antes de pagar. Al pagar aceptas las condiciones de cada distribuidor. Si un producto no está disponible, se devuelve ese monto.</p>

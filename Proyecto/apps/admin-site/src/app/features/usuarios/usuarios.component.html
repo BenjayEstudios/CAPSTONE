@@ -105,7 +105,7 @@
     }
     <div class="botones">
       <button type="button" class="btn btn-primary" [disabled]="guardando()" (click)="guardar()">
-        {{ guardando() ? "Guardando…" : p === "crear" ? "Crear usuario" : "Guardar cambios" }}
+        @if (guardando()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { {{ p === "crear" ? "Crear usuario" : "Guardar cambios" }} }
       </button>
       <button type="button" class="btn btn-secondary" [disabled]="guardando()" (click)="cerrarPanel()">Cancelar</button>
     </div>
@@ -179,7 +179,7 @@
     {{ error() }} <button type="button" class="btn btn-secondary" (click)="reintentar()">Reintentar</button>
   </p>
 } @else if (cargando() && items().length === 0) {
-  <p class="estado" role="status">Cargando usuarios…</p>
+  <app-cargando texto="Cargando usuarios…" />
 } @else if (items().length === 0) {
   <p class="estado">
     {{ hayFiltros() ? "No hay usuarios que coincidan con los filtros." : "Aún no hay usuarios." }}
@@ -210,7 +210,7 @@
                     <span class="acciones confirma" role="group" [attr.aria-label]="'Confirmar acción sobre ' + u.nombre">
                       ¿{{ c.accion === "suspender" ? "Suspender" : "Reactivar" }} a {{ u.nombre }}?
                       <button type="button" class="btn btn-primary" [disabled]="procesandoId() !== null" (click)="confirmar(u)">
-                        {{ procesandoId() === u.id ? "Procesando…" : "Confirmar" }}
+                        @if (procesandoId() === u.id) { <app-cargando tamano="mini" sobreOscuro /> Procesando… } @else { Confirmar }
                       </button>
                       <button type="button" class="btn btn-secondary" [disabled]="procesandoId() !== null" (click)="cancelarConfirmacion()">Cancelar</button>
                     </span>

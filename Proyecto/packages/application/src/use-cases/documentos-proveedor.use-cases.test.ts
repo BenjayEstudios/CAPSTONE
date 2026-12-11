@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AlmacenArchivos, ProveedorDocumento, ProveedorRepository, RegistroAuditoria } from "@cotizapp/domain";
-import { detectarFormatoDocumento, misDocumentos, subirDocumento } from "./documentos-proveedor.use-cases.js";
+import { detectarFormatoDocumento, leerArchivoDocumento, misDocumentos, subirDocumento } from "./documentos-proveedor.use-cases.js";
 
 const HOY = new Date("2026-11-20T15:00:00Z");
 const doc = (id: number, tipo: ProveedorDocumento["tipo"], venceEn: string | null, revision: ProveedorDocumento["revisionEstado"] = "aprobado"): ProveedorDocumento => ({
@@ -13,6 +13,7 @@ function montar(docs: ProveedorDocumento[] = [], fallaRegistro = false) {
   const st = { creados: [] as unknown[], auditoria: [] as RegistroAuditoria[], guardados: [] as string[], eliminados: [] as string[] };
   const proveedorRepository = {
     listarDocumentos: async () => docs,
+    buscarDocumento: async (id: number) => docs.find((d) => d.id === id) ?? null,
     crearDocumento: async (pid: number, d: { tipo: ProveedorDocumento["tipo"]; url: string; venceEn: string | null }, a: RegistroAuditoria) => {
       if (fallaRegistro) throw new Error("db caida");
       st.creados.push({ pid, ...d });
@@ -22,7 +23,9 @@ function montar(docs: ProveedorDocumento[] = [], fallaRegistro = false) {
   } as unknown as ProveedorRepository;
   const almacenArchivos: AlmacenArchivos = {
     guardar: async (_c, nombre) => (st.guardados.push(nombre), { url: `http://localhost/uploads/${nombre}`, clave: nombre }),
-    eliminar: async (clave) => void st.eliminados.push(clave)
+    eliminar: async (clave) => void st.eliminados.push(clave),
+    leer: async (clave) => (clave.endsWith("borrado.pdf") ? null : PDF),
+    claveDeUrl: (url) => (url.startsWith("http://localhost/uploads/") ? url.slice("http://localhost/uploads/".length) : null)
   };
   return { st, deps: { proveedorRepository, almacenArchivos, generarId: () => "abc", ahora: () => HOY } };
 }
@@ -84,5 +87,39 @@ describe("documentos del proveedor (KAN-110)", () => {
     expect(detectarFormatoDocumento(PNG)?.ext).toBe("png");
     expect(detectarFormatoDocumento(new Uint8Array([0xff, 0xd8, 0xff, 0]))?.ext).toBe("jpg");
     expect(detectarFormatoDocumento(new TextEncoder().encode("PDF-%"))).toBeNull();
+  });
+});
+
+describe("archivo de un documento (KAN-259)", () => {
+  const conUrl = (id: number, url: string, proveedorId = 2): ProveedorDocumento => ({ ...doc(id, "resolucion_sanitaria", "2027-01-01"), id, url, proveedorId });
+  const docs = [
+    conUrl(1, "http://localhost/uploads/proveedores/2/documentos/resolucion_sanitaria-abc.pdf"),
+    conUrl(2, "http://localhost/uploads/proveedores/3/documentos/vigencia-x.pdf", 3),
+    conUrl(3, "https://storage.cotizapp.test/proveedores/2/vigencia.pdf"),
+    conUrl(4, "http://localhost/uploads/productos/9/foto.pdf"),
+    conUrl(5, "http://localhost/uploads/proveedores/2/documentos/borrado.pdf")
+  ];
+
+  it("el dueno recibe el contenido con mime por firma y un nombre armado por el servidor", async () => {
+    const { deps } = montar(docs);
+    const r = await leerArchivoDocumento(deps)(2, 1);
+    expect(r.mime).toBe("application/pdf");
+    expect(r.nombreArchivo).toBe("resolucion-sanitaria-1.pdf");
+    expect([...r.contenido]).toEqual([...PDF]);
+  });
+
+  it("documento ajeno o inexistente: 404 DOCUMENTO_NO_ENCONTRADO (no revela si existe)", async () => {
+    const { deps } = montar(docs);
+    await expect(leerArchivoDocumento(deps)(2, 2)).rejects.toMatchObject({ statusCode: 404, code: "DOCUMENTO_NO_ENCONTRADO" });
+    await expect(leerArchivoDocumento(deps)(2, 99)).rejects.toMatchObject({ statusCode: 404, code: "DOCUMENTO_NO_ENCONTRADO" });
+    await expect(leerArchivoDocumento(deps)(2, Number.NaN)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(leerArchivoDocumento(deps)(Number.NaN, 1)).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it("URL que no es del almacen, fuera de la carpeta del proveedor o archivo borrado: 404 ARCHIVO_NO_DISPONIBLE", async () => {
+    const { deps } = montar(docs);
+    for (const id of [3, 4, 5]) {
+      await expect(leerArchivoDocumento(deps)(2, id)).rejects.toMatchObject({ statusCode: 404, code: "ARCHIVO_NO_DISPONIBLE" });
+    }
   });
 });

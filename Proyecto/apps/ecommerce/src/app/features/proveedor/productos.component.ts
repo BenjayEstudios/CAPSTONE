@@ -15,6 +15,7 @@ import { cajas as textoCajas, precioPorUnidad, unidadesDeCaja } from "../../shar
 import { formatearClp, formatearEntero, plazo } from "../../shared/formato";
 import { ImportarOfertasComponent } from "./importar-ofertas.component";
 import { CargarListaIAComponent } from "./cargar-lista-ia.component";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 /** Ofertas publicadas con este numero de cajas o menos se marcan como stock bajo (igual que el panel). */
 export const STOCK_BAJO = 20;
@@ -83,7 +84,7 @@ const ERRORES: Record<string, string> = {
 @Component({
   selector: "app-mis-productos",
   standalone: true,
-  imports: [FormsModule, RouterLink, ImportarOfertasComponent, CargarListaIAComponent],
+  imports: [CargandoComponent, FormsModule, RouterLink, ImportarOfertasComponent, CargarListaIAComponent],
   templateUrl: "./productos.component.html",
   styleUrl: "./productos.component.css"
 })

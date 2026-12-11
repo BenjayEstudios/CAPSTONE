@@ -13,6 +13,32 @@ DKIM). Las dos opciones de abajo funcionan sin dominio.
 asunto y el cuerpo, nunca el remitente: tiene que ser la dirección
 verificada en el proveedor (con Gmail, la misma cuenta).
 
+## Diseño de los correos
+
+Desde el 2026-12-11 todos los correos salen con el diseño de Cotizapp
+([cambio](../cambios/2026-12-11-diseno-de-los-correos.md)): preheader
+oculto, encabezado petróleo `#0B3C5D` con el logo, tarjeta blanca de 600 px
+sobre fondo `#EAF4F3`, botón turquesa `#13807B` y pie con el lema, un enlace
+a la tienda y por qué se recibe el correo. Siempre van con texto plano.
+
+- **El admin edita el contenido, no el marco.** El cuerpo de cada plantilla
+  es HTML **parcial** (`<h1>`, `<p>`, `<strong>`, `<a>`, `<ul>`); el marco y
+  los estilos en línea se agregan al enviar y en la vista previa. Las
+  plantillas guardadas antes siguen funcionando: se envuelven igual.
+- **Bloques del sistema.** `{{detalle_compra}}`, `{{detalle_orden}}`,
+  `{{datos_acceso}}` y los botones (`{{boton_pedido}}`, `{{boton_orden}}`,
+  `{{boton_recuperacion}}`, `{{boton_panel}}`) los arma el código con los
+  datos del evento. En el editor aparecen con la marca **Bloque**.
+- **Sin fila, inactiva o con la base caída** se envía el contenido por
+  defecto del catálogo, con el mismo diseño.
+- **Logo:** PNG en `https://<tienda>/marca/logo-correo.png`
+  (`apps/ecommerce/src/marca/`; la tienda es `ECOMMERCE_URL`). Hasta que el
+  ecommerce se despliegue con ese archivo, el encabezado muestra el texto
+  alternativo "Cotizapp" en blanco.
+
+Variables, bloques, criterios técnicos y cómo ver las muestras:
+[CORREO-DISENO.md](CORREO-DISENO.md).
+
 ## Antes de elegir: el droplet puede tener bloqueado el SMTP
 
 DigitalOcean bloquea por defecto la salida SMTP (puertos 25, 465 y 587) en
@@ -153,7 +179,7 @@ si lo hubo.
 Las cuentas de prueba son `@cotizapp.test` y no reciben correo. Con
 `MAIL_REDIRIGIR_A=<casilla>` **todos** los correos van a esa casilla y el
 asunto dice a quién iban, por ejemplo
-`[para: compras@elfogon.test] Confirmacion de compra CM-10042`. Después de la
+`[para: compras@elfogon.test] Confirmación de compra CM-10042`. Después de la
 demo, dejarla vacía para que cada correo vaya a su destinatario real.
 
 ## Volver atrás

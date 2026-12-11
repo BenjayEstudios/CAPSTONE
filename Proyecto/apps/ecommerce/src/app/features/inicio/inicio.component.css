@@ -32,8 +32,9 @@
 .propuesta .tinta-desfasada::before, .propuesta .tinta-desfasada::after { content: none; }
 
 .cargando { color: var(--color-text-soft); font-size: 14px; }
-.propuesta .cargando { color: rgba(255, 255, 255, 0.8); }
 .contadores-vacios { margin-top: 40px; }
+/* Indicador de carga a la izquierda, como el texto del panel: centrado caería sobre el sol crema en teléfonos. */
+.propuesta app-cargando { align-items: flex-start; text-align: left; padding-block: 0; }
 
 .lateral { display: flex; flex-direction: column; gap: 28px; align-self: start; background: var(--color-card); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: clamp(18px, 3vw, 28px); }
 .lateral .etiqueta { margin: 0 0 12px; font-family: var(--font-body); font-weight: 600; }

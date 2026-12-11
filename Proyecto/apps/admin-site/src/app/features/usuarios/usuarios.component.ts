@@ -13,11 +13,12 @@ import {
   ETIQUETA_ESTADO, ETIQUETA_MFA, ETIQUETA_ORDEN, ORDENES, TAMANOS_PAGINA, TAMANO_POR_DEFECTO,
   leerOrden, leerPagina, leerTamano, mensajeErrorUsuario, resumenResultados, siguienteOrdenPorNombre, validarFormulario
 } from "./usuarios.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 @Component({
   selector: "app-usuarios",
   standalone: true,
-  imports: [DatePipe, NgTemplateOutlet, OrganizacionSelectorComponent],
+  imports: [CargandoComponent, DatePipe, NgTemplateOutlet, OrganizacionSelectorComponent],
   templateUrl: "./usuarios.component.html",
   styleUrl: "./usuarios.component.css"
 })

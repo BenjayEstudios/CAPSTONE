@@ -3,13 +3,14 @@ import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import { AuthError, AuthService } from "../../core/auth/auth.service";
 import { PanelCuentaComponent } from "./panel-cuenta.component";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 // /recuperar-clave (KAN-97): pide el enlace por correo. El mensaje de exito
 // es el mismo exista o no la cuenta (el backend no revela que correos existen).
 @Component({
   selector: "app-recuperar-clave",
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PanelCuentaComponent],
+  imports: [CargandoComponent, ReactiveFormsModule, RouterLink, PanelCuentaComponent],
   styleUrl: "./cuenta.css",
   template: `
     <div class="contenedor pagina">
@@ -36,7 +37,7 @@ import { PanelCuentaComponent } from "./panel-cuenta.component";
               }
             </div>
             <button type="submit" class="btn btn-primary btn-block" [disabled]="cargando()">
-              {{ cargando() ? "Enviando..." : "Enviar enlace" }}
+              @if (cargando()) { <app-cargando tamano="mini" sobreOscuro /> Enviando... } @else { Enviar enlace }
             </button>
             <p class="pie-form"><a routerLink="/ingresar">Volver a ingresar</a></p>
           </form>

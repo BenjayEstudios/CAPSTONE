@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Ejecucion, TareaProgramada } from "../../core/models/tareas-programadas.models";
 import { TareasProgramadasService } from "./tareas-programadas.service";
 import { ETIQUETA_ESTADO_EJECUCION, ETIQUETA_ORIGEN, duracionLegible, mensajeErrorTareas } from "./tareas-programadas.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 const TAMANO = 20;
 
@@ -13,7 +14,7 @@ const TAMANO = 20;
 @Component({
   selector: "app-historial-ejecuciones",
   standalone: true,
-  imports: [DatePipe],
+  imports: [CargandoComponent, DatePipe],
   templateUrl: "./historial-ejecuciones.component.html",
   styleUrl: "./tareas-programadas.component.css"
 })

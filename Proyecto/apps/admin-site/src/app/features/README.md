@@ -12,7 +12,7 @@ rol (`permisoGuard` y el menú del shell), no el nombre del rol.
 | `shell` | Layout: menú lateral por permisos, cabecera, cierre de sesión | KAN-167 |
 | `dashboard` | KPIs, monto transado por semana, proveedores y salud del catálogo | KAN-113 |
 | `moderacion` | Cola de casos de moderación | KAN-114 |
-| `proveedores` | Revisión de documentos, aprobación y suspensión | KAN-115 |
+| `proveedores` | Revisión de documentos, aprobación y suspensión. Desde KAN-259, **Ver documento** abre el archivo por blob con el token (`GET /proveedores/:id/documentos/:documentoId/archivo`; un 404 dice "Este documento no tiene archivo (dato de ejemplo)") y "Para aprobar faltan: …" explica qué documento falta y por qué (sin subir, pendiente de revisión o rechazado) mientras **Aprobar proveedor** está deshabilitado | KAN-115, KAN-259 |
 | `catalogo` | Listado maestro, ficha de producto e importación masiva | KAN-116, KAN-117 |
 | `categorias` | Árbol de categorías de dos niveles | KAN-118 |
 | `ordenes` | Órdenes de la plataforma y sus envíos | KAN-119 |

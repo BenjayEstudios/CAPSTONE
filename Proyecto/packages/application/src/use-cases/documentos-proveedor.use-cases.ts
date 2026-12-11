@@ -136,3 +136,44 @@ export function subirDocumento(deps: DepsDocumentos) {
     }
   };
 }
+
+export interface ArchivoDocumento {
+  contenido: Uint8Array;
+  /** Detectado por firma binaria (PDF, JPG o PNG); si no calza, octet-stream. */
+  mime: string;
+  /** Nombre seguro para Content-Disposition: lo arma el servidor, sin datos del usuario. */
+  nombreArchivo: string;
+}
+
+/**
+ * KAN-259: el archivo de un documento del proveedor, para
+ * GET /proveedor/documentos/:id/archivo (el dueno: proveedorId sale del
+ * token) y GET /proveedores/:id/documentos/:documentoId/archivo (admin:
+ * proveedorId sale de la URL).
+ * - 404 DOCUMENTO_NO_ENCONTRADO si no existe o es de otro proveedor (no se
+ *   distingue, para no revelar documentos ajenos).
+ * - 404 ARCHIVO_NO_DISPONIBLE si la URL guardada no es del almacen (las de
+ *   ejemplo del seed), no esta bajo la carpeta del proveedor o el archivo ya
+ *   no existe.
+ */
+export function leerArchivoDocumento(deps: Pick<DepsDocumentos, "proveedorRepository" | "almacenArchivos">) {
+  return async (proveedorId: number, documentoId: number): Promise<ArchivoDocumento> => {
+    exigirProveedor(proveedorId);
+    const doc = Number.isInteger(documentoId) && documentoId > 0 ? await deps.proveedorRepository.buscarDocumento(documentoId) : null;
+    if (!doc || doc.proveedorId !== proveedorId) {
+      throw new ErrorAplicacion(404, "DOCUMENTO_NO_ENCONTRADO", "Documento no encontrado");
+    }
+    const noDisponible = () => new ErrorAplicacion(404, "ARCHIVO_NO_DISPONIBLE", "El archivo de este documento no está disponible");
+    const clave = deps.almacenArchivos.claveDeUrl(doc.url);
+    // Defensa extra: solo se sirve lo que esta bajo la carpeta del proveedor.
+    if (!clave || !clave.startsWith(`proveedores/${proveedorId}/documentos/`)) throw noDisponible();
+    const contenido = await deps.almacenArchivos.leer(clave);
+    if (!contenido) throw noDisponible();
+    const formato = detectarFormatoDocumento(contenido);
+    return {
+      contenido,
+      mime: formato?.mime ?? "application/octet-stream",
+      nombreArchivo: `${doc.tipo.replace(/_/g, "-")}-${doc.id}.${formato?.ext ?? "bin"}`
+    };
+  };
+}

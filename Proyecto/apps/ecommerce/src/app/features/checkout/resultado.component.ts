@@ -6,6 +6,7 @@ import { DocumentoTributario, OrdenDetalle, ResultadoPago } from "../../core/mod
 import { CarroState } from "../../core/state/carro.state";
 import { formatearClp } from "../../shared/formato";
 import { DetalleOrdenComponent } from "../pedidos/detalle-orden.component";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 const TITULOS: Record<Exclude<ResultadoPago, "aprobado">, string> = {
   rechazado: "El pago fue rechazado",
@@ -20,7 +21,7 @@ const TITULOS: Record<Exclude<ResultadoPago, "aprobado">, string> = {
 @Component({
   selector: "app-resultado-pago",
   standalone: true,
-  imports: [RouterLink, DetalleOrdenComponent],
+  imports: [CargandoComponent, RouterLink, DetalleOrdenComponent],
   templateUrl: "./resultado.component.html",
   styleUrl: "./checkout.component.css"
 })

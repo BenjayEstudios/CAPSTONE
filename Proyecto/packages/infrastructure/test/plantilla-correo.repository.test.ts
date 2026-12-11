@@ -16,8 +16,10 @@ describeDb("DrizzlePlantillaCorreoRepository", (db) => {
     const filas = await repo().listar();
     expect(filas.map((f) => f.clave).sort()).toEqual(CATALOGO_PLANTILLAS_CORREO.map((p) => p.clave).sort());
     const compra = await repo().buscarPorClave("confirmacion_compra");
-    expect(compra).toMatchObject({ activa: true, asunto: "Confirmacion de compra {{folio}}", actualizadoPor: null, actualizadoPorNombre: null });
-    expect(compra!.variables.map((v) => v.nombre)).toEqual(["nombre", "folio", "total"]);
+    const defecto = CATALOGO_PLANTILLAS_CORREO.find((p) => p.clave === "confirmacion_compra")!;
+    expect(compra).toMatchObject({ activa: true, asunto: defecto.asunto, cuerpoHtml: defecto.cuerpoHtml, actualizadoPor: null, actualizadoPorNombre: null });
+    // Las variables (con la marca de bloque) se guardan como JSON tal cual.
+    expect(compra!.variables).toEqual(defecto.variables);
     expect(compra!.actualizadoEn).toBeInstanceOf(Date);
     expect(await repo().buscarPorClave("no_existe")).toBeNull();
   });

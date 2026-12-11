@@ -91,6 +91,8 @@ async function retorno(request: FastifyRequest, reply: FastifyReply, pasarelaRut
           proveedorRepository: new DrizzleProveedorRepository(db),
           servicioCorreo: request.server.servicioCorreo,
           urlPanelProveedor: `${request.server.ecommerceUrl.replace(/\/$/, "")}/proveedor/ventas`,
+          // Boton "Ver mi pedido" del correo al comprador (solo el enlace; el pago no cambia).
+          urlPedidos: `${request.server.ecommerceUrl.replace(/\/$/, "")}/pedidos`,
           log: (mensaje, error) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
         })(ordenId);
       } finally {

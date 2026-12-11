@@ -2,6 +2,7 @@ import { HttpErrorResponse } from "@angular/common/http";
 import { Component, computed, inject, signal } from "@angular/core";
 import { EstadoEnvio, VentaProveedor, VentasProveedorService } from "../../core/proveedor/ventas-proveedor.service";
 import { formatearClp, formatearEntero } from "../../shared/formato";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 const TAMANO = 50;
 const FECHA = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short" });
@@ -56,6 +57,7 @@ export function avisoAvance(v: Pick<VentaProveedor, "folio" | "cliente">, estado
 @Component({
   selector: "app-ventas-proveedor",
   standalone: true,
+  imports: [CargandoComponent],
   templateUrl: "./ventas.component.html",
   styleUrl: "./ventas.component.css"
 })

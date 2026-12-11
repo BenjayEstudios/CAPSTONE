@@ -101,8 +101,14 @@ contenido original está en código (`CATALOGO_PLANTILLAS_CORREO` en
 "Restaurar". Al enviar, `conPlantillasCorreo` (application) busca la fila
 **activa** de la clave y arma asunto, HTML y texto reemplazando
 `{{variable}}` (escapando HTML en el cuerpo). Si no hay fila, está inactiva
-o la base falla, sale el texto de `use-cases/correos.ts`, así que la tabla
-puede estar vacía sin que se pierdan correos. Cada edición desde el admin
+o la base falla, usa el contenido por defecto del catálogo, así que la tabla
+puede estar vacía sin que se pierdan correos (el texto de
+`use-cases/correos.ts` queda como último respaldo si el armado fallara).
+`cuerpo_html` es **HTML parcial**: el diseño común (encabezado con el logo,
+tarjeta de 600 px, pie) se agrega al enviar y no se guarda. En `variables`,
+las marcadas `bloque: true` (detalle de la compra, botones, datos de acceso)
+las arma el sistema; ver
+[CORREO.md](../desarrollo/CORREO.md#diseño-de-los-correos). Cada edición desde el admin
 deja su fila en `auditoria_log` (`entidad = plantilla_correo`, en la misma
 transacción) y cada correo de prueba la suya (`entidad = correo_prueba`).
 

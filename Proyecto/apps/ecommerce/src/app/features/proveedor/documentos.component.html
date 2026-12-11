@@ -5,7 +5,7 @@
   @if (aviso(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando tus documentos…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando tus documentos…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus documentos. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       <ul class="documentos">
@@ -17,7 +17,7 @@
                 @if (d.actual; as a) {
                   <p class="detalle">
                     @if (a.venceEn) { Vence el {{ fecha(a.venceEn) }} } @else { Sin fecha de vencimiento }
-                    · <a [href]="a.url" target="_blank" rel="noopener">Ver archivo</a>
+                    · <button type="button" class="btn-link ver" [disabled]="viendo() !== null" [attr.aria-label]="'Ver ' + d.nombre.toLowerCase()" (click)="ver(d)">{{ viendo() === a.id ? "Abriendo…" : "Ver" }}</button>
                     @if (d.anteriores) { <span class="suave"> · {{ d.anteriores }} {{ d.anteriores === 1 ? "versión anterior" : "versiones anteriores" }}</span> }
                   </p>
                   <p class="revision" [attr.data-revision]="a.revisionEstado">{{ revision(a) }}</p>
@@ -26,7 +26,10 @@
                 }
               </div>
               <div class="lado">
-                <span class="tag" [attr.data-tono]="vigencia(d).tono">{{ vigencia(d).texto }}</span>
+                <span class="etiquetas">
+                  <span class="tag" [attr.data-tono]="vigencia(d).tono">{{ vigencia(d).texto }}</span>
+                  @if (etiquetaRev(d.actual); as r) { <span class="tag tag-revision" [attr.data-tono]="r.tono">{{ r.texto }}</span> }
+                </span>
                 <button type="button" class="btn" [class.btn-primary]="d.estado !== 'al_dia'" [class.btn-secondary]="d.estado === 'al_dia'"
                   [attr.aria-expanded]="abierto() === d.tipo" (click)="abrir(d.tipo)">{{ d.actual ? "Subir nueva versión" : "Subir documento" }}</button>
               </div>
@@ -46,10 +49,11 @@
                   <input class="input" type="date" lang="es-CL" [min]="minimo()" [name]="'vence-' + d.tipo" [(ngModel)]="subidas[d.tipo].venceEn" />
                   @if (subidas[d.tipo].venceEn) { <small class="fecha-elegida">{{ fecha(subidas[d.tipo].venceEn) }}</small> }
                 </label>
-                <button type="submit" class="btn btn-primary" [disabled]="subiendo() !== null">{{ subiendo() === d.tipo ? "Subiendo…" : "Subir" }}</button>
+                <button type="submit" class="btn btn-primary" [disabled]="subiendo() !== null">@if (subiendo() === d.tipo) { <app-cargando tamano="mini" sobreOscuro /> Subiendo… } @else { Subir }</button>
               </form>
             }
             @if (error()?.tipo === d.tipo) { <p class="mensaje error" role="alert">{{ error()!.texto }}</p> }
+            @if (errorVer()?.tipo === d.tipo) { <p class="mensaje error error-ver" role="alert">{{ errorVer()!.texto }}</p> }
           </li>
         }
       </ul>

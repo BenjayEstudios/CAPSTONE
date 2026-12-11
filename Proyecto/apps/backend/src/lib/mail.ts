@@ -1,4 +1,4 @@
-import { conPlantillasCorreo } from "@cotizapp/application";
+import { conPlantillasCorreo, type MarcaCorreo } from "@cotizapp/application";
 import type { ServicioCorreo } from "@cotizapp/domain";
 import { CorreoConsola, CorreoRedirigido, CorreoSmtp, DrizzlePlantillaCorreoRepository, type DbClient } from "@cotizapp/infrastructure";
 import type { Env } from "../config/env.js";
@@ -7,7 +7,22 @@ import { logger } from "./logger.js";
 type EnvCorreo = Pick<
   Env,
   "MAIL_DRIVER" | "MAIL_OUT_DIR" | "SMTP_HOST" | "SMTP_PORT" | "SMTP_USER" | "SMTP_PASS" | "SMTP_FROM" | "SMTP_SECURE" | "MAIL_REDIRIGIR_A"
->;
+> &
+  Partial<Pick<Env, "ECOMMERCE_URL">>;
+
+/** Ruta del PNG del logo para correos, servido por el ecommerce (apps/ecommerce/src/marca/). */
+export const RUTA_LOGO_CORREO = "/marca/logo-correo.png";
+
+/**
+ * Lo que el diseno de los correos necesita del despliegue: la tienda
+ * (ECOMMERCE_URL) y el logo PNG que ella sirve, en URL absoluta (los clientes
+ * de correo no muestran SVG de forma confiable). Si la imagen no carga, el
+ * encabezado muestra el alt "Cotizapp".
+ */
+export function marcaCorreo(env: Partial<Pick<Env, "ECOMMERCE_URL">>): MarcaCorreo {
+  const urlTienda = (env.ECOMMERCE_URL || "http://localhost:4200").replace(/\/+$/, "");
+  return { urlTienda, urlLogo: `${urlTienda}${RUTA_LOGO_CORREO}` };
+}
 
 // Selector del adaptador de ServicioCorreo segun MAIL_DRIVER. Las credenciales
 // SMTP salen solo del entorno. En consola, el cuerpo (puede traer claves
@@ -30,7 +45,8 @@ function crearTransporte(env: EnvCorreo): ServicioCorreo {
 
 // Capas, de afuera hacia adentro (KAN-234):
 // 1. plantillas: con `db`, arma asunto y cuerpo con la plantilla activa de
-//    plantilla_correo; sin plantilla (o si la base falla) usa el texto del codigo;
+//    plantilla_correo (sin fila, inactiva o con la base caida, el contenido
+//    por defecto) y los envuelve en el diseno de Cotizapp (marcaCorreo);
 // 2. MAIL_REDIRIGIR_A: si esta, todo va a esa casilla con "[para: ...]" en el asunto;
 // 3. el transporte (consola o SMTP).
 export function crearServicioCorreo(env: EnvCorreo, db?: DbClient): ServicioCorreo {
@@ -43,6 +59,7 @@ export function crearServicioCorreo(env: EnvCorreo, db?: DbClient): ServicioCorr
   return conPlantillasCorreo({
     servicioCorreo: servicio,
     plantillaCorreoRepository: new DrizzlePlantillaCorreoRepository(db),
+    marca: marcaCorreo(env),
     log: (mensaje, error) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
   });
 }

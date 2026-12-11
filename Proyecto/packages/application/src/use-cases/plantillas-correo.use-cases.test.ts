@@ -14,11 +14,13 @@ import {
   plantillaNuevaOrdenProveedor,
   plantillaRecuperacionContrasena
 } from "./correos.js";
+import { bloquesDeEjemplo } from "./correo-bloques.js";
+import { escaparHtml, type MarcaCorreo } from "./correo-diseno.js";
 import {
   actualizarPlantillaCorreo,
+  componerCorreo,
   conPlantillasCorreo,
   enviarPruebaPlantillaCorreo,
-  escaparHtml,
   htmlATexto,
   listarPlantillasCorreo,
   obtenerPlantillaCorreo,
@@ -27,6 +29,8 @@ import {
   variablesUsadas,
   vistaPreviaPlantillaCorreo
 } from "./plantillas-correo.use-cases.js";
+
+const marca: MarcaCorreo = { urlTienda: "https://tienda.test", urlLogo: "https://tienda.test/marca/logo-correo.png" };
 
 class RepoMemoria implements PlantillaCorreoRepository {
   filas = new Map<string, PlantillaCorreo>();
@@ -108,19 +112,46 @@ describe("render de plantillas", () => {
     expect(variablesUsadas("{{a}} {{ b }} {{a}} {c}")).toEqual(["a", "b"]);
   });
 
-  it("el contenido por defecto de cada plantilla reproduce el correo del codigo", () => {
+  it("el contenido por defecto de cada plantilla reproduce el correo del codigo (con y sin detalle)", () => {
+    const envio = {
+      proveedor: "Los Andes",
+      modalidad: "despacho" as const,
+      entrega: "Despacho a Calle 1, Santiago",
+      plazoHoras: 48,
+      lineas: [{ producto: "Arroz", formato: "Bolsa 1 kg", cajas: 2, precioCaja: 500, total: 1000 }],
+      subtotal: 1000,
+      despacho: 0
+    };
     const correos = [
       plantillaConfirmacionCompra({ para: "a@x.cl", nombre: "Ana", folio: "CM-1", total: "$1.000" }),
+      plantillaConfirmacionCompra({
+        para: "a@x.cl",
+        nombre: "Ana",
+        folio: "CM-1",
+        total: "$1.000",
+        urlPedido: "https://x.cl/pedidos/1",
+        detalle: { folio: "CM-1", total: 1000, envios: [envio] }
+      }),
       plantillaNuevaOrdenProveedor({ para: "p@x.cl", nombreProveedor: "Los Andes", folio: "CM-1", urlOrden: "https://x.cl/proveedor/ventas" }),
-      plantillaRecuperacionContrasena({ para: "a@x.cl", nombre: "Ana", urlRecuperacion: "https://x.cl/r?t=1" }),
+      plantillaNuevaOrdenProveedor({
+        para: "p@x.cl",
+        nombreProveedor: "Los Andes",
+        folio: "CM-1",
+        urlOrden: "https://x.cl/proveedor/ventas",
+        detalle: { folio: "CM-1", comprador: "El Fogon", envio, comisionPct: "5.00", comision: 50, neto: 950 }
+      }),
+      plantillaRecuperacionContrasena({ para: "a@x.cl", nombre: "Ana", urlRecuperacion: "https://x.cl/r?t=1", minutosVigencia: 30 }),
       plantillaInvitacionUsuario({ para: "u@x.cl", nombre: "Pedro", claveTemporal: "Cl4ve!", urlPanel: "https://admin.x.cl" })
     ];
-    expect(correos.map((c) => c.plantilla?.clave).sort()).toEqual(CATALOGO_PLANTILLAS_CORREO.map((p) => p.clave).sort());
+    expect([...new Set(correos.map((c) => c.plantilla?.clave))].sort()).toEqual(CATALOGO_PLANTILLAS_CORREO.map((p) => p.clave).sort());
     for (const c of correos) {
       const d = plantillaCorreoPorDefecto(c.plantilla!.clave)!;
-      const r = renderizarPlantillaCorreo(d, c.plantilla!.variables);
+      const r = renderizarPlantillaCorreo(d, c.plantilla!.variables, c.plantilla!.bloques);
       expect(r.asunto).toBe(c.asunto);
       expect(r.texto).toBe(c.texto);
+      // Cada bloque que el correo entrega esta declarado como bloque en el catalogo.
+      const bloques = d.variables.filter((v) => v.bloque).map((v) => v.nombre);
+      expect(Object.keys(c.plantilla!.bloques ?? {}).sort()).toEqual([...bloques].sort());
       // Toda variable usada en el contenido por defecto esta declarada.
       const declaradas = d.variables.map((v) => v.nombre);
       for (const v of variablesUsadas(d.asunto + d.cuerpoHtml + d.cuerpoTexto)) expect(declaradas).toContain(v);
@@ -131,21 +162,24 @@ describe("render de plantillas", () => {
 describe("conPlantillasCorreo", () => {
   const correo = () => plantillaConfirmacionCompra({ para: "ana@x.cl", nombre: "Ana", folio: "CM-7", total: "$5.000" });
 
-  it("con plantilla activa arma asunto, HTML y texto con ella", async () => {
+  it("con plantilla activa arma asunto, HTML con el diseno y texto con ella", async () => {
     const repo = new RepoMemoria();
     repo.filas.set("confirmacion_compra", fila("confirmacion_compra", { asunto: "Gracias {{nombre}}: orden {{folio}}", cuerpoTexto: null }));
     const t = transporte();
-    await conPlantillasCorreo({ servicioCorreo: t.servicio, plantillaCorreoRepository: repo }).enviar(correo());
+    await conPlantillasCorreo({ servicioCorreo: t.servicio, plantillaCorreoRepository: repo, marca }).enviar(correo());
     expect(t.enviados).toHaveLength(1);
     expect(t.enviados[0]).toMatchObject({ para: "ana@x.cl", asunto: "Gracias Ana: orden CM-7" });
-    expect(t.enviados[0]!.html).toContain("<strong>CM-7</strong>");
-    expect(t.enviados[0]!.texto).toContain("Total: $5.000");
+    const html = t.enviados[0]!.html!;
+    expect(html).toMatch(/^<!DOCTYPE html>/);
+    expect(html).toContain(">CM-7</strong>");
+    expect(html).toContain('src="https://tienda.test/marca/logo-correo.png"');
+    expect(t.enviados[0]!.texto).toContain("Total pagado: $5.000");
+    expect(t.enviados[0]!.texto).toContain("Un producto. Todos los distribuidores. Un solo carro.");
     expect(t.enviados[0]).not.toHaveProperty("plantilla");
   });
 
-  it("sin plantilla, inactiva o con la base caida envia el texto del codigo", async () => {
-    const original = correo();
-    const { plantilla: _p, ...respaldo } = original;
+  it("sin fila, inactiva o con la base caida envia el contenido por defecto, con el diseno", async () => {
+    const d = plantillaCorreoPorDefecto("confirmacion_compra")!;
     for (const preparar of [
       (r: RepoMemoria) => void r,
       (r: RepoMemoria) => void r.filas.set("confirmacion_compra", fila("confirmacion_compra", { asunto: "NO", activa: false })),
@@ -155,8 +189,11 @@ describe("conPlantillasCorreo", () => {
       preparar(repo);
       const t = transporte();
       const logs: string[] = [];
-      await conPlantillasCorreo({ servicioCorreo: t.servicio, plantillaCorreoRepository: repo, log: (m) => logs.push(m) }).enviar(correo());
-      expect(t.enviados).toEqual([respaldo]);
+      await conPlantillasCorreo({ servicioCorreo: t.servicio, plantillaCorreoRepository: repo, marca, log: (m) => logs.push(m) }).enviar(correo());
+      expect(t.enviados).toHaveLength(1);
+      expect(t.enviados[0]!.asunto).toBe(d.asunto.replace("{{folio}}", "CM-7"));
+      expect(t.enviados[0]!.html).toContain("¡Gracias por tu compra, Ana!");
+      expect(t.enviados[0]!.texto.startsWith(correo().texto)).toBe(true);
       expect(logs.length).toBe(repo.falla ? 1 : 0);
     }
   });
@@ -164,10 +201,85 @@ describe("conPlantillasCorreo", () => {
   it("un correo sin plantilla pasa tal cual y los errores del transporte se propagan", async () => {
     const repo = new RepoMemoria();
     const t = transporte();
-    await conPlantillasCorreo({ servicioCorreo: t.servicio, plantillaCorreoRepository: repo }).enviar({ para: "a@x.cl", asunto: "A", texto: "B" });
+    await conPlantillasCorreo({ servicioCorreo: t.servicio, plantillaCorreoRepository: repo, marca }).enviar({ para: "a@x.cl", asunto: "A", texto: "B" });
     expect(t.enviados).toEqual([{ para: "a@x.cl", asunto: "A", texto: "B" }]);
     const caido = { enviar: async () => Promise.reject(new Error("smtp caido")) };
-    await expect(conPlantillasCorreo({ servicioCorreo: caido, plantillaCorreoRepository: repo }).enviar(correo())).rejects.toThrow("smtp caido");
+    await expect(conPlantillasCorreo({ servicioCorreo: caido, plantillaCorreoRepository: repo, marca }).enviar(correo())).rejects.toThrow("smtp caido");
+  });
+
+  it("los valores van escapados tambien dentro de los bloques y el diseno", async () => {
+    const t = transporte();
+    const malo = '<img src=x onerror="alert(1)">';
+    await conPlantillasCorreo({ servicioCorreo: t.servicio, plantillaCorreoRepository: new RepoMemoria(), marca }).enviar(
+      plantillaConfirmacionCompra({
+        para: "a@x.cl",
+        nombre: malo,
+        folio: "CM-1",
+        total: "$1",
+        urlPedido: 'https://x.cl/"><script>',
+        detalle: {
+          folio: "CM-1",
+          total: 1,
+          envios: [{ proveedor: malo, modalidad: "retiro", entrega: malo, plazoHoras: null, lineas: [{ producto: malo, formato: null, cajas: 1, precioCaja: 1, total: 1 }], subtotal: 1, despacho: null }]
+        }
+      })
+    );
+    const html = t.enviados[0]!.html!;
+    expect(html).not.toContain("<img src=x");
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    // El texto plano no se escapa: es texto.
+    expect(t.enviados[0]!.texto).toContain(malo);
+  });
+
+  it("si el render fallara, sale el texto del codigo", async () => {
+    const t = transporte();
+    const logs: string[] = [];
+    const c = correo();
+    const roto = { ...c, plantilla: { ...c.plantilla!, variables: null as unknown as Record<string, string> } };
+    await conPlantillasCorreo({ servicioCorreo: t.servicio, plantillaCorreoRepository: new RepoMemoria(), marca, log: (m) => logs.push(m) }).enviar(roto);
+    const { plantilla: _p, ...respaldo } = c;
+    expect(t.enviados).toEqual([respaldo]);
+    expect(logs).toHaveLength(1);
+  });
+});
+
+describe("componerCorreo", () => {
+  it("bloques: tal cual en el HTML, su texto en el texto plano, vacios en el asunto", () => {
+    const r = componerCorreo({
+      contenido: { asunto: "A {{b}} {{x}}", cuerpoHtml: "<p>{{x}}</p>\n{{b}}", cuerpoTexto: "{{x}}\n\n{{b}}\n\n{{vacio}}\n\nFin" },
+      definicion: { preheader: "Pre {{x}}", motivo: "Motivo de {{x}}." },
+      variables: { x: "<X>" },
+      bloques: { b: { html: '<table data-b="1"><tr><td>B</td></tr></table>', texto: "Texto B" }, vacio: { html: "", texto: "" } },
+      marca
+    });
+    expect(r.asunto).toBe("A <X>");
+    expect(r.html).toContain('<table data-b="1">');
+    expect(r.html).toContain("&lt;X&gt;</p>");
+    expect(r.html).toContain("Pre &lt;X&gt;");
+    expect(r.html).toContain("Motivo de &lt;X&gt;.");
+    expect(r.texto).toMatch(/^<X>\n\nTexto B\n\nFin\n\n--\nCotizapp/);
+    expect(r.texto).toContain("https://tienda.test");
+  });
+
+  it("sin texto alternativo, el texto sale del HTML con la version de texto de los bloques", () => {
+    const r = renderizarPlantillaCorreo(
+      { asunto: "x", cuerpoHtml: "<h1>Hola</h1>\n{{b}}\n<p>Chao</p>", cuerpoTexto: null },
+      {},
+      { b: { html: "<table><tr><td>no esto</td></tr></table>", texto: "Ver: https://x.cl" } }
+    );
+    expect(r.texto).toBe("Hola\n\nVer: https://x.cl\n\nChao");
+  });
+
+  it("la vista previa de cada plantilla trae el marco completo y sus bloques de ejemplo", () => {
+    for (const d of CATALOGO_PLANTILLAS_CORREO) {
+      const bloques = bloquesDeEjemplo(d.clave);
+      expect(Object.keys(bloques).sort()).toEqual(d.variables.filter((v) => v.bloque).map((v) => v.nombre).sort());
+      for (const b of Object.values(bloques)) {
+        expect(b.html.length).toBeGreaterThan(0);
+        expect(b.texto.length).toBeGreaterThan(0);
+      }
+    }
   });
 });
 
@@ -181,7 +293,7 @@ describe("casos de uso del admin", () => {
     expect(venta).toMatchObject({ id: 9, guardada: true, modificada: true, activa: false, asunto: "Venta {{folio}}" });
     const compra = plantillas.find((p) => p.clave === "confirmacion_compra")!;
     expect(compra).toMatchObject({ id: null, guardada: false, modificada: false, activa: true });
-    expect(compra.variables.map((v) => v.nombre)).toEqual(["nombre", "folio", "total"]);
+    expect(compra.variables.map((v) => v.nombre)).toEqual(["nombre", "folio", "total", "url_pedido", "detalle_compra", "boton_pedido"]);
   });
 
   it("una clave que no es del sistema es 404", async () => {
@@ -226,11 +338,16 @@ describe("casos de uso del admin", () => {
 
   it("vista previa con los datos de ejemplo y el borrador sin guardar", async () => {
     const repo = new RepoMemoria();
-    const r = await vistaPreviaPlantillaCorreo({ plantillaCorreoRepository: repo })("confirmacion_compra", {
+    const r = await vistaPreviaPlantillaCorreo({ plantillaCorreoRepository: repo, marca })("confirmacion_compra", {
       asunto: "Compra {{folio}} de {{nombre}} {{otra}}"
     });
     expect(r.asunto).toBe("Compra CM-10042 de Camila Rojas");
     expect(r.html).toContain("$84.990");
+    expect(r.html).toMatch(/^<!DOCTYPE html>/);
+    expect(r.html).toContain("Distribuidora Los Andes");
+    expect(r.html).toContain("Ver mi pedido");
+    expect(r.html).toContain("Recibimos tu pago de $84.990");
+    expect(r.texto).toContain("Aceite vegetal maravilla (Bidón 5 L): 3 cajas × $18.990 = $56.970");
     expect(r.variablesDesconocidas).toEqual(["otra"]);
     expect(repo.filas.size).toBe(0);
   });
@@ -238,22 +355,24 @@ describe("casos de uso del admin", () => {
   it("correo de prueba: sale con [Prueba] y queda auditado; si el SMTP falla responde 502 y tambien audita", async () => {
     const repo = new RepoMemoria();
     const t = transporte();
-    const r = await enviarPruebaPlantillaCorreo({ plantillaCorreoRepository: repo, servicioCorreo: t.servicio })(
+    const r = await enviarPruebaPlantillaCorreo({ plantillaCorreoRepository: repo, servicioCorreo: t.servicio, marca })(
       "nueva_orden_proveedor",
       { para: "demo@gmail.com" },
       1
     );
     expect(r).toEqual({ enviado: true, para: "demo@gmail.com", asunto: "[Prueba] Nueva orden CM-10042" });
     expect(t.enviados[0]!.html).toContain("Distribuidora Los Andes");
+    expect(t.enviados[0]!.html).toContain("Ver la orden en mi panel");
+    expect(t.enviados[0]!.html).toContain("$68.893");
     expect(repo.auditoria.at(-1)).toMatchObject({ entidad: "correo_prueba", accion: "crear", datosDespues: { para: "demo@gmail.com", enviado: true } });
 
     await expect(
-      enviarPruebaPlantillaCorreo({ plantillaCorreoRepository: repo, servicioCorreo: t.servicio })("nueva_orden_proveedor", { para: "no-es-correo" }, 1)
+      enviarPruebaPlantillaCorreo({ plantillaCorreoRepository: repo, servicioCorreo: t.servicio, marca })("nueva_orden_proveedor", { para: "no-es-correo" }, 1)
     ).rejects.toMatchObject({ statusCode: 400 });
 
     const caido = { enviar: async () => Promise.reject(new Error("535 Authentication failed")) };
     await expect(
-      enviarPruebaPlantillaCorreo({ plantillaCorreoRepository: repo, servicioCorreo: caido })("nueva_orden_proveedor", { para: "demo@gmail.com" }, 1)
+      enviarPruebaPlantillaCorreo({ plantillaCorreoRepository: repo, servicioCorreo: caido, marca })("nueva_orden_proveedor", { para: "demo@gmail.com" }, 1)
     ).rejects.toMatchObject({ statusCode: 502, code: "CORREO_NO_ENVIADO" });
     expect(repo.auditoria.at(-1)).toMatchObject({ datosDespues: { enviado: false, error: "535 Authentication failed" } });
   });

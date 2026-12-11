@@ -3,8 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
 import { ProveedoresService, construirParams } from "./proveedores.service";
+import { DocumentoProveedor } from "../../core/models/proveedores.models";
 import {
-  accionesPermitidas, mensajeErrorProveedor, normalizarComision, validarComision, validarMotivo
+  accionesPermitidas, faltantesParaAprobar, mensajeErrorArchivo, mensajeErrorProveedor, normalizarComision, textoFaltantes,
+  validarComision, validarMotivo
 } from "./proveedores.util";
 
 const base = environment.apiUrl;
@@ -57,6 +59,16 @@ describe("ProveedoresService", () => {
     expect(req.request.method).toBe("PATCH");
     expect(req.request.body).toEqual({ decision: "rechazado", motivo: "ilegible" });
     req.flush({});
+  });
+
+  it("KAN-259: pide el archivo del documento como blob", () => {
+    let recibido: Blob | undefined;
+    svc.archivoDocumento("7", "31").subscribe((b) => (recibido = b));
+    const req = http.expectOne(`${base}/proveedores/7/documentos/31/archivo`);
+    expect(req.request.method).toBe("GET");
+    expect(req.request.responseType).toBe("blob");
+    req.flush(new Blob(["%PDF"], { type: "application/pdf" }));
+    expect(recibido).toBeInstanceOf(Blob);
   });
 
   it("aprueba con y sin comision", () => {
@@ -113,5 +125,28 @@ describe("proveedores.util", () => {
     expect(mensajeErrorProveedor(e(409, "TRANSICION_INVALIDA"))).toContain("estado actual");
     expect(mensajeErrorProveedor(e(404, "PROVEEDOR_NO_ENCONTRADO"))).toContain("proveedor");
     expect(mensajeErrorProveedor(e(403, "FORBIDDEN"))).toContain("permiso");
+  });
+});
+
+describe("proveedores.util · que falta para aprobar (KAN-259)", () => {
+  const doc = (id: string, tipo: DocumentoProveedor["tipo"], revisionEstado: DocumentoProveedor["revisionEstado"]): DocumentoProveedor => ({
+    id, proveedorId: "7", tipo, url: "", venceEn: null, vigencia: "al_dia", revisionEstado, motivoRechazo: null, revisadoPor: null, revisadoEn: null
+  });
+
+  it("dice por que falta cada documento segun su version vigente", () => {
+    const documentos = [doc("1", "carpeta_tributaria", "aprobado"), doc("2", "vigencia", "rechazado"), doc("5", "vigencia", "pendiente")];
+    const faltan = faltantesParaAprobar({ documentos, requisitos: { documentosFaltantes: ["resolucion_sanitaria", "vigencia"], puedeAprobar: false } });
+    expect(faltan.map((x) => x.motivo)).toEqual(["sin subir", "pendiente de revisión"]);
+    expect(textoFaltantes(faltan)).toBe("Resolución sanitaria (sin subir), Vigencia (pendiente de revisión)");
+    const rechazado = faltantesParaAprobar({ documentos: [doc("9", "vigencia", "rechazado")], requisitos: { documentosFaltantes: ["vigencia"], puedeAprobar: false } });
+    expect(textoFaltantes(rechazado)).toBe("Vigencia (rechazado)");
+    expect(faltantesParaAprobar({ documentos, requisitos: { documentosFaltantes: [], puedeAprobar: true } })).toEqual([]);
+  });
+
+  it("mensajes al abrir el archivo", () => {
+    expect(mensajeErrorArchivo(404, "ARCHIVO_NO_DISPONIBLE")).toBe("Este documento no tiene archivo (dato de ejemplo).");
+    expect(mensajeErrorArchivo(404, "DOCUMENTO_NO_ENCONTRADO")).toContain("no pertenece a este proveedor");
+    expect(mensajeErrorArchivo(403, undefined)).toContain("permiso");
+    expect(mensajeErrorArchivo(500, undefined)).toContain("No se pudo abrir");
   });
 });

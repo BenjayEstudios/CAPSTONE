@@ -1,5 +1,5 @@
 import { inject } from "@angular/core";
-import { CanActivateFn, Router } from "@angular/router";
+import { CanActivateChildFn, CanActivateFn, Router } from "@angular/router";
 import { SessionState } from "../state/session.state";
 import { AuthService } from "./auth.service";
 
@@ -20,6 +20,22 @@ export const proveedorGuard: CanActivateFn = async (_route, state) => {
   const auth = inject(AuthService);
   if (!(await auth.confirmarSesion())) return router.createUrlTree(["/ingresar"], { queryParams: { returnUrl: state.url } });
   return session.esProveedor() ? true : router.createUrlTree(["/"]);
+};
+
+/** KAN-259: lo unico del panel que ve un proveedor con la empresa en revision. */
+export const RUTAS_PROVEEDOR_EN_REVISION = ["documentos", "perfil"];
+export const INICIO_PROVEEDOR_EN_REVISION = "/proveedor/documentos";
+
+// Hijas del panel del proveedor (KAN-259). Con la empresa en revision solo
+// abren Documentos y Perfil de empresa; cualquier otra (el inicio del panel
+// incluido, y las que se agreguen despues) lleva a Documentos, que es donde
+// esta el banner "Cuenta en revision". Es lista blanca a proposito, igual que
+// en el backend: una pestaña nueva queda cerrada sin que haya que acordarse.
+// El estado sale de la sesion, que proveedorGuard ya confirmo con /auth/me.
+export const proveedorEnRevisionGuard: CanActivateChildFn = (childRoute) => {
+  if (!inject(SessionState).enRevision()) return true;
+  const ruta = childRoute.routeConfig?.path ?? "";
+  return RUTAS_PROVEEDOR_EN_REVISION.includes(ruta) ? true : inject(Router).parseUrl(INICIO_PROVEEDOR_EN_REVISION);
 };
 
 // /ingresar y /registro: con sesion iniciada no tiene sentido verlas.

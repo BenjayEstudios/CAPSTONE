@@ -125,7 +125,7 @@ describe("CarroState", () => {
   it("sin sesion o con sesion de proveedor no pide el carro", () => {
     const carro = TestBed.inject(CarroState);
     TestBed.flushEffects();
-    TestBed.inject(SessionState).iniciar("t", usuarioDePrueba({ organizacion: { id: 2, nombre: "Los Andes", tipo: "proveedor" } }));
+    TestBed.inject(SessionState).iniciar("t", usuarioDePrueba({ organizacion: { id: 2, nombre: "Los Andes", tipo: "proveedor", estado: "activa" } }));
     TestBed.flushEffects();
     ctrl.expectNone(url("/carro"));
     expect(carro.total()).toBe(0);

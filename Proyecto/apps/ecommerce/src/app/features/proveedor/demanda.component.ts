@@ -3,6 +3,7 @@ import { DemandaProveedor, PanelProveedorService } from "../../core/proveedor/pa
 import { formatearEntero } from "../../shared/formato";
 import { RELOJ } from "../../core/reloj";
 import { diaChile } from "../../shared/hora-chile";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 const DIA_MS = 86_400_000;
 const CORTA = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -31,6 +32,7 @@ export function anchoBarra(valor: number, maximo: number): string {
 @Component({
   selector: "app-demanda-proveedor",
   standalone: true,
+  imports: [CargandoComponent],
   templateUrl: "./demanda.component.html",
   styleUrl: "./demanda.component.css"
 })

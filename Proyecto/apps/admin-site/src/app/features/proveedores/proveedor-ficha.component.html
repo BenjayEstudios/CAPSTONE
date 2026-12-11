@@ -7,7 +7,7 @@
 @if (aviso()) { <p class="ok" role="status">{{ aviso() }}</p> }
 
 @if (cargando()) {
-  <p class="estado" role="status">Cargando proveedor…</p>
+  <app-cargando texto="Cargando proveedor…" />
 } @else {
 @if (ficha(); as f) {
   <section class="bloque">
@@ -31,12 +31,17 @@
   <section class="bloque">
     <h3>Requisitos para aprobar</h3>
     @if (puedeAprobar()) {
-      <p class="ok">Cumple todos los requisitos documentales.</p>
+      <p class="ok" data-testid="requisitos">Cumple todos los requisitos documentales: los tres documentos están aprobados.</p>
     } @else {
-      <p class="mensaje">
-        No se puede aprobar todavía.
-        @if (faltantes().length) { Documentos faltantes: {{ faltantes().join(", ") }}. }
-      </p>
+      <div class="mensaje" id="faltan-para-aprobar" data-testid="requisitos">
+        <p class="faltan-titulo">Para aprobar faltan: {{ textoFaltantes() }}.</p>
+        <ul class="faltan">
+          @for (x of faltantes(); track x.tipo) {
+            <li><strong>{{ x.etiqueta }}</strong>: {{ x.motivo }}</li>
+          }
+        </ul>
+        <p class="faltan-pie">La empresa se aprueba cuando los tres documentos (carpeta tributaria, resolución sanitaria y vigencia) están aprobados.</p>
+      </div>
     }
   </section>
 
@@ -51,8 +56,10 @@
           <strong>{{ etiquetaDoc(d.tipo) }}</strong>
           <span class="badge" [class]="'badge rev-' + d.revisionEstado">{{ d.revisionEstado }}</span>
           <span class="badge" [class]="'badge vig-' + d.vigencia">{{ d.vigencia.replace("_", " ") }}</span>
-          <a [href]="d.url" target="_blank" rel="noopener noreferrer">Ver documento</a>
+          @if (!vigentes().has(d.id)) { <span class="badge anterior">versión anterior</span> }
+          <button type="button" class="btn btn-secondary ver-doc" [disabled]="viendo() !== null" [attr.aria-label]="'Ver documento: ' + etiquetaDoc(d.tipo)" (click)="verDocumento(d)">{{ viendo() === d.id ? "Abriendo…" : "Ver documento" }}</button>
         </div>
+        @if (errorVer()?.id === d.id) { <p class="mensaje error-ver" role="alert">{{ errorVer()!.texto }}</p> }
         <p class="meta">
           Vence: {{ d.venceEn ? (d.venceEn | date: "dd-MM-yyyy") : "—" }}
           @if (d.revisadoPor) { · Revisado por {{ d.revisadoPor.nombre }}@if (d.revisadoEn) { el {{ d.revisadoEn | date: "dd-MM-yyyy" }} } }
@@ -85,7 +92,7 @@
     @if (!accion()) {
       <div class="acciones">
         @if (permitidas().aprobar) {
-          <button type="button" class="btn btn-primary" [disabled]="enCurso() || !puedeAprobar()" (click)="abrirAccion('aprobar')">Aprobar proveedor</button>
+          <button type="button" class="btn btn-primary" [disabled]="enCurso() || !puedeAprobar()" [attr.aria-describedby]="puedeAprobar() ? null : 'aprobar-deshabilitado'" (click)="abrirAccion('aprobar')">Aprobar proveedor</button>
         }
         @if (permitidas().rechazar) {
           <button type="button" class="btn btn-secondary" [disabled]="enCurso()" (click)="abrirAccion('rechazar')">Rechazar</button>
@@ -95,7 +102,7 @@
         }
       </div>
       @if (permitidas().aprobar && !puedeAprobar()) {
-        <p class="meta">"Aprobar proveedor" está deshabilitado hasta cumplir los requisitos.</p>
+        <p class="meta" id="aprobar-deshabilitado" data-testid="aprobar-deshabilitado">"Aprobar proveedor" está deshabilitado: faltan {{ textoFaltantes() }}.</p>
       }
     } @else {
       <div class="panel">

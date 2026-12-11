@@ -13,7 +13,7 @@
   </div>
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando la demanda…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando la demanda…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar la demanda. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       @if (datos(); as d) {

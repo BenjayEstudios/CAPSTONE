@@ -38,7 +38,7 @@
         {{ error() }} <button type="button" class="btn btn-secondary" (click)="reintentar()">Reintentar</button>
       </p>
     } @else if (cargando() && items().length === 0) {
-      <p class="estado" role="status">Cargando casos…</p>
+      <app-cargando texto="Cargando casos…" />
     } @else if (items().length === 0) {
       <p class="estado">No hay casos que coincidan con los filtros.</p>
     } @else {
@@ -84,7 +84,7 @@
           {{ errorDetalle() }} <button type="button" class="btn btn-secondary" (click)="reintentarDetalle()">Reintentar</button>
         </p>
       } @else if (cargandoDetalle() && !detalle()) {
-        <p class="estado" role="status">Cargando detalle…</p>
+        <app-cargando texto="Cargando detalle…" />
       }
       @if (!errorDetalle() && detalle(); as d) {
         <dl class="datos">

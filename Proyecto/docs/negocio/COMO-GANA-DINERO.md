@@ -8,17 +8,19 @@
 
 Cotizapp cobra al comprador el total de la orden con Webpay, se queda con un
 **8 % + IVA del subtotal de cada proveedor** y le liquida el resto cada
-semana. Los proveedores que quieren más información pagan además un **plan
-premium de $29.990 + IVA al mes**. El comprador no paga nada por usar la
-plataforma.
+semana. Los proveedores que quieren más pagan además un plan: **Premium,
+$29.990 + IVA al mes**, o **Empresa, $59.990 + IVA al mes** (decididos el
+11-12, ver [PLANES-DEL-PROVEEDOR.md](PLANES-DEL-PROVEEDOR.md)). El comprador
+no paga nada por usar la plataforma.
 
 ## Fuentes de ingreso
 
 | Fuente | Mecánica | Quién paga | Cuánto | Cuándo se cobra | Estado |
 |---|---|---|---|---|---|
 | **Comisión por venta** | Se calcula sobre el subtotal de cada proveedor en cada orden (`orden_envio.comision_monto`) y se descuenta al liquidarle (`liquidacion`). Cotizapp emite una factura afecta por la comisión. | Proveedor | **8 % + IVA** del subtotal. No se cobra sobre el despacho. | En la liquidación semanal | **Base** |
-| **Plan premium** | Suscripción mensual que habilita la analítica avanzada y la predicción. | Proveedor (opcional) | **$29.990 + IVA al mes** | Mensual. Propuesta: se descuenta de la liquidación y, si no hubo ventas, se cobra con tarjeta. | **Base** |
-| Predicción de precios | No es una fuente aparte: va **dentro del plan premium**. El kiosco recibe sus alertas gratis. | Proveedor | Incluida en los $29.990 | — | Base (vía premium) |
+| **Plan Premium** | Suscripción mensual: analítica avanzada, carga con IA sin tope y la predicción cuando exista. | Proveedor (opcional) | **$29.990 + IVA al mes** | Mensual, desde el día 1, descontada de la liquidación. Sin ventas en el período, queda como deuda para la siguiente. | **Base** |
+| **Plan Empresa** | Todo el Premium, más la API con token y los webhooks, el inventario con lector, varios usuarios y soporte prioritario. | Proveedor (opcional) | **$59.990 + IVA al mes** | Igual que el Premium | **Base** (decidido el 11-12) |
+| Predicción de precios | No es una fuente aparte: va **dentro del plan Premium**. El kiosco recibe sus alertas gratis. | Proveedor | Incluida en el Premium | — | Base (vía Premium) |
 | Margen sobre el despacho | Integración logística vía Envíame (ver [LOGISTICA-BLUE-EXPRESS.md](LOGISTICA-BLUE-EXPRESS.md)). | — | **$0** en la proyección base | — | Futuro |
 | Publicación destacada y publicidad | Más visibilidad en el comparador, con un % mayor o pago por clic, como Mercado Ads. | Proveedor | Por definir | — | Futuro |
 | Membresía del comprador | Cashback y envío gratis, idea del equipo al estilo de Meli+. | Comprador | Por definir | — | Futuro |
@@ -27,7 +29,7 @@ plataforma.
 **Lanzamiento:** los primeros **6 meses no se cobra comisión**, para que los
 proveedores se familiaricen con el sistema y se vuelva parte de su operación.
 
-**Abierto:** si el plan premium también es gratis en esos 6 meses.
+**Decidido el 11-12:** la gracia es solo de la comisión; los planes pagados se cobran desde el día 1. El Básico no tiene mensualidad e incluye la carga con IA hasta 3 lecturas al mes.
 
 ## Una orden promedio, paso a paso
 

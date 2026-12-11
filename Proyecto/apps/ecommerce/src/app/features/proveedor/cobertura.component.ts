@@ -11,6 +11,7 @@ import {
   ZonaDespacho
 } from "../../core/proveedor/panel-proveedor.service";
 import { formatearClp, plazo } from "../../shared/formato";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 /** "Ñuñoa" o "Toda la región". */
 export function nombreZona(z: Pick<ZonaDespacho, "comuna" | "comunaId">): string {
@@ -42,7 +43,7 @@ const nulo = (v: string) => (v.trim() === "" ? null : v.trim());
 @Component({
   selector: "app-cobertura-proveedor",
   standalone: true,
-  imports: [FormsModule, RouterLink, NgTemplateOutlet],
+  imports: [CargandoComponent, FormsModule, RouterLink, NgTemplateOutlet],
   templateUrl: "./cobertura.component.html",
   styleUrl: "./cobertura.component.css"
 })

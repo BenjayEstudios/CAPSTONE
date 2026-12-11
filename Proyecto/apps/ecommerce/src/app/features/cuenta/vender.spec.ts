@@ -60,6 +60,11 @@ describe("Vender en Cotizapp (KAN-100)", () => {
     expect(texto).toContain("Recibimos la solicitud de Prueba Foods");
     expect(texto).toContain("en revisión");
     expect(texto).toContain("ventas@prueba.test");
+    // KAN-259: ya puede ingresar a subir sus documentos.
+    expect(texto).toContain("Ya puedes ingresar");
+    const ingresar = f.nativeElement.querySelector(".solicitud-enviada a.btn-primary") as HTMLAnchorElement;
+    expect(ingresar.textContent!.trim()).toBe("Ingresar y subir documentos");
+    expect(ingresar.getAttribute("href")).toBe("/ingresar?returnUrl=%2Fproveedor%2Fdocumentos");
     expect(TestBed.inject(SessionState).autenticado()).toBeFalse();
   });
 

@@ -146,7 +146,7 @@ def actual():
     b += box(475, 158, 995, 584, 'Droplet cotizapp-dev', DO, fill='#fff', sub='Ubuntu 24.04 · 1 vCPU · 1 GB · US$6/mes · ufw 22/80/443')
     b += box(495, 200, 955, 410, 'Docker Compose · infra/docker-compose.prod.yml', MUT, dashed=True)
     b += node(640, 310, 'gateway', DO, 'nginx 1.30', (':80 → :443 · TLS Let\'s Encrypt', 'sirve ecommerce y admin', 'proxy /api/ y /pagos/'))
-    b += node(950, 310, 'code', DO, 'Backend', ('Fastify · Node 22 · :8000', 'JWT · Zod · helmet'))
+    b += node(950, 310, 'code', DO, 'Backend', ('Fastify · Node 22 · :8000', 'planificador de tareas activo'))
     b += node(950, 525, 'db', DO, 'MySQL 8.4', ('volumen mysql-data · sin puerto',), s=64)
     b += node(640, 525, 'lock', DO, 'certbot', ('renueva cada 12 h',), s=64)
     b += node(1260, 525, 'redis', DO, 'Redis (opcional)', ('KAN-237 · apagado',), s=64, dashed=True)
@@ -155,14 +155,14 @@ def actual():
     b += icon(540, 690, 'clock', CI, 50)
     for i, t in enumerate(['respaldar.sh · diario 03:30 UTC (base, fotos y certificados; 7 días en el droplet)',
                            'vigilar.sh · cada 5 min (salud, contenedores, disco, RAM, certificado); sin webhook en QA',
-                           'jobs · webhooks cada minuto y particiones el día 1']):
+                           'los jobs (webhooks, liquidaciones, vigencia, particiones) los corre el backend desde el 11-12']):
         b += text(580, 675 + i * 23, t, 16, anchor='start')
     # Externos
     b += box(1510, 120, 380, 640, 'Servicios externos', EXT, fill='#F3FAF9')
     b += node_side(1560, 215, 'card', EXT, 'Transbank Webpay Plus', ('ambiente de integración',))
-    b += node_side(1560, 345, 'wallet', EXT, 'PayPal', ('sandbox · cobra en USD',))
+    b += node_side(1560, 345, 'wallet', EXT, 'PayPal', ('implementado · no configurado en QA',))
     b += node_side(1560, 475, 'mail', EXT, 'Brevo SMTP', ('smtp-relay.brevo.com:2525',))
-    b += node_side(1560, 605, 'spark', EXT, 'API de Anthropic', ('Claude · lista de precios con IA',))
+    b += node_side(1560, 605, 'spark', EXT, 'API de Anthropic', ('lista de precios con IA', 'se activa al cargar la clave'))
     # flechas del tráfico
     b += arrow([(170, 250), (300, 300)], INK, 1, at=0.45)
     b += arrow([(170, 440), (300, 360)], INK)
@@ -189,14 +189,14 @@ def actual():
         (2, 'HTTPS al droplet; ufw solo abre 22, 80 y 443'),
         (3, 'nginx sirve las webs y pasa /api/ y /pagos/ al backend'),
         (4, 'El backend usa MySQL por la red interna de Docker'),
-        (5, 'Pagos, correo e IA por HTTPS y SMTP salientes'),
+        (5, 'Webpay, correo por Brevo e IA (con clave), salientes'),
         (6, 'certbot renueva el certificado (Let\'s Encrypt)'),
         (7, 'Cada push a dev-* y cada PR corre el CI completo'),
         (8, 'Merge a dev: imágenes por SHA publicadas en GHCR'),
         (9, 'SSH: desplegar.sh baja las imágenes y las levanta'),
         (None, 'Línea punteada: Redis (KAN-237), apagado por defecto'),
         (None, 'Costo: ~US$7 al mes (droplet US$6 + IVA)'),
-        (None, 'Verificado en infra/ y .github/workflows/ el 11-12-2026'),
+        (None, 'Estado de QA tras el deploy del 11-12-2026 (53049e9)'),
     ], 968)
     return svg(b, 'Cotizapp · Infraestructura actual (QA)', 'Ambiente de QA y desarrollo: un droplet con Docker Compose. Adecuado para validar el producto; no es producción.')
 

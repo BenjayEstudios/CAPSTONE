@@ -28,4 +28,21 @@ describe("AlmacenLocal", () => {
     await expect(a.guardar(new Uint8Array([1]), "../fuera.png", "image/png")).rejects.toThrow();
     await expect(a.eliminar("../../etc/passwd")).rejects.toThrow();
   });
+  it("lee por clave y obtiene la clave desde la url guardada (KAN-259)", async () => {
+    const a = await almacen();
+    const r = await a.guardar(new Uint8Array([7, 8]), "proveedores/5/documentos/vigencia-x.pdf", "application/pdf");
+    expect(a.claveDeUrl(r.url)).toBe(r.clave);
+    // Otro host (PUBLIC_BASE_URL cambio) con la misma ruta: misma clave.
+    expect(a.claveDeUrl("https://cotizapp.duckdns.org/uploads/proveedores/5/documentos/vigencia-x.pdf")).toBe(r.clave);
+    expect([...((await a.leer(r.clave)) ?? [])]).toEqual([7, 8]);
+    expect(await a.leer("proveedores/5/documentos/no-existe.pdf")).toBeNull();
+  });
+  it("leer y claveDeUrl no salen de la raiz ni aceptan URL ajenas (KAN-259)", async () => {
+    const a = await almacen();
+    expect(await a.leer("../../etc/passwd")).toBeNull();
+    expect(a.claveDeUrl("http://localhost:8000/uploads/../../etc/passwd")).toBeNull();
+    expect(a.claveDeUrl("http://localhost:8000/uploads/%2e%2e/%2e%2e/etc/passwd")).toBeNull();
+    expect(a.claveDeUrl("https://storage.cotizapp.test/proveedores/5/vigencia.pdf")).toBeNull();
+    expect(a.claveDeUrl("no es url")).toBeNull();
+  });
 });

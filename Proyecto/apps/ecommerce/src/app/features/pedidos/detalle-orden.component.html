@@ -14,7 +14,7 @@
         @for (d of comprobantes(); track d.id) {
           <li>
             <button type="button" class="btn-link" [disabled]="descargando() !== null" (click)="abrirPdf(d)">
-              {{ descargando() === d.id ? "Abriendo…" : nombreDocumento(d) + " (PDF)" }}
+              @if (descargando() === d.id) { <app-cargando tamano="mini" /> Abriendo… } @else { {{ nombreDocumento(d) + " (PDF)" }} }
             </button>
             <small>{{ clp(d.total) }}</small>
           </li>
@@ -88,7 +88,7 @@
       @for (g of guiasDe(e); track g.id) {
         <p class="guia">
           <button type="button" class="btn-link" [disabled]="descargando() !== null" (click)="abrirPdf(g)">
-            {{ descargando() === g.id ? "Abriendo…" : nombreDocumento(g) + " de " + e.proveedorNombre + " (PDF)" }}
+            @if (descargando() === g.id) { <app-cargando tamano="mini" /> Abriendo… } @else { {{ nombreDocumento(g) + " de " + e.proveedorNombre + " (PDF)" }} }
           </button>
         </p>
       }

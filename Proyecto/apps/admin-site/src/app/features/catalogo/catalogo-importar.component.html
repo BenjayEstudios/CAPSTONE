@@ -19,7 +19,7 @@
 
   <div class="controles">
     <button type="button" class="btn btn-secondary" [disabled]="trabajando() !== null" (click)="descargarPlantilla()">
-      {{ trabajando() === "descargando" ? "Descargando…" : "Descargar plantilla vacía" }}
+      @if (trabajando() === "descargando") { <app-cargando tamano="mini" /> Descargando… } @else { Descargar plantilla vacía }
     </button>
     <button type="button" class="btn btn-secondary" [disabled]="trabajando() !== null" (click)="descargarPlantilla(true)">
       Descargar catálogo actual
@@ -42,7 +42,7 @@
     </div>
 
     <button type="button" class="btn btn-primary" [disabled]="!archivo() || trabajando() !== null" (click)="validar()">
-      {{ trabajando() === "validando" ? "Validando…" : "Validar archivo" }}
+      @if (trabajando() === "validando") { <app-cargando tamano="mini" sobreOscuro /> Validando… } @else { Validar archivo }
     </button>
   </div>
 </section>
@@ -72,7 +72,7 @@
     @if (r.simulacion) {
       <div class="confirmar">
         <button type="button" class="btn btn-primary" [disabled]="!puedeImportar()" (click)="importar()">
-          {{ trabajando() === "importando" ? "Importando…" : "Importar " + (r.resumen.crear + r.resumen.actualizar) + " productos" }}
+          @if (trabajando() === "importando") { <app-cargando tamano="mini" sobreOscuro /> Importando… } @else { {{ "Importar " + (r.resumen.crear + r.resumen.actualizar) + " productos" }} }
         </button>
         @if (r.resumen.errores > 0) {
           <span class="nota">Las {{ r.resumen.errores }} filas con error se omitirán.</span>

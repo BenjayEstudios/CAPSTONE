@@ -110,6 +110,7 @@ Al integrar, la migración de KAN-234 quedó como `0007` y la de KAN-235 como
 | KAN-234 | Correo real (SMTP con Brevo o Gmail) y plantillas de correo administrables desde el admin (`MAIL_REDIRIGIR_A` para la demo) | 🔄 [entrada](../cambios/2026-12-11-correo-real-y-plantillas.md) — migración `0007`; en `dev-smy`, pendiente de desplegar |
 | KAN-235 | Tareas programadas configurables desde el admin: planificador en el backend (`SCHEDULER_ENABLED`), candado, historial y "Ejecutar ahora"; permiso `gestionar_tareas` | 🔄 [entrada](../cambios/2026-12-11-tareas-programadas.md) — migración `0008`; en `dev-smy`, pendiente de desplegar (al activarlo en QA se quitan del crontab las líneas de jobs) |
 | KAN-236 | Carga de la lista de precios con IA (foto, PDF o texto) en Mis productos, con simulación antes de aplicar (`ANTHROPIC_API_KEY`, `IA_EXTRACTOR`); sin migración | 🔄 [entrada](../cambios/2026-12-11-lista-de-precios-con-ia.md) — en `dev-smy`, pendiente de desplegar |
+| KAN-259 | El proveedor nuevo entra en revisión con acceso restringido (solo documentos, perfil y `/auth/me`; lo demás 403 `PROVEEDOR_EN_REVISION`), sube sus documentos y el admin los abre con permisos (`GET /proveedor/documentos/:id/archivo`, `GET /proveedores/:id/documentos/:documentoId/archivo`) para aprobarlo. Antes un proveedor nuevo nunca podía ser aprobado; sin migración | 🔄 [entrada](../cambios/2026-12-11-proveedor-en-revision.md) — en la rama `kan-259-proveedor-revision`, pendiente de PR y deploy |
 
 ## Asignados al equipo el 11-12
 
@@ -125,7 +126,7 @@ ramas parten de `main` después del merge del PR #36 y entran por PR.
 | KAN-241 | Búsquedas sin resultado en el panel del proveedor (analítica del plan Premium) | Benjamín | Ahora |
 | KAN-226 | Vencer las órdenes impagas y devolver su stock (ver abajo; necesita migración, así que no entra en el deploy del 12-12) | Sebastián | Ahora |
 | KAN-242 | Health-check de disponibilidad que pruebe MySQL y Redis | Sebastián | Ahora |
-| KAN-243 | Plan del proveedor y control de acceso por plan. **Requiere decisión:** niveles o un solo premium ([PLANES-DEL-PROVEEDOR.md](../negocio/PLANES-DEL-PROVEEDOR.md)) | Sebastián | Ahora |
+| KAN-243 | Plan del proveedor y control de acceso por plan. **Decidido el 11-12:** Básico, Premium ($29.990) y Empresa ($59.990 + IVA); falta el plan en la organización, `requirePlan`, el tope mensual de IA del Básico (con migración), el cobro con la liquidación y el aviso del fin de la gracia ([PLANES-DEL-PROVEEDOR.md](../negocio/PLANES-DEL-PROVEEDOR.md#qué-falta-para-implementarlo)) | Sebastián | Ahora |
 | KAN-244 | Escaneo de seguridad en CI (CodeQL, `pnpm audit`, Trivy) | Sebastián | Ahora |
 
 ## Pendiente transversal

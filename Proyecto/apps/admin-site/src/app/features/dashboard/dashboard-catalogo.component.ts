@@ -6,13 +6,14 @@ import { DashboardService } from "./dashboard.service";
 import { etiquetaMes, formatoTasa, mensajeErrorDashboard, mesLocalActual } from "./dashboard.util";
 import { SaludCatalogoComponent } from "./salud-catalogo.component";
 import { SelectorMesComponent } from "../../shared/ui/selector-mes.component";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 // Dashboard del editor de catálogo (KAN-223): salud del catálogo y búsquedas
 // sin resultado, sin órdenes ni montos (GET /dashboard/catalogo).
 @Component({
   selector: "app-dashboard-catalogo",
   standalone: true,
-  imports: [SaludCatalogoComponent, BusquedasSinResultadoComponent, SelectorMesComponent],
+  imports: [CargandoComponent, SaludCatalogoComponent, BusquedasSinResultadoComponent, SelectorMesComponent],
   templateUrl: "./dashboard-catalogo.component.html",
   styleUrl: "./dashboard.component.css"
 })

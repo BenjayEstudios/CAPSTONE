@@ -36,7 +36,7 @@
       </div>
     </div>
     <div class="botones">
-      <button type="submit" class="btn btn-primary" [disabled]="guardando()">{{ guardando() ? "Guardando…" : "Guardar" }}</button>
+      <button type="submit" class="btn btn-primary" [disabled]="guardando()">@if (guardando()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { Guardar }</button>
       <button type="button" class="btn btn-secondary" [disabled]="guardando()" (click)="cancelar()">Cancelar</button>
     </div>
   </form>
@@ -45,7 +45,7 @@
 @if (errorAccion()) { <p class="mensaje" role="alert">{{ errorAccion() }}</p> }
 
 @if (cargando()) {
-  <p class="estado" role="status">Cargando categorías…</p>
+  <app-cargando texto="Cargando categorías…" />
 } @else if (errorCarga()) {
   <p class="mensaje" role="alert">
     {{ errorCarga() }} <button type="button" class="btn btn-secondary" (click)="cargar()">Reintentar</button>

@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { AlmacenArchivos, ArchivoGuardado } from "@cotizapp/domain";
 
@@ -33,5 +33,48 @@ export class AlmacenLocal implements AlmacenArchivos {
 
   async eliminar(clave: string): Promise<void> {
     await rm(this.rutaSegura(clave), { force: true });
+  }
+
+  // KAN-259: lectura para los endpoints con permisos (documentos del
+  // proveedor). Clave invalida o archivo inexistente: null, sin revelar rutas.
+  async leer(clave: string): Promise<Uint8Array | null> {
+    let ruta: string;
+    try {
+      ruta = this.rutaSegura(clave);
+    } catch {
+      return null;
+    }
+    try {
+      return await readFile(ruta);
+    } catch {
+      return null;
+    }
+  }
+
+  // KAN-259: la tabla guarda la URL publica (`<base>/uploads/<clave>`). Se
+  // toma lo que sigue a "/uploads/" sin importar el host, porque
+  // PUBLIC_BASE_URL puede cambiar entre entornos. Una URL que no es de este
+  // almacen (las de ejemplo del seed) da null.
+  claveDeUrl(url: string): string | null {
+    let ruta: string;
+    try {
+      ruta = new URL(url).pathname;
+    } catch {
+      return null;
+    }
+    const marca = "/uploads/";
+    if (!ruta.startsWith(marca)) return null;
+    let clave: string;
+    try {
+      clave = decodeURIComponent(ruta.slice(marca.length));
+    } catch {
+      return null;
+    }
+    try {
+      this.rutaSegura(clave);
+    } catch {
+      return null;
+    }
+    return clave;
   }
 }

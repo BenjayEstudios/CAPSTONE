@@ -21,7 +21,7 @@
         {{ error() }} <button type="button" class="btn btn-secondary" (click)="reintentar()">Reintentar</button>
       </p>
     } @else if (cargando() && items().length === 0) {
-      <p class="estado" role="status">Cargando órdenes…</p>
+      <app-cargando texto="Cargando órdenes…" />
     } @else if (items().length === 0) {
       <p class="estado">No hay órdenes que coincidan con los filtros.</p>
     } @else {
@@ -66,7 +66,7 @@
           {{ errorDetalle() }} <button type="button" class="btn btn-secondary" (click)="reintentarDetalle()">Reintentar</button>
         </p>
       } @else if (cargandoDetalle() && !detalle()) {
-        <p class="estado" role="status">Cargando detalle…</p>
+        <app-cargando texto="Cargando detalle…" />
       }
       @if (!errorDetalle() && detalle(); as d) {
         <dl class="datos">
@@ -104,7 +104,7 @@
           }
           @if (avisoDocs()) { <p class="aviso" role="status">{{ avisoDocs() }}</p> }
           @if (cargandoDocs() && documentos().length === 0) {
-            <p class="estado" role="status">Cargando documentos…</p>
+            <app-cargando tamano="mini" texto="Cargando documentos…" />
           } @else if (documentos().length === 0 && !errorDocs()) {
             <p class="estado">
               @if (puedeEmitir()) { Esta orden aún no tiene documentos emitidos. }
@@ -129,7 +129,7 @@
           }
           @if (puedeEmitir()) {
             <button type="button" class="btn btn-secondary" [disabled]="emitiendo()" (click)="emitirDocumentos()">
-              {{ emitiendo() ? "Emitiendo…" : documentos().length === 0 ? "Emitir documentos" : "Emitir faltantes" }}
+              @if (emitiendo()) { <app-cargando tamano="mini" /> Emitiendo… } @else { {{ documentos().length === 0 ? "Emitir documentos" : "Emitir faltantes" }} }
             </button>
           }
         </section>

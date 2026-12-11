@@ -4,17 +4,19 @@ import { DomSanitizer, SafeHtml } from "@angular/platform-browser";
 import { BorradorPlantilla, PlantillaCorreo, VistaPreviaCorreo } from "../../core/models/plantillas-correo.models";
 import { PlantillasCorreoService } from "./plantillas-correo.service";
 import {
-  borradorDe, CampoPlantilla, contenidoDe, hayCambios, insertarEnTexto, marcaVariable, mensajeErrorPlantillas, paraEnviar
+  ANCHOS_VISTA, AnchoVista, borradorDe, CampoPlantilla, contenidoDe, hayCambios, insertarEnTexto, marcaVariable, mensajeErrorPlantillas, paraEnviar
 } from "./plantillas-correo.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 // Plantillas de correo (KAN-234): lista de los correos del sistema, editor de
 // asunto y cuerpo con las variables del evento, vista previa con datos de
-// ejemplo (la arma el backend, mismo render que el envio real), activar o
-// desactivar y correo de prueba.
+// ejemplo (la arma el backend, mismo render que el envio real: el correo
+// completo con el diseno de Cotizapp, en un iframe con sandbox, a ancho de
+// escritorio o de movil), activar o desactivar y correo de prueba.
 @Component({
   selector: "app-plantillas-correo",
   standalone: true,
-  imports: [DatePipe],
+  imports: [CargandoComponent, DatePipe],
   templateUrl: "./plantillas-correo.component.html",
   styleUrl: "./plantillas-correo.component.css"
 })
@@ -27,6 +29,8 @@ export class PlantillasCorreoComponent implements OnInit, OnDestroy {
   @ViewChild("campoTexto") campoTexto?: ElementRef<HTMLTextAreaElement>;
 
   readonly marcaVariable = marcaVariable;
+  readonly anchos = ANCHOS_VISTA;
+  readonly opcionesAncho: AnchoVista[] = ["escritorio", "movil"];
 
   readonly plantillas = signal<PlantillaCorreo[]>([]);
   readonly seleccion = signal<string | null>(null);
@@ -34,6 +38,7 @@ export class PlantillasCorreoComponent implements OnInit, OnDestroy {
   readonly campoActivo = signal<CampoPlantilla>("cuerpoHtml");
   readonly vista = signal<VistaPreviaCorreo | null>(null);
   readonly verTexto = signal(false);
+  readonly anchoVista = signal<AnchoVista>("escritorio");
   readonly paraPrueba = signal("");
 
   readonly cargando = signal(false);

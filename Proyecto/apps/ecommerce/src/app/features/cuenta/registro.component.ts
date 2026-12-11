@@ -7,6 +7,7 @@ import { destinoSeguro } from "../../core/auth/guards";
 import { RegistroCompradorRequest } from "../../core/models/auth.models";
 import { clavesIgualesValidator, claveValidator, formatearRut, normalizarRut, rutValidator } from "../../shared/validacion/validadores";
 import { PanelCuentaComponent } from "./panel-cuenta.component";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 // /registro (KAN-97): cuenta de comprador. El backend crea la organizacion
 // tipo cliente + el usuario con rol comprador y deja la sesion iniciada.
@@ -15,7 +16,7 @@ import { PanelCuentaComponent } from "./panel-cuenta.component";
 @Component({
   selector: "app-registro",
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PanelCuentaComponent],
+  imports: [CargandoComponent, ReactiveFormsModule, RouterLink, PanelCuentaComponent],
   templateUrl: "./registro.component.html",
   styleUrl: "./cuenta.css"
 })

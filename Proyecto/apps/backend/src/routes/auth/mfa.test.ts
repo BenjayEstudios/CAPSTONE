@@ -104,7 +104,7 @@ describe("2FA TOTP (rutas)", () => {
     expect(ok.statusCode).toBe(200);
     const me = await app.inject({ method: "GET", url: "/auth/me", headers: { authorization: `Bearer ${ok.json().token}` } });
     expect(me.statusCode).toBe(200);
-    expect(me.json().organizacion).toEqual({ id: 1, nombre: "Cotizapp", tipo: "interna" });
+    expect(me.json().organizacion).toEqual({ id: 1, nombre: "Cotizapp", tipo: "interna", estado: "activa" });
 
     // Ya enrolado: no se puede volver a pedir un QR.
     const r2 = await loginAdmin();

@@ -3,7 +3,7 @@
   <p class="bajada">Cotizapp liquida cada martes lo que entregaste la semana anterior (lunes a domingo): el monto de tus envíos menos la comisión.</p>
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando tus liquidaciones…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando tus liquidaciones…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus liquidaciones. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       @if (porCobrar(); as c) {
@@ -46,7 +46,7 @@
                   <tr class="detalle">
                     <td colspan="7">
                       @switch (estadoDetalle()) {
-                        @case ("cargando") { <p class="suave">Cargando los envíos…</p> }
+                        @case ("cargando") { <app-cargando tamano="mini" texto="Cargando los envíos…" /> }
                         @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar el detalle.</p> }
                         @default {
                           @if (detalle(); as d) {
@@ -73,7 +73,7 @@
           </table>
         </div>
         @if (liquidaciones().length < total()) {
-          <p class="mas"><button type="button" class="btn btn-secondary" [disabled]="cargandoMas()" (click)="verMas()">{{ cargandoMas() ? "Cargando…" : "Ver más liquidaciones" }}</button>
+          <p class="mas"><button type="button" class="btn btn-secondary" [disabled]="cargandoMas()" (click)="verMas()">@if (cargandoMas()) { <app-cargando tamano="mini" /> Cargando… } @else { Ver más liquidaciones }</button>
             <span class="suave">{{ liquidaciones().length }} de {{ total() }}</span></p>
         }
       }

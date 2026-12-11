@@ -7,6 +7,7 @@ import { DocumentoTributario, OrdenDetalle } from "../../core/models/checkout.mo
 import { formatearClp } from "../../shared/formato";
 import { DetalleOrdenComponent } from "./detalle-orden.component";
 import { estadoOrden, tonoOrden } from "./estados";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 // /pedidos/:id (KAN-98): detalle de una orden del comprador con el
 // seguimiento de cada envio y la descarga de la boleta o factura. Si sigue
@@ -14,7 +15,7 @@ import { estadoOrden, tonoOrden } from "./estados";
 @Component({
   selector: "app-pedido",
   standalone: true,
-  imports: [RouterLink, DetalleOrdenComponent],
+  imports: [CargandoComponent, RouterLink, DetalleOrdenComponent],
   templateUrl: "./pedido.component.html",
   styleUrl: "./pedidos.component.css"
 })

@@ -57,6 +57,32 @@ pnpm build && pnpm start
 no esta activo; 403 `FORBIDDEN` si el nivel es `ninguno`/ausente. Acepta
 `"codigo"` (parcial o total) o `{ codigo, minimo: "total" }`; basta cumplir uno.
 
+### Proveedor en revision (KAN-259)
+
+Un proveedor con la organizacion `en_revision` puede iniciar sesion
+(`POST /auth/login` y `GET /auth/me` traen `usuario.organizacion.estado`),
+pero con acceso restringido:
+
+- `requirePermiso` aplica `exigirOrganizacionOperativa` (application) con el
+  estado de la organizacion leido de la DB: proveedor en revision -> 403
+  `PROVEEDOR_EN_REVISION`; proveedor suspendido -> 403 `PROVEEDOR_SUSPENDIDO`
+  (antes un JWT vigente seguia funcionando hasta vencer). Clientes e internos
+  no cambian.
+- **Lista blanca:** solo las rutas con `requirePermisoEnRevision` dejan pasar
+  al proveedor en revision: `GET/POST /proveedor/documentos`,
+  `GET /proveedor/documentos/:id/archivo` y `GET/PATCH /proveedor/perfil`.
+  `GET /auth/me` solo usa `requireAuth`.
+- `requireSesion` (despues de `requireAuth`) aplica la misma regla a las rutas
+  que piden sesion sin permiso de la matriz (hoy `GET /despachos/cotizar`).
+- La API de integracion (`requireTokenProveedor`) tambien responde 403
+  `PROVEEDOR_EN_REVISION` al token de un proveedor en revision.
+- `src/routes/proveedor-en-revision.test.ts` recorre **todas** las rutas de
+  `routes/index.ts` con un usuario en revision que tiene todos los permisos
+  en `total`: toda ruta con `requireAuth` fuera de la lista blanca debe
+  responder `PROVEEDOR_EN_REVISION`, y toda ruta sin `requireAuth` debe estar
+  clasificada como publica o con otra autenticacion. Una ruta nueva hace
+  fallar la prueba hasta clasificarla.
+
 | Ruta | Requisito |
 | --- | --- |
 | POST/PATCH `/productos`, POST/PATCH `/categorias` | `crear_producto` |
@@ -162,11 +188,11 @@ Correo (`ServicioCorreo`, `packages/domain/src/services`; selector en `src/lib/m
 | `MAIL_REDIRIGIR_A` | vacio | Solo demo/QA (KAN-234): TODOS los correos van a esta casilla y el asunto lleva el destinatario original (`[para: compras@elfogon.test] ...`). |
 | `ADMIN_SITE_URL` | `http://localhost:4300` | Enlace al panel en la invitacion. |
 
-Correos que envia el sistema: invitacion al panel (`POST /usuarios` con `modo: "invitacion"`), confirmacion de compra al comprador y aviso de venta a cada proveedor (`alPagar` del retorno de la pasarela) y recuperacion de clave (`POST /auth/recuperar`). Su texto original esta en `packages/application/src/use-cases/correos.ts` y es el respaldo. Tests usan `CorreoEnMemoria`.
+Correos que envia el sistema: invitacion al panel (`POST /usuarios` con `modo: "invitacion"`), confirmacion de compra al comprador y aviso de venta a cada proveedor (`alPagar` del retorno de la pasarela) y recuperacion de clave (`POST /auth/recuperar`). Salen con el diseño de Cotizapp (marco, logo, bloques; ver `docs/desarrollo/CORREO-DISENO.md`); el texto de `packages/application/src/use-cases/correos.ts` es el último respaldo. Tests usan `CorreoEnMemoria`.
 
 ### Plantillas de correo (KAN-234)
 
-`src/lib/mail.ts` arma el `ServicioCorreo` en capas: **plantillas** (`conPlantillasCorreo` de application, con `DrizzlePlantillaCorreoRepository`) → **redireccion** (`CorreoRedirigido`, si hay `MAIL_REDIRIGIR_A`) → **transporte** (consola o SMTP). Cada correo lleva la clave de su evento y sus variables: si en `plantilla_correo` hay una fila **activa** con esa clave, el asunto y los cuerpos salen de ella (`{{variable}}`, escapada en el HTML); si no existe, esta inactiva o la base falla, sale el texto del codigo. Un correo nunca deja de enviarse por la plantilla.
+`src/lib/mail.ts` arma el `ServicioCorreo` en capas: **plantillas** (`conPlantillasCorreo` de application, con `DrizzlePlantillaCorreoRepository`) → **redireccion** (`CorreoRedirigido`, si hay `MAIL_REDIRIGIR_A`) → **transporte** (consola o SMTP). Cada correo lleva la clave de su evento y sus variables: si en `plantilla_correo` hay una fila **activa** con esa clave, el asunto y los cuerpos salen de ella (`{{variable}}`, escapada en el HTML); si no existe, esta inactiva o la base falla, sale el contenido por defecto del catalogo. En los dos casos el cuerpo (HTML parcial) va envuelto en el diseño de Cotizapp; la tienda y el logo (`ECOMMERCE_URL/marca/logo-correo.png`) salen de `marcaCorreo(env)`, que tambien se decora como `app.marcaCorreo` para la vista previa y la prueba. Un correo nunca deja de enviarse por la plantilla.
 
 Endpoints para el admin-site (`src/routes/plantillas-correo/`), todos con `requirePermiso({ codigo: "cambiar_permisos", minimo: "total" })`, el mismo de la matriz de roles:
 
@@ -174,7 +200,7 @@ Endpoints para el admin-site (`src/routes/plantillas-correo/`), todos con `requi
 - `GET /plantillas-correo/:clave` -> la plantilla. `404 PLANTILLA_NO_ENCONTRADA` si la clave no es del sistema.
 - `PUT /plantillas-correo/:clave { asunto, cuerpoHtml, cuerpoTexto?, activa? }` -> `{ plantilla, cambiado }`. Crea la fila si no existe. `400 VARIABLE_DESCONOCIDA` si usa una variable que el evento no entrega. Auditoria `plantilla_correo` (crear/editar, solo los campos que cambian) en la misma transaccion.
 - `POST /plantillas-correo/:clave/restaurar` -> vuelve al contenido original (mantiene `activa`). Auditado.
-- `POST /plantillas-correo/:clave/vista-previa { asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ asunto, html, texto, variablesDesconocidas }` con los datos de ejemplo. No guarda.
+- `POST /plantillas-correo/:clave/vista-previa { asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ asunto, html, texto, variablesDesconocidas }` con los datos de ejemplo; `html` es el documento completo con el diseño. No guarda.
 - `POST /plantillas-correo/:clave/prueba { para, asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ enviado, para, asunto }`: envia el borrador con datos de ejemplo y `[Prueba]` en el asunto por el `ServicioCorreo` real. `502 CORREO_NO_ENVIADO` con el motivo si el SMTP falla. Cada intento deja una fila `correo_prueba` en `auditoria_log`.
 
 ## Ofertas del proveedor (KAN-146)
@@ -257,7 +283,7 @@ Todo con `publicar_precio_stock`; la organizacion sale del token y una fila de o
 
 ## Documentos del proveedor (KAN-110)
 
-Con `publicar_precio_stock`; la organizacion sale del token.
+Con `publicar_precio_stock`; la organizacion sale del token. El proveedor en revision tambien los usa (KAN-259).
 
 - `GET /proveedor/documentos`: una fila por documento exigido (carpeta tributaria, resolucion sanitaria, certificado de vigencia).
   - Cada fila trae el ultimo subido (`actual`): `venceEn`, `vigencia` calculada hoy (45 dias, como las alertas), `diasParaVencer`, `revisionEstado` y `motivoRechazo`.
@@ -266,7 +292,12 @@ Con `publicar_precio_stock`; la organizacion sale del token.
   - Lo guarda en `AlmacenArchivos` como `proveedores/{id}/documentos/{tipo}-{uuid}.{ext}` y lo inserta en revision `pendiente` con auditoria (201).
   - 400 `VENCIMIENTO_REQUERIDO` (resolucion y vigencia), `DOCUMENTO_VENCIDO`, `FORMATO_NO_SOPORTADO`, `ARCHIVO_VACIO` o `ARCHIVO_REQUERIDO`; 413 si es muy grande.
   - Si falla el registro, borra el archivo.
-- La revision sigue en `PATCH /proveedores/:id/documentos/:documentoId/revision` (admin). Los archivos se sirven por URL publica: decision abierta #19.
+- La revision sigue en `PATCH /proveedores/:id/documentos/:documentoId/revision` (admin).
+- **Abrir el archivo (KAN-259):** nunca por URL publica. El backend no sirve `/uploads/proveedores/...` (`allowedPath` en `server/app.ts`; en QA nginx ya respondia 404).
+  - `GET /proveedor/documentos/:id/archivo`: el proveedor dueño (tambien en revision). Documento ajeno o inexistente: 404 `DOCUMENTO_NO_ENCONTRADO`.
+  - `GET /proveedores/:id/documentos/:documentoId/archivo`: admin con `aprobar_proveedor`. El documento debe ser del proveedor de la URL. La descarga se registra en el log del backend (no en `auditoria_log`: su enum no tiene una accion "ver").
+  - Los dos usan `leerArchivoDocumento` (application), que lee con `AlmacenArchivos.claveDeUrl` + `leer` y solo sirve claves bajo `proveedores/{id}/documentos/`. Responden el binario con el Content-Type detectado por firma, `Content-Disposition: inline; filename="<tipo>-<id>.<ext>"` y `Cache-Control: no-store` (`src/lib/archivo-documento.ts`).
+  - 404 `ARCHIVO_NO_DISPONIBLE` si la URL guardada no es del almacen (las del seed son de ejemplo) o el archivo ya no existe.
 
 ## Catalogo publico y comparador (KAN-145)
 

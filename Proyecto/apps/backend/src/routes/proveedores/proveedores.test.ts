@@ -32,6 +32,16 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
         motivoRechazo: null, revisadoPor: null, revisadoEn: null
       }));
     }
+    // KAN-259: el 3 es de otro proveedor; el 2 tiene una URL del seed (no del almacen).
+    async buscarDocumento(id: number) {
+      const urls: Record<number, [number, string]> = {
+        1: [6, "http://localhost/uploads/proveedores/6/documentos/carpeta_tributaria-a.pdf"],
+        2: [6, "https://storage.cotizapp.test/proveedores/6/resolucion_sanitaria.pdf"],
+        3: [7, "http://localhost/uploads/proveedores/7/documentos/vigencia-b.pdf"]
+      };
+      const u = urls[id];
+      return u ? { id, proveedorId: u[0], tipo: "carpeta_tributaria", url: u[1] } : null;
+    }
     async cambiarEstado(id: number, estado: string) {
       return { ...proveedor6, id, estado };
     }
@@ -63,8 +73,15 @@ beforeAll(async () => {
   const { errorHandler } = await import("../../lib/error-handler.js");
   app = Fastify();
   app.setErrorHandler(errorHandler);
+  app.decorate("almacenArchivos", {
+    guardar: async () => ({ url: "", clave: "" }),
+    eliminar: async () => {},
+    leer: async () => PNG,
+    claveDeUrl: (url: string) => url.split("/uploads/")[1] ?? null
+  });
   proveedorRoutes.forEach((r) => app.route(r));
 });
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
 
 describe("rutas de proveedores", () => {
   it("sin token -> 401", async () => {
@@ -95,5 +112,22 @@ describe("rutas de proveedores", () => {
     const b = await app.inject({ method: "GET", url: "/proveedores/abc", headers: bearer("1") });
     expect(b.statusCode).toBe(400);
     expect(b.json().error.code).toBe("VALIDACION");
+  });
+
+  it("GET archivo de un documento (KAN-259): admin con aprobar_proveedor lo abre inline y sin cache", async () => {
+    const r = await app.inject({ method: "GET", url: "/proveedores/6/documentos/1/archivo", headers: bearer("1") });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers["content-type"]).toBe("image/png");
+    expect(r.headers["content-disposition"]).toBe('inline; filename="carpeta-tributaria-1.png"');
+    expect(r.headers["cache-control"]).toBe("no-store");
+  });
+
+  it("GET archivo: sin permiso 403, sin token 401, documento de otro proveedor o URL del seed 404", async () => {
+    expect((await app.inject({ method: "GET", url: "/proveedores/6/documentos/1/archivo" })).statusCode).toBe(401);
+    expect((await app.inject({ method: "GET", url: "/proveedores/6/documentos/1/archivo", headers: bearer("2") })).statusCode).toBe(403);
+    const ajeno = await app.inject({ method: "GET", url: "/proveedores/6/documentos/3/archivo", headers: bearer("1") });
+    expect([ajeno.statusCode, ajeno.json().error.code]).toEqual([404, "DOCUMENTO_NO_ENCONTRADO"]);
+    const seed = await app.inject({ method: "GET", url: "/proveedores/6/documentos/2/archivo", headers: bearer("1") });
+    expect([seed.statusCode, seed.json().error.code]).toEqual([404, "ARCHIVO_NO_DISPONIBLE"]);
   });
 });

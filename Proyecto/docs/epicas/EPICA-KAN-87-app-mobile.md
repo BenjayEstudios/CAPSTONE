@@ -1,6 +1,6 @@
 # KAN-87 — App mobile (cliente y distribuidor)
 
-**Estado:** 🔄 App completa contra la API real (QA) y en modo fake; APK de QA y de respaldo firmados para la demo (1.0.0+5 con el logo nuevo, 2026-12-11). Falta el APK contra producción ·
+**Estado:** 🔄 App completa contra la API real (QA) y en modo fake; APK de QA y de respaldo firmados para la demo (1.0.0+7 con el logo nuevo, el loading animado y la pantalla del distribuidor en revisión, 2026-12-11). Falta el APK contra producción ·
 **Responsable:** Samuel Alarcón · **App:** `apps/mobile`
 
 Una sola app Flutter para los dos perfiles del marketplace: el comprador
@@ -59,7 +59,14 @@ tests.
   del launcher, el splash, el login y los encabezados:
   `cotizapp-qa-2026-12-12-logo.apk` y `cotizapp-fake-2026-12-12-logo.apk`
   ([entrada](../cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)).
-  Falta probarlos en el teléfono de la demo.
+  Después salió la 1.0.0+6, con el isotipo animado en las cargas (KAN-260):
+  `cotizapp-qa-2026-12-12-v6.apk` y `cotizapp-fake-2026-12-12-v6.apk`
+  ([entrada](../cambios/2026-12-11-loading-en-la-app.md)).
+  La última es la 1.0.0+7, que suma la pantalla del distribuidor en revisión
+  (KAN-259): `cotizapp-qa-2026-12-12-v7.apk` y
+  `cotizapp-fake-2026-12-12-v7.apk`
+  ([entrada](../cambios/2026-12-11-apk-v7-pantalla-de-revision.md)). El fake
+  +7 se probó en el emulador; falta probarlos en el teléfono de la demo.
 - **APK apuntando al API productivo** (criterio de KAN-138): falta el dominio
   de producción. El comando está listo en el
   [README de mobile](../../apps/mobile/README.md#release-kan-138).
