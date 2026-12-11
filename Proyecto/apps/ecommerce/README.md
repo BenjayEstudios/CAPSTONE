@@ -35,6 +35,12 @@ pnpm test
 
 Comparte el tema del admin-site: azul marino, teal, menta y crema, Manrope, botones en píldora y tarjetas redondeadas (detalle en `docs/diseno/IDENTIDAD-VISUAL.md`). Los tokens están en `src/styles.css` (se mantienen los nombres propios, p. ej. `--color-accent`, y se suman los del admin-site: `--tinta`, `--color-primary`, `--color-menta`, `--ondas-laguna`). Los estilos de cada feature van junto a su componente y usan solo esas variables: para cambiar el aspecto se tocan los valores, no cada componente. La cabecera (franja marina), la portada (`features/inicio`), el panel de cuenta (`features/cuenta/cuenta.css`) y el pie llevan sol crema y ondas.
 
+**Logo y favicon.** Los archivos salen de `docs/diseno/logo/`, que es la fuente; si cambian, se regeneran ahí y se vuelven a copiar.
+
+- **Dónde están:** `src/marca/` tiene `logo-horizontal.svg`, `logo-horizontal-fondo-oscuro.svg` e `isotipo.svg`, servidos en `/marca/` (assets en `angular.json`). `src/favicon.svg`, `favicon.ico` y `apple-touch-icon.png` van en la raíz.
+- **Cabecera:** un `<picture>` con el logo horizontal, a 54 px de alto en escritorio y hasta 156 × 40 en teléfono. Bajo 360 px de ancho muestra solo el isotipo.
+- **Pie:** la variante para fondo oscuro, a 30 px.
+
 ## Cuenta y sesión (KAN-97)
 
 - Rutas: `/ingresar`, `/registro` (persona o empresa), `/recuperar-clave`, `/restablecer-clave?token=` (`features/cuenta/`).

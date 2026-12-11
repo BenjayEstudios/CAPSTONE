@@ -42,6 +42,16 @@ frontends en paralelo con `pnpm dev` desde la raíz.
 - Nada de lógica de negocio del backend acá — eso vive en `apps/backend` +
   `packages/application`.
 
+## Logo y favicon
+
+`shared/ui/marca.component.ts` dibuja la marca desde archivos SVG, no en línea.
+
+- **Componentes:**
+  - `app-marca` muestra el logo horizontal. `claro` elige la variante para fondo oscuro y `tamano` es el alto en px.
+  - `app-logo` muestra el isotipo solo.
+- **Dónde se usa:** el lateral, la barra superior móvil y el login son marinos, así que los tres usan `claro`.
+- **Archivos:** en `src/marca/`, servidos en `/marca/`. `src/favicon.svg`, `favicon.ico` y `apple-touch-icon.png` van en la raíz. Salen de `docs/diseno/logo/`, que es la fuente; no se editan acá.
+
 ## Dashboard según el rol (KAN-223)
 
 `features/dashboard/` elige qué mostrar con `vistaDashboard(permisos)` (en
