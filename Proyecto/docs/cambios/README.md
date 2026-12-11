@@ -19,6 +19,7 @@ qué, y qué archivos toca.
 | 2026-12-11 | [Correo real en QA y plantillas de correo administrables](2026-12-11-correo-real-y-plantillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [Tareas programadas configurables desde el admin (migración `0008`)](2026-12-11-tareas-programadas.md) | KAN-88 | KAN-235 |
 | 2026-12-11 | [Carga de la lista de precios con IA](2026-12-11-lista-de-precios-con-ia.md) | KAN-88 | KAN-236 |
+| 2026-12-11 | [Presentación con el estado de QA tras el deploy del 11-12: logo, diagramas y 1.570 pruebas](2026-12-11-presentacion-con-el-estado-de-qa.md) | KAN-203 | KAN-210, KAN-211 |
 | 2026-12-11 | [Diagramas de la infraestructura actual, la objetivo y el CI/CD](2026-12-11-diagramas-de-infraestructura.md) | KAN-203 | KAN-211 |
 | 2026-12-11 | [Banco de preguntas con tecnologías, infraestructura objetivo, CI/CD y observabilidad](2026-12-11-banco-tecnologias-infra-cicd-observabilidad.md) | KAN-203 | KAN-210, KAN-211 |
 | 2026-12-11 | [Cifras del modelo (30 tablas, migraciones `0000`–`0008`) y banco de preguntas con KAN-233 a KAN-236](2026-12-11-cifras-y-preguntas-funciones-nuevas.md) | KAN-203 | KAN-210, KAN-211 |
