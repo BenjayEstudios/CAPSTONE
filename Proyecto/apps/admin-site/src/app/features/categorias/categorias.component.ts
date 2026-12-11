@@ -4,11 +4,12 @@ import { firstValueFrom } from "rxjs";
 import { Categoria } from "./categorias.models";
 import { CategoriasService, mensajeDeError } from "./categorias.service";
 import { calcularCambiosOrden, ordenarHermanos, SLUG_REGEX, slugify } from "./categorias.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 @Component({
   selector: "app-categorias",
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [CargandoComponent, ReactiveFormsModule],
   templateUrl: "./categorias.component.html",
   styleUrl: "./categorias.component.css"
 })

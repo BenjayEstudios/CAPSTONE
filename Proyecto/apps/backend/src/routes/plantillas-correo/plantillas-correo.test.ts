@@ -52,9 +52,9 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
 
 const bearer = (sub: string) => ({ authorization: `Bearer ${jwt.sign({ sub, organizacionId: 1, rol: "x" }, SECRET)}` });
 
-function correosEscritos(): string[] {
+function correosEscritos(ext = ".txt"): string[] {
   return readdirSync(salida)
-    .filter((f) => f.endsWith(".txt"))
+    .filter((f) => f.endsWith(ext))
     .sort()
     .map((f) => readFileSync(path.join(salida, f), "utf8"));
 }
@@ -63,16 +63,23 @@ beforeAll(async () => {
   vi.stubEnv("JWT_SECRET", SECRET);
   const { plantillaCorreoRoutes } = await import("./index.js");
   const { errorHandler } = await import("../../lib/error-handler.js");
-  const { crearServicioCorreo } = await import("../../lib/mail.js");
+  const { crearServicioCorreo, marcaCorreo } = await import("../../lib/mail.js");
   app = Fastify();
   app.setErrorHandler(errorHandler);
   app.decorate(
     "servicioCorreo",
     crearServicioCorreo(
-      { MAIL_DRIVER: "consola", MAIL_OUT_DIR: salida, SMTP_PORT: 587, MAIL_REDIRIGIR_A: "demo@gmail.com" } as Parameters<typeof crearServicioCorreo>[0],
+      {
+        MAIL_DRIVER: "consola",
+        MAIL_OUT_DIR: salida,
+        SMTP_PORT: 587,
+        MAIL_REDIRIGIR_A: "demo@gmail.com",
+        ECOMMERCE_URL: "https://tienda.test/"
+      } as Parameters<typeof crearServicioCorreo>[0],
       {} as never
     )
   );
+  app.decorate("marcaCorreo", marcaCorreo({ ECOMMERCE_URL: "https://tienda.test/" }));
   plantillaCorreoRoutes.forEach((r) => app.route(r));
 });
 afterAll(() => rmSync(salida, { recursive: true, force: true }));
@@ -129,12 +136,20 @@ describe("rutas de plantillas de correo", () => {
     expect(auditoria).toEqual([expect.objectContaining({ entidad: "plantilla_correo", accion: "crear", usuarioId: 1 })]);
 
     const { plantillaConfirmacionCompra } = await import("@cotizapp/application");
-    await app.servicioCorreo.enviar(plantillaConfirmacionCompra({ para: "compras@elfogon.test", nombre: "El Fogon", folio: "CM-10099", total: "$12.000" }));
+    await app.servicioCorreo.enviar(
+      plantillaConfirmacionCompra({ para: "compras@elfogon.test", nombre: "El <b>Fogon</b>", folio: "CM-10099", total: "$12.000" })
+    );
     const [txt] = correosEscritos();
     expect(txt).toContain("Para: demo@gmail.com");
     expect(txt).toContain("Asunto: [para: compras@elfogon.test] Pedido CM-10099 confirmado");
-    expect(txt).toContain("Total: $12.000");
-    expect(readdirSync(salida).some((f) => f.endsWith(".html"))).toBe(true);
+    expect(txt).toContain("Total pagado: $12.000");
+    expect(txt).toContain("Un producto. Todos los distribuidores. Un solo carro.");
+    // El HTML sale con el diseno, el logo servido por la tienda y el nombre escapado.
+    const [html] = correosEscritos(".html");
+    expect(html).toMatch(/^<!DOCTYPE html>/);
+    expect(html).toContain('src="https://tienda.test/marca/logo-correo.png"');
+    expect(html).toContain("El &lt;b&gt;Fogon&lt;/b&gt;");
+    expect(html).not.toContain("<b>Fogon</b>");
   });
 
   it("variable desconocida 400 y validacion 400", async () => {
@@ -160,11 +175,18 @@ describe("rutas de plantillas de correo", () => {
     expect(vp.statusCode).toBe(200);
     expect(vp.json()).toMatchObject({ asunto: "Hola Camila Rojas", variablesDesconocidas: [] });
     expect(vp.json().html).toContain("https://cotizapp.duckdns.org/restablecer-clave?token=ejemplo");
+    expect(vp.json().html).toMatch(/^<!DOCTYPE html>/);
+    expect(vp.json().html).toContain("Crear contraseña nueva");
+    expect(vp.json().html).toContain('href="https://tienda.test"');
+    expect(vp.json().texto).toContain("vence en 30 minutos");
 
     const pr = await app.inject({ method: "POST", url: "/plantillas-correo/recuperacion_clave/prueba", headers: bearer("1"), payload: { para: "yo@gmail.com" } });
     expect(pr.statusCode).toBe(200);
-    expect(pr.json()).toEqual({ enviado: true, para: "yo@gmail.com", asunto: "[Prueba] Recupera tu contrasena de Cotizapp" });
-    expect(correosEscritos()[0]).toContain("Asunto: [para: yo@gmail.com] [Prueba] Recupera tu contrasena de Cotizapp");
+    expect(pr.json()).toEqual({ enviado: true, para: "yo@gmail.com", asunto: "[Prueba] Recupera tu contraseña de Cotizapp" });
+    expect(correosEscritos()[0]).toContain("Asunto: [para: yo@gmail.com] [Prueba] Recupera tu contraseña de Cotizapp");
+    // La prueba sale con el diseno completo, igual que un correo real.
+    expect(correosEscritos(".html")[0]).toContain("Crear contraseña nueva");
+    expect(correosEscritos(".html")[0]).toContain('alt="Cotizapp"');
     expect(auditoria.at(-1)).toMatchObject({ entidad: "correo_prueba", datosDespues: { enviado: true, para: "yo@gmail.com" } });
 
     const mala = await app.inject({ method: "POST", url: "/plantillas-correo/recuperacion_clave/prueba", headers: bearer("1"), payload: { para: "x" } });

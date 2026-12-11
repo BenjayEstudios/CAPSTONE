@@ -29,7 +29,6 @@ code, .cron { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 
 .estado { padding: 24px 0; color: color-mix(in srgb, var(--color-text) 70%, transparent); }
 .estado.solo-lectura { padding: 0; margin: 0 0 12px; font-size: 14px; }
-.estado-chico { margin: 0; font-size: 14px; color: var(--color-text-soft); }
 .mensaje { padding: 10px 12px; font-size: 14px; border: 1px solid color-mix(in srgb, var(--color-accent-2) 35%, transparent); border-radius: var(--radius-md); background: var(--color-accent-2-100); color: var(--color-accent-2-800); overflow-wrap: anywhere; }
 .aviso { padding: 10px 12px; font-size: 14px; border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent); border-radius: var(--radius-md); background: var(--color-accent-100); color: var(--color-accent-800); overflow-wrap: anywhere; }
 .avisos { display: grid; gap: 8px; margin-bottom: 12px; border-radius: var(--radius-md); }

@@ -3,6 +3,7 @@ import type { FastifyRequest, RouteOptions } from "fastify";
 import { idParamSchema } from "@cotizapp/domain";
 import {
   ErrorAplicacion,
+  leerArchivoDocumento,
   misDocumentos,
   subirDocumento,
   actualizarMiPerfilProveedor,
@@ -27,7 +28,8 @@ import {
   DrizzleProveedorRepository,
   DrizzleUsuarioRepository
 } from "@cotizapp/infrastructure";
-import { requireAuth, requirePermiso } from "../../plugins/auth.js";
+import { requireAuth, requirePermiso, requirePermisoEnRevision } from "../../plugins/auth.js";
+import { enviarArchivoDocumento } from "../../lib/archivo-documento.js";
 
 // Datos propios del proveedor de la sesion para su panel (KAN-102). La
 // organizacion sale del token: nunca se pide por id.
@@ -75,7 +77,8 @@ export const demandaRoute: RouteOptions = {
     demandaProveedor({ analiticaRepository: new DrizzleAnaliticaRepository(request.server.db) })(request.query, Number(request.auth?.organizacionId))
 };
 
-// Perfil de empresa (KAN-108). La organizacion sale del token.
+// Perfil de empresa (KAN-108). La organizacion sale del token. KAN-259: el
+// proveedor en revision tambien lo ve y lo edita (lista blanca).
 const depsPerfil = (request: FastifyRequest) => ({
   proveedorRepository: new DrizzleProveedorRepository(request.server.db),
   comunaRepository: new DrizzleComunaRepository(request.server.db)
@@ -83,13 +86,13 @@ const depsPerfil = (request: FastifyRequest) => ({
 export const miPerfilRoute: RouteOptions = {
   method: "GET",
   url: "/proveedor/perfil",
-  preHandler: [requireAuth, requirePermiso("publicar_precio_stock")],
+  preHandler: [requireAuth, requirePermisoEnRevision("publicar_precio_stock")],
   handler: async (request) => miPerfilProveedor(depsPerfil(request))(Number(request.auth?.organizacionId))
 };
 export const actualizarPerfilRoute: RouteOptions = {
   method: "PATCH",
   url: "/proveedor/perfil",
-  preHandler: [requireAuth, requirePermiso("publicar_precio_stock")],
+  preHandler: [requireAuth, requirePermisoEnRevision("publicar_precio_stock")],
   handler: async (request) =>
     actualizarMiPerfilProveedor(depsPerfil(request))(Number(request.auth?.sub), Number(request.auth?.organizacionId), request.body)
 };
@@ -158,16 +161,19 @@ export const eliminarPuntoRetiroRoute: RouteOptions = {
 
 // Documentos del proveedor (KAN-110). El archivo va en multipart; tipo y
 // vencimiento en la query. Queda en revision pendiente para el admin.
+// KAN-259: el proveedor en revision los lista, los sube y los descarga
+// (lista blanca, requirePermisoEnRevision): es lo que necesita para que lo aprueben.
+const proveedorAunEnRevision = [requireAuth, requirePermisoEnRevision("publicar_precio_stock")];
 export const misDocumentosRoute: RouteOptions = {
   method: "GET",
   url: "/proveedor/documentos",
-  preHandler: soloProveedor,
+  preHandler: proveedorAunEnRevision,
   handler: async (request) => misDocumentos({ proveedorRepository: new DrizzleProveedorRepository(request.server.db) })(proveedorDe(request))
 };
 export const subirDocumentoRoute: RouteOptions = {
   method: "POST",
   url: "/proveedor/documentos",
-  preHandler: soloProveedor,
+  preHandler: proveedorAunEnRevision,
   handler: async (request, reply) => {
     const parte = await request.file();
     if (!parte) throw new ErrorAplicacion(400, "ARCHIVO_REQUERIDO", "Falta el archivo (multipart/form-data)");
@@ -183,9 +189,26 @@ export const subirDocumentoRoute: RouteOptions = {
   }
 };
 
+// KAN-259: el archivo de un documento propio (solo el dueno: la
+// organizacion sale del token; un documento de otro proveedor responde 404).
+// Se lee por el puerto AlmacenArchivos, nunca por una URL publica.
+export const archivoMiDocumentoRoute: RouteOptions = {
+  method: "GET",
+  url: "/proveedor/documentos/:id/archivo",
+  preHandler: proveedorAunEnRevision,
+  handler: async (request, reply) => {
+    const archivo = await leerArchivoDocumento({
+      proveedorRepository: new DrizzleProveedorRepository(request.server.db),
+      almacenArchivos: request.server.almacenArchivos
+    })(proveedorDe(request), idDe(request));
+    return enviarArchivoDocumento(reply, archivo);
+  }
+};
+
 export const panelProveedorRoutes: RouteOptions[] = [
   misDocumentosRoute,
   subirDocumentoRoute,
+  archivoMiDocumentoRoute,
   miCoberturaRoute,
   misVentasRoute,
   misClientesRoute,

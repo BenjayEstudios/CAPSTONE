@@ -4,6 +4,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/cargando.dart';
 import 'conexion_providers.dart';
 
 // Pantalla de diagnóstico: a qué API apunta la app, si usa fakes y si
@@ -147,12 +148,7 @@ class _Resultado extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: 0.14)),
-              child: cargando
-                  ? Padding(
-                      padding: const EdgeInsets.all(22),
-                      child: CircularProgressIndicator(strokeWidth: 2.5, color: color),
-                    )
-                  : Icon(icono, size: 36, color: color),
+              child: cargando ? const CargandoCotizapp(tamano: 44) : Icon(icono, size: 36, color: color),
             ),
             const SizedBox(height: 16),
             Text(titulo, style: textTheme.titleMedium, textAlign: TextAlign.center),

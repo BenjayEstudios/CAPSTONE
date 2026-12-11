@@ -24,11 +24,14 @@ demo (ver [APK entregados](#apk-entregados)):
 
 | APK | Para qué | Datos |
 |---|---|---|
-| `cotizapp-qa-2026-12-12-logo.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
-| `cotizapp-fake-2026-12-12-logo.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
+| `cotizapp-qa-2026-12-12-v7.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
+| `cotizapp-fake-2026-12-12-v7.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
 
-Los dos son la versión 1.0.0+5, con el logo nuevo de Cotizapp en el ícono, el
-splash, el login y los encabezados (ver [Marca](#marca)).
+Los dos son la versión 1.0.0+7, con el logo nuevo de Cotizapp en el ícono, el
+splash, el login y los encabezados, el isotipo animado en las cargas
+(ver [Marca](#marca)) y la pantalla del distribuidor en revisión (KAN-259).
+Con el APK de QA, esa pantalla necesita el backend de KAN-259 en QA; sin él,
+`contacto@laspalmas.test` no entra (`USUARIO_NO_ACTIVO`).
 
 **Los dos tienen el mismo `applicationId`** (`cl.cotizapp.cotizapp_mobile`) y
 la misma firma: instalar uno reemplaza al otro. Para tener los dos a mano,
@@ -127,7 +130,9 @@ son los mismos, con estas diferencias:
 Casos extra para mostrar validaciones:
 
 - Clave incorrecta (`compras@elfogon.test` / `otra`): "Correo o clave incorrectos."
-- Cuenta en revisión (`contacto@laspalmas.test` / `Cotizapp.2026`): no entra, la cuenta no está activa.
+- Distribuidor en revisión (`contacto@laspalmas.test` / `Cotizapp.2026`, KAN-259): entra, pero en vez de la
+  navegación del distribuidor ve "Tu cuenta está en revisión. Sube tus documentos desde la web en
+  cotizapp.duckdns.org" con **Cerrar sesión** (la API le niega todo salvo documentos y perfil, que están en la web).
 - Rol interno (`admin@cotizapp.test` / `Cotizapp.2026`): no entra, usa el panel de administración.
 - Botón Atrás de Android en cualquier pestaña: vuelve a la primera pestaña del perfil.
 - **Rechazar pago** en la pasarela: la orden queda guardada y se puede reintentar (también desde Mis pedidos).
@@ -171,7 +176,7 @@ Con `USE_FAKES=false` (APK de QA) se escribe el correo y la clave.
 | ventas@losandes.test | Distribuidor (Los Andes) |
 | pedidos@vallecentral.test | Distribuidor (Valle Central) |
 | comercial@frigosur.test | Distribuidor (FrigoSur) |
-| contacto@laspalmas.test | Rechazado: cuenta en revisión |
+| contacto@laspalmas.test | Distribuidor en revisión: solo la pantalla de revisión (KAN-259) |
 | admin@cotizapp.test | Rechazado: rol interno |
 
 ## Estructura
@@ -188,7 +193,7 @@ lib/
 │   ├── network/          # ApiClient (Dio) hacia apps/backend
 │   ├── router/           # go_router, redirect por perfil, enlaces cotizapp://app/<ruta>, shells
 │   ├── theme/            # ThemeData Laguna (AppColors, Manrope)
-│   └── widgets/          # marca (logo en SVG, ondas, encabezado Laguna), estados, gráficos
+│   └── widgets/          # marca (logo en SVG, ondas, encabezado Laguna), cargando (isotipo animado), estados, gráficos
 ├── features/             # una por feature, Clean Architecture (ver su README)
 └── main.dart             # entrypoint (ProviderScope + runApp)
 test/                     # espejo de lib/
@@ -231,6 +236,27 @@ se vuelven a copiar.
   El widget ocupa siempre su caja (alto por la proporción del SVG), así el
   layout no salta mientras carga el asset. `flutter_svg` suma unos 480 KB de
   código por ABI (unos 1,5 MB al APK universal).
+- **Cargas** (KAN-260, opción 3 "La C que gira"): `CargandoCotizapp`
+  (`lib/core/widgets/cargando.dart`) es el isotipo con las líneas y las
+  ruedas quietas, la C girando una vuelta cada 1,2 s
+  (`Cubic(.6, .1, .4, .9)`) sobre el centro de su arco exterior (162; 94,5
+  en el viewBox) y el check latiendo (escala 0,85 a 1, opacidad 0,6 a 1).
+  Se dibuja con un `CustomPainter` con los mismos paths de `isotipo.svg`, no
+  con `flutter_svg`: el pivote es exacto y el primer frame sale dibujado. Si
+  el logo cambia, hay que copiar los paths nuevos ahí.
+
+  | Uso | Dónde |
+  |---|---|
+  | `CargandoCotizapp()` (68 dp) | `CargandoView` y `AsyncValueView`: todas las cargas de pantalla y sección |
+  | `CargandoCotizapp(tamano: 52, sobreOscuro: true)` | Splash de Flutter, bajo el logo |
+  | `CargandoCotizapp(tamano: 44)` | Conexión, mientras prueba `GET /health-check` |
+  | `CargandoCotizapp.mini(texto: ...)` (20 dp) | Comunas del checkout y seguimiento del courier |
+
+  Con "quitar animaciones" del sistema (`MediaQuery.disableAnimations`)
+  muestra el logo quieto; la semántica es "Cargando". Los botones que
+  esperan (Ingresar, Pagar, Guardar, etc.) siguen con su
+  `CircularProgressIndicator`: mientras esperan están deshabilitados, con
+  fondo gris claro, y la C blanca no se vería.
 - **Ícono del launcher**: lo genera `flutter_launcher_icons` (configuración
   al final de `pubspec.yaml`) desde `assets/icono/`:
 
@@ -364,8 +390,8 @@ keyPassword=...
   y aceptar "Instalar apps de origen desconocido" para esa app. La primera
   vez Play Protect puede advertir que la app no es de la tienda: "Instalar de
   todas formas".
-- La versión sale de `pubspec.yaml` (`version: 1.0.0+5` desde los APK con el
-  logo nuevo, `*-2026-12-12-logo.apk`): subir el número de build (`+4`, ...) para que un APK nuevo se
+- La versión sale de `pubspec.yaml` (`version: 1.0.0+7` desde los APK con la
+  pantalla del distribuidor en revisión, `*-2026-12-12-v7.apk`): subir el número de build (`+4`, ...) para que un APK nuevo se
   instale encima del anterior.
 - El APK de QA y el de respaldo comparten `applicationId` y firma: en un
   mismo teléfono solo puede haber uno. Para tener los dos, el de respaldo va
@@ -385,15 +411,21 @@ fecha en el nombre. Los anteriores no se borran.
 | `cotizapp-fake-2026-12-11.apk` | 1.0.0+3 | Ninguna (`USE_FAKES=true`) | Reloj fijo en el 18-11-2026 y la misma atribución. Mismo `applicationId` que el de QA |
 | `cotizapp-qa-2026-12-12.apk` | 1.0.0+4 | QA (`USE_FAKES=false`) | Selector de pasarela Webpay o PayPal (KAN-233). Mientras QA no tenga el backend de KAN-233, no muestra el selector y paga con Webpay como el +3 |
 | `cotizapp-fake-2026-12-12.apk` | 1.0.0+4 | Ninguna (`USE_FAKES=true`) | Reloj fijo en el 18-11-2026; el selector muestra Webpay Plus y PayPal, y los dos pagan en la pasarela simulada |
-| `cotizapp-qa-2026-12-12-logo.apk` | 1.0.0+5 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Lo del +4 con el logo nuevo: ícono del launcher, splash, login, encabezados y Cuenta |
-| `cotizapp-fake-2026-12-12-logo.apk` | 1.0.0+5 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Lo del +4 con el logo nuevo |
+| `cotizapp-qa-2026-12-12-logo.apk` | 1.0.0+5 | QA (`USE_FAKES=false`) | Lo del +4 con el logo nuevo: ícono del launcher, splash, login, encabezados y Cuenta |
+| `cotizapp-fake-2026-12-12-logo.apk` | 1.0.0+5 | Ninguna (`USE_FAKES=true`) | Lo del +4 con el logo nuevo |
+| `cotizapp-qa-2026-12-12-v6.apk` | 1.0.0+6 | QA (`USE_FAKES=false`) | Lo del +5 con el isotipo animado en las cargas (KAN-260) |
+| `cotizapp-fake-2026-12-12-v6.apk` | 1.0.0+6 | Ninguna (`USE_FAKES=true`) | Lo del +5 con el isotipo animado en las cargas |
+| `cotizapp-qa-2026-12-12-v7.apk` | 1.0.0+7 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Lo del +6 con la pantalla del distribuidor en revisión (KAN-259); en QA necesita el backend de KAN-259 |
+| `cotizapp-fake-2026-12-12-v7.apk` | 1.0.0+7 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Lo del +6 con la pantalla de revisión (`contacto@laspalmas.test`) |
 
 Todos van firmados con la keystore de la demo (`CN=Cotizapp Demo`),
 verificado con `apksigner verify --print-certs`. El SHA-256 de cada archivo
 está en la [entrada del 2026-12-10](../../docs/cambios/2026-12-10-app-lista-para-la-demo.md)
 (hasta 1.0.0+3), en la [del 2026-12-11](../../docs/cambios/2026-12-11-apk-de-la-demo-con-selector-de-pasarela.md)
-(1.0.0+4) y en la [del logo nuevo](../../docs/cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)
-(1.0.0+5).
+(1.0.0+4), en la [del logo nuevo](../../docs/cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)
+(1.0.0+5) y en la [del loading](../../docs/cambios/2026-12-11-loading-en-la-app.md)
+(1.0.0+6) y en la [de la pantalla de revisión](../../docs/cambios/2026-12-11-apk-v7-pantalla-de-revision.md)
+(1.0.0+7).
 
 ## Calidad
 

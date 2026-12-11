@@ -4,13 +4,14 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { Subject, debounceTime, distinctUntilChanged } from "rxjs";
 import { EstadoProducto, ProductoListadoItem } from "../../core/models/catalogo.models";
 import { CatalogoService, etiquetasCategorias, formatearPrecio } from "./catalogo.service";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 const TAMANO = 20;
 
 @Component({
   selector: "app-catalogo-list",
   standalone: true,
-  imports: [RouterLink],
+  imports: [CargandoComponent, RouterLink],
   templateUrl: "./catalogo-list.component.html",
   styleUrl: "./catalogo-list.component.css"
 })

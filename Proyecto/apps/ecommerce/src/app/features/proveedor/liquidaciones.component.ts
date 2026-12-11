@@ -1,6 +1,7 @@
 import { Component, inject, signal } from "@angular/core";
 import { AlertasProveedor, Liquidacion, LiquidacionDetalle, PanelProveedorService } from "../../core/proveedor/panel-proveedor.service";
 import { formatearClp } from "../../shared/formato";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 const TAMANO = 20;
 const DIA_MES = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -29,6 +30,7 @@ export function textoFechaPago(pagadaEn: string | null): string {
 @Component({
   selector: "app-liquidaciones-proveedor",
   standalone: true,
+  imports: [CargandoComponent],
   templateUrl: "./liquidaciones.component.html",
   styleUrl: "./liquidaciones.component.css"
 })

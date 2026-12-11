@@ -1,4 +1,4 @@
-import type { EjecutoresTareas, Planificador } from "@cotizapp/application";
+import type { EjecutoresTareas, MarcaCorreo, Planificador } from "@cotizapp/application";
 import type { AlmacenArchivos, EmisorWebhook, ExtractorListaPrecios, PasarelaPago, ServicioCorreo, ServicioCourier } from "@cotizapp/domain";
 import type { DbClient } from "@cotizapp/infrastructure";
 
@@ -8,6 +8,8 @@ declare module "fastify" {
     almacenArchivos: AlmacenArchivos;
     uploadsMaxBytes: number;
     servicioCorreo: ServicioCorreo;
+    /** Tienda y logo para el diseno de los correos (lib/mail.ts: marcaCorreo). */
+    marcaCorreo: MarcaCorreo;
     adminSiteUrl: string;
     ecommerceUrl: string;
     /** Pasarela de pago por defecto y URL publica del backend para su retorno. */

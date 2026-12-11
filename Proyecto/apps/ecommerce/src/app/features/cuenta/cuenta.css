@@ -55,3 +55,6 @@
 .solicitud-enviada .etiqueta { color: var(--color-ok); margin: 0; }
 .solicitud-enviada h2 { margin: 0; }
 .solicitud-enviada p { margin: 0; }
+.acciones-enviada { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.acciones-enviada .btn { min-height: 44px; }
+@media (max-width: 480px) { .acciones-enviada, .acciones-enviada .btn { width: 100%; } }

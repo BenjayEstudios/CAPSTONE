@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/alertas/presentation/alertas_page.dart';
+import '../../features/auth/presentation/cuenta_en_revision_page.dart';
 import '../../features/auth/presentation/cuenta_page.dart';
 import '../../features/calificaciones/presentation/calificaciones_page.dart';
 import '../../features/auth/presentation/login_page.dart';
@@ -42,6 +43,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Rutas.splash, builder: (context, state) => const SplashPage()),
       GoRoute(path: Rutas.login, builder: (context, state) => const LoginPage()),
       GoRoute(path: Rutas.conexion, builder: (context, state) => const ConexionPage()),
+      GoRoute(path: Rutas.enRevision, builder: (context, state) => const CuentaEnRevisionPage()),
       // Fuera del shell: la pasarela ocupa toda la pantalla, como una externa.
       GoRoute(
         path: '/comprador/pasarela/:id',

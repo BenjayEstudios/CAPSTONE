@@ -16,7 +16,11 @@ h3 { font-size: 18px; margin: 0 0 4px; }
 .tag { font-size: 12px; font-weight: 600; padding: 3px 9px; white-space: nowrap; border-radius: var(--radius-pill); }
 .tag[data-tono="ok"] { background: var(--color-accent-100); color: var(--color-accent-800); }
 .tag[data-tono="aviso"], .tag[data-tono="alerta"] { background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
-.lado .btn { font-size: 13px; padding: 7px 12px; }
+.lado .btn { font-size: 13px; padding: 7px 12px; min-height: 44px; }
+.etiquetas { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+/* "Ver" (KAN-259): enlace de texto, pero con area de toque de 44 px. */
+.detalle .ver { display: inline-flex; align-items: center; font: inherit; font-size: 14px; min-height: 44px; padding: 0 4px; cursor: pointer; background: none; vertical-align: baseline; }
+.detalle .ver:disabled { opacity: .6; cursor: progress; }
 
 .subida { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; border-top: 1px dashed var(--color-divider); margin-top: 14px; padding-top: 14px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--color-text-soft); }

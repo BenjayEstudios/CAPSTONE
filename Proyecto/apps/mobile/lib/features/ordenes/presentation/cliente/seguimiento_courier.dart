@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/cargando.dart';
 import '../../domain/orden.dart';
 import '../../domain/seguimiento.dart';
 import '../seguimiento_providers.dart';
@@ -30,7 +31,7 @@ class SeguimientoCourier extends ConsumerWidget {
     return ref.watch(seguimientoEnvioProvider(envio.id)).when(
           loading: () => const Padding(
             padding: EdgeInsets.only(top: 12),
-            child: LinearProgressIndicator(minHeight: 2),
+            child: CargandoCotizapp.mini(texto: 'Consultando el seguimiento…'),
           ),
           error: (_, __) => const SizedBox.shrink(),
           data: (s) => s == null

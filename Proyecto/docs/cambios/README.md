@@ -10,6 +10,11 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-11 | [APK 1.0.0+7 con la pantalla del distribuidor en revisión](2026-12-11-apk-v7-pantalla-de-revision.md) | KAN-87 | KAN-259 |
+| 2026-12-11 | [Isotipo animado en las cargas de la app mobile (1.0.0+6)](2026-12-11-loading-en-la-app.md) | KAN-87 | KAN-260 |
+| 2026-12-11 | [Indicador de carga con el isotipo en el ecommerce y el admin-site](2026-12-11-loading-con-el-isotipo.md) | KAN-88 | KAN-260 |
+| 2026-12-11 | [El proveedor nuevo entra en revisión, sube sus documentos y el admin los abre con permisos](2026-12-11-proveedor-en-revision.md) | KAN-88 | KAN-259 |
+| 2026-12-11 | [Diseño de los correos con la identidad de Cotizapp](2026-12-11-diseno-de-los-correos.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [Logo nuevo de Cotizapp en la app mobile (1.0.0+5)](2026-12-11-logo-nuevo-en-la-app-mobile.md) | KAN-87 | — |
 | 2026-12-11 | [Logo nuevo de Cotizapp en la web (SVG, favicon e íconos)](2026-12-11-logo-nuevo.md) | KAN-85, KAN-86 | — |
 | 2026-12-11 | [Script para cargar los secretos de QA](2026-12-11-script-cargar-secretos-qa.md) | KAN-88 | KAN-233, KAN-234, KAN-235, KAN-236, KAN-237 |
@@ -18,6 +23,10 @@ qué, y qué archivos toca.
 | 2026-12-11 | [Correo real en QA y plantillas de correo administrables](2026-12-11-correo-real-y-plantillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [Tareas programadas configurables desde el admin (migración `0008`)](2026-12-11-tareas-programadas.md) | KAN-88 | KAN-235 |
 | 2026-12-11 | [Carga de la lista de precios con IA](2026-12-11-lista-de-precios-con-ia.md) | KAN-88 | KAN-236 |
+| 2026-12-11 | [Planes del proveedor decididos: Básico, Premium ($29.990) y Empresa ($59.990), con la proyección al día](2026-12-11-planes-del-proveedor-decididos.md) | KAN-202, KAN-203 | KAN-204, KAN-205, KAN-210, KAN-243 |
+| 2026-12-11 | [Infraestructura como código y almacenamiento, explicados](2026-12-11-infraestructura-como-codigo-y-almacenamiento.md) | KAN-203 | KAN-210, KAN-211 |
+| 2026-12-11 | [Cifra de tickets (167), carta Gantt y reparto del equipo al 11-12](2026-12-11-tickets-gantt-y-reparto-del-equipo.md) | KAN-203 | KAN-207, KAN-210, KAN-211 |
+| 2026-12-11 | [Presentación con el estado de QA tras el deploy del 11-12: logo, diagramas y 1.570 pruebas](2026-12-11-presentacion-con-el-estado-de-qa.md) | KAN-203 | KAN-210, KAN-211 |
 | 2026-12-11 | [Diagramas de la infraestructura actual, la objetivo y el CI/CD](2026-12-11-diagramas-de-infraestructura.md) | KAN-203 | KAN-211 |
 | 2026-12-11 | [Banco de preguntas con tecnologías, infraestructura objetivo, CI/CD y observabilidad](2026-12-11-banco-tecnologias-infra-cicd-observabilidad.md) | KAN-203 | KAN-210, KAN-211 |
 | 2026-12-11 | [Cifras del modelo (30 tablas, migraciones `0000`–`0008`) y banco de preguntas con KAN-233 a KAN-236](2026-12-11-cifras-y-preguntas-funciones-nuevas.md) | KAN-203 | KAN-210, KAN-211 |

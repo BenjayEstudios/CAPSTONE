@@ -7,6 +7,7 @@ import {
   TipoMovimiento,
   TipoMovimientoManual
 } from "../../core/proveedor/inventario.service";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 export const ETIQUETA_TIPO: Record<TipoMovimiento, string> = {
   entrada: "Entrada",
@@ -57,6 +58,7 @@ export function estadoCupo(s: StockInventario): { texto: string; tono: "aviso" |
 @Component({
   selector: "app-inventario-proveedor",
   standalone: true,
+  imports: [CargandoComponent],
   templateUrl: "./inventario.component.html",
   styleUrl: "./inventario.component.css"
 })

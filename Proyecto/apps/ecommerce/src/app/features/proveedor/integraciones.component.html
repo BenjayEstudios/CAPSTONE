@@ -6,7 +6,7 @@
   </p>
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando tus integraciones…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando tus integraciones…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus integraciones. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       <!-- Tokens de API -->
@@ -33,7 +33,7 @@
           <label class="field"><span>Nombre del token</span>
             <input class="input" name="nombreToken" maxlength="80" placeholder="Por ejemplo: ERP bodega central" [(ngModel)]="nombreToken" />
           </label>
-          <button type="submit" class="btn btn-primary" [disabled]="creando()">{{ creando() ? "Creando…" : "Crear token" }}</button>
+          <button type="submit" class="btn btn-primary" [disabled]="creando()">@if (creando()) { <app-cargando tamano="mini" sobreOscuro /> Creando… } @else { Crear token }</button>
         </form>
         @if (errorTokens(); as e) { <p class="mensaje error" role="alert">{{ e }}</p> }
         @if (avisoTokens(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
@@ -85,7 +85,7 @@
             <input class="input" type="url" name="urlWebhook" maxlength="500" placeholder="https://tu-sistema.cl/cotizapp/ventas" [(ngModel)]="urlWebhook" />
           </label>
           <label class="check"><input type="checkbox" name="activoWebhook" [(ngModel)]="activoWebhook" /> Activo</label>
-          <button type="submit" class="btn btn-primary" [disabled]="guardando()">{{ guardando() ? "Guardando…" : webhook() ? "Guardar cambios" : "Guardar webhook" }}</button>
+          <button type="submit" class="btn btn-primary" [disabled]="guardando()">@if (guardando()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { {{ webhook() ? "Guardar cambios" : "Guardar webhook" }} }</button>
         </form>
 
         @if (webhook(); as w) {
@@ -101,7 +101,7 @@
             }
           </div>
           <div class="acciones-webhook">
-            <button type="button" class="btn btn-secondary" [disabled]="probando() || !w.activo" (click)="enviarPrueba()">{{ probando() ? "Enviando…" : "Enviar evento de prueba" }}</button>
+            <button type="button" class="btn btn-secondary" [disabled]="probando() || !w.activo" (click)="enviarPrueba()">@if (probando()) { <app-cargando tamano="mini" /> Enviando… } @else { Enviar evento de prueba }</button>
             @if (!w.activo) { <span class="suave">El webhook está desactivado: no enviamos avisos.</span> }
           </div>
         }

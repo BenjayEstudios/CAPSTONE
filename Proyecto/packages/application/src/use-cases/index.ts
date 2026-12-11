@@ -32,6 +32,8 @@ export * from "./auditoria.use-cases.js";
 export * from "./moderacion.use-cases.js";
 export * from "./eventos-analiticos.use-cases.js";
 export * from "./usuarios.use-cases.js";
+export * from "./correo-bloques.js";
+export * from "./correo-diseno.js";
 export * from "./correos.js";
 export * from "./plantillas-correo.use-cases.js";
 export * from "./carro.use-cases.js";

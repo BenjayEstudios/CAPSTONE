@@ -4,7 +4,7 @@
 </header>
 
 @if (cargando()) {
-  <p class="estado" role="status">Cargando producto…</p>
+  <app-cargando texto="Cargando producto…" />
 } @else {
   @if (errorGeneral()) { <p class="mensaje" role="alert">{{ errorGeneral() }}</p> }
   @if (faltantes().length) {

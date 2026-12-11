@@ -1,6 +1,16 @@
 // Puerto de correo transaccional. Adaptadores en @cotizapp/infrastructure:
 // CorreoConsola (dev), CorreoSmtp (nodemailer), CorreoRedirigido (demo) y
 // CorreoEnMemoria (tests).
+/**
+ * Bloque de un correo que arma el sistema (detalle de la compra, boton,
+ * recuadro): HTML con estilos en linea y valores ya escapados, y su version
+ * en texto plano. Se inserta donde la plantilla dice {{nombre_del_bloque}}.
+ */
+export interface BloqueCorreo {
+  html: string;
+  texto: string;
+}
+
 export interface CorreoSaliente {
   para: string;
   asunto: string;
@@ -11,8 +21,10 @@ export interface CorreoSaliente {
    * activa con esa clave en plantilla_correo, asunto/texto/html se arman con
    * ella (application: conPlantillasCorreo); si no, se envia asunto/texto tal
    * cual (el texto del codigo es el respaldo).
+   * `bloques` (opcional, retrocompatible): los bloques del sistema de ese
+   * evento; un bloque que no venga queda vacio.
    */
-  plantilla?: { clave: string; variables: Record<string, string> };
+  plantilla?: { clave: string; variables: Record<string, string>; bloques?: Record<string, BloqueCorreo> };
 }
 
 export interface ServicioCorreo {

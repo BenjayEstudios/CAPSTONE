@@ -11,6 +11,7 @@ import { cajas as textoCajas, cajasMinimas, textoMinimo, unidades, unidadesDeCaj
 import { AtribucionImagenComponent } from "../../shared/atribucion-imagen/atribucion-imagen.component";
 import { FotoProductoComponent } from "./foto-producto.component";
 import { formatearClp, plazo } from "../../shared/formato";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 export interface Aviso {
   tipo: "ok" | "error";
@@ -26,7 +27,7 @@ export interface Aviso {
 @Component({
   selector: "app-producto",
   standalone: true,
-  imports: [RouterLink, AtribucionImagenComponent, FotoProductoComponent],
+  imports: [CargandoComponent, RouterLink, AtribucionImagenComponent, FotoProductoComponent],
   templateUrl: "./producto.component.html",
   styleUrl: "./producto.component.css"
 })

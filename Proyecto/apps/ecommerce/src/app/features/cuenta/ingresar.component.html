@@ -31,7 +31,7 @@
       <a routerLink="/recuperar-clave" class="enlace-derecha">¿Olvidaste tu contraseña?</a>
 
       <button type="submit" class="btn btn-primary btn-block" [disabled]="cargando()">
-        {{ cargando() ? "Ingresando..." : "Ingresar" }}
+        @if (cargando()) { <app-cargando tamano="mini" sobreOscuro /> Ingresando... } @else { Ingresar }
       </button>
 
       <p class="pie-form">¿Primera vez? <a routerLink="/registro" [queryParams]="returnUrl !== '/' ? { returnUrl } : {}">Crea tu cuenta de comprador</a></p>

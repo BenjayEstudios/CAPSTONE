@@ -8,13 +8,14 @@ import {
   ETIQUETA_ESTADO_ENVIO, ETIQUETA_ESTADO_ORDEN, ETIQUETA_ESTADO_SII, formatoClp, formatoPct, formatoPlazo,
   medioPagoEtiqueta, mensajeErrorDocumentos, mensajeErrorOrdenes, totalesEnvios
 } from "./ordenes.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 const TAMANO = 20;
 
 @Component({
   selector: "app-ordenes-list",
   standalone: true,
-  imports: [DatePipe],
+  imports: [CargandoComponent, DatePipe],
   templateUrl: "./ordenes-list.component.html",
   styleUrl: "./ordenes-list.component.css"
 })

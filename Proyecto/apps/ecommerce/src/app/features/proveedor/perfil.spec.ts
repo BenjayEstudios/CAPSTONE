@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
 import { PerfilProveedor } from "../../core/proveedor/panel-proveedor.service";
+import { SessionState } from "../../core/state/session.state";
+import { proveedorDePrueba } from "../../core/testing/usuario-de-prueba";
 import { cambiosPerfil, formularioDesde, PerfilProveedorComponent, problemasPerfil } from "./perfil.component";
 
 const API = environment.apiUrl;
@@ -55,6 +57,23 @@ describe("Perfil de empresa (KAN-108)", () => {
     expect(cuenta).toContain("Banco de Chile · cta. …3-02");
     expect(cuenta).not.toContain("48213");
     expect((el.querySelector("button[type=submit]") as HTMLButtonElement).disabled).toBeTrue();
+  });
+
+  it("KAN-259: en revision no llama a /alertas/proveedor (403) y muestra Cuenta en revision", async () => {
+    localStorage.clear();
+    TestBed.configureTestingModule({ imports: [PerfilProveedorComponent], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    ctrl = TestBed.inject(HttpTestingController);
+    TestBed.inject(SessionState).iniciar("jwt", proveedorDePrueba("en_revision"));
+    const f = TestBed.createComponent(PerfilProveedorComponent);
+    f.detectChanges();
+    ctrl.expectOne(`${API}/proveedor/perfil`).flush({ ...PERFIL, estado: "en_revision" });
+    ctrl.expectOne(`${API}/comunas`).flush(COMUNAS);
+    ctrl.expectNone(`${API}/alertas/proveedor`);
+    await f.whenStable();
+    f.detectChanges();
+    expect(texto(f.nativeElement.querySelector(".cuenta")!)).toContain("Cuenta en revisión");
+    ctrl.verify();
+    localStorage.clear();
   });
 
   it("guarda solo lo que cambio y muestra el aviso", async () => {

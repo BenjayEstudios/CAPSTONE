@@ -1,5 +1,6 @@
-.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 1280px) { .layout { grid-template-columns: 240px minmax(0, 1fr); } .vista { grid-column: 2; } }
+/* La vista previa necesita el ancho real del correo (680 px): bajo 1600 px va debajo del editor. */
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(712px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1600px) { .layout { grid-template-columns: 240px minmax(0, 1fr); } .vista { grid-column: 2; } }
 @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .vista { grid-column: auto; } }
 
 .lista { display: flex; flex-direction: column; gap: 8px; }
@@ -40,6 +41,8 @@
   border-radius: var(--radius-pill); padding: 2px 10px;
 }
 .chip:hover { background: var(--color-primary-100); }
+.chip.chip-bloque { border-style: dashed; }
+.badge.bloque { background: var(--color-crema); color: var(--tinta); }
 
 .botones { display: flex; gap: 8px; flex-wrap: wrap; }
 .confirmacion { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--color-divider); background: var(--color-bg); border-radius: var(--radius-lg); }
@@ -54,7 +57,12 @@
 .vista .nota { margin: 0; }
 .asunto-vista { margin: 0; font-size: 14px; padding: 8px 12px; background: var(--color-bg); border-radius: var(--radius-md); overflow-wrap: anywhere; }
 .asunto-vista span { font-weight: 700; color: var(--color-text-soft); margin-right: 4px; }
-.html-vista { width: 100%; min-height: 340px; border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: #fff; }
+.anchos { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.anchos .btn { min-height: 32px; padding: 4px 14px; font-size: 13px; }
+.anchos .btn.activa { background: var(--color-primary); color: #fff; border-color: var(--color-primary); }
+/* Fondo del correo alrededor del iframe; si no cabe, se desplaza en horizontal. */
+.marco-vista { overflow-x: auto; padding: 12px; background: #eaf4f3; border: 1px solid var(--color-divider); border-radius: var(--radius-md); }
+.html-vista { display: block; margin: 0 auto; max-width: none; height: 880px; border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: #fff; }
 .texto-vista {
   margin: 0; min-height: 340px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; padding: 12px;
   background: #fff; border: 1px solid var(--color-divider); border-radius: var(--radius-md);

@@ -126,7 +126,7 @@ describe("Ficha de producto (KAN-92, KAN-93)", () => {
   it("un proveedor no puede comprar; un producto que no esta da 404 amable", async () => {
     TestBed.resetTestingModule();
     const f = await abrir("/producto/9");
-    TestBed.inject(SessionState).iniciar("t", usuarioDePrueba({ organizacion: { id: 2, nombre: "Los Andes", tipo: "proveedor" } }));
+    TestBed.inject(SessionState).iniciar("t", usuarioDePrueba({ organizacion: { id: 2, nombre: "Los Andes", tipo: "proveedor", estado: "activa" } }));
     await f.componentInstance.comprar(FICHA.ofertas[0]!);
     expect(f.componentInstance.aviso()?.texto).toContain("cuenta de comprador");
 

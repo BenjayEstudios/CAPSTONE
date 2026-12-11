@@ -153,6 +153,34 @@ como en la hoja de diseño.
 - **Web:** en la cabecera del ecommerce va a 54 px de alto (40 en teléfono),
   y bajo 360 px de ancho de pantalla queda solo el isotipo.
 
+## Indicador de carga
+
+Desde el 2026-12-11 (KAN-260, [cambio](../cambios/2026-12-11-loading-con-el-isotipo.md))
+la web espera con el isotipo: **la C que gira**. Las líneas de velocidad y las
+ruedas quedan quietas, la C gira 360° en 1,2 s sobre el centro de su arco
+exterior (162, 94.5 del viewBox, para que no "baile") y el check late
+(escala 0,85 a 1). Con `prefers-reduced-motion: reduce` el logo queda quieto.
+
+Es el componente `<app-cargando>`, igual en las dos apps
+(`ecommerce/src/app/shared/cargando/` y `admin-site/src/app/shared/ui/`), con
+el SVG en línea (sin pedir archivos a la red):
+
+| Uso | Cómo | Qué se ve |
+|---|---|---|
+| Carga de una página o sección | `<app-cargando texto="Cargando el catálogo…" />` | Isotipo completo a 72 px, texto debajo, centrado. `role="status"`; sin texto anuncia "Cargando…" solo a lectores de pantalla. |
+| Línea de estado chica (fila abierta, panel lateral) | `<app-cargando tamano="mini" texto="Cargando los envíos…" />` | Ícono de 20 px con el texto al lado. |
+| Botón en espera | `@if (guardando()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… }` | Ícono de 20 px junto a la etiqueta; decorativo (`aria-hidden`), porque la etiqueta ya dice qué pasa. |
+
+- **`sobreOscuro`:** la C y las ruedas en blanco, para fondos petróleo y
+  botones turquesa (`btn-primary`). En el mini sobre oscuro el check va en
+  aqua `#9BE7DB`, porque el turquesa claro casi no se ve sobre el botón.
+- **El mini** va sin líneas de velocidad, por la regla de tamaños chicos del
+  logo.
+- **Los textos** dicen qué se carga ("Buscando productos…", "Cargando
+  órdenes…"), no un "Cargando…" genérico.
+- **No reemplaza** el atenuado de una lista que se recarga con datos ya
+  visibles (`.atenuado`, `.tabla-wrap.cargando`): eso se queda.
+
 ## Marca en Android
 
 Ícono adaptativo y splash nativo con la marca, sin el logo de Flutter ni el

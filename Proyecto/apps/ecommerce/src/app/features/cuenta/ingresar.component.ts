@@ -5,13 +5,14 @@ import { AuthError, AuthService } from "../../core/auth/auth.service";
 import { destinoSeguro } from "../../core/auth/guards";
 import { SessionState } from "../../core/state/session.state";
 import { PanelCuentaComponent } from "./panel-cuenta.component";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 // /ingresar (KAN-97): correo y contraseña. Tras entrar vuelve a returnUrl
 // (ej. el checkout que pidio sesion) o al inicio.
 @Component({
   selector: "app-ingresar",
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PanelCuentaComponent],
+  imports: [CargandoComponent, ReactiveFormsModule, RouterLink, PanelCuentaComponent],
   templateUrl: "./ingresar.component.html",
   styleUrl: "./cuenta.css"
 })
@@ -32,6 +33,8 @@ export class IngresarComponent {
     if (this.query.get("motivo") === "expirada") return "Tu sesión expiró. Ingresa de nuevo para continuar.";
     if (this.query.get("motivo") === "clave") return "Listo, ya puedes ingresar con tu nueva contraseña.";
     if (this.returnUrl.startsWith("/checkout")) return "Ingresa para terminar tu compra. Tu carro te espera.";
+    // KAN-259: viene de /vender despues de enviar la solicitud.
+    if (this.returnUrl === "/proveedor/documentos") return "Ingresa con el correo y la clave de tu solicitud para subir los documentos de tu empresa.";
     return null;
   });
 

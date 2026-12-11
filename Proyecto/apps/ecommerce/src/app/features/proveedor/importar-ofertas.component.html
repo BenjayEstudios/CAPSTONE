@@ -12,7 +12,7 @@
 
   <div class="controles">
     <button type="button" class="btn btn-secondary" [disabled]="trabajando() !== null" (click)="descargarPlantilla()">
-      {{ trabajando() === "descargando" ? "Descargando…" : "Descargar plantilla" }}
+      @if (trabajando() === "descargando") { <app-cargando tamano="mini" /> Descargando… } @else { Descargar plantilla }
     </button>
     <div class="selector-archivo">
       <label class="btn btn-secondary" for="archivo-ofertas">Elegir planilla</label>
@@ -21,7 +21,7 @@
         accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="onArchivo(entrada)" />
     </div>
     <button type="button" class="btn btn-primary" [disabled]="!archivo() || trabajando() !== null" (click)="simular()">
-      {{ trabajando() === "simulando" ? "Simulando…" : "Simular" }}
+      @if (trabajando() === "simulando") { <app-cargando tamano="mini" sobreOscuro /> Simulando… } @else { Simular }
     </button>
   </div>
 
@@ -47,7 +47,7 @@
       @if (r.simulacion) {
         <div class="confirmar">
           <button type="button" class="btn btn-primary" [disabled]="!puedeAplicar()" (click)="aplicar()">
-            {{ trabajando() === "aplicando" ? "Aplicando…" : "Aplicar " + (r.resumen.creadas + r.resumen.actualizadas) + " cambios" }}
+            @if (trabajando() === "aplicando") { <app-cargando tamano="mini" sobreOscuro /> Aplicando… } @else { {{ "Aplicar " + (r.resumen.creadas + r.resumen.actualizadas) + " cambios" }} }
           </button>
           @if (r.resumen.creadas + r.resumen.actualizadas === 0) { <span class="nota">No hay nada que guardar.</span> }
           @else if (r.resumen.errores) { <span class="nota">Las {{ r.resumen.errores }} filas con error se omitirán.</span> }

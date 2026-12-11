@@ -13,7 +13,7 @@
   @if (aviso(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando tus órdenes…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando tus órdenes…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus órdenes. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       @if (!ventas().length) {
@@ -42,7 +42,7 @@
                   <td class="accion">
                     @if (v.siguiente; as s) {
                       <button type="button" class="btn" [class.btn-primary]="v.estado === 'por_despachar'" [class.btn-secondary]="v.estado !== 'por_despachar'"
-                        [disabled]="moviendo() !== null" (click)="avanzar(v)">{{ moviendo() === v.envioId ? "Guardando…" : textoAccion(s) }}</button>
+                        [disabled]="moviendo() !== null" (click)="avanzar(v)">@if (moviendo() === v.envioId) { <app-cargando tamano="mini" [sobreOscuro]="v.estado === 'por_despachar'" /> Guardando… } @else { {{ textoAccion(s) }} }</button>
                     }
                   </td>
                 </tr>
@@ -54,7 +54,7 @@
           </table>
         </div>
         @if (hayMas()) {
-          <p class="mas"><button type="button" class="btn btn-secondary" [disabled]="cargandoMas()" (click)="verMas()">{{ cargandoMas() ? "Cargando…" : "Ver más órdenes" }}</button>
+          <p class="mas"><button type="button" class="btn btn-secondary" [disabled]="cargandoMas()" (click)="verMas()">@if (cargandoMas()) { <app-cargando tamano="mini" /> Cargando… } @else { Ver más órdenes }</button>
             <span class="suave">{{ ventas().length }} de {{ total() }}</span></p>
         }
       }

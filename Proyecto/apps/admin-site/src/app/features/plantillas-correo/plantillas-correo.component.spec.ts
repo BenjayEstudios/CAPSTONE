@@ -21,7 +21,8 @@ const plantilla = (clave: string, cambios: Partial<PlantillaCorreo> = {}): Plant
   activa: true,
   variables: [
     { nombre: "nombre", descripcion: "Nombre", ejemplo: "Camila" },
-    { nombre: "folio", descripcion: "Folio", ejemplo: "CM-1" }
+    { nombre: "folio", descripcion: "Folio", ejemplo: "CM-1" },
+    { nombre: "boton_pedido", descripcion: "Bloque: botón", ejemplo: "(botón)", bloque: true }
   ],
   guardada: false,
   modificada: false,
@@ -113,6 +114,31 @@ describe("PlantillasCorreoComponent", () => {
     expect(cmp.seleccion()).toBe("confirmacion_compra");
     expect(texto()).toContain("Confirmacion de compra CM-1");
     expect(f.nativeElement.querySelector("iframe.html-vista").getAttribute("sandbox")).toBe("");
+  });
+
+  it("muestra el correo completo en el iframe a ancho de escritorio y cambia a movil", () => {
+    montar();
+    const iframe = () => f.nativeElement.querySelector("iframe.html-vista") as HTMLIFrameElement;
+    expect(iframe().getAttribute("sandbox")).toBe("");
+    expect(iframe().style.width).toBe("680px");
+    const botones = [...f.nativeElement.querySelectorAll(".anchos button")] as HTMLButtonElement[];
+    expect(botones.map((b) => b.textContent?.trim())).toEqual(["Escritorio · 680 px", "Móvil · 375 px"]);
+    expect(botones[0]!.getAttribute("aria-checked")).toBe("true");
+    botones[1]!.click();
+    f.detectChanges();
+    expect(cmp.anchoVista()).toBe("movil");
+    expect(iframe().style.width).toBe("375px");
+    expect(botones[1]!.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("marca las variables de bloque y explica que el diseno se agrega solo", () => {
+    montar();
+    const chips = [...f.nativeElement.querySelectorAll(".variables li")] as HTMLElement[];
+    const bloque = chips.find((li) => li.textContent?.includes("{{boton_pedido}}"))!;
+    expect(bloque.querySelector(".badge.bloque")?.textContent).toContain("Bloque");
+    expect(bloque.querySelector(".chip")!.classList).toContain("chip-bloque");
+    expect(chips.find((li) => li.textContent?.includes("{{nombre}}"))!.querySelector(".badge.bloque")).toBeNull();
+    expect(texto()).toContain("los estilos, el encabezado y el pie se agregan solos");
   });
 
   it("inserta una variable en el campo enfocado, guarda y refresca la vista previa", () => {

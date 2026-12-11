@@ -3,6 +3,7 @@ import { Router, RouterLink } from "@angular/router";
 import { CatalogoService } from "../../core/catalogo/catalogo.service";
 import { ProductoCatalogo } from "../../core/models/catalogo.models";
 import { formatearClp, formatearEntero } from "../../shared/formato";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 /** 1248 -> "1.248"; 34000 -> "34 mil" (como los contadores del mockup). */
 export function contador(n: number): string {
@@ -15,7 +16,7 @@ export function contador(n: number): string {
 @Component({
   selector: "app-inicio",
   standalone: true,
-  imports: [RouterLink],
+  imports: [CargandoComponent, RouterLink],
   templateUrl: "./inicio.component.html",
   styleUrl: "./inicio.component.css"
 })

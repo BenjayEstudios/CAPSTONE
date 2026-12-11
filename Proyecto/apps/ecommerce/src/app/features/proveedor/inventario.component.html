@@ -20,7 +20,7 @@
           [value]="codigo()"
           (input)="codigo.set($any($event.target).value)"
         />
-        <button type="submit" class="btn btn-secondary" [disabled]="buscando() || !codigo().trim()">{{ buscando() ? "Buscando…" : "Buscar" }}</button>
+        <button type="submit" class="btn btn-secondary" [disabled]="buscando() || !codigo().trim()">@if (buscando()) { <app-cargando tamano="mini" /> Buscando… } @else { Buscar }</button>
       </div>
       <p id="ayuda-lector" class="ayuda">El lector manda el código y Enter. Escanear otra vez el mismo producto suma una caja.</p>
     </form>
@@ -78,7 +78,7 @@
         </p>
 
         <div class="acciones">
-          <button type="submit" class="btn btn-primary" [disabled]="!puedeRegistrar()">{{ registrando() ? "Registrando…" : "Registrar" }}</button>
+          <button type="submit" class="btn btn-primary" [disabled]="!puedeRegistrar()">@if (registrando()) { <app-cargando tamano="mini" sobreOscuro /> Registrando… } @else { Registrar }</button>
           <button type="button" class="btn btn-secondary" (click)="cancelar()">Cancelar</button>
         </div>
       </form>
@@ -86,7 +86,7 @@
   </div>
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando tu inventario…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando tu inventario…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tu inventario. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       <h3 class="subtitulo">Stock y cupo de Cotizapp</h3>

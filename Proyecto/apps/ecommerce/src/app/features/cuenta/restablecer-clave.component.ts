@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthError, AuthService } from "../../core/auth/auth.service";
 import { clavesIgualesValidator, claveValidator } from "../../shared/validacion/validadores";
 import { PanelCuentaComponent } from "./panel-cuenta.component";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 // /restablecer-clave?token=... (KAN-97): la pagina que abre el enlace del
 // correo de recuperacion (lo arma el backend con ECOMMERCE_URL). El enlace
@@ -11,7 +12,7 @@ import { PanelCuentaComponent } from "./panel-cuenta.component";
 @Component({
   selector: "app-restablecer-clave",
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PanelCuentaComponent],
+  imports: [CargandoComponent, ReactiveFormsModule, RouterLink, PanelCuentaComponent],
   styleUrl: "./cuenta.css",
   template: `
     <div class="contenedor pagina">
@@ -47,7 +48,7 @@ import { PanelCuentaComponent } from "./panel-cuenta.component";
               }
             </div>
             <button type="submit" class="btn btn-primary btn-block" [disabled]="cargando()">
-              {{ cargando() ? "Guardando..." : "Guardar contraseña" }}
+              @if (cargando()) { <app-cargando tamano="mini" sobreOscuro /> Guardando... } @else { Guardar contraseña }
             </button>
           </form>
         }

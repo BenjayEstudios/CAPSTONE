@@ -20,7 +20,7 @@
     {{ error() }} <button type="button" class="btn btn-secondary" (click)="cargar()">Reintentar</button>
   </p>
 } @else if (!resumen()) {
-  <p class="estado" role="status">Cargando dashboard…</p>
+  <app-cargando texto="Cargando dashboard…" />
 } @else {
   @let r = resumen()!;
   <div [class.cargando]="cargando()" [attr.aria-busy]="cargando()">
@@ -82,7 +82,7 @@
           {{ errorTrafico() }} <button type="button" class="btn btn-secondary" (click)="cargarTrafico()">Reintentar</button>
         </p>
       } @else if (!trafico()) {
-        <p class="estado" role="status">Cargando tráfico…</p>
+        <app-cargando texto="Cargando tráfico…" />
       } @else {
         @let t = trafico()!;
         <p class="nota">Del {{ dia(t.desde) }} al {{ dia(t.hasta) }} · eventos anónimos de la tienda (sin datos personales).</p>
@@ -160,7 +160,7 @@
           {{ errorKpis() }} <button type="button" class="btn btn-secondary" (click)="cargarKpis()">Reintentar</button>
         </p>
       } @else if (!kpis()) {
-        <p class="estado" role="status">Cargando indicadores…</p>
+        <app-cargando texto="Cargando indicadores…" />
       } @else {
         @let k = kpis()!;
         <p class="nota">

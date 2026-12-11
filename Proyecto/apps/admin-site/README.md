@@ -52,6 +52,17 @@ frontends en paralelo con `pnpm dev` desde la raíz.
 - **Dónde se usa:** el lateral, la barra superior móvil y el login son marinos, así que los tres usan `claro`.
 - **Archivos:** en `src/marca/`, servidos en `/marca/`. `src/favicon.svg`, `favicon.ico` y `apple-touch-icon.png` van en la raíz. Salen de `docs/diseno/logo/`, que es la fuente; no se editan acá.
 
+## Indicador de carga (KAN-260)
+
+`shared/ui/cargando.component.ts` (`<app-cargando>`) es la misma pieza que en el ecommerce: el isotipo con la C que gira, en SVG en línea.
+
+- **Al abrir:** cubre "Validando sesión...".
+- **Cargas de dashboards, listados y detalles:** `<app-cargando texto="Cargando órdenes…" />`, a 72 px.
+- **Línea chica:** `tamano="mini"` con `texto`.
+- **Botones en espera:** `tamano="mini" sobreOscuro` junto a la etiqueta ("Guardando…").
+
+El atenuado de la tabla que se recarga (`.tabla-wrap.cargando`) se queda. Criterios en `docs/diseno/IDENTIDAD-VISUAL.md#indicador-de-carga`.
+
 ## Dashboard según el rol (KAN-223)
 
 `features/dashboard/` elige qué mostrar con `vistaDashboard(permisos)` (en
@@ -78,6 +89,12 @@ datos de ejemplo (la arma el backend con el mismo render del envío, con
 debounce, dentro de un `iframe` con `sandbox` vacío), activar o desactivar,
 restaurar el original y "Enviar prueba" a una dirección. Se ve con
 `cambiar_permisos` (el backend exige `total`).
+
+Desde el 2026-12-11 la vista previa es el correo completo con el diseño de
+Cotizapp, con selector **Escritorio · 680 px / Móvil · 375 px**. El cuerpo
+que se edita es HTML parcial: el encabezado, los estilos y el pie los agrega
+el backend. Las variables de bloque (detalle, botones), que arma el sistema,
+llevan la marca **Bloque** (`docs/desarrollo/CORREO-DISENO.md`).
 
 ## Estado actual
 

@@ -3,12 +3,21 @@ import type { VariablePlantillaCorreo } from "../entities/plantilla-correo.entit
 
 // Catalogo de los correos que el sistema envia (KAN-234). Es la fuente de:
 // - el seed de plantilla_correo (una fila por clave);
-// - el contenido por defecto que muestra el admin antes de guardar y el de
-//   "Restaurar";
+// - el contenido por defecto que muestra el admin antes de guardar, el de
+//   "Restaurar" y el que se envia cuando no hay fila, esta inactiva o la base
+//   falla;
 // - las variables que cada evento entrega (las unicas que el editor acepta).
-// Asunto y cuerpos usan {{variable}}. El texto alternativo reproduce el
-// correo que el codigo enviaba antes de KAN-234 (plantillas en
-// application/use-cases/correos.ts, que siguen siendo el respaldo).
+//
+// Diseno de los correos (2026-12-11): el cuerpo editable es HTML PARCIAL
+// (parrafos, titulos, negritas, enlaces). El marco comun (preheader,
+// encabezado con el logo, tarjeta blanca de 600 px, pie con el lema y el
+// motivo) lo agrega application al enviar y en la vista previa; los estilos
+// en linea de las etiquetas simples tambien. Las variables con `bloque: true`
+// (detalle de la compra, botones, datos de acceso) las arma el sistema como
+// tablas y botones "a prueba de Outlook". `preheader` y `motivo` no se editan
+// desde el admin: viven en el codigo y aceptan las variables de texto.
+// El texto alternativo reproduce el correo de respaldo de
+// application/use-cases/correos.ts (lo comprueba su test).
 export interface PlantillaCorreoPorDefecto {
   clave: string;
   nombre: string;
@@ -16,28 +25,50 @@ export interface PlantillaCorreoPorDefecto {
   asunto: string;
   cuerpoHtml: string;
   cuerpoTexto: string;
+  /** Texto corto que la bandeja de entrada muestra junto al asunto (oculto en el correo). */
+  preheader: string;
+  /** Por que recibes este correo (pie). */
+  motivo: string;
   variables: VariablePlantillaCorreo[];
 }
 
-const FIRMA_TEXTO = "\n\n-- Equipo Cotizapp";
-const FIRMA_HTML = "<p>-- Equipo Cotizapp</p>";
+const FIRMA_TEXTO = "\n\nEl equipo de Cotizapp";
+const FIRMA_HTML = "<p>El equipo de Cotizapp</p>";
 
 export const CATALOGO_PLANTILLAS_CORREO: readonly PlantillaCorreoPorDefecto[] = [
   {
     clave: "confirmacion_compra",
     nombre: "Confirmación de compra",
     descripcion: "Al comprador, cuando el pago de su orden queda aprobado.",
-    asunto: "Confirmacion de compra {{folio}}",
+    asunto: "Confirmación de compra {{folio}}",
+    preheader: "Recibimos tu pago de {{total}}. Cada distribuidor ya está preparando su parte.",
+    motivo: "Recibes este correo porque hiciste una compra en Cotizapp con esta dirección.",
     cuerpoHtml:
-      "<p>Hola {{nombre}},</p>\n" +
-      "<p>Tu compra fue confirmada. Folio: <strong>{{folio}}</strong>.<br>Total: {{total}}</p>\n" +
-      "<p>Gracias por comprar en Cotizapp.</p>\n" +
+      "<h1>¡Gracias por tu compra, {{nombre}}!</h1>\n" +
+      "<p>Recibimos el pago de tu pedido <strong>{{folio}}</strong>. Cada distribuidor ya recibió su parte de la orden y comenzó a prepararla.</p>\n" +
+      "{{detalle_compra}}\n" +
+      "{{boton_pedido}}\n" +
+      "<p>En Mis pedidos puedes seguir el estado de cada envío y calificar a cada distribuidor cuando te llegue.</p>\n" +
       FIRMA_HTML,
-    cuerpoTexto: "Hola {{nombre}},\n\nTu compra fue confirmada. Folio: {{folio}}.\nTotal: {{total}}\n\nGracias por comprar en Cotizapp." + FIRMA_TEXTO,
+    cuerpoTexto:
+      "Hola {{nombre}},\n\n" +
+      "Recibimos el pago de tu pedido {{folio}}. Cada distribuidor ya recibió su parte de la orden y comenzó a prepararla.\n\n" +
+      "{{detalle_compra}}\n\n" +
+      "{{boton_pedido}}\n\n" +
+      "En Mis pedidos puedes seguir el estado de cada envío y calificar a cada distribuidor cuando te llegue." +
+      FIRMA_TEXTO,
     variables: [
       { nombre: "nombre", descripcion: "Nombre del comprador", ejemplo: "Camila Rojas" },
       { nombre: "folio", descripcion: "Folio de la orden", ejemplo: "CM-10042" },
-      { nombre: "total", descripcion: "Total pagado, con formato CLP", ejemplo: "$84.990" }
+      { nombre: "total", descripcion: "Total pagado, con formato CLP", ejemplo: "$84.990" },
+      { nombre: "url_pedido", descripcion: "Enlace al detalle del pedido en Mis pedidos", ejemplo: "https://cotizapp.duckdns.org/pedidos/42" },
+      {
+        nombre: "detalle_compra",
+        descripcion: "Bloque: folio, total y lo comprado a cada distribuidor (productos, cajas, precio, despacho o retiro)",
+        ejemplo: "(tabla con el detalle de la compra)",
+        bloque: true
+      },
+      { nombre: "boton_pedido", descripcion: "Bloque: botón «Ver mi pedido»", ejemplo: "(botón Ver mi pedido)", bloque: true }
     ]
   },
   {
@@ -45,53 +76,99 @@ export const CATALOGO_PLANTILLAS_CORREO: readonly PlantillaCorreoPorDefecto[] = 
     nombre: "Aviso de venta al proveedor",
     descripcion: "A cada proveedor de la orden (email de contacto), cuando el pago queda aprobado.",
     asunto: "Nueva orden {{folio}}",
+    preheader: "{{comprador}} te compró por Cotizapp. Prepara el pedido; recibes {{monto_a_recibir}}.",
+    motivo: "Recibes este correo porque esta dirección es el contacto de ventas de {{nombre_proveedor}} en Cotizapp.",
     cuerpoHtml:
-      "<p>Hola {{nombre_proveedor}},</p>\n" +
-      "<p>Recibiste una nueva orden (folio <strong>{{folio}}</strong>).<br>Revisala en: <a href=\"{{url_orden}}\">{{url_orden}}</a></p>\n" +
+      "<h1>Tienes una nueva orden</h1>\n" +
+      "<p>Hola {{nombre_proveedor}}, <strong>{{comprador}}</strong> te compró a través de Cotizapp y el pago ya está aprobado. Esto es lo que debes preparar:</p>\n" +
+      "{{detalle_orden}}\n" +
+      "{{boton_orden}}\n" +
+      "<p>Cuando despaches o dejes listo el retiro, márcalo en tu panel para que el comprador vea el avance. El monto se paga en la liquidación semanal.</p>\n" +
       FIRMA_HTML,
-    cuerpoTexto: "Hola {{nombre_proveedor}},\n\nRecibiste una nueva orden (folio {{folio}}).\nRevisala en: {{url_orden}}" + FIRMA_TEXTO,
+    cuerpoTexto:
+      "Hola {{nombre_proveedor}},\n\n" +
+      "{{comprador}} te compró a través de Cotizapp y el pago ya está aprobado. Esto es lo que debes preparar:\n\n" +
+      "{{detalle_orden}}\n\n" +
+      "{{boton_orden}}\n\n" +
+      "Cuando despaches o dejes listo el retiro, márcalo en tu panel para que el comprador vea el avance. El monto se paga en la liquidación semanal." +
+      FIRMA_TEXTO,
     variables: [
       { nombre: "nombre_proveedor", descripcion: "Nombre de fantasía o razón social del proveedor", ejemplo: "Distribuidora Los Andes" },
       { nombre: "folio", descripcion: "Folio de la orden", ejemplo: "CM-10042" },
-      { nombre: "url_orden", descripcion: "Enlace al panel de ventas del proveedor", ejemplo: "https://cotizapp.duckdns.org/proveedor/ventas" }
+      { nombre: "url_orden", descripcion: "Enlace al panel de ventas del proveedor", ejemplo: "https://cotizapp.duckdns.org/proveedor/ventas" },
+      { nombre: "comprador", descripcion: "Empresa que compró", ejemplo: "Restaurante El Fogón" },
+      { nombre: "entrega", descripcion: "Despacho (con la dirección) o retiro (con el punto)", ejemplo: "Despacho a Av. Providencia 1234, of. 5, Providencia, Región Metropolitana" },
+      { nombre: "monto_a_recibir", descripcion: "Lo que recibe el proveedor: subtotal + despacho − comisión, con formato CLP", ejemplo: "$68.893" },
+      {
+        nombre: "detalle_orden",
+        descripcion: "Bloque: líneas a preparar (productos y cajas), entrega y cuánto recibe",
+        ejemplo: "(tabla con el detalle de la orden)",
+        bloque: true
+      },
+      { nombre: "boton_orden", descripcion: "Bloque: botón «Ver la orden en mi panel»", ejemplo: "(botón Ver la orden en mi panel)", bloque: true }
     ]
   },
   {
     clave: "recuperacion_clave",
     nombre: "Recuperación de contraseña",
     descripcion: "A compradores y proveedores que piden recuperar su clave desde el ecommerce o la app.",
-    asunto: "Recupera tu contrasena de Cotizapp",
+    asunto: "Recupera tu contraseña de Cotizapp",
+    preheader: "Usa el enlace para crear una contraseña nueva. Vence en {{vigencia}}.",
+    motivo: "Recibes este correo porque se pidió recuperar la contraseña de la cuenta de Cotizapp asociada a esta dirección.",
     cuerpoHtml:
-      "<p>Hola {{nombre}},</p>\n" +
-      "<p>Para definir una nueva contrasena ingresa en: <a href=\"{{url_recuperacion}}\">{{url_recuperacion}}</a><br>Si no lo solicitaste, ignora este mensaje.</p>\n" +
+      "<h1>Crea una contraseña nueva</h1>\n" +
+      "<p>Hola {{nombre}}, recibimos una solicitud para cambiar la contraseña de tu cuenta en Cotizapp.</p>\n" +
+      "{{boton_recuperacion}}\n" +
+      "<p>El enlace sirve una sola vez y vence en <strong>{{vigencia}}</strong>.</p>\n" +
+      "<p>Si no lo solicitaste, ignora este mensaje: tu contraseña actual sigue funcionando.</p>\n" +
       FIRMA_HTML,
-    cuerpoTexto: "Hola {{nombre}},\n\nPara definir una nueva contrasena ingresa en: {{url_recuperacion}}\nSi no lo solicitaste, ignora este mensaje." + FIRMA_TEXTO,
+    cuerpoTexto:
+      "Hola {{nombre}},\n\n" +
+      "Recibimos una solicitud para cambiar la contraseña de tu cuenta en Cotizapp.\n\n" +
+      "{{boton_recuperacion}}\n\n" +
+      "El enlace sirve una sola vez y vence en {{vigencia}}.\n\n" +
+      "Si no lo solicitaste, ignora este mensaje: tu contraseña actual sigue funcionando." +
+      FIRMA_TEXTO,
     variables: [
       { nombre: "nombre", descripcion: "Nombre del usuario", ejemplo: "Camila Rojas" },
-      { nombre: "url_recuperacion", descripcion: "Enlace de un solo uso para definir la clave nueva", ejemplo: "https://cotizapp.duckdns.org/restablecer-clave?token=ejemplo" }
+      { nombre: "url_recuperacion", descripcion: "Enlace de un solo uso para definir la clave nueva", ejemplo: "https://cotizapp.duckdns.org/restablecer-clave?token=ejemplo" },
+      { nombre: "vigencia", descripcion: "Cuánto dura el enlace", ejemplo: "30 minutos" },
+      {
+        nombre: "boton_recuperacion",
+        descripcion: "Bloque: botón «Crear contraseña nueva» y el enlace para copiar",
+        ejemplo: "(botón Crear contraseña nueva)",
+        bloque: true
+      }
     ]
   },
   {
     clave: "invitacion_usuario",
     nombre: "Invitación al panel",
     descripcion: "A un usuario interno creado desde el admin con invitación por correo (lleva su clave temporal).",
-    asunto: "Te invitaron a Cotizapp",
+    asunto: "Te invitaron al panel de Cotizapp",
+    preheader: "Se creó tu cuenta en el panel de administración de Cotizapp.",
+    motivo: "Recibes este correo porque un administrador de Cotizapp creó una cuenta con esta dirección.",
     cuerpoHtml:
-      "<p>Hola {{nombre}},</p>\n" +
-      "<p>Se creo una cuenta para ti en el panel de Cotizapp.</p>\n" +
-      "<p>Ingresa en: <a href=\"{{url_panel}}\">{{url_panel}}</a><br>Usuario: {{email}}<br>Clave temporal: <strong>{{clave_temporal}}</strong></p>\n" +
-      "<p>Por seguridad, no compartas esta clave y eliminala de tu correo despues de ingresar.</p>\n" +
+      "<h1>Te damos la bienvenida a Cotizapp</h1>\n" +
+      "<p>Hola {{nombre}}, se creó una cuenta para ti en el panel de administración de Cotizapp. Estos son tus datos para el primer ingreso:</p>\n" +
+      "{{datos_acceso}}\n" +
+      "{{boton_panel}}\n" +
+      "<p>Por seguridad, no compartas esta clave y elimina este correo después de ingresar.</p>\n" +
       FIRMA_HTML,
     cuerpoTexto:
-      "Hola {{nombre}},\n\nSe creo una cuenta para ti en el panel de Cotizapp.\n\n" +
-      "Ingresa en: {{url_panel}}\nUsuario: {{email}}\nClave temporal: {{clave_temporal}}\n\n" +
-      "Por seguridad, no compartas esta clave y eliminala de tu correo despues de ingresar." +
+      "Hola {{nombre}},\n\n" +
+      "Se creó una cuenta para ti en el panel de administración de Cotizapp. Estos son tus datos para el primer ingreso:\n\n" +
+      "{{datos_acceso}}\n\n" +
+      "{{boton_panel}}\n\n" +
+      "Por seguridad, no compartas esta clave y elimina este correo después de ingresar." +
       FIRMA_TEXTO,
     variables: [
       { nombre: "nombre", descripcion: "Nombre del usuario invitado", ejemplo: "Pedro Soto" },
       { nombre: "email", descripcion: "Correo con que ingresa (su usuario)", ejemplo: "pedro.soto@cotizapp.test" },
       { nombre: "clave_temporal", descripcion: "Clave temporal generada", ejemplo: "Ejemplo.Clave-123" },
-      { nombre: "url_panel", descripcion: "Enlace al panel de administración", ejemplo: "https://admin.cotizapp.duckdns.org" }
+      { nombre: "url_panel", descripcion: "Enlace al panel de administración", ejemplo: "https://admin.cotizapp.duckdns.org" },
+      { nombre: "datos_acceso", descripcion: "Bloque: usuario y clave temporal destacados", ejemplo: "(recuadro con usuario y clave temporal)", bloque: true },
+      { nombre: "boton_panel", descripcion: "Bloque: botón «Ingresar al panel»", ejemplo: "(botón Ingresar al panel)", bloque: true }
     ]
   }
 ];

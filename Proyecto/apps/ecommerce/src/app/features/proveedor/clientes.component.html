@@ -3,7 +3,7 @@
   <p class="bajada">Quien te compró al menos una vez, de quien más compró a quien menos. Los datos de contacto se liberan con la primera orden pagada.</p>
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando tus clientes…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando tus clientes…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus clientes. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       @if (!clientes().length) {
@@ -40,7 +40,7 @@
           </table>
         </div>
         @if (clientes().length < total()) {
-          <p class="mas"><button type="button" class="btn btn-secondary" [disabled]="cargandoMas()" (click)="verMas()">{{ cargandoMas() ? "Cargando…" : "Ver más clientes" }}</button>
+          <p class="mas"><button type="button" class="btn btn-secondary" [disabled]="cargandoMas()" (click)="verMas()">@if (cargandoMas()) { <app-cargando tamano="mini" /> Cargando… } @else { Ver más clientes }</button>
             <span class="suave">{{ clientes().length }} de {{ total() }}</span></p>
         }
       }

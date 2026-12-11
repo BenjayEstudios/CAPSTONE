@@ -95,7 +95,7 @@ describe("login", () => {
     const r = await login({ usuarioRepository: repo, firmarToken })({ email: " Compras@ElFogon.test ", clave: CLAVE });
     if (!("token" in r)) throw new Error("se esperaba token");
     expect(JSON.parse(r.token)).toEqual({ sub: "8", organizacionId: 6, rol: "comprador" });
-    expect(r.usuario.organizacion).toEqual({ id: 6, nombre: "El Fogon", tipo: "cliente" });
+    expect(r.usuario.organizacion).toEqual({ id: 6, nombre: "El Fogon", tipo: "cliente", estado: "activa" });
     expect(accesos).toEqual([8]);
   });
 
@@ -106,11 +106,26 @@ describe("login", () => {
     await expect(l({ email: "nadie@x.test", clave: CLAVE })).rejects.toMatchObject({ statusCode: 401, code: "CREDENCIALES_INVALIDAS" });
   });
 
-  it("proveedor en revision -> 403 USUARIO_NO_ACTIVO y no registra acceso", async () => {
+  it("proveedor en revision -> entra con organizacion.estado en_revision (KAN-259)", async () => {
     const { repo, accesos } = usuarios([ctx({ rol: "proveedor", organizacion: { tipo: "proveedor", estado: "en_revision" } })]);
-    await expect(login({ usuarioRepository: repo, firmarToken })({ email: "compras@elfogon.test", clave: CLAVE }))
-      .rejects.toMatchObject({ statusCode: 403, code: "USUARIO_NO_ACTIVO" });
-    expect(accesos).toEqual([]);
+    const r = await login({ usuarioRepository: repo, firmarToken })({ email: "compras@elfogon.test", clave: CLAVE });
+    if (!("token" in r)) throw new Error("se esperaba token");
+    expect(r.usuario.organizacion).toMatchObject({ tipo: "proveedor", estado: "en_revision" });
+    expect(accesos).toEqual([8]);
+  });
+
+  it("proveedor suspendido, o cliente/interno no activo -> 403 USUARIO_NO_ACTIVO y no registra acceso", async () => {
+    for (const organizacion of [
+      { tipo: "proveedor", estado: "suspendida" },
+      { tipo: "cliente", estado: "en_revision" },
+      { tipo: "cliente", estado: "suspendida" },
+      { tipo: "interna", estado: "en_revision" }
+    ] as const) {
+      const { repo, accesos } = usuarios([ctx({ rol: "proveedor", organizacion })]);
+      await expect(login({ usuarioRepository: repo, firmarToken })({ email: "compras@elfogon.test", clave: CLAVE }))
+        .rejects.toMatchObject({ statusCode: 403, code: "USUARIO_NO_ACTIVO" });
+      expect(accesos).toEqual([]);
+    }
   });
 
   it("usuario suspendido -> 403 USUARIO_NO_ACTIVO", async () => {
@@ -176,13 +191,14 @@ describe("registrarComprador", () => {
 });
 
 describe("registrarProveedor", () => {
-  it("crea organizacion proveedor en_revision sin iniciar sesion", async () => {
+  it("crea organizacion proveedor en_revision sin iniciar sesion, y el mensaje invita a ingresar (KAN-259)", async () => {
     const c = cuentas([]);
     const r = await registrarProveedor({ cuentaRepository: c.repo })({
       nombre: "Pedro", email: "ventas@andes.cl", clave: "Clave1234",
       empresa: { razonSocial: "Los Andes Ltda", rut: "76086428-5", giro: "Distribucion" }
     });
     expect(r).toMatchObject({ organizacionId: 51, estado: "en_revision" });
+    expect(r.mensaje).toMatch(/ingresar .*documentos/);
     expect(c.creadas[0]).toMatchObject({ rolCodigo: "proveedor", organizacion: { tipo: "proveedor", estado: "en_revision" } });
   });
 

@@ -4,6 +4,7 @@ import {
   CATALOGO_PLANTILLAS_CORREO,
   plantillaCorreoPorDefecto,
   pruebaPlantillaCorreoSchema,
+  type BloqueCorreo,
   type CorreoSaliente,
   type DatosPlantillaCorreo,
   type PlantillaCorreo,
@@ -14,35 +15,42 @@ import {
 } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
 import { validar } from "../validacion.js";
+import { bloquesDeEjemplo } from "./correo-bloques.js";
+import { escaparHtml, estilizarCuerpo, marcoCorreoHtml, pieTextoCorreo, type MarcaCorreo } from "./correo-diseno.js";
 
-// Plantillas de correo administrables (KAN-234).
+// Plantillas de correo administrables (KAN-234) y su diseno (2026-12-11).
 //
 // - Render: {{variable}} se reemplaza por su valor; en el HTML el valor va
 //   escapado (un nombre con "<" no inyecta marcado). Una variable sin valor
-//   queda vacia.
+//   queda vacia. Los bloques del sistema ({{detalle_compra}}, botones...) van
+//   tal cual en el HTML (los arma correo-bloques.ts, con sus valores ya
+//   escapados), con su version de texto en el texto plano y vacios en el asunto.
+// - El cuerpo editable es HTML parcial: componerCorreo le pone estilos en
+//   linea a las etiquetas simples y lo envuelve en el marco de Cotizapp
+//   (correo-diseno.ts: preheader, encabezado con logo, pie). Al texto plano
+//   le agrega el pie.
 // - conPlantillasCorreo envuelve el ServicioCorreo real: si el correo trae
-//   `plantilla` y hay una fila ACTIVA con esa clave, usa su asunto y cuerpos;
-//   si no existe, esta inactiva o la base falla, envia el texto del codigo
-//   (correos.ts). Un correo nunca deja de salir por la plantilla.
+//   `plantilla`, usa la fila ACTIVA de plantilla_correo con esa clave; si no
+//   existe, esta inactiva o la base falla, el contenido por defecto del
+//   catalogo, con el mismo diseno. Si el render fallara, sale el texto de
+//   correos.ts. Un correo nunca deja de salir por la plantilla.
 // - Casos de uso del admin: listar, ver, guardar, restaurar, vista previa y
-//   correo de prueba. Guardar y restaurar escriben auditoria_log en la misma
-//   transaccion; la prueba deja su propia fila (entidad correo_prueba).
+//   correo de prueba (los dos ultimos con el correo completo, con diseno).
+//   Guardar y restaurar escriben auditoria_log en la misma transaccion; la
+//   prueba deja su propia fila (entidad correo_prueba).
 
 const VARIABLE = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g;
 
-export function escaparHtml(valor: string): string {
-  return valor
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+type Modo = "html" | "texto" | "asunto";
 
-function rellenar(plantilla: string, variables: Record<string, string>, escapar: boolean): string {
+function rellenar(plantilla: string, variables: Record<string, string>, modo: Modo, bloques: Record<string, BloqueCorreo> = {}): string {
   return plantilla.replace(VARIABLE, (_m, nombre: string) => {
+    if (Object.prototype.hasOwnProperty.call(bloques, nombre)) {
+      const b = bloques[nombre] as BloqueCorreo;
+      return modo === "html" ? b.html : modo === "texto" ? b.texto : "";
+    }
     const v = Object.prototype.hasOwnProperty.call(variables, nombre) ? (variables[nombre] ?? "") : "";
-    return escapar ? escaparHtml(v) : v;
+    return modo === "html" ? escaparHtml(v) : v;
   });
 }
 
@@ -62,7 +70,7 @@ export function htmlATexto(html: string): string {
     })
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<li[^>]*>/gi, "- ")
-    .replace(/<\/(p|div|h[1-6]|li|tr|table)>/gi, "\n\n")
+    .replace(/<\/(p|div|h[1-6]|li|tr|table|blockquote)>/gi, "\n\n")
     .replace(/<[^>]+>/g, "")
     .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (e) => ENTIDADES[e] ?? e)
     .split("\n")
@@ -71,6 +79,9 @@ export function htmlATexto(html: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/** Lineas en blanco de mas (un bloque vacio deja su linea). */
+const compactar = (texto: string) => texto.replace(/\n[ \t]*(\n[ \t]*){2,}/g, "\n\n").trim();
 
 export interface ContenidoPlantilla {
   asunto: string;
@@ -84,18 +95,67 @@ export interface CorreoRenderizado {
   texto: string;
 }
 
-/** Arma asunto, HTML y texto de una plantilla con sus variables. */
-export function renderizarPlantillaCorreo(p: ContenidoPlantilla, variables: Record<string, string>): CorreoRenderizado {
-  const html = rellenar(p.cuerpoHtml, variables, true);
+/**
+ * Asunto, cuerpo HTML PARCIAL (sin marco ni estilos) y texto de una plantilla
+ * con sus variables y bloques.
+ */
+export function renderizarPlantillaCorreo(
+  p: ContenidoPlantilla,
+  variables: Record<string, string>,
+  bloques: Record<string, BloqueCorreo> = {}
+): CorreoRenderizado {
+  const html = rellenar(p.cuerpoHtml, variables, "html", bloques);
+  let texto: string;
+  if (p.cuerpoTexto) {
+    texto = compactar(rellenar(p.cuerpoTexto, variables, "texto", bloques));
+  } else {
+    // Derivado del HTML: los bloques se cambian por su texto (no por su tabla).
+    const marcas = Object.fromEntries(Object.keys(bloques).map((n, i) => [n, { html: `<p>[[bloque-${i}]]</p>`, texto: "" }]));
+    texto = htmlATexto(rellenar(p.cuerpoHtml, variables, "html", marcas));
+    Object.keys(bloques).forEach((n, i) => {
+      texto = texto.split(`[[bloque-${i}]]`).join((bloques[n] as BloqueCorreo).texto);
+    });
+    texto = compactar(texto);
+  }
   return {
     // Una sola linea: un salto en el asunto seria una cabecera nueva.
-    asunto: rellenar(p.asunto, variables, false).replace(/[\r\n]+/g, " ").trim(),
+    asunto: rellenar(p.asunto, variables, "asunto", bloques).replace(/[\r\n]+/g, " ").replace(/\s{2,}/g, " ").trim(),
     html,
-    texto: p.cuerpoTexto ? rellenar(p.cuerpoTexto, variables, false) : htmlATexto(html)
+    texto
   };
 }
 
-const ejemplos = (variables: VariablePlantillaCorreo[]) => Object.fromEntries(variables.map((v) => [v.nombre, v.ejemplo]));
+/** Lo que el marco necesita de la definicion del correo (catalogo). */
+export type DefinicionCorreo = Pick<PlantillaCorreoPorDefecto, "preheader" | "motivo">;
+
+/**
+ * Correo completo con el diseno de Cotizapp: asunto, documento HTML (marco +
+ * cuerpo con estilos en linea) y texto plano con el pie.
+ */
+export function componerCorreo(a: {
+  contenido: ContenidoPlantilla;
+  definicion: DefinicionCorreo;
+  variables: Record<string, string>;
+  bloques?: Record<string, BloqueCorreo>;
+  marca: MarcaCorreo;
+}): CorreoRenderizado {
+  const r = renderizarPlantillaCorreo(a.contenido, a.variables, a.bloques);
+  const motivo = rellenar(a.definicion.motivo, a.variables, "asunto").trim();
+  return {
+    asunto: r.asunto,
+    html: marcoCorreoHtml({
+      asunto: r.asunto,
+      preheader: rellenar(a.definicion.preheader, a.variables, "asunto"),
+      motivo,
+      cuerpoHtml: estilizarCuerpo(r.html),
+      marca: a.marca
+    }),
+    texto: r.texto + pieTextoCorreo(a.marca, motivo)
+  };
+}
+
+const ejemplos = (variables: VariablePlantillaCorreo[]) =>
+  Object.fromEntries(variables.filter((v) => !v.bloque).map((v) => [v.nombre, v.ejemplo]));
 
 function desconocidas(p: ContenidoPlantilla, variables: VariablePlantillaCorreo[]): string[] {
   const validas = new Set(variables.map((v) => v.nombre));
@@ -108,6 +168,7 @@ function desconocidas(p: ContenidoPlantilla, variables: VariablePlantillaCorreo[
 export function conPlantillasCorreo(deps: {
   servicioCorreo: ServicioCorreo;
   plantillaCorreoRepository: Pick<PlantillaCorreoRepository, "buscarPorClave">;
+  marca: MarcaCorreo;
   log?: (mensaje: string, error?: unknown) => void;
 }): ServicioCorreo {
   return {
@@ -115,14 +176,27 @@ export function conPlantillasCorreo(deps: {
       const { plantilla, ...respaldo } = correo;
       let final: CorreoSaliente = respaldo;
       if (plantilla) {
+        const defecto = plantillaCorreoPorDefecto(plantilla.clave);
+        let contenido: ContenidoPlantilla | null = defecto ?? null;
         try {
           const p = await deps.plantillaCorreoRepository.buscarPorClave(plantilla.clave);
-          if (p?.activa) {
-            const r = renderizarPlantillaCorreo(p, plantilla.variables);
-            final = { para: correo.para, asunto: r.asunto || respaldo.asunto, texto: r.texto, html: r.html };
-          }
+          if (p?.activa) contenido = p;
         } catch (err) {
-          deps.log?.(`No se pudo leer la plantilla de correo "${plantilla.clave}"; se usa el texto del codigo`, err);
+          deps.log?.(`No se pudo leer la plantilla de correo "${plantilla.clave}"; se usa el contenido por defecto`, err);
+        }
+        if (contenido) {
+          try {
+            const r = componerCorreo({
+              contenido,
+              definicion: defecto ?? { preheader: "", motivo: "" },
+              variables: plantilla.variables,
+              bloques: plantilla.bloques,
+              marca: deps.marca
+            });
+            final = { para: correo.para, asunto: r.asunto || respaldo.asunto, texto: r.texto, html: r.html };
+          } catch (err) {
+            deps.log?.(`No se pudo armar el correo "${plantilla.clave}"; se envia el texto del codigo`, err);
+          }
         }
       }
       await deps.servicioCorreo.enviar(final);
@@ -268,7 +342,11 @@ export function restaurarPlantillaCorreo(deps: DepsPlantillas) {
   };
 }
 
-async function renderizarBorrador(deps: DepsPlantillas, clave: string, borrador: { asunto?: string; cuerpoHtml?: string; cuerpoTexto?: string | null }) {
+async function renderizarBorrador(
+  deps: DepsPlantillas & { marca: MarcaCorreo },
+  clave: string,
+  borrador: { asunto?: string; cuerpoHtml?: string; cuerpoTexto?: string | null }
+) {
   const d = porDefecto(clave);
   const v = vista(d, await deps.plantillaCorreoRepository.buscarPorClave(clave));
   const contenido: ContenidoPlantilla = {
@@ -278,13 +356,16 @@ async function renderizarBorrador(deps: DepsPlantillas, clave: string, borrador:
   };
   return {
     vista: v,
-    correo: renderizarPlantillaCorreo(contenido, ejemplos(d.variables)),
+    correo: componerCorreo({ contenido, definicion: d, variables: ejemplos(d.variables), bloques: bloquesDeEjemplo(clave), marca: deps.marca }),
     variablesDesconocidas: desconocidas(contenido, d.variables)
   };
 }
 
-/** Vista previa con los datos de ejemplo de cada variable. No guarda nada. */
-export function vistaPreviaPlantillaCorreo(deps: DepsPlantillas) {
+/**
+ * Vista previa con los datos de ejemplo de cada variable y bloque: el correo
+ * completo, con el diseno (lo mismo que se envia). No guarda nada.
+ */
+export function vistaPreviaPlantillaCorreo(deps: DepsPlantillas & { marca: MarcaCorreo }) {
   return async (clave: string, input: unknown) => {
     const r = await renderizarBorrador(deps, clave, validar(borradorPlantillaCorreoSchema, input ?? {}));
     return { ...r.correo, variablesDesconocidas: r.variablesDesconocidas };
@@ -295,9 +376,9 @@ export function vistaPreviaPlantillaCorreo(deps: DepsPlantillas) {
  * Envia la plantilla (o el borrador que se esta editando) con los datos de
  * ejemplo a una direccion, para probar el SMTP y ver el correo real. El asunto
  * lleva "[Prueba]". Sale por el mismo ServicioCorreo que el resto (respeta
- * MAIL_REDIRIGIR_A).
+ * MAIL_REDIRIGIR_A) y con el mismo diseno que un correo real.
  */
-export function enviarPruebaPlantillaCorreo(deps: DepsPlantillas & { servicioCorreo: ServicioCorreo }) {
+export function enviarPruebaPlantillaCorreo(deps: DepsPlantillas & { servicioCorreo: ServicioCorreo; marca: MarcaCorreo }) {
   return async (clave: string, input: unknown, usuarioId: number) => {
     const dto = validar(pruebaPlantillaCorreoSchema, input);
     const { vista: v, correo } = await renderizarBorrador(deps, clave, dto);
