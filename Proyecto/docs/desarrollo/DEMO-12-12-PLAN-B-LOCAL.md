@@ -9,7 +9,7 @@ Revisado el 2026-12-08:
 
 1. **`DataBase/init/01-schema.sql` ya sale de las migraciones.** Lo genera
    `packages/infrastructure/scripts/generar-schema-init.sh` (KAN-225): es el
-   esquema exacto de las migraciones (`0000`–`0006` desde el 2026-12-10), con FULLTEXT, particiones, CHECK, índices
+   esquema exacto de las migraciones (`0000`–`0008` desde el 2026-12-11), con FULLTEXT, particiones, CHECK, índices
    y `__drizzle_migrations` con sus filas. Un volumen nuevo arranca con la
    búsqueda funcionando y un `db:migrate` posterior no aplica nada (probado en
    una base temporal). Pero **un volumen creado antes del 2026-12-08 tiene
