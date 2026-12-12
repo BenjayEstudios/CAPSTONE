@@ -10,7 +10,7 @@
   </div>
 
   <div class="contenedor marca-fila">
-    <a routerLink="/" class="marca" aria-label="Cotizapp, inicio">
+    <a [routerLink]="inicioLogo()" class="marca" [attr.aria-label]="inicioLogo() === '/tienda' ? 'Cotizapp, tienda' : 'Cotizapp, inicio'">
       <picture class="logo">
         <!-- Bajo 360 px no caben el logo completo, el carro e Ingresar: va solo el isotipo. -->
         <source media="(max-width: 359px)" srcset="marca/isotipo.svg" width="249" height="227" />
@@ -29,14 +29,16 @@
       @if (session.esProveedor()) {
         <a routerLink="/proveedor" class="btn btn-secondary carro">Mi panel</a>
       } @else {
-        <a routerLink="/carro" class="btn btn-secondary carro" aria-label="Ver carro">
-        <span>Ver carro · <strong>{{ carro.productos() }}</strong> · {{ clp(carro.total()) }}</span>
-        <small>
-          @if (carro.proveedores() === 0) { Sin proveedores aún }
-          @else if (carro.proveedores() === 1) { 1 proveedor }
-          @else { {{ carro.proveedores() }} proveedores }
-        </small>
-      </a>
+        <!-- No navega: abre el carro lateral (la pagina /carro sigue en "Ver carro completo"). -->
+        <button type="button" class="boton-carro" [class.con-productos]="carro.productos() > 0" aria-haspopup="dialog"
+          [attr.aria-expanded]="drawer.abierto()" [attr.aria-label]="etiquetaCarro()" (click)="drawer.abrir()">
+          <span class="icono-carro">
+            <app-icono nombre="carro" />
+            @if (carro.productos() > 0) { <span class="badge" aria-hidden="true">{{ carro.productos() }}</span> }
+          </span>
+          @if (carro.productos() > 0) { <span class="monto" aria-hidden="true">{{ clp(carro.total()) }}</span> }
+          @else { <span class="texto-carro" aria-hidden="true">Carro</span> }
+        </button>
       }
       @if (session.autenticado()) {
         <div class="cuenta">
@@ -54,14 +56,15 @@
     </div>
   </div>
 
-  <nav class="contenedor categorias" aria-label="Categorías">
-    <a routerLink="/catalogo" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }" class="raiz">Todos</a>
-    @for (c of categorias(); track c.id) {
-      <a routerLink="/catalogo" [queryParams]="{ categoria: c.id }" class="raiz">{{ c.nombre }}</a>
-      @for (h of c.hijos; track h.id) {
-        <a routerLink="/catalogo" [queryParams]="{ categoria: h.id }">{{ h.nombre }}</a>
-      }
-    }
+  <!-- Secciones (las categorias viven en el panel vertical de la tienda y el catalogo). -->
+  <nav class="secciones-barra" aria-label="Secciones">
+    <div class="contenedor secciones">
+      <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
+      <a routerLink="/tienda" routerLinkActive="activo">Tienda</a>
+      <a routerLink="/catalogo" routerLinkActive="activo">Catálogo</a>
+      <a routerLink="/catalogo" [queryParams]="{ orden: 'diferencia' }">Donde más ahorras</a>
+      @if (!session.autenticado()) { <a routerLink="/vender" routerLinkActive="activo" class="vender">¿Eres distribuidor? Vende en Cotizapp</a> }
+    </div>
   </nav>
 </header>
 
@@ -69,9 +72,12 @@
   <router-outlet />
 </main>
 
+<app-carro-drawer />
+
 <footer class="pie">
   <div class="contenedor pie-fila">
     <img class="logo-pie" src="marca/logo-horizontal-fondo-oscuro.svg" alt="Cotizapp" width="884" height="227" />
+    <a routerLink="/tienda">Tienda</a>
     <a routerLink="/catalogo">Catálogo</a>
     <a routerLink="/vender">Vender en Cotizapp</a>
     <span class="pie-fin">Compra a distribuidores de alimentos comparando precio, plazo y calificación.</span>

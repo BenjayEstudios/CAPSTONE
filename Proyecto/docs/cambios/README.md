@@ -17,6 +17,7 @@ qué, y qué archivos toca.
 | 2026-12-12 | [BI descriptivo y tecnología emergente en el Dashboard](2026-12-12-bi-descriptivo-y-tecnologia-emergente.md) | KAN-86 | KAN-113, KAN-236 |
 | 2026-12-12 | [Órdenes y Reembolsos del admin: detalle por secciones, chips de estado coherentes, filtros en la URL y listado de reembolsos (GET /admin/ordenes, GET /reembolsos)](2026-12-12-ordenes-y-reembolsos-admin.md) | KAN-86 | KAN-119, KAN-120 |
 | 2026-12-12 | [Cuenta y seguridad: recuperar contraseña (también admin), política de 12 caracteres, ojito, RUT y teléfono, Mi perfil y aviso del SII](2026-12-12-cuenta-y-seguridad.md) | KAN-85, KAN-86, KAN-88 | — |
+| 2026-12-12 | [UX de la tienda del comprador: bienvenida y tienda separadas, carro lateral, categorías verticales y sin stock fuera](2026-12-12-ux-tienda-del-comprador.md) | KAN-85 | — |
 | 2026-12-11 | [Correos a varias casillas: `MAIL_REDIRIGIR_A` y "Enviar prueba" con hasta 5 destinatarios](2026-12-11-correos-a-varias-casillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [APK 1.0.0+7 con la pantalla del distribuidor en revisión](2026-12-11-apk-v7-pantalla-de-revision.md) | KAN-87 | KAN-259 |
 | 2026-12-11 | [Isotipo animado en las cargas de la app mobile (1.0.0+6)](2026-12-11-loading-en-la-app.md) | KAN-87 | KAN-260 |

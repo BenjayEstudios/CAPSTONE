@@ -1,0 +1,80 @@
+<div class="contenedor tienda">
+  <aside class="lateral">
+    <app-panel-categorias />
+  </aside>
+
+  <div class="principal">
+    <section class="cinta" aria-labelledby="titulo-tienda">
+      <div>
+        <p class="etiqueta">Tienda Cotizapp</p>
+        <h1 id="titulo-tienda">
+          @if (session.esComprador()) { Hola, {{ session.nombreCorto() }}. ¿Qué compras hoy? }
+          @else { Compara antes de comprar }
+        </h1>
+        <p class="bajada">Cada producto muestra el precio más bajo por unidad de hoy. Ábrelo para ver a todos sus distribuidores, con plazo, mínimo y despacho.</p>
+      </div>
+      @if (resumen(); as r) {
+        <dl class="cifras">
+          <div><dt>productos</dt><dd>{{ entero(r.productosComparados) }}</dd></div>
+          <div><dt>distribuidores</dt><dd>{{ entero(r.proveedoresActivos) }}</dd></div>
+        </dl>
+      }
+    </section>
+
+    <!-- Donde mas se ahorra eligiendo bien: mayor diferencia entre el mas barato y el mas caro. -->
+    <app-carrusel titulo="Donde más ahorras eligiendo bien" bajada="La mayor diferencia de precio por unidad entre distribuidores hoy">
+      <a carrusel-accion class="ver-todo" routerLink="/catalogo" [queryParams]="{ orden: 'diferencia' }">Ver todo</a>
+      @if (destacados.pagina(); as p) {
+        @for (prod of p.items; track prod.id) { <app-tarjeta-producto [producto]="prod" /> }
+        @empty { <p class="vacio">Hoy ningún producto tiene más de un distribuidor.</p> }
+      } @else if (destacados.error()) {
+        <p class="vacio">No pudimos cargar esta sección. <button type="button" class="btn-link" (click)="cargar(destacados)">Reintentar</button></p>
+      } @else {
+        <app-cargando tamano="mini" texto="Buscando las mayores diferencias…" />
+      }
+    </app-carrusel>
+
+    @if (categorias().length) {
+      <app-carrusel class="categorias" titulo="Compra por categoría">
+        @for (c of categorias(); track c.id) {
+          <a class="tarjeta-categoria" routerLink="/catalogo" [queryParams]="{ categoria: c.id }">
+            <span class="inicial" aria-hidden="true">{{ c.nombre.charAt(0) }}</span>
+            <span class="nombre-categoria">{{ c.nombre }}</span>
+            <span class="conteo">{{ c.productos }} {{ c.productos === 1 ? "producto" : "productos" }}</span>
+          </a>
+        }
+      </app-carrusel>
+    }
+
+    <app-carrusel titulo="Entrega en 24 horas" bajada="Productos con al menos un distribuidor que entrega al día siguiente">
+      <a carrusel-accion class="ver-todo" routerLink="/catalogo" [queryParams]="{ plazo: 24 }">Ver todo</a>
+      @if (rapidos.pagina(); as p) {
+        @for (prod of p.items; track prod.id) { <app-tarjeta-producto [producto]="prod" /> }
+        @empty { <p class="vacio">Hoy no hay productos con entrega en 24 horas.</p> }
+      } @else if (rapidos.error()) {
+        <p class="vacio">No pudimos cargar esta sección. <button type="button" class="btn-link" (click)="cargar(rapidos)">Reintentar</button></p>
+      } @else {
+        <app-cargando tamano="mini" texto="Cargando los productos con entrega en 24 h…" />
+      }
+    </app-carrusel>
+
+    <section class="catalogo" aria-labelledby="titulo-catalogo-tienda">
+      <header class="cabeza-catalogo">
+        <h2 id="titulo-catalogo-tienda">Todo el catálogo @if (todos.pagina(); as p) { <span class="conteo">{{ p.total }} productos</span> }</h2>
+        <a class="btn btn-secondary" routerLink="/catalogo">Filtrar y ordenar</a>
+      </header>
+      @if (todos.pagina(); as p) {
+        <ul class="grilla">
+          @for (prod of p.items; track prod.id) { <li><app-tarjeta-producto [producto]="prod" /></li> }
+        </ul>
+        @if (p.total > p.items.length) {
+          <p class="mas"><a class="btn btn-primary" routerLink="/catalogo">Ver el catálogo completo ({{ p.total }} productos)</a></p>
+        }
+      } @else if (todos.error()) {
+        <p class="mensaje error" role="alert">No pudimos cargar el catálogo. <button type="button" class="btn-link" (click)="cargar(todos)">Reintentar</button></p>
+      } @else {
+        <app-cargando texto="Cargando el catálogo…" />
+      }
+    </section>
+  </div>
+</div>

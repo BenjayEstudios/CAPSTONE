@@ -17,6 +17,7 @@ import {
 import { CampoClaveComponent } from "../../shared/campo-clave/campo-clave.component";
 import { RequisitosClaveComponent } from "../../shared/requisitos-clave/requisitos-clave.component";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
+import { PanelCuentaComponent } from "./panel-cuenta.component";
 
 // /vender (KAN-100): "Vender en Cotizapp". Una distribuidora pide su alta con
 // los datos legales de la empresa (razon social, RUT, giro), los de su
@@ -26,7 +27,7 @@ import { CargandoComponent } from "../../shared/cargando/cargando.component";
 @Component({
   selector: "app-vender",
   standalone: true,
-  imports: [CampoClaveComponent, CargandoComponent, ReactiveFormsModule, RequisitosClaveComponent, RouterLink],
+  imports: [CampoClaveComponent, CargandoComponent, PanelCuentaComponent, ReactiveFormsModule, RequisitosClaveComponent, RouterLink],
   templateUrl: "./vender.component.html",
   styleUrl: "./cuenta.css"
 })

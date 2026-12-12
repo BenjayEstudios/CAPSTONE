@@ -33,7 +33,9 @@ pnpm test
 
 ## Estilo visual (tema Laguna)
 
-Comparte el tema del admin-site: azul marino, teal, menta y crema, Manrope, botones en píldora y tarjetas redondeadas (detalle en `docs/diseno/IDENTIDAD-VISUAL.md`). Los tokens están en `src/styles.css` (se mantienen los nombres propios, p. ej. `--color-accent`, y se suman los del admin-site: `--tinta`, `--color-primary`, `--color-menta`, `--ondas-laguna`). Los estilos de cada feature van junto a su componente y usan solo esas variables: para cambiar el aspecto se tocan los valores, no cada componente. La cabecera (franja marina), la portada (`features/inicio`), el panel de cuenta (`features/cuenta/cuenta.css`) y el pie llevan sol crema y ondas.
+Comparte el tema del admin-site: azul marino, teal, menta y crema, Manrope, botones en píldora y tarjetas redondeadas (detalle en `docs/diseno/IDENTIDAD-VISUAL.md`).
+
+**Ancho (2026-12-12).** `.contenedor` es fluido: márgenes de 16 a 48 px y un máximo de 1680 px (`--ancho-contenido`). Las grillas de productos suman columnas con el ancho (`auto-fill, minmax(210px, 1fr)`). Lo que se lee de corrido limita su ancho: cuenta y pago 1320 px, carro 1440 px, Mis pedidos 1100 px. Los tokens están en `src/styles.css` (se mantienen los nombres propios, p. ej. `--color-accent`, y se suman los del admin-site: `--tinta`, `--color-primary`, `--color-menta`, `--ondas-laguna`). Los estilos de cada feature van junto a su componente y usan solo esas variables: para cambiar el aspecto se tocan los valores, no cada componente. La cabecera (franja marina), la portada (`features/inicio`), el panel de cuenta (`features/cuenta/cuenta.css`) y el pie llevan sol crema y ondas.
 
 **Logo y favicon.** Los archivos salen de `docs/diseno/logo/`, que es la fuente; si cambian, se regeneran ahí y se vuelven a copiar.
 
@@ -63,13 +65,36 @@ El atenuado de una lista que se recarga (`.atenuado`) se queda. Criterios en `do
 - Las cuentas internas no entran al ecommerce (usan admin-site).
 - En desarrollo el correo de recuperación no se envía: con `MAIL_OUT_DIR` en el backend se escribe en esa carpeta y de ahí se copia el enlace.
 
-## Inicio (KAN-89)
+## Cabecera
 
-`features/inicio/`: buscador (en la cabecera), contadores, categorías con conteo y "Mayor diferencia de precio hoy". Datos de `GET /catalogo/resumen` y `GET /catalogo/productos?orden=diferencia` (`core/catalogo/catalogo.service.ts`). El carro de la cabecera sale de `core/state/carro.state.ts` (`GET /carro`, solo compradores).
+`app.component.*`: franja con la fecha y los distribuidores activos; logo, buscador, botón del carro y cuenta; barra de secciones (Inicio, Tienda, Catálogo, "Donde más ahorras" y, sin sesión, "Vende en Cotizapp"). Las categorías ya no van en la cabecera (2026-12-12): están en el panel vertical de la tienda y el catálogo.
+
+- **Logo:** lleva a `/tienda` a un comprador con sesión y a `/` (bienvenida) a los demás.
+- **Botón del carro:** ícono, badge con la cantidad (oculto en 0) y el monto solo si hay productos; bajo 420 px solo el ícono y el badge. No navega: abre el carro lateral. Sale de `core/state/carro.state.ts` (`GET /carro`, solo compradores).
+
+## Bienvenida (KAN-89)
+
+`features/inicio/` en `/`: propuesta de valor con las cifras reales (distribuidores, productos y categorías con productos), "Cómo funciona", "Para compradores" y "Para distribuidores", y "Mayor diferencia de precio hoy". Datos de `GET /catalogo/resumen` y `GET /catalogo/productos?orden=diferencia` (`core/catalogo/catalogo.service.ts`). Desde el 2026-12-12 comprar se hace en `/tienda`.
+
+## Tienda (2026-12-12)
+
+`features/tienda/` en `/tienda`: el home de productos. Panel de categorías a la izquierda; a la derecha una cinta de bienvenida, tres carruseles (`shared/carrusel/`: "Donde más ahorras eligiendo bien" con `orden=diferencia`, "Compra por categoría" y "Entrega en 24 horas" con `plazoMaxHoras=24`) y las primeras 24 tarjetas del catálogo con "Ver el catálogo completo". Cada sección carga y falla por separado ("Reintentar").
+
+**Componentes compartidos de la tienda y el catálogo** (`shared/`):
+- `tarjeta-producto/`: foto entera (contain sobre blanco en un cuadrado fijo), insignia "Ahorra hasta $X c/u" con 2+ distribuidores, precio por unidad desde, kg/L, plazo y "Comparar N distribuidores".
+- `panel-categorias/`: lista vertical con "Todas las categorías", contador por categoría y subcategorías desplegables (`aria-expanded`, `aria-current`). Bajo 900 px es un botón "Categorías" que abre la lista en un `<dialog>` modal desde la izquierda. Con `[mezclar]="true"` (catálogo) conserva los otros filtros de la URL.
+- `carrusel/`: scroll-snap, Anterior y Siguiente (se apagan en los extremos), bordes que se desvanecen y sin autoplay.
+- `icono/`: íconos de línea en SVG en línea.
+
+## Carro lateral (2026-12-12)
+
+`features/carro/carro-drawer.component.ts` (en el shell) y `carro-drawer-contenido.component.ts`; lo abre `CarroDrawerState` (`core/state/carro-drawer.state.ts`) desde el botón de la cabecera o el "Ver carro" de la ficha.
+- **Accesible:** `<dialog>` nativo con `showModal()` (foco atrapado y página inerte), `aria-labelledby`. Lo cierran Escape, la X, un clic en el fondo o cualquier navegación. El foco va a "Cerrar" al abrir y vuelve al botón al cerrar. Entra y sale deslizándose (sin animación con `prefers-reduced-motion`).
+- **Contenido:** solo existe con el panel abierto (así las fichas se piden al abrir). Agrupa por distribuidor con chips de plazo y despacho o retiro, cantidades con − y + (44 px, respetan mínimo y stock con `puedeBajar` y `puedeSubir` de `carro.calculo.ts`), quitar, totales con el ahorro, "Ir a pagar" (desactivado si hay bloqueos) y "Ver carro completo" (`/carro`). Sin sesión invita a ingresar.
 
 ## Catálogo y búsqueda (KAN-90, KAN-91)
 
-`features/catalogo/`: `/catalogo` (filtros por categoría, plazo y mínimo; tarjetas o tabla; orden por precio) y `/buscar?q=` (refinar por 24 h, sin mínimo, retiro y marca; más barato y diferencia con el más caro). Los filtros viven en la URL. Cada término nuevo se registra con `core/analitica/analitica.service.ts` (`POST /eventos/lote`, evento `busqueda` con `resultados`).
+`features/catalogo/`: `/catalogo` (panel vertical de categorías, filtros de plazo y mínimo; tarjetas `app-tarjeta-producto` o tabla; orden por precio) y `/buscar?q=` (refinar por 24 h, sin mínimo, retiro y marca; más barato y diferencia con el más caro). Los filtros viven en la URL. Cada término nuevo se registra con `core/analitica/analitica.service.ts` (`POST /eventos/lote`, evento `busqueda` con `resultados`).
 
 ## Ficha de producto y comparador (KAN-92, KAN-93)
 
@@ -81,7 +106,12 @@ La foto de la ficha es `features/producto/foto-producto.component.ts`.
 - **Atribución:** `shared/atribucion-imagen` va bajo la foto de la ficha y en la vista ampliada, pero solo cuando la licencia la exige: cuando la atribución trae `licenciaUrl` (las CC BY-SA de Open Food Facts). Las fotos referenciales (Jumbo.cl, Unsplash) no traen `licenciaUrl` y no muestran nada. Bajo la foto solo queda la pista de la lupa.
   - Cuando se muestra, el texto sale de los datos: "Foto: <fuente> (<autor>) · <licencia>". La fuente es la real (el backend la corrigió en el script `fotos:off`) y enlaza a `urlFuente` si viene; el autor va solo si es distinto de la fuente; la licencia enlaza a `licenciaUrl`.
 
-**Fotos de producto:** en el catálogo, la búsqueda, el carro y la ficha llenan su recuadro (`object-fit: cover` centrado, `position: absolute; inset: 0`), sin margen interno. Las tarjetas del catálogo son cuadradas como las fotos, para no cortar los envases altos.
+**Fotos de producto (2026-12-12):** en la tienda, el catálogo, la búsqueda, el carro, el carro lateral y la ficha la foto se ve **entera**: `object-fit: contain` sobre blanco, dentro de un recuadro cuadrado fijo con aire alrededor. Antes era `cover` y cortaba los envases altos o anchos.
+
+**Comparador de la ficha (2026-12-12):** va a todo el ancho, bajo la foto y el precio.
+- **Entrega:** chips con ícono ("Despacho $4.990 · 24 h" con "Gratis sobre $X", "Retiro en tienda · gratis", "No despacha a tu zona").
+- **Bajo 900 px** cada fila es una tarjeta, sin scroll de lado.
+- **Sin stock:** las ofertas sin stock para el mínimo (`conStock`) van al final con "Sin stock" y sin Comprar, y no cuentan para el precio más bajo ni el lado a lado. El catálogo del backend ya no lista productos sin stock; la ficha sí trae esas ofertas, porque el carro las necesita.
 
 ## Carro (KAN-94)
 
@@ -89,7 +119,7 @@ La foto de la ficha es `features/producto/foto-producto.component.ts`.
 
 ## Checkout y pago (KAN-95)
 
-`features/checkout/`: `/checkout` en tres pasos (boleta o factura; entrega por distribuidor, despacho o retiro en su bodega, con dirección guardada o nueva; tarjeta por Webpay o PayPal) con "Así llega tu pedido" y el total. Pagar llama `POST /carro/confirmar` y `POST /ordenes/:id/pago` (`core/checkout/checkout.service.ts`) y `NavegadorPasarela` envía `token_ws` a Webpay con un formulario POST. Webpay vuelve al backend, que redirige a `/checkout/resultado?orden=&pago=`: lee la orden (no confía solo en `?pago=`) y, si sigue pendiente, ofrece "Reintentar el pago". `FichasDelCarro` (en `features/carro/`) carga las fichas que usan el carro y el checkout.
+`features/checkout/`: `/checkout` en tres pasos (boleta o factura; entrega por distribuidor, despacho o retiro en su bodega, con dirección guardada o nueva, cada opción como tarjeta elegible con ícono y costo a la derecha desde el 2026-12-12; tarjeta por Webpay o PayPal) con "Así llega tu pedido" y el total. Pagar llama `POST /carro/confirmar` y `POST /ordenes/:id/pago` (`core/checkout/checkout.service.ts`) y `NavegadorPasarela` envía `token_ws` a Webpay con un formulario POST. Webpay vuelve al backend, que redirige a `/checkout/resultado?orden=&pago=`: lee la orden (no confía solo en `?pago=`) y, si sigue pendiente, ofrece "Reintentar el pago". `FichasDelCarro` (en `features/carro/`) carga las fichas que usan el carro y el checkout.
 
 **Elegir la pasarela (KAN-233).** Al abrir el checkout se lee `GET /pagos/metodos` (público): las pasarelas habilitadas en orden de preferencia y `porDefecto`. Si hay dos o más, bajo "Tarjeta de crédito, débito o prepago" aparece el grupo "¿Dónde pagas con tu tarjeta?" (radios Webpay Plus, PayPal o Pago de prueba, con la por defecto marcada) y `POST /ordenes/:id/pago` lleva `pasarela` con la elegida. Si hay una sola o la lectura falla, no hay selector y no se manda `pasarela`: el backend usa la por defecto, igual que antes. "Reintentar el pago" (`/checkout/resultado`) y "Pagar ahora" (`/pedidos/:id`) no muestran selector y usan la por defecto.
 
@@ -109,7 +139,7 @@ Para probar el pago en local usar `http://localhost:4200`: el ambiente de integr
 
 ## Vender en Cotizapp (KAN-100)
 
-`features/cuenta/vender.component.ts`: `/vender` (solo sin sesión) para que una distribuidora pida su alta: datos legales de la empresa, representante y acceso (`POST /auth/registro/proveedor`). Queda en revisión con su caso de moderación; el registro no inicia sesión. Enlazado en el pie y en "Ingresar".
+`features/cuenta/vender.component.ts`: `/vender` (solo sin sesión; el panel azul es `<app-panel-cuenta variante="distribuidor">`, con pasos numerados, rediseñado el 2026-12-12) para que una distribuidora pida su alta: datos legales de la empresa, representante y acceso (`POST /auth/registro/proveedor`). Queda en revisión con su caso de moderación; el registro no inicia sesión. Enlazado en el pie y en "Ingresar".
 
 Desde KAN-259 la confirmación dice que ya puede ingresar con su correo y clave para subir sus documentos, con el botón **Ingresar y subir documentos** (`/ingresar?returnUrl=/proveedor/documentos`).
 

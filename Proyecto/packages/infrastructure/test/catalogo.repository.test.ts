@@ -157,6 +157,26 @@ describeDb("DrizzleCatalogoRepository", (db) => {
     expect((await productos.fichasPorSeleccion({ estado: "publicado", sinImagen: true }, 100)).map((f) => f.id)).not.toContain(2);
   });
 
+  it("2026-12-12: sin stock para el minimo de compra no sale en el listado, la busqueda ni el resumen; la ficha la sigue trayendo", async () => {
+    // Palta: una sola oferta visible (Valle Central). Sin cajas, el producto desaparece.
+    const [palta] = await consultar<{ id: number }>(db(), sql`SELECT id FROM producto WHERE nombre = 'Palta Hass calibre 18'`);
+    const antes = await repo().resumen();
+    await db().execute(sql`UPDATE oferta SET cajas_disponibles = 0 WHERE producto_id = ${palta!.id}`);
+    expect(await nombres({})).not.toContain("Palta Hass calibre 18");
+    expect(await nombres({ q: "palta" })).toEqual([]);
+    const despues = await repo().resumen();
+    const total = (r: typeof antes) => r.productosPorCategoria.reduce((s, c) => s + c.productos, 0);
+    expect(total(despues)).toBe(total(antes) - 1);
+    // La ficha sigue trayendo la oferta (el carro la necesita); el ecommerce la marca "Sin stock".
+    expect((await repo().obtenerFicha(palta!.id, RM))?.ofertas.length).toBeGreaterThan(0);
+
+    // Con menos cajas que el minimo de compra tampoco se puede comprar; sin cifra de stock (NULL) no hay tope.
+    await db().execute(sql`UPDATE oferta SET cajas_disponibles = 2, minimo_compra = 3 WHERE producto_id = ${palta!.id}`);
+    expect(await nombres({ q: "palta" })).toEqual([]);
+    await db().execute(sql`UPDATE oferta SET cajas_disponibles = NULL WHERE producto_id = ${palta!.id}`);
+    expect(await nombres({ q: "palta" })).toEqual(["Palta Hass calibre 18"]);
+  });
+
   it("una categoria oculta saca sus productos del listado y de la ficha", async () => {
     await db().execute(sql`UPDATE categoria SET estado = 'oculta' WHERE id = 8`);
     expect(await nombres({ q: "aceite" })).toEqual([]);

@@ -1,4 +1,5 @@
-.checkout { padding-block: 24px 64px; }
+/* Con el contenedor ancho (2026-12-12) el pago se limita a 1320 px: es un formulario que se lee de corrido. */
+.checkout { padding-block: 24px 64px; max-width: 1320px; }
 h1 { font-size: clamp(30px, 4vw, 40px); margin: 0 0 6px; }
 .intro { font-size: 14px; max-width: 60ch; color: var(--color-text-soft); margin: 0 0 24px; }
 .cargando { color: var(--color-text-soft); padding-block: 40px; }
@@ -6,7 +7,7 @@ h1 { font-size: clamp(30px, 4vw, 40px); margin: 0 0 6px; }
 .vacio h2 { font-size: 26px; margin: 0 0 8px; }
 
 .columnas { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: clamp(28px, 4vw, 56px); align-items: start; }
-.pasos { display: flex; flex-direction: column; gap: 40px; max-width: 680px; min-width: 0; }
+.pasos { display: flex; flex-direction: column; gap: 40px; max-width: 880px; min-width: 0; }
 .paso h2 { font-size: 19px; margin: 0 0 14px; }
 .paso h3 { font-size: 16px; margin: 22px 0 10px; }
 .ayuda { font-size: 13px; color: var(--color-text-soft); margin: 10px 0 0; }
@@ -36,6 +37,21 @@ h1 { font-size: clamp(30px, 4vw, 40px); margin: 0 0 6px; }
 .entrega { border: 1px solid var(--color-divider); border-radius: var(--radius-md); padding: 6px 16px 8px; margin: 0; background: var(--color-card); min-width: 0; }
 .entrega legend { font-family: var(--font-heading); font-weight: 600; padding: 0 6px; margin-left: -6px; }
 .entrega legend small { font-family: var(--font-body); font-weight: 400; color: var(--color-text-soft); }
+
+/* Opciones de entrega como tarjetas elegibles (2026-12-12): icono, que es,
+   cuando o donde, y el costo a la derecha; la elegida queda marcada. */
+.opciones-entrega { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; padding: 6px 0 4px; }
+.opcion-entrega { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 64px; padding: 12px 14px; border: 1.5px solid var(--color-divider); border-radius: var(--radius-md); background: #fff; }
+.opcion-entrega input { margin: 0; width: 18px; height: 18px; }
+.opcion-entrega:hover:not(.deshabilitado) { border-color: color-mix(in srgb, var(--color-primary) 45%, transparent); }
+.opcion-entrega:has(input:checked) { border-color: var(--color-primary); background: var(--color-accent-100); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.opcion-entrega:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.icono-entrega { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--color-accent-100); color: var(--color-accent-800); --icono: 20px; }
+.icono-entrega.retiro { background: color-mix(in srgb, var(--color-crema) 75%, #fff); color: #6b4a12; }
+.texto-entrega { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.texto-entrega strong { font-family: var(--font-heading); font-size: 15px; }
+.precio-entrega { font-family: var(--font-heading); font-weight: 700; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.precio-entrega.gratis { color: #14664a; }
 
 .nueva { display: grid; grid-template-columns: 2fr 1fr; gap: 14px 16px; margin-top: 10px; }
 .nueva .ancho { grid-column: 1 / -1; }

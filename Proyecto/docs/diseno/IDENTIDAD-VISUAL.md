@@ -111,6 +111,13 @@ imagen SVG en la variable `--ondas-laguna` (`styles.css`), usada en el pie, la
 portada y el panel de las pantallas de cuenta. El logo es el de la sección
 [Logo](#logo), servido como archivo desde `src/marca/` en las dos apps.
 
+**Ancho y fotos (2026-12-12, [cambio](../cambios/2026-12-12-ux-tienda-del-comprador.md)).**
+El contenido del ecommerce llega hasta 1680 px, con márgenes de 16 a 48 px, y
+las grillas suman columnas. Las fotos de producto se ven enteras
+(`object-fit: contain` sobre blanco, en un cuadrado fijo), nunca recortadas.
+Los paneles laterales (carro y categorías en teléfono) son `<dialog>` modales
+con cabecera petróleo y botón de cerrar redondo de 44 px.
+
 ## Logo
 
 Desde el 2026-12-11 ([cambio](../cambios/2026-12-11-logo-nuevo.md)), el logo

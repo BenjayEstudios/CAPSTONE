@@ -26,7 +26,7 @@ const DIFERENCIAS = {
   total: 1, pagina: 1, porPagina: 5
 };
 
-describe("Inicio (KAN-89)", () => {
+describe("Bienvenida (KAN-89, separada de la tienda el 2026-12-12)", () => {
   let ctrl: HttpTestingController;
 
   beforeEach(() => {
@@ -49,18 +49,24 @@ describe("Inicio (KAN-89)", () => {
     return f;
   }
 
-  it("contadores con datos reales y el efecto de tinta desfasada", async () => {
+  it("cifras con datos reales: distribuidores, productos y categorias con productos", async () => {
     const f = await cargar();
     const nums = [...f.nativeElement.querySelectorAll(".tinta-desfasada")].map((e: HTMLElement) => [e.textContent?.trim(), e.dataset["valor"]]);
     expect(nums).toEqual([["3", "3"], ["17", "17"]]);
+    // Solo cuenta las categorias con productos visibles (Abarrotes; no "Sin productos").
+    expect(f.nativeElement.querySelector(".cifra-categorias").textContent.trim()).toBe("1");
   });
 
-  it("categorias de nivel 1 y 2 con su conteo, sin las vacias", async () => {
-    const texto = (await cargar()).nativeElement.querySelector(".lateral").textContent.replace(/\s+/g, " ");
-    expect(texto).toMatch(/Abarrotes\s*4/);
-    expect(texto).toMatch(/Aceites\s*2/);
-    expect(texto).not.toContain("Vacia");
-    expect(texto).not.toContain("Sin productos");
+  it("propuesta, como funciona, para compradores y para distribuidores, con sus enlaces", async () => {
+    const f = await cargar();
+    const texto = f.nativeElement.textContent.replace(/\s+/g, " ");
+    expect(texto).toContain("Cómo funciona");
+    expect(texto).toContain("Para compradores");
+    expect(texto).toContain("Para distribuidores");
+    const hrefs = [...f.nativeElement.querySelectorAll("a")].map((a: HTMLAnchorElement) => a.getAttribute("href"));
+    expect(hrefs).toContain("/tienda");
+    expect(hrefs).toContain("/registro");
+    expect(hrefs).toContain("/vender");
   });
 
   it("mayor diferencia de precio: monto, rango y enlace a la ficha", async () => {

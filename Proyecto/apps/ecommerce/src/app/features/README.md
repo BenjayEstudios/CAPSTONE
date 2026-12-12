@@ -15,5 +15,8 @@ comparten esta misma app):
 (La administración del sitio — aprobación de distribuidores, categorías,
 moderación, métricas globales — vive en `apps/admin-site`, no acá.)
 
-Ninguna implementada todavía — este README documenta la convención para
-quien empiece a construirlas.
+Hoy existen: `inicio` (bienvenida, `/`), `tienda` (home de productos,
+`/tienda`, 2026-12-12), `catalogo` (catálogo y búsqueda), `producto` (ficha y
+comparador), `carro` (`/carro` y el carro lateral), `checkout`, `pedidos`,
+`cuenta`, `proveedor` (panel del distribuidor) y `status`. El detalle de cada
+una está en el README del ecommerce.

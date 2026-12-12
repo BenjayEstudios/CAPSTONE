@@ -39,7 +39,11 @@
   --radius-lg: 20px; /* tarjetas */
   --radius-pill: 999px;
   --shadow-card: 0 1px 2px rgba(11, 61, 92, 0.05), 0 6px 18px rgba(11, 61, 92, 0.06);
-  --ancho-contenido: 1120px;
+  /* Contenedor fluido (2026-12-12): ocupa la pantalla con margenes de 16 a
+     48 px y se detiene en 1680 px; antes eran 1120 px y en pantallas grandes
+     sobraba mucho espacio a los lados. Lo que se lee de corrido (formularios,
+     textos) limita su propio ancho. */
+  --ancho-contenido: 1680px;
   /* Ondas menta / teal / azul para el pie de las superficies marinas. */
   --ondas-laguna: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 150' preserveAspectRatio='none'%3E%3Cpath fill='%2399e6da' fill-opacity='.35' d='M0 70 Q150 25 300 70 T600 70 T900 70 T1200 70 V150 H0Z'/%3E%3Cpath fill='%231fa79d' fill-opacity='.65' d='M0 95 Q150 55 300 95 T600 95 T900 95 T1200 95 V150 H0Z'/%3E%3Cpath fill='%23134e72' d='M0 120 Q150 90 300 120 T600 120 T900 120 T1200 120 V150 H0Z'/%3E%3C/svg%3E");
 }
@@ -51,7 +55,10 @@ h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 800; line-height
 a { color: var(--color-accent); }
 a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
-.contenedor { max-width: var(--ancho-contenido); margin: 0 auto; padding-inline: max(16px, 3vw); }
+.contenedor { max-width: calc(var(--ancho-contenido) + 2 * clamp(16px, 3vw, 48px)); margin: 0 auto; padding-inline: clamp(16px, 3vw, 48px); }
+
+/* Con un panel lateral modal abierto (carro, categorias) la pagina de atras no se desplaza. */
+html:has(dialog.drawer[open]), html:has(dialog.dialogo[open]) { overflow: hidden; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; text-decoration: none;
