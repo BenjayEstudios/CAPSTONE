@@ -36,7 +36,7 @@ pnpm test:coverage   # las mismas pruebas, con cobertura en coverage/ (karma.cov
 
 Comparte el tema del admin-site: azul marino, teal, menta y crema, Manrope, botones en píldora y tarjetas redondeadas (detalle en `docs/diseno/IDENTIDAD-VISUAL.md`).
 
-**Ancho (2026-12-12).** `.contenedor` es fluido: márgenes de 16 a 48 px y un máximo de 1680 px (`--ancho-contenido`). Las grillas de productos suman columnas con el ancho (`auto-fill, minmax(210px, 1fr)`). Lo que se lee de corrido limita su ancho: cuenta y pago 1320 px, carro 1440 px, Mis pedidos 1100 px. Los tokens están en `src/styles.css` (se mantienen los nombres propios, p. ej. `--color-accent`, y se suman los del admin-site: `--tinta`, `--color-primary`, `--color-menta`, `--ondas-laguna`). Los estilos de cada feature van junto a su componente y usan solo esas variables: para cambiar el aspecto se tocan los valores, no cada componente. La cabecera (franja marina), la portada (`features/inicio`), el panel de cuenta (`features/cuenta/cuenta.css`) y el pie llevan sol crema y ondas.
+**Ancho (2026-12-12).** `.contenedor` es fluido: márgenes de 16 a 48 px y un máximo de 1680 px (`--ancho-contenido`). Las grillas de productos suman columnas con el ancho (`auto-fill, minmax(210px, 1fr)`). Lo que se lee de corrido limita su ancho: cuenta y pago 1320 px, carro 1440 px, Mis pedidos 1100 px. Los tokens están en `src/styles.css` (se mantienen los nombres propios, p. ej. `--color-accent`, y se suman los del admin-site: `--tinta`, `--color-primary`, `--color-menta`, `--ondas-laguna`). Los estilos de cada feature van junto a su componente y usan solo esas variables: para cambiar el aspecto se tocan los valores, no cada componente. La cabecera (franja marina), "Cómo funciona" (`features/como-funciona`), el panel de cuenta (`features/cuenta/cuenta.css`) y el pie llevan sol crema y ondas.
 
 **Logo y favicon.** Los archivos salen de `docs/diseno/logo/`, que es la fuente; si cambian, se regeneran ahí y se vuelven a copiar.
 
@@ -74,18 +74,27 @@ El atenuado de una lista que se recarga (`.atenuado`) se queda. Criterios en `do
 
 ## Cabecera
 
-`app.component.*`: franja con la fecha y los distribuidores activos; logo, buscador, botón del carro y cuenta; barra de secciones (Inicio, Tienda, Catálogo, "Donde más ahorras" y, sin sesión, "Vende en Cotizapp"). Las categorías ya no van en la cabecera (2026-12-12): están en el panel vertical de la tienda y el catálogo.
+`app.component.*`: franja con la fecha y los distribuidores activos; logo, buscador, botón del carro y cuenta; barra de secciones (Tienda (`/`), Catálogo, "Donde más ahorras", "Cómo funciona" y, sin sesión, "Vende en Cotizapp"; desde el 2026-12-12 no hay "Inicio" aparte porque la portada es la tienda, y "Tienda" se marca en `/` aunque traiga query params). Las categorías ya no van en la cabecera (2026-12-12): están en el panel vertical de la tienda y el catálogo.
 
-- **Logo:** lleva a `/tienda` a un comprador con sesión y a `/` (bienvenida) a los demás.
+- **Logo:** lleva a `/` (la tienda) para todos.
+- **Pie:** Tienda (`/`), Catálogo, Cómo funciona, Vender en Cotizapp, Términos y Privacidad.
 - **Botón del carro:** ícono, badge con la cantidad (oculto en 0) y el monto solo si hay productos; bajo 420 px solo el ícono y el badge. No navega: abre el carro lateral. Sale de `core/state/carro.state.ts` (`GET /carro`, solo compradores).
 
-## Bienvenida (KAN-89)
+## Cómo funciona (KAN-89)
 
-`features/inicio/` en `/`: propuesta de valor con las cifras reales (distribuidores, productos y categorías con productos), "Cómo funciona", "Para compradores" y "Para distribuidores", y "Mayor diferencia de precio hoy". Datos de `GET /catalogo/resumen` y `GET /catalogo/productos?orden=diferencia` (`core/catalogo/catalogo.service.ts`). Desde el 2026-12-12 comprar se hace en `/tienda`.
+`features/como-funciona/` en `/como-funciona` (hasta el 2026-12-12 era la bienvenida en `/`, carpeta `features/inicio/`): propuesta de valor con las cifras reales (distribuidores, productos y categorías con productos), "Cómo funciona", "Para compradores" y "Para distribuidores", y "Mayor diferencia de precio hoy". Datos de `GET /catalogo/resumen` y `GET /catalogo/productos?orden=diferencia` (`core/catalogo/catalogo.service.ts`). Se enlaza desde la franja de la portada, la barra de secciones y el pie; sus botones "Ir a la tienda" y "Ver la tienda" van a `/`.
 
-## Tienda (2026-12-12)
+## Tienda en la portada (2026-12-12)
 
-`features/tienda/` en `/tienda`: el home de productos. Panel de categorías a la izquierda; a la derecha una cinta de bienvenida, tres carruseles (`shared/carrusel/`: "Donde más ahorras eligiendo bien" con `orden=diferencia`, "Compra por categoría" y "Entrega en 24 horas" con `plazoMaxHoras=24`) y las primeras 24 tarjetas del catálogo con "Ver el catálogo completo". Cada sección carga y falla por separado ("Reintentar").
+`features/tienda/` en `/` (la portada). `/tienda`, donde estuvo primero, **redirige a `/`** conservando los query params, para no romper enlaces guardados ni tener dos URL con la misma pantalla.
+
+**Franja de bienvenida** (`features/tienda/franja-bienvenida.component.*`), arriba y a todo el ancho, de 64 px de alto en escritorio:
+- **Contenido:** "Compara el mismo producto entre {N} distribuidores y paga todo en un solo carro.", las cifras en línea (distribuidores · productos, de `GET /catalogo/resumen`), "¿Cómo funciona?" (→ `/como-funciona`) y una ×.
+- **La × se recuerda** en `localStorage` (`cotizapp.ecommerce.franjaBienvenidaCerrada`); al cerrarla el foco pasa al `<h1>`.
+- **No se muestra a un comprador con sesión**, que ve como título "Hola, {nombre}. ¿Qué compras hoy?". Para los demás el `<h1>` está oculto a la vista.
+- **Bajo 900 px** apila: la frase con la × a su derecha y debajo las cifras y el botón. Es `role="region"` con `aria-label`, y la × tiene `aria-label` y mide 44 px.
+
+**Debajo:** panel de categorías a la izquierda; a la derecha tres carruseles (`shared/carrusel/`: "Donde más ahorras eligiendo bien" con `orden=diferencia`, "Compra por categoría" y "Entrega en 24 horas" con `plazoMaxHoras=24`) y las primeras 24 tarjetas del catálogo con "Ver el catálogo completo". Cada sección carga y falla por separado ("Reintentar").
 
 **Componentes compartidos de la tienda y el catálogo** (`shared/`):
 - `tarjeta-producto/`: foto entera (contain sobre blanco en un cuadrado fijo), insignia "Ahorra hasta $X c/u" con 2+ distribuidores, precio por unidad desde, kg/L, plazo y "Comparar N distribuidores".

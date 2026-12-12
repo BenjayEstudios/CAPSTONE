@@ -56,7 +56,20 @@ describe("AppComponent (cabecera)", () => {
     expect(f.nativeElement.querySelector(".franja").textContent).toContain("3 proveedores activos");
     expect(f.nativeElement.querySelector(".categorias")).toBeNull();
     const secciones = [...f.nativeElement.querySelectorAll(".secciones a")].map((a: HTMLElement) => a.textContent?.trim());
-    expect(secciones).toEqual(["Inicio", "Tienda", "Catálogo", "Donde más ahorras", "¿Eres distribuidor? Vende en Cotizapp"]);
+    expect(secciones).toEqual(["Tienda", "Catálogo", "Donde más ahorras", "Cómo funciona", "¿Eres distribuidor? Vende en Cotizapp"]);
+    const hrefs = [...f.nativeElement.querySelectorAll(".secciones a")].map((a: HTMLElement) => a.getAttribute("href"));
+    // La portada es la tienda: una sola entrada a "/", sin "Inicio" y "Tienda" duplicados.
+    expect(hrefs.slice(0, 4)).toEqual(["/", "/catalogo", "/catalogo?orden=diferencia", "/como-funciona"]);
+  });
+
+  it("'Tienda' queda marcada en la portada aunque la URL traiga query params", async () => {
+    const f = crear();
+    await TestBed.inject(Router).navigateByUrl("/?utm=correo");
+    await f.whenStable();
+    f.detectChanges();
+    const tienda: HTMLElement = f.nativeElement.querySelector(".secciones a");
+    expect(tienda.textContent!.trim()).toBe("Tienda");
+    expect(tienda.classList).toContain("activo");
   });
 
   it("el boton del carro no navega: abre el carro lateral", async () => {
@@ -74,14 +87,14 @@ describe("AppComponent (cabecera)", () => {
     expect(dialogo.textContent).toContain("Ingresa para armar tu carro");
   });
 
-  it("el logo lleva a la bienvenida sin sesion y a la tienda a un comprador", async () => {
+  it("el logo lleva a la portada (la tienda) con o sin sesion", async () => {
     const f = crear();
     f.detectChanges();
     expect(f.nativeElement.querySelector("a.marca").getAttribute("href")).toBe("/");
     TestBed.inject(SessionState).iniciar("t", usuarioDePrueba());
     ctrl.match(url("/carro")).forEach((r) => r.flush({ id: 1, estado: "abierto", items: [] }));
     f.detectChanges();
-    expect(f.nativeElement.querySelector("a.marca").getAttribute("href")).toBe("/tienda");
+    expect(f.nativeElement.querySelector("a.marca").getAttribute("href")).toBe("/");
   });
 
   it("KAN-249: lo primero con Tab es \"Saltar al contenido\", que lleva el foco al <main>", async () => {
