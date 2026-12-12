@@ -73,7 +73,7 @@ beforeAll(async () => {
         MAIL_DRIVER: "consola",
         MAIL_OUT_DIR: salida,
         SMTP_PORT: 587,
-        MAIL_REDIRIGIR_A: "demo@gmail.com",
+        MAIL_REDIRIGIR_A: ["demo@gmail.com"],
         ECOMMERCE_URL: "https://tienda.test/"
       } as Parameters<typeof crearServicioCorreo>[0],
       {} as never
@@ -182,8 +182,13 @@ describe("rutas de plantillas de correo", () => {
 
     const pr = await app.inject({ method: "POST", url: "/plantillas-correo/recuperacion_clave/prueba", headers: bearer("1"), payload: { para: "yo@gmail.com" } });
     expect(pr.statusCode).toBe(200);
-    expect(pr.json()).toEqual({ enviado: true, para: "yo@gmail.com", asunto: "[Prueba] Recupera tu contraseña de Cotizapp" });
-    expect(correosEscritos()[0]).toContain("Asunto: [para: yo@gmail.com] [Prueba] Recupera tu contraseña de Cotizapp");
+    expect(pr.json()).toEqual({
+      enviado: true,
+      para: "yo@gmail.com",
+      destinatarios: ["yo@gmail.com"],
+      asunto: "[Prueba] Recupera tu contraseña de Cotizapp"
+    });
+    expect(correosEscritos()[0]).toContain("Para: demo@gmail.com\nAsunto: [para: yo@gmail.com] [Prueba] Recupera tu contraseña de Cotizapp");
     // La prueba sale con el diseno completo, igual que un correo real.
     expect(correosEscritos(".html")[0]).toContain("Crear contraseña nueva");
     expect(correosEscritos(".html")[0]).toContain('alt="Cotizapp"');
@@ -192,8 +197,57 @@ describe("rutas de plantillas de correo", () => {
     const mala = await app.inject({ method: "POST", url: "/plantillas-correo/recuperacion_clave/prueba", headers: bearer("1"), payload: { para: "x" } });
     expect(mala.statusCode).toBe(400);
 
+    // Varios destinatarios (2026-12-11): uno, tres, con duplicado, invalido y mas de 5.
+    for (const f of readdirSync(salida)) rmSync(path.join(salida, f));
+    const varios = await app.inject({
+      method: "POST",
+      url: "/plantillas-correo/recuperacion_clave/prueba",
+      headers: bearer("1"),
+      payload: { para: ["ana@x.cl", "beto@y.cl, ana@x.cl", "caro@z.cl"] }
+    });
+    expect(varios.statusCode).toBe(200);
+    expect(varios.json()).toMatchObject({ para: "ana@x.cl, beto@y.cl, caro@z.cl", destinatarios: ["ana@x.cl", "beto@y.cl", "caro@z.cl"] });
+    // Un solo correo (redirigido), con los tres destinatarios pedidos en el asunto.
+    expect(correosEscritos()).toHaveLength(1);
+    expect(correosEscritos()[0]).toContain("Asunto: [para: ana@x.cl, beto@y.cl, caro@z.cl] [Prueba]");
+    expect(auditoria.at(-1)).toMatchObject({ datosDespues: { destinatarios: ["ana@x.cl", "beto@y.cl", "caro@z.cl"], enviado: true } });
+    const invalido = await app.inject({ method: "POST", url: "/plantillas-correo/recuperacion_clave/prueba", headers: bearer("1"), payload: { para: "ana@x.cl, ana" } });
+    expect(invalido.statusCode).toBe(400);
+    expect(invalido.json().error.message).toBe("para: Correo invalido: ana");
+    const seis = await app.inject({
+      method: "POST",
+      url: "/plantillas-correo/recuperacion_clave/prueba",
+      headers: bearer("1"),
+      payload: { para: "a@x.cl,b@x.cl,c@x.cl,d@x.cl,e@x.cl,f@x.cl" }
+    });
+    expect(seis.statusCode).toBe(400);
+    expect(seis.json().error.message).toContain("Maximo 5 correos");
+
     const rs = await app.inject({ method: "POST", url: "/plantillas-correo/recuperacion_clave/restaurar", headers: bearer("1") });
     expect(rs.statusCode).toBe(200);
     expect(rs.json().plantilla).toMatchObject({ guardada: true, modificada: false });
+  });
+});
+
+describe("MAIL_REDIRIGIR_A con varias casillas (lib/mail.ts)", () => {
+  it("un correo del sistema sale UNA vez hacia las tres casillas, con el destinatario original en el asunto", async () => {
+    const { crearServicioCorreo } = await import("../../lib/mail.js");
+    const dir = mkdtempSync(path.join(tmpdir(), "correo-varias-"));
+    try {
+      const servicio = crearServicioCorreo({
+        MAIL_DRIVER: "consola",
+        MAIL_OUT_DIR: dir,
+        SMTP_PORT: 587,
+        MAIL_REDIRIGIR_A: ["a@x.cl", "b@y.cl", "c@z.cl"]
+      } as Parameters<typeof crearServicioCorreo>[0]);
+      await servicio.enviar({ para: "compras@elfogon.test", asunto: "Confirmacion de compra CM-1", texto: "hola" });
+      const txt = readdirSync(dir).filter((f) => f.endsWith(".txt"));
+      expect(txt).toHaveLength(1);
+      expect(readFileSync(path.join(dir, txt[0]!), "utf8")).toContain(
+        "Para: a@x.cl, b@y.cl, c@z.cl\nAsunto: [para: compras@elfogon.test] Confirmacion de compra CM-1"
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

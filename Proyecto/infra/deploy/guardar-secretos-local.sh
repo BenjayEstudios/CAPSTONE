@@ -56,7 +56,9 @@ if si "¿Guardar los datos de Brevo?"; then
   pedir login "Login SMTP (xxxx@smtp-brevo.com)" "$(actual SMTP_USER)"
   pedir_secreto clave "Clave SMTP de Brevo"
   pedir remitente "Remitente verificado en Brevo (email)" ""
-  pedir redirigir "MAIL_REDIRIGIR_A: casilla que recibe TODOS los correos" "$remitente"
+  # Una o varias casillas (hasta 5) separadas por coma; poner() la deja entre comillas simples si trae espacios.
+  pedir redirigir "MAIL_REDIRIGIR_A: casillas que reciben TODOS los correos, varias separadas por coma (máx. 5; \"-\" = destinatarios reales)" "$remitente"
+  if [ "$redirigir" = "-" ]; then redirigir=""; fi
   if [ -n "$login" ] && [ -n "$clave" ] && [ -n "$remitente" ]; then
     ambos MAIL_DRIVER smtp; ambos SMTP_HOST smtp-relay.brevo.com; ambos SMTP_PORT 2525
     ambos SMTP_SECURE false; ambos SMTP_USER "$login"; ambos SMTP_PASS "$clave"

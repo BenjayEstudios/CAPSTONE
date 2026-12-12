@@ -152,16 +152,22 @@ suele llegar a la bandeja de entrada. Tope de unos cientos de correos al día.
    ```
 
    Con `MAIL_REDIRIGIR_A` el log dice al arrancar `MAIL_REDIRIGIR_A activo:
-   todos los correos se envian a ...`.
+   todos los correos se envian a ...` (con varias casillas,
+   `... se envian a 3 casillas: a@x.cl, b@y.cl, c@z.cl`).
 
 ## Probar con "Enviar correo de prueba"
 
 1. Entrar a <https://admin.cotizapp.duckdns.org> con `admin@cotizapp.test`
    → menú **Plantillas de correo**.
 2. Elegir "Confirmación de compra", escribir la casilla en **Enviar correo de
-   prueba** y pulsar **Enviar prueba**. Llega con `[Prueba]` en el asunto y
-   los datos de ejemplo (con `MAIL_REDIRIGIR_A`, a esa casilla y con
-   `[para: ...]` delante).
+   prueba** y pulsar **Enviar prueba**. El campo parte con el correo del
+   admin conectado y acepta **hasta 5 correos separados por coma**
+   (`a@x.cl, b@y.cl, c@z.cl`): sale un solo correo con todos en «Para»; los
+   repetidos se descartan y un correo mal escrito se avisa antes de enviar.
+   Llega con `[Prueba]` en el asunto y los datos de ejemplo.
+   **La prueba respeta `MAIL_REDIRIGIR_A`** a propósito: si está activa, va a
+   esas casillas con `[para: <lo escrito>]` delante, así en QA ningún correo
+   sale del equipo. Con las 3 casillas del equipo ahí, la prueba llega a las 3.
 3. Si falla, el admin muestra el motivo que dio el servidor SMTP:
 
    | Mensaje | Causa |
@@ -171,8 +177,8 @@ suele llegar a la bandeja de entrada. Tope de unos cientos de correos al día.
    | Remitente no válido o no verificado | `SMTP_FROM` no es el remitente verificado |
    | Cuenta no activada (Brevo) | Falta el paso 4 de la opción A |
 
-Cada intento queda en **Auditoría** (entidad `correo_prueba`), con el error
-si lo hubo.
+Cada intento queda en **Auditoría** (entidad `correo_prueba`), con todos los
+destinatarios (`para` y `destinatarios`) y el error si lo hubo.
 
 ## `MAIL_REDIRIGIR_A`: para la demo
 
@@ -181,6 +187,22 @@ Las cuentas de prueba son `@cotizapp.test` y no reciben correo. Con
 asunto dice a quién iban, por ejemplo
 `[para: compras@elfogon.test] Confirmación de compra CM-10042`. Después de la
 demo, dejarla vacía para que cada correo vaya a su destinatario real.
+
+### Varias casillas (el equipo completo)
+
+Acepta hasta 5 casillas separadas por coma, para que el equipo completo
+verifique los correos: `MAIL_REDIRIGIR_A='a@x.cl, b@y.cl, c@z.cl'`.
+
+- Quita espacios y repetidos. Un correo mal escrito o más de 5 **impiden
+  arrancar** con un mensaje claro (`MAIL_REDIRIGIR_A: Correo invalido: b@`).
+- Cada correo sale **una vez, con todas las casillas en «Para»** (no un envío
+  por casilla ni en copia oculta): cada uno ve a quién más le llegó y el
+  asunto conserva `[para: <original>]`. Con una casilla, igual que antes.
+- Con espacios va **entre comillas simples** en el `.env`; Compose y dotenv
+  las quitan y pasan el texto literal. Los scripts de secretos las ponen solos.
+- En local sin enviar nada (`MAIL_DRIVER=consola`, `MAIL_OUT_DIR=/tmp/correos`),
+  cada correo queda en `/tmp/correos/<hora>-a@x.cl__b@y.cl__c@z.cl.txt` con
+  `Para: a@x.cl, b@y.cl, c@z.cl`.
 
 ## Volver atrás
 

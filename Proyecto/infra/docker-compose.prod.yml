@@ -108,7 +108,8 @@ services:
       # envia nada (solo deja asunto y destinatario en el log). Con "smtp" usa
       # SMTP_* (Brevo o Gmail) y SMTP_FROM, que debe ser el remitente
       # verificado. MAIL_REDIRIGIR_A (solo demo/QA) manda TODOS los correos a
-      # esa casilla con "[para: <destinatario>]" en el asunto. Vacias = sin definir.
+      # esa casilla (o a varias, hasta 5, separadas por coma) con
+      # "[para: <destinatario>]" en el asunto. Vacias = sin definir.
       MAIL_DRIVER: ${MAIL_DRIVER:-consola}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
