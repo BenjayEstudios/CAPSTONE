@@ -34,12 +34,16 @@ demo (ver [APK entregados](#apk-entregados)):
 
 | APK | Para qué | Datos |
 |---|---|---|
-| `cotizapp-qa-2026-12-12-v7.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
-| `cotizapp-fake-2026-12-12-v7.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
+| `cotizapp-qa-2026-12-12-v8.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
+| `cotizapp-fake-2026-12-12-v8.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
 
-Los dos son la versión 1.0.0+7, con el logo nuevo de Cotizapp en el ícono, el
+Los dos son la versión 1.0.0+8, con el logo nuevo de Cotizapp en el ícono, el
 splash, el login y los encabezados, el isotipo animado en las cargas
-(ver [Marca](#marca)) y la pantalla del distribuidor en revisión (KAN-259).
+(ver [Marca](#marca)), la pantalla del distribuidor en revisión (KAN-259) y
+la integración del 12-12: Cargar lista con IA (cámara, galería, PDF o
+texto), depósito anticipado con selección de entregas y aprobación del
+admin, Mi perfil y Cambiar contraseña, y las órdenes del proveedor con
+anulación de productos.
 Con el APK de QA, esa pantalla necesita el backend de KAN-259 en QA; sin él,
 `contacto@laspalmas.test` no entra (`USUARIO_NO_ACTIVO`).
 
@@ -363,7 +367,12 @@ si `GET /health-check` responde.
 
 Siempre en la carpeta principal del repo, donde están
 `android/key.properties` y la keystore (ver "Firma"); en otra carpeta sale
-firmado con la clave debug.
+firmado con la clave debug (salvo que se enlacen, ver
+[En un worktree](#en-un-worktree)).
+
+Los APK de la demo llevan la versión explícita en el comando, la misma que
+`version:` de `pubspec.yaml` (desde la +8): `--build-name=1.0.0
+--build-number=8`. Si se sube una, se sube la otra.
 
 El de respaldo, en modo fake (funciona completo sin backend y en cualquier
 teléfono):
@@ -393,6 +402,41 @@ nginx expone el backend en `/api`. Con este APK el pago por Webpay abre
 `cotizapp://app/...` (ver `API_CONTRACT.md`). Firmar con la keystore de la
 demo (ver "Firma"): sin `android/key.properties` en la carpeta donde se
 compila, sale firmado con la clave debug.
+
+#### En un worktree
+
+Un worktree de git (p. ej. `.claude/worktrees/<agente>/`) no trae
+`key.properties` ni la keystore, porque no se versionan. Para firmar con la
+de la demo, se **enlazan** desde la carpeta principal y se **desenlazan** al
+terminar. Nunca se copian ni se imprime su contenido
+(las contraseñas están en `key.properties`):
+
+```bash
+PRINCIPAL=~/Desktop/PROJECTS/CAPSTONE/Proyecto/apps/mobile/android
+cd <worktree>/Proyecto/apps/mobile
+ln -s "$PRINCIPAL/key.properties"    android/key.properties
+ln -s "$PRINCIPAL/cotizapp-demo.jks" android/cotizapp-demo.jks
+flutter build apk --release --build-name=1.0.0 --build-number=8 \
+  --dart-define=USE_FAKES=false \
+  --dart-define=API_URL=https://cotizapp.duckdns.org/api
+# ... y el fake con --dart-define=USE_FAKES=true
+rm android/key.properties android/cotizapp-demo.jks   # borra solo los enlaces
+```
+
+`storeFile` se resuelve desde `android/` (`rootProject.file`), por eso la
+keystore se enlaza ahí. Los dos nombres están en `android/.gitignore`, así
+que los enlaces tampoco se pueden commitear por error.
+
+`apksigner` necesita Java y en esta máquina no hay uno en el sistema
+(`exec: java: not found`). Se usa el que trae Android Studio,
+`JAVA_HOME=/snap/android-studio/current/jbr`, y su `bin` va también en el
+`PATH`, porque el script de `apksigner` ejecuta `java` a secas:
+
+```bash
+export JAVA_HOME=/snap/android-studio/current/jbr
+PATH="$JAVA_HOME/bin:$PATH" ~/Android/Sdk/build-tools/36.0.0/apksigner \
+  verify --print-certs build/app/outputs/flutter-apk/app-release.apk
+```
 
 ### Firma
 
@@ -425,7 +469,8 @@ keyPassword=...
   (`keytool` viene con Android Studio: `/snap/android-studio/current/jbr/bin/keytool`).
 - Verificar con qué se firmó un APK:
   `apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk`
-  (en `~/Android/Sdk/build-tools/<versión>/`).
+  (en `~/Android/Sdk/build-tools/<versión>/`; necesita el Java de Android
+  Studio, ver [En un worktree](#en-un-worktree)).
 
 ### Instalar
 
@@ -436,9 +481,10 @@ keyPassword=...
   y aceptar "Instalar apps de origen desconocido" para esa app. La primera
   vez Play Protect puede advertir que la app no es de la tienda: "Instalar de
   todas formas".
-- La versión sale de `pubspec.yaml` (`version: 1.0.0+7` desde los APK con la
-  pantalla del distribuidor en revisión, `*-2026-12-12-v7.apk`): subir el número de build (`+4`, ...) para que un APK nuevo se
-  instale encima del anterior.
+- La versión sale de `pubspec.yaml` (`version: 1.0.0+8` desde los APK de la
+  integración del 12-12, `*-2026-12-12-v8.apk`, que además la fijan con
+  `--build-name`/`--build-number`): subir el número de build (`+9`, ...) para
+  que un APK nuevo se instale encima del anterior.
 - El APK de QA y el de respaldo comparten `applicationId` y firma: en un
   mismo teléfono solo puede haber uno. Para tener los dos, el de respaldo va
   en otro teléfono o en el emulador; si no, desinstalar
@@ -461,8 +507,10 @@ fecha en el nombre. Los anteriores no se borran.
 | `cotizapp-fake-2026-12-12-logo.apk` | 1.0.0+5 | Ninguna (`USE_FAKES=true`) | Lo del +4 con el logo nuevo |
 | `cotizapp-qa-2026-12-12-v6.apk` | 1.0.0+6 | QA (`USE_FAKES=false`) | Lo del +5 con el isotipo animado en las cargas (KAN-260) |
 | `cotizapp-fake-2026-12-12-v6.apk` | 1.0.0+6 | Ninguna (`USE_FAKES=true`) | Lo del +5 con el isotipo animado en las cargas |
-| `cotizapp-qa-2026-12-12-v7.apk` | 1.0.0+7 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Lo del +6 con la pantalla del distribuidor en revisión (KAN-259); en QA necesita el backend de KAN-259 |
-| `cotizapp-fake-2026-12-12-v7.apk` | 1.0.0+7 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Lo del +6 con la pantalla de revisión (`contacto@laspalmas.test`) |
+| `cotizapp-qa-2026-12-12-v7.apk` | 1.0.0+7 | QA (`USE_FAKES=false`) | Lo del +6 con la pantalla del distribuidor en revisión (KAN-259); en QA necesita el backend de KAN-259 |
+| `cotizapp-fake-2026-12-12-v7.apk` | 1.0.0+7 | Ninguna (`USE_FAKES=true`) | Lo del +6 con la pantalla de revisión (`contacto@laspalmas.test`) |
+| `cotizapp-qa-2026-12-12-v8.apk` | 1.0.0+8 | QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | **El de la demo del 12-12.** Lo del +7 con la integración del 12-12 (base `351959b`): Cargar lista con IA (cámara, galería, PDF o texto), depósito anticipado con selección y aprobación del admin, Mi perfil y Cambiar contraseña, órdenes del proveedor con anulación. 61.360.220 B |
+| `cotizapp-fake-2026-12-12-v8.apk` | 1.0.0+8 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Lo mismo que el de QA, con el seed en memoria y el reloj en el 18-11-2026. 62.113.884 B |
 
 Todos van firmados con la keystore de la demo (`CN=Cotizapp Demo`),
 verificado con `apksigner verify --print-certs`. El SHA-256 de cada archivo
@@ -470,8 +518,11 @@ está en la [entrada del 2026-12-10](../../docs/cambios/2026-12-10-app-lista-par
 (hasta 1.0.0+3), en la [del 2026-12-11](../../docs/cambios/2026-12-11-apk-de-la-demo-con-selector-de-pasarela.md)
 (1.0.0+4), en la [del logo nuevo](../../docs/cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)
 (1.0.0+5) y en la [del loading](../../docs/cambios/2026-12-11-loading-en-la-app.md)
-(1.0.0+6) y en la [de la pantalla de revisión](../../docs/cambios/2026-12-11-apk-v7-pantalla-de-revision.md)
-(1.0.0+7).
+(1.0.0+6), en la [de la pantalla de revisión](../../docs/cambios/2026-12-11-apk-v7-pantalla-de-revision.md)
+(1.0.0+7) y en la [del APK v8](../../docs/cambios/2026-12-12-apk-v8-integracion-12-12.md)
+(1.0.0+8). Los +8 se instalan encima del +7: mismo `applicationId` y mismo
+certificado (SHA-256
+`6ce373ad5c698f659cf2860d3d448a62d8bf42926ff1e3b4906d2cf79aa75230`).
 
 ## Calidad
 

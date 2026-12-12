@@ -75,8 +75,8 @@ proveedor) con los conteos en `datos_despues`: `leyoIA` (1 si llamó a la IA;
 y `tipoArchivo`. No guarda el archivo ni su contenido. Si el registro falla,
 la carga responde igual.
 
-El Dashboard del admin lo muestra en la tarjeta **Tecnología emergente:
-lectura de listas de precios con IA** (sección "Análisis descriptivo"): listas
+El Dashboard del admin lo muestra en la tarjeta **Lectura de listas de precios
+con IA** (sección "Análisis descriptivo"): listas
 leídas, filas reconocidas, % de coincidencia con el catálogo, ofertas creadas
 y actualizadas, y el tiempo de digitación ahorrado, estimado con **60 s por
 oferta tipeada a mano**. Las lecturas anteriores al 12-12-2026 no quedaron

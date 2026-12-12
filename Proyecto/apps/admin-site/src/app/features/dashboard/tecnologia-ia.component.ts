@@ -3,8 +3,9 @@ import { UsoListaPreciosIA } from "../../core/models/dashboard.models";
 import { formatoTasa } from "./dashboard.util";
 
 /**
- * Tecnologia emergente del proyecto, visible en el BI (2026-12-12): uso de la
- * lectura de listas de precios con IA (KAN-236) en el periodo. Los datos salen
+ * Tarjeta "Lectura de listas de precios con IA" del BI (2026-12-12): uso de la
+ * lectura de listas de precios con IA (KAN-236) en el periodo. Sin sello que la
+ * anuncie (pedido del 12-12): el titulo describe lo que es. Los datos salen
  * de auditoria_log (entidad 'lista_precios_ia'), que registra cada lectura y
  * cada aplicacion. El ahorro de tiempo es una estimacion con un supuesto
  * explicito (segundosPorFila, del backend).
@@ -16,7 +17,6 @@ import { formatoTasa } from "./dashboard.util";
   template: `
     <section class="ia" aria-labelledby="t-ia">
       <div class="encabezado">
-        <span class="sello">Tecnología emergente</span>
         <h4 id="t-ia">Lectura de listas de precios con IA</h4>
         <p class="bajada">
           El proveedor sube su lista tal como la tiene (foto, PDF o texto). Un modelo de IA (Claude, de Anthropic) la lee,
@@ -82,8 +82,7 @@ import { formatoTasa } from "./dashboard.util";
       }
       .ia::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: rgba(153, 230, 218, 0.12); }
       .ia > * { position: relative; z-index: 1; }
-      .sello { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 12px; border-radius: var(--radius-pill); background: var(--color-crema); color: var(--tinta); }
-      h4 { margin: 8px 0 6px; font-size: 20px; color: #fff; }
+      h4 { margin: 0 0 6px; font-size: 20px; color: #fff; }
       .bajada { margin: 0 0 16px; max-width: 72ch; font-size: 14px; line-height: 1.5; color: #e6f7f4; }
       .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
       .cifra { display: grid; gap: 2px; align-content: start; padding: 12px 14px; border-radius: var(--radius-md); background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); }

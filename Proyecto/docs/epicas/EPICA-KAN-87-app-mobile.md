@@ -1,6 +1,6 @@
 # KAN-87 — App mobile (cliente y distribuidor)
 
-**Estado:** 🔄 App completa contra la API real (QA) y en modo fake; APK de QA y de respaldo firmados para la demo (1.0.0+7 con el logo nuevo, el loading animado y la pantalla del distribuidor en revisión, 2026-12-11). Falta el APK contra producción ·
+**Estado:** 🔄 App completa contra la API real (QA) y en modo fake; APK de QA y de respaldo firmados para la demo (1.0.0+8 con la integración del 12-12: lista con IA con cámara, anticipo con aprobación, Mi perfil y anulación de productos; antes 1.0.0+7 con la pantalla del distribuidor en revisión). Falta el APK contra producción ·
 **Responsable:** Samuel Alarcón · **App:** `apps/mobile`
 
 Una sola app Flutter para los dos perfiles del marketplace: el comprador
@@ -32,7 +32,7 @@ tests.
 | KAN-137 | Alertas que requieren atención | [alertas](../cambios/2026-11-18-mobile-alertas-del-distribuidor.md) | ✅ `/alertas/proveedor` |
 | KAN-138 | Build de release para la demo | [release](../cambios/2026-11-18-mobile-build-de-release.md) | — |
 | KAN-229 | Ofertas del proveedor en la app: ver, pausar, reanudar, cupo y precio | [ofertas](../cambios/2026-12-10-ofertas-del-proveedor-en-la-app.md) | ✅ `GET /ofertas`, `PATCH /ofertas/:id` (probado contra un backend local con la rama integrada); `producto.imagenUrl` desde el 2026-12-10 ([entrada](../cambios/2026-12-10-imagen-del-producto-en-mis-ofertas.md)) |
-| KAN-236 (en la app) | Cargar lista con IA desde Mis ofertas: foto, galería, PDF o texto, revisión con confianza y aplicar | [lista con IA](../cambios/2026-12-12-mobile-lista-con-ia.md) | ✅ `POST /ofertas/importar-ia?simular=` (probado contra un backend local con `IA_EXTRACTOR=falso`); falta el APK y probarla en el teléfono |
+| KAN-236 (en la app) | Cargar lista con IA desde Mis ofertas: foto, galería, PDF o texto, revisión con confianza y aplicar | [lista con IA](../cambios/2026-12-12-mobile-lista-con-ia.md) | ✅ `POST /ofertas/importar-ia?simular=` (probado contra un backend local con `IA_EXTRACTOR=falso`); en el APK 1.0.0+8 ([entrada](../cambios/2026-12-12-apk-v8-integracion-12-12.md)), con la cámara probada en el emulador; falta probarla en el teléfono |
 
 ## Pendiente
 
@@ -63,11 +63,17 @@ tests.
   Después salió la 1.0.0+6, con el isotipo animado en las cargas (KAN-260):
   `cotizapp-qa-2026-12-12-v6.apk` y `cotizapp-fake-2026-12-12-v6.apk`
   ([entrada](../cambios/2026-12-11-loading-en-la-app.md)).
-  La última es la 1.0.0+7, que suma la pantalla del distribuidor en revisión
+  Luego la 1.0.0+7, que suma la pantalla del distribuidor en revisión
   (KAN-259): `cotizapp-qa-2026-12-12-v7.apk` y
   `cotizapp-fake-2026-12-12-v7.apk`
-  ([entrada](../cambios/2026-12-11-apk-v7-pantalla-de-revision.md)). El fake
-  +7 se probó en el emulador; falta probarlos en el teléfono de la demo.
+  ([entrada](../cambios/2026-12-11-apk-v7-pantalla-de-revision.md)). La
+  última es la 1.0.0+8 (12-12, base `351959b`), con la integración del 12-12:
+  Cargar lista con IA con cámara, galería, PDF o texto; depósito anticipado
+  con selección y aprobación del admin; Mi perfil y Cambiar contraseña, y
+  las órdenes del proveedor con anulación: `cotizapp-qa-2026-12-12-v8.apk` y
+  `cotizapp-fake-2026-12-12-v8.apk`, misma firma que el +7, se instalan
+  encima ([entrada](../cambios/2026-12-12-apk-v8-integracion-12-12.md)).
+  Falta probarlos en el teléfono de la demo.
 - **APK apuntando al API productivo** (criterio de KAN-138): falta el dominio
   de producción. El comando está listo en el
   [README de mobile](../../apps/mobile/README.md#release-kan-138).
