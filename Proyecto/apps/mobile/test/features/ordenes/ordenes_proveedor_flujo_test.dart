@@ -15,8 +15,7 @@ Future<void> ingresar(WidgetTester tester, String correo) async {
 
 Future<void> cerrarSesion(WidgetTester tester) async {
   await irA(tester, 'Cuenta');
-  await tester.tap(find.text('Cerrar sesión'));
-  await tester.pumpAndSettle();
+  await tocarCerrarSesion(tester);
 }
 
 Future<void> confirmarDialogo(WidgetTester tester) async {

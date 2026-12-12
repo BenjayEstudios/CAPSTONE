@@ -1,4 +1,6 @@
 import '../../../core/error/failure.dart';
+import '../../../core/fake/fake_backend.dart';
+import '../../../core/fake/fake_cuenta.dart';
 import '../../../core/fake/seed.dart';
 import 'auth_datasource.dart';
 
@@ -6,9 +8,12 @@ import 'auth_datasource.dart';
 // los usuarios del seed y responde con los mismos errores (tipo y mensaje)
 // que debería dar la API.
 class AuthFakeDatasource implements AuthDatasource {
-  const AuthFakeDatasource({this.latencia = const Duration(milliseconds: 400)});
+  const AuthFakeDatasource({this.latencia = const Duration(milliseconds: 400), this.backend});
 
   final Duration latencia;
+  // Con backend, la clave es la vigente (la que se cambió en Cuenta →
+  // Cambiar contraseña); sin él, la del seed.
+  final FakeBackend? backend;
 
   @override
   Future<Map<String, dynamic>?> yo(String token) async => null;
@@ -18,7 +23,7 @@ class AuthFakeDatasource implements AuthDatasource {
     await Future<void>.delayed(latencia);
 
     final usuario = seedUsuarios.where((u) => u.email == email.trim().toLowerCase()).firstOrNull;
-    if (usuario == null || clave != claveSeed) {
+    if (usuario == null || clave != (backend?.claveDe(usuario.id) ?? claveSeed)) {
       throw const UnauthorizedFailure('Credenciales invalidas', code: 'CREDENCIALES_INVALIDAS');
     }
     final organizacion = seedOrganizacion(usuario.organizacionId);

@@ -3,11 +3,18 @@
 App Flutter de Cotizapp para los dos perfiles del marketplace (epic KAN-87):
 
 - **Comprador** (cliente pyme): home, categorías y búsqueda, listado con
-  filtros, ficha con comparador de proveedores, carro multiproveedor,
-  checkout con un solo pago y mis pedidos.
+  filtros, ficha con comparador de proveedores (con despacho y retiro de
+  cada uno, sin ofertas sin stock), carro multiproveedor, checkout con un
+  solo pago, mis pedidos y Mi perfil (datos y empresa, con RUT y teléfono
+  validados).
 - **Distribuidor** (proveedor): estadísticas de venta, visitas y conversión,
-  calificaciones recibidas, órdenes vigentes, alertas y sus ofertas (pausar,
-  reanudar, cupo y precio por caja, KAN-229).
+  calificaciones recibidas, órdenes (filtros, badge "por preparar", detalle
+  con historial y calificación, anular productos con motivo), alertas,
+  documentos de la empresa, liquidaciones con depósito anticipado y sus
+  ofertas (pausar, reanudar, cupo y precio por caja, KAN-229).
+- **Los dos:** recuperar contraseña desde el login y cambiar contraseña
+  (con el ojito y la política de 12 caracteres en vivo). Revisión del
+  2026-12-12: [entrada](../../docs/cambios/2026-12-12-mobile-revision-de-diseno-y-funciones.md).
 
 Después del login la app navega según el rol del usuario: `comprador` ve
 Inicio / Carro / Pedidos / Cuenta y `proveedor` ve Resumen / Órdenes /
@@ -129,10 +136,25 @@ son los mismos, con estas diferencias:
 
 Casos extra para mostrar validaciones:
 
-- Clave incorrecta (`compras@elfogon.test` / `otra`): "Correo o clave incorrectos."
+- Clave incorrecta (`compras@elfogon.test` / `otra`): "Correo o contraseña incorrectos."
 - Distribuidor en revisión (`contacto@laspalmas.test` / `Cotizapp.2026`, KAN-259): entra, pero en vez de la
   navegación del distribuidor ve "Tu cuenta está en revisión. Sube tus documentos desde la web en
-  cotizapp.duckdns.org" con **Cerrar sesión** (la API le niega todo salvo documentos y perfil, que están en la web).
+  cotizapp.duckdns.org", el estado de cada documento (en el fake: Inicio de actividades rechazado con su
+  motivo, Resolución sanitaria en revisión y Certificado de vigencia sin subir) y **Cerrar sesión**.
+- **Revisión del 12-12** (modo fake):
+  - Login → **¿Olvidaste tu contraseña?**: pide el correo y avisa que llega un enlace que se abre en el
+    navegador. El ojito muestra la contraseña.
+  - Comprador → **Cuenta → Mi perfil**: RUT de la empresa con puntos y guion (valida el dígito
+    verificador), teléfono `+56 9 …`; **Cambiar contraseña** con los 5 requisitos en vivo (la clave
+    nueva vale para el próximo login).
+  - Ficha del aceite: cada distribuidor muestra **Despacho a domicilio** y **Retiro en bodega** con
+    check o cruz. Una oferta con cupo 0 ya no aparece.
+  - Distribuidor → **Órdenes**: badge con los envíos por preparar, búsqueda y chips por estado; en una
+    orden por preparar, **Anular productos** (motivo y detalle) y el historial al final.
+  - Distribuidor → **Alertas → Liquidaciones y depósito anticipado**: en el seed todo lo entregado ya
+    está liquidado, así que primero marcar entregado `CM-10002` (Órdenes); después **Pedir depósito
+    anticipado** muestra la comisión del tramo y lo que llega.
+  - Distribuidor → **Cuenta → Documentos de la empresa**: estado de cada documento.
 - Rol interno (`admin@cotizapp.test` / `Cotizapp.2026`): no entra, usa el panel de administración.
 - Botón Atrás de Android en cualquier pestaña: vuelve a la primera pestaña del perfil.
 - **Rechazar pago** en la pasarela: la orden queda guardada y se puede reintentar (también desde Mis pedidos).
@@ -189,11 +211,11 @@ lib/
 │   ├── config/           # AppConfig: API_URL y USE_FAKES por --dart-define
 │   ├── error/            # Failure — errores tipados, con code y detalle del backend
 │   ├── fake/             # FakeBackend en memoria + copia del seed (USE_FAKES=true)
-│   ├── format/           # CLP, plazos, fechas, RUT
+│   ├── format/           # CLP, plazos, fechas, RUT, teléfono y política de contraseña (con sus formateadores)
 │   ├── network/          # ApiClient (Dio) hacia apps/backend
 │   ├── router/           # go_router, redirect por perfil, enlaces cotizapp://app/<ruta>, shells
 │   ├── theme/            # ThemeData Laguna (AppColors, Manrope)
-│   └── widgets/          # marca (logo en SVG, ondas, encabezado Laguna), cargando (isotipo animado), estados, gráficos
+│   └── widgets/          # marca (logo en SVG, ondas, encabezado Laguna), cargando (isotipo animado), estados, gráficos, campo de contraseña con ojito
 ├── features/             # una por feature, Clean Architecture (ver su README)
 └── main.dart             # entrypoint (ProviderScope + runApp)
 test/                     # espejo de lib/
@@ -250,7 +272,13 @@ se vuelven a copiar.
   | `CargandoCotizapp()` (68 dp) | `CargandoView` y `AsyncValueView`: todas las cargas de pantalla y sección |
   | `CargandoCotizapp(tamano: 52, sobreOscuro: true)` | Splash de Flutter, bajo el logo |
   | `CargandoCotizapp(tamano: 44)` | Conexión, mientras prueba `GET /health-check` |
-  | `CargandoCotizapp.mini(texto: ...)` (20 dp) | Comunas del checkout y seguimiento del courier |
+  | `CargandoCotizapp.mini(texto: ...)` (20 dp) | Comunas del checkout |
+
+  Una pantalla muestra **una sola carga a la vez** (revisión del
+  2026-12-12): si arma su contenido con varias fuentes, espera a todas con
+  `primeraCargaPendiente` (Inicio, Resumen, Liquidaciones); el carro solo
+  muestra la barra fina al guardar, no al tirar para refrescar; y el
+  seguimiento del courier espera con un texto quieto.
 
   Con "quitar animaciones" del sistema (`MediaQuery.disableAnimations`)
   muestra el logo quieto; la semántica es "Cargando". Los botones que
@@ -436,6 +464,17 @@ flutter test
 
 `dart_test.yaml` corta cualquier test a 1 minuto para que un test colgado
 no bloquee el CI.
+
+Diseño (revisión del 2026-12-12), en `test/features/diseno/`:
+
+- `pantallas_tamanos_test.dart` recorre las pantallas de los dos perfiles y
+  la del distribuidor en revisión en un teléfono de 360 × 640 dp con la
+  letra al 130 % y en una tablet de 1280 × 800, y falla con cualquier
+  desborde.
+- `una_sola_carga_test.dart` pone latencia en los fakes y revisa cuadro a
+  cuadro que nunca haya más de una carga en pantalla.
+
+La app no tiene tema oscuro: con el teléfono en modo oscuro se ve igual.
 
 Los datasources remotos se prueban sin backend con `test/helpers/api_simulada.dart`
 (respuestas por ruta; lo no registrado responde 404 como Fastify).

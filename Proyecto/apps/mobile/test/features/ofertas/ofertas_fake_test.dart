@@ -86,6 +86,9 @@ void main() {
 
     r = await repoDe(losAndes).actualizar(aceite, const CambiosOferta(cambiaCupo: true, cajasDisponibles: 0));
     expect(r.oferta.cajasDisponibles, 0);
+    // Sin stock no se muestra al comprador (revisión del 2026-12-12).
+    final ficha = await catalogo.producto(1, origen: 'directo');
+    expect((ficha['ofertas'] as List).cast<Map>().map((o) => o['id']), isNot(contains(aceite)));
   });
 
   test('sin cifra no limita ni descuenta al confirmar un carro', () async {
