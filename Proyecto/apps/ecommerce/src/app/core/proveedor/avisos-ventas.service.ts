@@ -1,5 +1,6 @@
 import { DOCUMENT } from "@angular/common";
 import { computed, DestroyRef, effect, inject, Injectable, InjectionToken, NgZone, signal, untracked } from "@angular/core";
+import { empresaSuspendida } from "../auth/guards";
 import { SessionState } from "../state/session.state";
 import { ResumenVentas, VentasProveedorService } from "./ventas-proveedor.service";
 
@@ -26,7 +27,7 @@ export interface AvisoNuevaVenta {
 /**
  * Badge de "Ordenes" y aviso de nueva orden del panel del proveedor
  * (2026-12-12). Mientras la sesion es de un proveedor activo (no en
- * revision), consulta el resumen al entrar y cada 45 s; con la pestana del
+ * revision ni suspendido), consulta el resumen al entrar y cada 45 s; con la pestana del
  * navegador oculta no consulta y, al volver, consulta en el acto. Sin
  * websockets: polling liviano a un endpoint de dos conteos.
  *
@@ -49,7 +50,11 @@ export class AvisosVentasService {
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private consultando = false;
-  private readonly activo = computed(() => this.session.esProveedor() && !this.session.enRevision() && !!this.session.usuario());
+  // Integracion 12-12: tampoco con la empresa suspendida (KAN-259, hd-10): el
+  // backend responde 403 PROVEEDOR_SUSPENDIDO a /proveedor/ventas/resumen.
+  private readonly activo = computed(
+    () => this.session.esProveedor() && !this.session.enRevision() && !empresaSuspendida(this.session) && !!this.session.usuario()
+  );
   private readonly alVolver = () => {
     if (this.document.visibilityState === "visible") void this.refrescar();
   };

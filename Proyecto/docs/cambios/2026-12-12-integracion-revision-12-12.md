@@ -2,16 +2,16 @@
 
 - **Fecha:** 2026-12-12
 - **Épicas:** KAN-85, KAN-86, KAN-87, KAN-88
-- **Tickets:** KAN-259 y los de cada rama (ver sus entradas)
+- **Tickets:** KAN-259, KAN-245 (órdenes del proveedor), KAN-245 a 251, KAN-240 y KAN-241 (dev-benjaycosas) y los de cada rama (ver sus entradas)
 - **Rama:** `worktree-agent-a2cac572568ecdce7`, creada desde `dev-smy` (`0b2f0f7`). No se subió:
   la sube el agente git.
 
 ## Qué se integró
 
-Cinco agentes trabajaron en paralelo el 12-12, cada uno en su rama local y
-todas basadas en `e791583`. Se fusionaron una por una, con commits de merge
+Seis agentes trabajaron en paralelo el 12-12, cada uno en su rama local y
+todas basadas en `e791583`. Las cinco primeras se fusionaron una por una, con commits de merge
 `--no-ff`, en este orden. La rama con migración fue primero, para resolver
-el resto sobre el schema final.
+el resto sobre el schema final. La sexta (órdenes del proveedor) terminó después y se fusionó al final, sobre todo lo anterior.
 
 | Orden | Rama | Commit | Qué trae | Entrada |
 |---|---|---|---|---|
@@ -20,6 +20,7 @@ el resto sobre el schema final.
 | 3 | `worktree-agent-aab168c43e4c7fd9c` | `1206865` | KAN-88: recuperar contraseña, política de 12, ojito, RUT y teléfono, Mi perfil, aviso del SII | [entrada](2026-12-12-cuenta-y-seguridad.md) |
 | 4 | `worktree-agent-a1bd8d24ffefc3c04` | `03f5310` | KAN-85: bienvenida y `/tienda`, carro lateral, categorías verticales, sin stock oculto | [entrada](2026-12-12-ux-tienda-del-comprador.md) |
 | 5 | `worktree-agent-a4f898928155dde9d` | `ceffde3` | KAN-87: app mobile | [entrada](2026-12-12-mobile-revision-de-diseno-y-funciones.md) |
+| 6 | `worktree-agent-a4f90101c4cf66d1c` | `5bc9ac5` | Órdenes del proveedor (KAN-245): detalle `/proveedor/ventas/:envioId`, anulación de productos con reembolso parcial, badge y aviso de nueva orden, correos `estado_pedido` y `productos_anulados`, filtros en la URL. Trae el merge de `origin/dev-benjaycosas` (`1e46973`: KAN-245 a 251, KAN-241, KAN-240). **Migración `0009_anulacion_lineas`, renumerada a `0010`** | [entrada](2026-12-12-ordenes-del-proveedor.md) |
 
 Antes de fusionar, la rama avanzó de `e791583` a `0b2f0f7` (`dev-smy`, con
 los dos commits de KAN-205), sin conflictos.
@@ -40,6 +41,31 @@ En todos se conservó el comportamiento de **ambos** lados.
 | `ecommerce/src/app/shared/README.md` | KAN-88, KAN-85 | Ambas listas |
 | `packages/infrastructure/test/catalogo.repository.test.ts` | KAN-86, KAN-85 | Quedan los tests de ambos lados. El de "sin stock" de KAN-85 usaba la palta, que KAN-86 archivó, y ahora usa la **bebida cola** (la única ficha publicada con una sola oferta visible) |
 | `DataBase/init/02-seed.sql` | KAN-259, KAN-86 | No se resolvió a mano: se regeneró con `generar-schema-init.sh --probar` |
+
+### Conflictos de la 6ª rama (órdenes del proveedor)
+
+| Archivo | Resolución |
+|---|---|
+| `migrations/meta/{_journal.json,0009_snapshot.json}` y `0009_anulacion_lineas.sql` | Se conservó la `0009` de KAN-259 y se borró la de la rama. Las 3 columnas de `orden_linea` se regeneraron con `pnpm db:generate --name anulacion_lineas` sobre el schema integrado: `0010_anulacion_lineas.sql`, con el mismo SQL y sin SQL a mano |
+| `domain/dtos/plantilla-correo.dto.ts` (+ test), `application/use-cases/correos.ts`, `plantillas-correo.use-cases.test.ts`, test de rutas `plantillas-correo` | Quedan las 8 plantillas en este orden: las 4 de siempre, `revision_documento_proveedor`, `nomina_liquidaciones` (KAN-259), `estado_pedido` y `productos_anulados` (órdenes). Los tests fijan las 8 y renderizan todas |
+| `backend/src/routes/index.ts` | `...cuentaRoutes`, `...pendientesRoutes` y `...ventasProveedorRoutes` |
+| `ecommerce/src/app/app.component.{ts,html,css}` | El botón del carro lateral (KAN-85) y "Mi panel" con el badge de órdenes por preparar; `<app-carro-drawer>` y `<app-aviso-nueva-venta>`; en el pie, Tienda, Términos y Privacidad |
+| `ecommerce/.../proveedor/panel-proveedor.component.ts` | La estructura de KAN-259 (banner de revisión con progreso, aviso de suspendida) con la pestaña Calificaciones y el badge de Órdenes de la rama |
+| `ecommerce/src/app/features/README.md` | La tabla de la rama, con `inicio`, `tienda`, `carro` y `cuenta` al día (bienvenida, tienda, carro lateral, Mi perfil) |
+| `CLAUDE.md` | Migraciones `0000`–`0010`; en pagos, la fórmula de KAN-259 (con la comisión de anticipo) más el párrafo de la anulación |
+| `infrastructure/README.md`, `docs/decisiones/README.md`, `docs/cambios/README.md` | Ambos lados |
+
+Además, dos ajustes después del merge, ambos por tests que fallaban:
+
+- **`AvisosVentasService`** (badge y aviso de nueva orden) consultaba `GET /proveedor/ventas/resumen` también con la empresa **suspendida**. El backend responde 403 `PROVEEDOR_SUSPENDIDO` y el test de KAN-259 (hd-10) exige que el panel suspendido no haga llamadas. Ahora solo consulta con la empresa activa: ni en revisión ni suspendida.
+- **`legal.spec.ts`**: el pie tiene ahora el enlace Tienda (KAN-85) antes de Catálogo.
+
+**Contrato con la app mobile.** Se verificó contra el backend real con una orden pagada (CM-90012):
+- `GET /proveedor/ventas/resumen` trae `{porDespachar, enPreparacion, pendientes, ultima: {envioId, ordenId, folio, cliente, fecha}}`.
+- `GET /proveedor/ventas/:envioId` trae `puedeAnular`, `cliente.contacto`, `lineas[].anulada: {en, motivo, motivoTexto, detalle}`, `montos: {productos, anulado, despacho, despachoDevuelto, comision, recibes}`, `historial[]: {fecha, tipo, texto, usuario}` y `calificacion`.
+- `POST /proveedor/ventas/:envioId/anular` responde `201 {estado, monto, despachoDevuelto, reembolso: {resultado}, correo}`. Sin detalle con `otro` da 400 y una segunda anulación da 409 `ENVIO_NO_ANULABLE`.
+
+Coincide con lo que la app lee (`apps/mobile/API_CONTRACT.md` y `ventas_proveedor_data.dart`). No hubo que cambiar la app.
 
 Lo que git fusionó solo también se revisó: `CLAUDE.md`,
 `application/use-cases/index.ts`, `seed.ts`, `app.routes.ts` (`/tienda`,
@@ -86,31 +112,20 @@ Lo que git fusionó solo también se revisó: `CLAUDE.md`,
 
 ## Migración final
 
-Hay **una sola `0009`**: `0009_docs_y_liquidaciones_anticipadas`, de KAN-259,
-y ninguna otra rama traía migración.
+Hay dos migraciones nuevas, una por tema:
 
-- **Tabla nueva:** `liquidacion_corrida`.
-- **`proveedor_documento.tipo`:** SQL a mano en 3 pasos. Amplía el enum, pasa
-  las filas a `inicio_actividades` y quita el valor viejo.
-- **Columnas nuevas:** `organizacion.tipo_cuenta_bancaria`, y en
-  `liquidacion`: `tipo`, `comision_anticipo` y `corrida_id`.
-- **Datos:** `UPDATE` a mano de la descripción de la tarea `liquidaciones`.
+- **`0009_docs_y_liquidaciones_anticipadas`** (KAN-259):
+  - tabla nueva `liquidacion_corrida`;
+  - `proveedor_documento.tipo`, con SQL a mano en 3 pasos: amplía el enum, pasa las filas a `inicio_actividades` y quita el valor viejo;
+  - columnas nuevas `organizacion.tipo_cuenta_bancaria`, y en `liquidacion`: `tipo`, `comision_anticipo` y `corrida_id`;
+  - `UPDATE` a mano de la descripción de la tarea `liquidaciones`.
+- **`0010_anulacion_lineas`** (órdenes del proveedor): `orden_linea.anulada_en`, `motivo_anulacion` y `detalle_anulacion`, todas NULL. En su rama era `0009_anulacion_lineas`; se regeneró como `0010` con `db:generate` sobre el schema integrado. Es el mismo SQL y no tiene SQL a mano.
 
 Verificación:
 
-- `pnpm db:generate` sobre el schema integrado: "No schema changes, nothing
-  to migrate".
-- `generar-schema-init.sh --probar`: 10 migraciones aplicadas y 0 pendientes
-  sobre `01-schema.sql` + `02-seed.sql`.
-- `01-schema.sql` sale igual al de KAN-259. `02-seed.sql` se regeneró: tiene
-  las frutas archivadas, `inicio_actividades` y el carro nuevo.
-
-**6ª rama (órdenes del proveedor):** si trae otra migración, se renumera a
-`0010` y se regenera con `db:generate` sobre el schema integrado. Así se hizo
-con KAN-228/230 y KAN-234/235. La app ya llama a
-`/proveedor/ventas/resumen`, `/proveedor/ventas/:envioId` y
-`/proveedor/ventas/:envioId/anular`, rutas que todavía no están en este
-backend y deberían llegar con esa rama.
+- `pnpm db:generate` sobre el schema integrado: "No schema changes, nothing to migrate".
+- `generar-schema-init.sh --probar`: 11 migraciones aplicadas y 0 pendientes sobre `01-schema.sql` + `02-seed.sql`.
+- `01-schema.sql` suma las 3 columnas y la fila de la `0010` en `__drizzle_migrations`. `02-seed.sql` se regeneró: frutas archivadas, `inicio_actividades` y el carro nuevo.
 
 ## Variables nuevas para QA
 
@@ -139,7 +154,7 @@ backend y deberían llegar con esa rama.
     `borrador`.
   - Si el carro abierto de El Fogón en QA todavía tiene el tomate, esa línea
     queda como "no disponible" hasta que el comprador la quite.
-- **La `0009` la aplica el deploy.** Pasa las filas `carpeta_tributaria` a
+- **La `0009` y la `0010` las aplica el deploy.** Pasa las filas `carpeta_tributaria` a
   `inicio_actividades` conservando su revisión. Si se quiere volver a
   revisarlas, el `UPDATE` opcional está en
   [DECISIONES-CERRADAS](../decisiones/DECISIONES-CERRADAS.md#inicio-de-actividades-reemplaza-a-la-carpeta-tributaria-2026-12-12).
@@ -155,12 +170,14 @@ y sembrada, borrada al terminar):
 |---|---|
 | `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm check-types`, `pnpm build` | verdes |
 | domain | 55 tests |
-| application | 604 tests |
-| infrastructure (contra la base local) | 242 tests |
-| backend | 267 tests |
-| ecommerce (Karma) | 246 tests |
+| application | 621 tests |
+| infrastructure (contra la base local) | 248 tests |
+| backend | 272 tests |
+| ecommerce (Karma) | 315 tests |
 | admin-site (Karma) | 296 tests |
 | mobile `flutter analyze` / `flutter test` | sin issues / 253 (+2 omitidos) |
+
+Los conteos son de la integración completa, con la 6ª rama. Con las cinco primeras eran: application 604, infrastructure 242, backend 267 y ecommerce 246.
 
 **Prueba real.** Backend en `:8000`, ecommerce en `:4200` y admin en
 `:4300`, con capturas:
@@ -179,6 +196,14 @@ y sembrada, borrada al terminar):
   columnas Tipo y Comisión anticipo.
 - **API:** `GET /catalogo/productos/14` responde 404 y `?q=palta` no trae
   nada.
+- **Órdenes del proveedor** (con la 6ª rama; base `cotizapp_integ1212b`):
+  - El Fogón compró su carro y pagó con la pasarela simulada: CM-90012, $156.870.
+  - FrigoSur ve el badge "1 orden por preparar" en Mi panel y en Órdenes, la lista filtrada y el detalle.
+  - FrigoSur anuló su producto por "Producto dañado": devuelve $69.930 con nota de crédito, su parte queda cancelada y el comprador recibe el correo `productos_anulados`.
+  - Los Andes anuló por API: 201, nota de crédito y correo.
+  - El comprador ve la anulación en `/pedidos/12`.
+  - El admin ve CM-90012 en Órdenes y en Reembolsos, y las 8 plantillas.
+  - A 1920 px el panel y la tabla de órdenes usan el contenedor de 1680 px sin desbordar; a 390 px la tabla de órdenes se ve completa.
 
 ## Archivos que tocó la integración (además de los merges)
 
@@ -206,4 +231,6 @@ y sembrada, borrada al terminar):
 - `docs/arquitectura/{MODELO-DE-DATOS,INFRA-COMO-CODIGO}.md`
 - `docs/desarrollo/CARGAR-SECRETOS-QA.md`
 - `docs/negocio/INCORPORACION-DE-PROVEEDORES.md`
+- `apps/ecommerce/src/app/core/proveedor/avisos-ventas.service.ts` y `features/legal/legal.spec.ts` (6ª rama);
+- `docs/arquitectura/MODELO-DE-DATOS.md` (fila de la `0010`);
 - esta entrada y su fila en el índice.

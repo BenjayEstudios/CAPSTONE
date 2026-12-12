@@ -64,7 +64,7 @@ describe("Privacidad, Términos y 404 (KAN-247)", () => {
     const f = TestBed.createComponent(AppComponent);
     f.detectChanges();
     const pie = (f.nativeElement as HTMLElement).querySelector("footer")!;
-    expect(enlaces(pie)).toEqual([["Catálogo", "/catalogo"], ["Vender en Cotizapp", "/vender"], ["Términos", "/terminos"], ["Privacidad", "/privacidad"]]);
+    expect(enlaces(pie)).toEqual([["Tienda", "/tienda"], ["Catálogo", "/catalogo"], ["Vender en Cotizapp", "/vender"], ["Términos", "/terminos"], ["Privacidad", "/privacidad"]]);
   });
 
   const formularios: Array<[string, Type<unknown>]> = [["registro", RegistroComponent], ["vender", VenderComponent]];

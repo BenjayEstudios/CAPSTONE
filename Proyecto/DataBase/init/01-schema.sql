@@ -31,7 +31,7 @@ CREATE TABLE `__drizzle_migrations` (
   `created_at` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `id` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -412,6 +412,9 @@ CREATE TABLE `orden_linea` (
   `precio_unitario` int unsigned NOT NULL,
   `cantidad` int unsigned NOT NULL,
   `total_linea` int unsigned NOT NULL,
+  `anulada_en` datetime DEFAULT NULL,
+  `motivo_anulacion` enum('sin_stock','producto_danado','error_precio','otro') DEFAULT NULL,
+  `detalle_anulacion` varchar(200) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `orden_linea_orden_envio_id_orden_envio_id_fk` (`orden_envio_id`),
   KEY `orden_linea_oferta_id_oferta_id_fk` (`oferta_id`),
@@ -720,4 +723,4 @@ CREATE TABLE `usuario` (
 
 
 -- Historial de migraciones (hash = sha256 del .sql, created_at = "when" del journal).
-INSERT INTO `__drizzle_migrations` VALUES (1,'741c85e785cb1de8f8a2ab1d13d42614b781399c1b6d004a9902c908ae51a81b',1792849833888),(2,'44fb077543cf17c6b413d5ec7d3d1a05a1eba86b828288bd458c8cc6284a61f8',1795050941215),(3,'2ecd379d1022812668f469fc9dc0e09833ab8e442c86ec2eb28725affc556bf0',1795207945231),(4,'609047699f032810a670909201e768d06fc28a3461bdd9d2eb6d8a749bd94b81',1795234906889),(5,'3abd806b3b3dc260eee02eb52e6159c83bbb2f6cadbb247af9a2e201a970428d',1796781995180),(6,'4b51db45f859d9b40fc201dd406e1cc80eb5f4cc264597ef195917ab2d7773cd',1796904237416),(7,'1ed14fe0afa3f67d003c82bd7447467bcede681f37af517a9630924a2078c324',1796905793647),(8,'24160d935ba1c53c78f61e9a7f55d217934cf31a4daab8fb8b2b1ea1818c7498',1796955722444),(9,'933effc4ba71587702d52d93c7fb9582be0e728091d3f6c4e2483de6e7ea1863',1796957664862),(10,'bed2bfdfa3d9041bfd08e016fe08bc81064ec1fb47b258d2dba0e3e0bf30910e',1797050608577);
+INSERT INTO `__drizzle_migrations` VALUES (1,'741c85e785cb1de8f8a2ab1d13d42614b781399c1b6d004a9902c908ae51a81b',1792849833888),(2,'44fb077543cf17c6b413d5ec7d3d1a05a1eba86b828288bd458c8cc6284a61f8',1795050941215),(3,'2ecd379d1022812668f469fc9dc0e09833ab8e442c86ec2eb28725affc556bf0',1795207945231),(4,'609047699f032810a670909201e768d06fc28a3461bdd9d2eb6d8a749bd94b81',1795234906889),(5,'3abd806b3b3dc260eee02eb52e6159c83bbb2f6cadbb247af9a2e201a970428d',1796781995180),(6,'4b51db45f859d9b40fc201dd406e1cc80eb5f4cc264597ef195917ab2d7773cd',1796904237416),(7,'1ed14fe0afa3f67d003c82bd7447467bcede681f37af517a9630924a2078c324',1796905793647),(8,'24160d935ba1c53c78f61e9a7f55d217934cf31a4daab8fb8b2b1ea1818c7498',1796955722444),(9,'933effc4ba71587702d52d93c7fb9582be0e728091d3f6c4e2483de6e7ea1863',1796957664862),(10,'bed2bfdfa3d9041bfd08e016fe08bc81064ec1fb47b258d2dba0e3e0bf30910e',1797050608577),(11,'5dd0f9454ef5c3603949b3d53883be1190379d179a9274c99513747cd474a727',1797053621449);
