@@ -103,6 +103,22 @@ que se edita es HTML parcial: el encabezado, los estilos y el pie los agrega
 el backend. Las variables de bloque (detalle, botones), que arma el sistema,
 llevan la marca **Bloque** (`docs/desarrollo/CORREO-DISENO.md`).
 
+## Recuperar la contraseña y campos de contraseña (2026-12-12)
+
+- **Rutas públicas** (sin guard, con o sin sesión), en `features/recuperar-clave/`:
+  - `/recuperar-clave`: pide el correo y llama a `POST /auth/recuperar`. El mensaje es siempre el mismo, exista o no la cuenta. Un 429 (`RATE_LIMIT`) dice cuánto esperar si llega `Retry-After`.
+  - `/restablecer-clave?token=…`: el backend arma este enlace con `ADMIN_SITE_URL`. Pide la contraseña nueva dos veces, con el indicador en vivo de requisitos, y llama a `POST /auth/restablecer`. Si sale bien, vuelve a `/login?motivo=clave-actualizada` con el aviso "Tu contraseña se actualizó…". `ENLACE_INVALIDO` muestra "Pedir un enlace nuevo"; sin token, avisa que el enlace llegó incompleto.
+- **Login:** enlace "¿Olvidaste tu contraseña?". El marco Laguna (hero y tarjeta) es `features/login/pantalla-acceso.component` y el contenido común de la tarjeta está en `features/login/acceso.css`. Lo comparten las tres pantallas.
+- **Interceptor:** `RUTAS_API_PUBLICAS` (login, recuperar, restablecer) van sin token y su 401 no redirige al login.
+- **`shared/ui/campo-clave.component.ts`** (`<app-campo-clave para="id">`): envuelve el `<input type="password">`, que conserva su `formControlName`, y agrega el botón ojito. El botón es `type="button"`, con `aria-label` Mostrar/Ocultar contraseña, `aria-pressed`, `aria-controls`, 44 px y SVG en línea. Va en todos los campos de contraseña; el código 2FA no lo lleva.
+- **`shared/ui/requisitos-clave.component.ts`** (`<app-requisitos-clave [clave]>`): lista cada requisito de `evaluarClave()` con ícono y el texto "cumplido"/"pendiente" para lectores de pantalla, en `aria-live="polite"`.
+- **`shared/validacion/validadores.ts`:** `rutValidator`, `telefonoValidator`, `claveValidator`, `clavesIgualesValidator` y los mensajes `mensajeRut` y `mensajeTelefono`. Las reglas no se duplican: vienen de `packages/domain/src/validaciones/reglas-cuenta.ts`, con el alias `@cotizapp/reglas-cuenta` de `tsconfig.json`.
+- **Usuarios:**
+  - en crear y editar, cada campo muestra su error debajo, al salir del campo o al intentar guardar;
+  - el RUT, solo al crear y opcional, exige el dígito verificador y se formatea al salir (`12.345.678-5`);
+  - el teléfono chileno es opcional, con placeholder `+56 9 1234 5678`;
+  - al backend van normalizados: RUT `12345678-5` y teléfono `+56 9 1234 5678`, o `null` si se borra al editar.
+
 ## Estado actual
 
 Scaffold mínimo, sin features implementadas. Ver

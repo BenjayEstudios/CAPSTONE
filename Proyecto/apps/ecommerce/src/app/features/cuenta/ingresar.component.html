@@ -23,7 +23,9 @@
 
       <div class="field">
         <label for="clave">Contraseña</label>
-        <input id="clave" class="input" type="password" formControlName="clave" autocomplete="current-password" />
+        <app-campo-clave para="clave">
+          <input id="clave" class="input" type="password" formControlName="clave" autocomplete="current-password" />
+        </app-campo-clave>
         @if (form.controls.clave.touched && form.controls.clave.invalid) {
           <span class="ayuda error">Escribe tu contraseña.</span>
         }

@@ -11,8 +11,9 @@ import { OrganizacionSelectorComponent } from "./organizacion-selector.component
 import { UsuariosService } from "./usuarios.service";
 import {
   ETIQUETA_ESTADO, ETIQUETA_MFA, ETIQUETA_ORDEN, ORDENES, TAMANOS_PAGINA, TAMANO_POR_DEFECTO,
-  leerOrden, leerPagina, leerTamano, mensajeErrorUsuario, resumenResultados, siguienteOrdenPorNombre, validarFormulario
+  CampoUsuario, erroresFormulario, leerOrden, leerPagina, leerTamano, mensajeErrorUsuario, resumenResultados, siguienteOrdenPorNombre
 } from "./usuarios.util";
+import { formatearRut, formatearTelefono, normalizarRut, normalizarTelefono, TELEFONO_EJEMPLO } from "../../shared/validacion/validadores";
 import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 @Component({
@@ -83,6 +84,20 @@ export class UsuariosComponent {
   readonly fMfa = signal("");
   readonly guardando = signal(false);
   readonly errorForm = signal<string | null>(null);
+  readonly telefonoEjemplo = TELEFONO_EJEMPLO;
+  /** Campos que el usuario ya dejo (blur): su error se muestra desde ahi. */
+  readonly tocados = signal<ReadonlySet<CampoUsuario>>(new Set());
+  /** Se intento guardar: se muestran todos los errores. */
+  readonly intentoGuardar = signal(false);
+  readonly erroresCampos = computed(() =>
+    erroresFormulario(
+      {
+        nombre: this.fNombre(), email: this.fEmail(), rolId: this.fRol(), organizacionId: this.fOrg(),
+        rut: this.fRut(), telefono: this.fTelefono()
+      },
+      this.panel() === "crear"
+    )
+  );
 
   // Resultado de la creacion (la clave temporal solo vive aqui hasta cerrar el aviso)
   readonly resultado = signal<CrearUsuarioRespuesta | null>(null);
@@ -176,17 +191,41 @@ export class UsuariosComponent {
   onOrganizacionForm(o: OrganizacionOpcion | null): void {
     this.fOrg.set(o ? String(o.id) : "");
     this.fOrgEtiqueta.set(o?.razonSocial ?? "");
+    this.tocar("organizacionId");
+  }
+
+  /** Error visible bajo el campo: tras dejarlo o tras intentar guardar. */
+  errorCampo(campo: CampoUsuario): string | null {
+    if (!this.intentoGuardar() && !this.tocados().has(campo)) return null;
+    return this.erroresCampos()[campo] ?? null;
+  }
+  tocar(campo: CampoUsuario): void {
+    if (this.tocados().has(campo)) return;
+    this.tocados.update((t) => new Set(t).add(campo));
+  }
+  /** Al salir del RUT: "123456785" -> "12.345.678-5" (si es valido; si no, queda tal cual para corregirlo). */
+  alSalirRut(): void {
+    this.fRut.set(formatearRut(this.fRut().trim()));
+    this.tocar("rut");
+  }
+  /** Al salir del telefono: "912345678" -> "+56 9 1234 5678". */
+  alSalirTelefono(): void {
+    this.fTelefono.set(formatearTelefono(this.fTelefono().trim()));
+    this.tocar("telefono");
   }
 
   guardar(): void {
     const p = this.panel();
     if (!p || this.guardando()) return;
     const v = { nombre: this.fNombre(), email: this.fEmail(), rolId: this.fRol(), organizacionId: this.fOrg() };
-    const invalido = validarFormulario(v, p === "crear");
-    if (invalido) {
-      this.errorForm.set(invalido);
+    this.intentoGuardar.set(true);
+    if (Object.keys(this.erroresCampos()).length) {
+      this.errorForm.set("Revisa los campos marcados.");
       return;
     }
+    // Al backend van en forma canonica: RUT "12345678-5" y telefono "+56 9 1234 5678" (o null).
+    const rut = this.fRut().trim() ? normalizarRut(this.fRut()) : null;
+    const telefono = this.fTelefono().trim() ? normalizarTelefono(this.fTelefono()) : null;
     this.guardando.set(true);
     this.errorForm.set(null);
 
@@ -197,8 +236,8 @@ export class UsuariosComponent {
           email: v.email.trim(),
           rolId: Number(v.rolId),
           organizacionId: Number(v.organizacionId),
-          ...(this.fRut().trim() ? { rut: this.fRut().trim() } : {}),
-          ...(this.fTelefono().trim() ? { telefono: this.fTelefono().trim() } : {}),
+          ...(rut ? { rut } : {}),
+          ...(telefono ? { telefono } : {}),
           modo: this.fModo(),
           ...(this.fMfa() ? { mfa: this.fMfa() as "opcional" | "activo" } : {})
         })
@@ -222,7 +261,7 @@ export class UsuariosComponent {
     this.svc
       .actualizar(p.id, {
         nombre: v.nombre.trim(),
-        telefono: this.fTelefono().trim() || null,
+        telefono,
         mfaEstado: this.fMfa() as MfaEstado,
         ...(propio ? {} : { rolId: Number(v.rolId), organizacionId: Number(v.organizacionId) })
       })
@@ -292,6 +331,8 @@ export class UsuariosComponent {
     this.fModo.set("invitacion");
     this.fMfa.set("");
     this.errorForm.set(null);
+    this.tocados.set(new Set());
+    this.intentoGuardar.set(false);
   }
 
   private navegar(params: Record<string, string | number | null>): void {

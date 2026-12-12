@@ -95,7 +95,7 @@
         <section class="documentos" aria-label="Documentos tributarios">
           <h4>
             <span>Documentos tributarios ({{ documentos().length }})</span>
-            <span class="badge simulado" title="Los DTE son simulados: no hay integración real con el SII">Simulado</span>
+            <span class="badge simulado" title="Documentos de demostración, sin validez tributaria. En producción se emitirán a través de un proveedor de facturación electrónica autorizado por el SII (integración vía API).">Simulado</span>
           </h4>
           @if (errorDocs()) {
             <p class="mensaje" role="alert">

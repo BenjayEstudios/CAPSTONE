@@ -3,7 +3,19 @@ import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import { AuthError, AuthService } from "../../core/auth/auth.service";
 import { RegistroProveedorRequest, RegistroProveedorResponse } from "../../core/models/auth.models";
-import { clavesIgualesValidator, claveValidator, formatearRut, normalizarRut, rutValidator } from "../../shared/validacion/validadores";
+import {
+  clavesIgualesValidator,
+  claveValidator,
+  formatearRut,
+  formatearRutParcial,
+  formatearTelefono,
+  normalizarRut,
+  normalizarTelefono,
+  rutValidator,
+  telefonoValidator
+} from "../../shared/validacion/validadores";
+import { CampoClaveComponent } from "../../shared/campo-clave/campo-clave.component";
+import { RequisitosClaveComponent } from "../../shared/requisitos-clave/requisitos-clave.component";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 // /vender (KAN-100): "Vender en Cotizapp". Una distribuidora pide su alta con
@@ -14,7 +26,7 @@ import { CargandoComponent } from "../../shared/cargando/cargando.component";
 @Component({
   selector: "app-vender",
   standalone: true,
-  imports: [CargandoComponent, ReactiveFormsModule, RouterLink],
+  imports: [CampoClaveComponent, CargandoComponent, ReactiveFormsModule, RequisitosClaveComponent, RouterLink],
   templateUrl: "./vender.component.html",
   styleUrl: "./cuenta.css"
 })
@@ -28,10 +40,10 @@ export class VenderComponent {
       rutEmpresa: ["", [Validators.required, rutValidator]],
       nombreFantasia: ["", [Validators.maxLength(180)]],
       giro: ["", [Validators.required, Validators.maxLength(180)]],
-      telefonoEmpresa: ["", [Validators.maxLength(24)]],
+      telefonoEmpresa: ["", [telefonoValidator]],
       nombre: ["", [Validators.required, Validators.maxLength(120)]],
       rut: ["", [Validators.required, rutValidator]],
-      telefono: ["", [Validators.maxLength(24)]],
+      telefono: ["", [telefonoValidator]],
       email: ["", [Validators.required, Validators.email, Validators.maxLength(160)]],
       clave: ["", [Validators.required, claveValidator]],
       confirmar: ["", [Validators.required]]
@@ -48,6 +60,19 @@ export class VenderComponent {
     c.setValue(formatearRut(c.value));
   }
 
+  /** Mientras escribe: puntos y guion automaticos ("123456785" -> "12.345.678-5"). */
+  escribirRut(control: "rut" | "rutEmpresa"): void {
+    const c = this.form.controls[control];
+    const formateado = formatearRutParcial(c.value);
+    if (formateado !== c.value) c.setValue(formateado, { emitEvent: false });
+  }
+
+  /** Al salir del campo, el telefono queda como +56 9 1234 5678 si es valido. */
+  formatearTel(control: "telefono" | "telefonoEmpresa"): void {
+    const c = this.form.controls[control];
+    c.setValue(formatearTelefono(c.value.trim()));
+  }
+
   invalido(control: keyof typeof this.form.controls): boolean {
     const c = this.form.controls[control];
     return c.touched && c.invalid;
@@ -62,18 +87,19 @@ export class VenderComponent {
     this.error.set(null);
     const v = this.form.getRawValue();
     const opcional = (s: string) => s.trim() || undefined;
+    const tel = (s: string) => normalizarTelefono(s) ?? undefined;
     const datos: RegistroProveedorRequest = {
       nombre: v.nombre.trim(),
       email: v.email.trim(),
       clave: v.clave,
       rut: normalizarRut(v.rut) as string,
-      telefono: opcional(v.telefono),
+      telefono: tel(v.telefono),
       empresa: {
         razonSocial: v.razonSocial.trim(),
         rut: normalizarRut(v.rutEmpresa) as string,
         nombreFantasia: opcional(v.nombreFantasia),
         giro: v.giro.trim(),
-        telefono: opcional(v.telefonoEmpresa)
+        telefono: tel(v.telefonoEmpresa)
       }
     };
     try {

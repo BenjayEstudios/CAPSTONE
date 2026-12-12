@@ -15,6 +15,7 @@ src/
 │                    application, registra plugins y el error handler
 ├── routes/          # un grupo de rutas por módulo de negocio
 │   ├── auth/          # login, registro, recuperacion de clave y 2FA TOTP
+│   ├── cuenta/        # "Mi perfil": GET/PATCH /cuenta/perfil y POST /cuenta/contrasena (2026-12-12)
 │   ├── catalogo/       # catalogo publico del comprador y comparador (KAN-145)
 │   ├── ofertas/        # ofertas del proveedor (KAN-146); importar.ts: carga desde Excel (KAN-227); importar-ia.ts: lista de precios con IA (KAN-236)
 │   ├── inventario/     # inventario del proveedor con lector de codigos (KAN-230)
@@ -312,6 +313,16 @@ Precio por mayor (KAN-212): `oferta.precio_unitario` es el precio de **una caja*
 
 Visible = producto `publicado` en categoria `activa` (y padre activo), oferta `publicada`, proveedor con organizacion `activa`. Busqueda: FULLTEXT `ix_producto_nombre_fulltext` con prefijo y plural simple (`terminoFulltext` en el repositorio) mas `LIKE` en nombre y marca. Tarifa de despacho: con token de comprador, la comuna de su organizacion (`leerAuthOpcional` en `plugins/auth.ts`; un token invalido no da error); sin sesion, la RM (region `13`). SQL a mano en `DrizzleCatalogoRepository`.
 
+## Mi perfil y cambio de contrasena (2026-12-12)
+
+Rutas en `src/routes/cuenta/`, con `requireAuth` + `requireSesion` (el proveedor en revision o suspendido recibe 403). Casos de uso en `packages/application/src/use-cases/perfil-cuenta.use-cases.ts`.
+
+- `GET /cuenta/perfil` -> `{ usuario, organizacion (con editable), direccion, direcciones }`. `direcciones` = principal primero + las usadas en ordenes.
+- `PATCH /cuenta/perfil { nombre?, telefono?, empresa?: { razonSocial?, rut?, nombreFantasia?, giro?, telefono? }, direccion?: { comunaId, calle, numero?, complemento?, referencia? } }` -> perfil actualizado. `403 ORGANIZACION_NO_EDITABLE` si una organizacion que no es cliente manda `empresa` o `direccion`; `409 RUT_EN_USO`; la direccion nueva es una fila nueva (no pisa la de ordenes pasadas). Audita en `auditoria_log` (`editar_perfil_comprador`) solo lo que cambio, separado por `usuario` y `organizacion`.
+- `POST /cuenta/contrasena { claveActual, claveNueva }` -> `200 { ok: true }`. `400 CLAVE_ACTUAL_INCORRECTA` / `400 CLAVE_REPETIDA` (400 y no 401, para no cerrar la sesion del cliente). 10 intentos por usuario cada 15 min. Audita `cambiar_clave` (nunca la clave).
+
+El checkout (`GET /carro/opciones-entrega`) ahora devuelve primero la direccion principal de la organizacion (la que se edita en Mi perfil), y por eso es la que preselecciona.
+
 ## Cuentas: login, registro y recuperacion de clave (KAN-144)
 
 Rutas publicas, todas con limite por IP:
@@ -319,10 +330,10 @@ Rutas publicas, todas con limite por IP:
 - `POST /auth/login { email, clave }` -> `{ token, usuario }` con `usuario.organizacion = { id, nombre, tipo }`. Sirve a ecommerce, mobile y admin-site (no filtra por rol). `401 CREDENCIALES_INVALIDAS` (mismo error si el correo no existe), `403 USUARIO_NO_ACTIVO` si el usuario esta suspendido o la organizacion no esta `activa`. Internos con 2FA activo: responde `{ mfaRequerido, desafio }` y se sigue en `POST /auth/admin/mfa`.
 - `POST /auth/registro/comprador { nombre, email, clave, rut, telefono?, empresa? }` -> `201 { token, usuario }`. Sin `empresa` es persona (la organizacion lleva su nombre y RUT).
 - `POST /auth/registro/proveedor { nombre, email, clave, rut?, telefono?, empresa }` -> `201 { organizacionId, estado: "en_revision", mensaje }`, sin sesion hasta la aprobacion. Abre el caso de moderacion `alta_proveedor` de la organizacion (KAN-100; si falla, se registra en el log y la solicitud queda igual).
-- `POST /auth/recuperar { email }` -> `202 { ok: true }` siempre. Envia `<ECOMMERCE_URL o ADMIN_SITE_URL>/restablecer-clave?token=...`.
-- `POST /auth/restablecer { token, clave }` -> `200 { ok: true }`; `400 ENLACE_INVALIDO` si expiro (30 min) o ya se uso.
+- `POST /auth/recuperar { email }` -> `202 { ok: true }` siempre. Envia `<ECOMMERCE_URL o ADMIN_SITE_URL>/restablecer-clave?token=...` (internos: admin-site). Rate limit: 5 por IP y 3 por correo cada 15 min (`429 RATE_LIMIT`). Audita `solicitar_recuperacion_clave` en `auditoria_log` si la cuenta existe.
+- `POST /auth/restablecer { token, clave }` -> `200 { ok: true }`; `400 ENLACE_INVALIDO` si expiro (30 min) o ya se uso. Audita `restablecer_clave` en la misma transaccion que el cambio.
 
-RUT con digito verificador (se guarda como `12345678-5`); clave de 8 a 72 caracteres con al menos una letra y un numero. El enlace de recuperacion no usa tabla: es un JWT con una huella HMAC del `hash_clave` vigente, asi que deja de servir apenas cambia la clave.
+RUT con digito verificador (se guarda como `12345678-5`), telefono chileno (se guarda como `+56 9 1234 5678`) y politica de contrasena desde el 12-12: 12 a 72 caracteres con mayuscula, minuscula, numero y simbolo. Todo sale de `packages/domain/src/dtos/validaciones.ts` (reglas en `domain/src/validaciones/reglas-cuenta.ts`, que el ecommerce y el admin-site importan por el alias `@cotizapp/reglas-cuenta`). El login **no** aplica la politica (las cuentas existentes siguen entrando). El enlace de recuperacion no usa tabla: es un JWT con una huella HMAC del `hash_clave` vigente, asi que deja de servir apenas cambia la clave.
 
 ## Segundo factor (2FA) TOTP (KAN-144)
 

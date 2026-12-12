@@ -5,6 +5,8 @@ import { AuthError, AuthService } from "../../core/auth/auth.service";
 import { clavesIgualesValidator, claveValidator } from "../../shared/validacion/validadores";
 import { PanelCuentaComponent } from "./panel-cuenta.component";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
+import { CampoClaveComponent } from "../../shared/campo-clave/campo-clave.component";
+import { RequisitosClaveComponent } from "../../shared/requisitos-clave/requisitos-clave.component";
 
 // /restablecer-clave?token=... (KAN-97): la pagina que abre el enlace del
 // correo de recuperacion (lo arma el backend con ECOMMERCE_URL). El enlace
@@ -12,7 +14,7 @@ import { CargandoComponent } from "../../shared/cargando/cargando.component";
 @Component({
   selector: "app-restablecer-clave",
   standalone: true,
-  imports: [CargandoComponent, ReactiveFormsModule, RouterLink, PanelCuentaComponent],
+  imports: [CampoClaveComponent, CargandoComponent, RequisitosClaveComponent, ReactiveFormsModule, RouterLink, PanelCuentaComponent],
   styleUrl: "./cuenta.css",
   template: `
     <div class="contenedor pagina">
@@ -33,16 +35,19 @@ import { CargandoComponent } from "../../shared/cargando/cargando.component";
             }
             <div class="field">
               <label for="clave">Contraseña nueva</label>
-              <input id="clave" class="input" type="password" formControlName="clave" autocomplete="new-password" />
+              <app-campo-clave para="clave">
+                <input id="clave" class="input" type="password" formControlName="clave" autocomplete="new-password" aria-describedby="requisitos-clave" />
+              </app-campo-clave>
               @if (form.controls.clave.touched && form.controls.clave.errors?.["clave"]) {
                 <span class="ayuda error">{{ form.controls.clave.errors?.["clave"] }}</span>
-              } @else {
-                <span class="ayuda">Al menos 8 caracteres, con letras y números.</span>
               }
             </div>
+            <app-requisitos-clave [clave]="form.controls.clave.value" idLista="requisitos-clave" />
             <div class="field">
               <label for="confirmar">Repite la contraseña</label>
-              <input id="confirmar" class="input" type="password" formControlName="confirmar" autocomplete="new-password" />
+              <app-campo-clave para="confirmar">
+                <input id="confirmar" class="input" type="password" formControlName="confirmar" autocomplete="new-password" />
+              </app-campo-clave>
               @if (form.controls.confirmar.touched && form.errors?.["clavesDistintas"]) {
                 <span class="ayuda error">Las contraseñas no coinciden.</span>
               }

@@ -22,7 +22,7 @@ describe("Vender en Cotizapp (KAN-100)", () => {
     c.form.setValue({
       razonSocial: "Distribuidora Prueba Ltda.", rutEmpresa: "76.555.444-6", nombreFantasia: "Prueba Foods", giro: "Distribución de alimentos",
       telefonoEmpresa: "", nombre: "Rita Prueba", rut: "15.222.333-1", telefono: "+56 9 1111 2222",
-      email: "ventas@prueba.test", clave: "Clave1234", confirmar: "Clave1234"
+      email: "ventas@prueba.test", clave: "Clave#Segura2026", confirmar: "Clave#Segura2026"
     });
 
   beforeEach(() => localStorage.clear());
@@ -50,7 +50,7 @@ describe("Vender en Cotizapp (KAN-100)", () => {
     const p = f.componentInstance.enviar();
     const req = ctrl.expectOne(`${API}/auth/registro/proveedor`);
     expect(req.request.body).toEqual({
-      nombre: "Rita Prueba", email: "ventas@prueba.test", clave: "Clave1234", rut: "15222333-1", telefono: "+56 9 1111 2222",
+      nombre: "Rita Prueba", email: "ventas@prueba.test", clave: "Clave#Segura2026", rut: "15222333-1", telefono: "+56 9 1111 2222",
       empresa: { razonSocial: "Distribuidora Prueba Ltda.", rut: "76555444-6", nombreFantasia: "Prueba Foods", giro: "Distribución de alimentos", telefono: undefined }
     });
     req.flush({ organizacionId: 38, estado: "en_revision", mensaje: "x" }, { status: 201, statusText: "Created" });

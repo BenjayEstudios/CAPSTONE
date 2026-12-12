@@ -10,6 +10,25 @@ export const NOMBRE_DTE: Record<number, string> = {
   61: "NOTA DE CREDITO ELECTRONICA"
 };
 export const LEYENDA_SIMULADO = "DOCUMENTO SIMULADO - SIN VALIDEZ TRIBUTARIA";
+// Pie de cada documento: deja claro el alcance (2026-12-12). Con tildes: el
+// PDF usa WinAnsi (Latin-1), que las incluye.
+export const AVISO_SII =
+  "Documento de demostración, sin validez tributaria. En producción, Cotizapp emitirá los documentos a través de un " +
+  "proveedor de facturación electrónica autorizado por el SII (integración vía API), no con un desarrollo propio.";
+
+/** Parte un texto en lineas de a lo mas `max` caracteres, sin cortar palabras. */
+export function partirEnLineas(texto: string, max: number): string[] {
+  const lineas: string[] = [];
+  let actual = "";
+  for (const palabra of texto.split(/\s+/)) {
+    if (actual && actual.length + 1 + palabra.length > max) {
+      lineas.push(actual);
+      actual = palabra;
+    } else actual = actual ? `${actual} ${palabra}` : palabra;
+  }
+  if (actual) lineas.push(actual);
+  return lineas;
+}
 
 const clp = (n: number) => "$" + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const cortar = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "." : s);
@@ -89,7 +108,7 @@ export function generarPdfDocumento(d: DocumentoDetalle): Uint8Array {
   txt(380, "TOTAL", 12, true);
   txt(490, clp(doc.total), 12, true);
   y -= 30;
-  linea("Documento generado por Cotizapp con fines de demostracion. La integracion real con el SII esta fuera del alcance del MVP.", 8);
+  for (const l of partirEnLineas(AVISO_SII, 116)) linea(l, 8, false, 11);
 
   // Ensamblado: 1 catalogo, 2 paginas, 3 Helvetica, 4 Helvetica-Bold, luego (pagina, contenido) por pagina.
   const objs: string[] = [];
