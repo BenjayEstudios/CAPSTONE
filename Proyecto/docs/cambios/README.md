@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-11 | [Correos a varias casillas: `MAIL_REDIRIGIR_A` y "Enviar prueba" con hasta 5 destinatarios](2026-12-11-correos-a-varias-casillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [APK 1.0.0+7 con la pantalla del distribuidor en revisión](2026-12-11-apk-v7-pantalla-de-revision.md) | KAN-87 | KAN-259 |
 | 2026-12-11 | [Isotipo animado en las cargas de la app mobile (1.0.0+6)](2026-12-11-loading-en-la-app.md) | KAN-87 | KAN-260 |
 | 2026-12-11 | [Indicador de carga con el isotipo en el ecommerce y el admin-site](2026-12-11-loading-con-el-isotipo.md) | KAN-88 | KAN-260 |

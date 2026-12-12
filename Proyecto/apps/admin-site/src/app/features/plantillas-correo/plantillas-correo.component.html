@@ -160,12 +160,19 @@
           <form class="prueba" (submit)="$event.preventDefault(); enviarPrueba()">
             <label for="para-prueba">Enviar correo de prueba</label>
             <div class="prueba-fila">
-              <input id="para-prueba" class="input" type="email" placeholder="tu@correo.cl" [value]="paraPrueba()"
+              <input id="para-prueba" class="input" type="text" inputmode="email" autocomplete="off"
+                placeholder="tu@correo.cl, otro@correo.cl" aria-describedby="ayuda-para-prueba" [value]="paraPrueba()"
                 (input)="paraPrueba.set($any($event.target).value)" />
               <button type="submit" class="btn btn-primary" [disabled]="!paraPrueba().trim() || enviando()">
                 @if (enviando()) { <app-cargando tamano="mini" sobreOscuro /> Enviando… } @else { Enviar prueba }
               </button>
             </div>
+            <span class="nota" id="ayuda-para-prueba">
+              Puedes escribir hasta {{ maximoDestinatarios }} correos separados por coma; llega un solo correo con todos en «Para».
+              @if (!destinatariosPrueba().error && destinatariosPrueba().correos.length > 1) {
+                <strong>Se enviará a {{ destinatariosPrueba().correos.length }} destinatarios.</strong>
+              }
+            </span>
             <span class="nota">Usa lo que estás editando (aunque no esté guardado), con los datos de ejemplo y «[Prueba]» en el asunto.</span>
           </form>
         </section>

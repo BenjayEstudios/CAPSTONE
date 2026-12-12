@@ -360,7 +360,7 @@ describe("casos de uso del admin", () => {
       { para: "demo@gmail.com" },
       1
     );
-    expect(r).toEqual({ enviado: true, para: "demo@gmail.com", asunto: "[Prueba] Nueva orden CM-10042" });
+    expect(r).toEqual({ enviado: true, para: "demo@gmail.com", destinatarios: ["demo@gmail.com"], asunto: "[Prueba] Nueva orden CM-10042" });
     expect(t.enviados[0]!.html).toContain("Distribuidora Los Andes");
     expect(t.enviados[0]!.html).toContain("Ver la orden en mi panel");
     expect(t.enviados[0]!.html).toContain("$68.893");
@@ -375,5 +375,43 @@ describe("casos de uso del admin", () => {
       enviarPruebaPlantillaCorreo({ plantillaCorreoRepository: repo, servicioCorreo: caido, marca })("nueva_orden_proveedor", { para: "demo@gmail.com" }, 1)
     ).rejects.toMatchObject({ statusCode: 502, code: "CORREO_NO_ENVIADO" });
     expect(repo.auditoria.at(-1)).toMatchObject({ datosDespues: { enviado: false, error: "535 Authentication failed" } });
+  });
+
+  it("correo de prueba a varios destinatarios: un envio con todos, sin duplicados, auditado con la lista", async () => {
+    const repo = new RepoMemoria();
+    const t = transporte();
+    const enviar = enviarPruebaPlantillaCorreo({ plantillaCorreoRepository: repo, servicioCorreo: t.servicio, marca });
+    // Tres, separados por coma y con un duplicado.
+    const r = await enviar("recuperacion_clave", { para: "a@x.cl, b@y.cl, A@x.cl, c@z.cl" }, 1);
+    expect(r).toEqual({
+      enviado: true,
+      para: "a@x.cl, b@y.cl, c@z.cl",
+      destinatarios: ["a@x.cl", "b@y.cl", "c@z.cl"],
+      asunto: "[Prueba] Recupera tu contraseña de Cotizapp"
+    });
+    expect(t.enviados).toHaveLength(1);
+    expect(t.enviados[0]!.para).toBe("a@x.cl, b@y.cl, c@z.cl");
+    expect(repo.auditoria.at(-1)).toMatchObject({
+      entidad: "correo_prueba",
+      datosDespues: { para: "a@x.cl, b@y.cl, c@z.cl", destinatarios: ["a@x.cl", "b@y.cl", "c@z.cl"], enviado: true }
+    });
+    // Como lista tambien.
+    await enviar("recuperacion_clave", { para: ["a@x.cl", "b@y.cl"] }, 1);
+    expect(t.enviados.at(-1)!.para).toBe("a@x.cl, b@y.cl");
+
+    // Uno invalido: 400 con el correo nombrado, sin enviar ni auditar.
+    const antes = { enviados: t.enviados.length, auditoria: repo.auditoria.length };
+    await expect(enviar("recuperacion_clave", { para: "a@x.cl, malo" }, 1)).rejects.toMatchObject({
+      statusCode: 400,
+      code: "VALIDACION",
+      message: "para: Correo invalido: malo"
+    });
+    // Mas de 5 distintos: 400.
+    await expect(enviar("recuperacion_clave", { para: "a@x.cl,b@x.cl,c@x.cl,d@x.cl,e@x.cl,f@x.cl" }, 1)).rejects.toMatchObject({
+      statusCode: 400,
+      message: "para: Maximo 5 correos distintos (vienen 6)"
+    });
+    expect(t.enviados).toHaveLength(antes.enviados);
+    expect(repo.auditoria).toHaveLength(antes.auditoria);
   });
 });

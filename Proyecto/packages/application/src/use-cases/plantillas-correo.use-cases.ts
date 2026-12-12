@@ -374,15 +374,21 @@ export function vistaPreviaPlantillaCorreo(deps: DepsPlantillas & { marca: Marca
 
 /**
  * Envia la plantilla (o el borrador que se esta editando) con los datos de
- * ejemplo a una direccion, para probar el SMTP y ver el correo real. El asunto
- * lleva "[Prueba]". Sale por el mismo ServicioCorreo que el resto (respeta
- * MAIL_REDIRIGIR_A) y con el mismo diseno que un correo real.
+ * ejemplo a una o varias direcciones (hasta 5, `para` como string separado
+ * por coma o como lista), para probar el SMTP y ver el correo real. El asunto
+ * lleva "[Prueba]". Es UN envio con todos los destinatarios en "Para", por el
+ * mismo ServicioCorreo que el resto: respeta MAIL_REDIRIGIR_A a proposito (en
+ * QA la prueba nunca sale del equipo; el asunto dice a quienes iba) y lleva
+ * el mismo diseno que un correo real. La respuesta y la auditoria traen
+ * `para` (los correos unidos por ", ", como antes con uno) y `destinatarios`.
  */
 export function enviarPruebaPlantillaCorreo(deps: DepsPlantillas & { servicioCorreo: ServicioCorreo; marca: MarcaCorreo }) {
   return async (clave: string, input: unknown, usuarioId: number) => {
     const dto = validar(pruebaPlantillaCorreoSchema, input);
     const { vista: v, correo } = await renderizarBorrador(deps, clave, dto);
-    const saliente: CorreoSaliente = { para: dto.para, asunto: `[Prueba] ${correo.asunto}`, texto: correo.texto, html: correo.html };
+    const destinatarios = dto.para;
+    const para = destinatarios.join(", ");
+    const saliente: CorreoSaliente = { para, asunto: `[Prueba] ${correo.asunto}`, texto: correo.texto, html: correo.html };
     let error: string | null = null;
     try {
       await deps.servicioCorreo.enviar(saliente);
@@ -395,9 +401,9 @@ export function enviarPruebaPlantillaCorreo(deps: DepsPlantillas & { servicioCor
       entidadId: v.id ?? 0,
       accion: "crear",
       datosAntes: null,
-      datosDespues: { clave, para: dto.para, asunto: saliente.asunto, enviado: error === null, ...(error ? { error } : {}) }
+      datosDespues: { clave, para, destinatarios, asunto: saliente.asunto, enviado: error === null, ...(error ? { error } : {}) }
     });
     if (error) throw new ErrorAplicacion(502, "CORREO_NO_ENVIADO", `No se pudo enviar el correo de prueba: ${error}`);
-    return { enviado: true, para: dto.para, asunto: saliente.asunto };
+    return { enviado: true, para, destinatarios, asunto: saliente.asunto };
   };
 }

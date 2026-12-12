@@ -89,7 +89,10 @@ if si "¿Configurar el correo?"; then
   pedir login "Login SMTP de Brevo (xxxx@smtp-brevo.com)" "$(actual SMTP_USER)"
   pedir_secreto clave "Clave SMTP de Brevo"
   pedir remitente "Remitente verificado en Brevo (email)" ""
-  pedir redirigir "MAIL_REDIRIGIR_A: casilla que recibe TODOS los correos en QA (vacío = destinatarios reales)" "$remitente"
+  # Una o varias casillas (hasta 5) separadas por coma, ej. "a@x.cl, b@y.cl, c@z.cl":
+  # con espacios, poner() la escribe entre comillas simples y Compose la pasa literal.
+  pedir redirigir "MAIL_REDIRIGIR_A: casillas que reciben TODOS los correos en QA, varias separadas por coma (máx. 5; \"-\" = destinatarios reales)" "$remitente"
+  if [ "$redirigir" = "-" ]; then redirigir=""; fi
   [ -n "$login" ] && [ -n "$clave" ] && [ -n "$remitente" ] || { echo "Faltan datos; no se cambia el correo."; }
   if [ -n "$login" ] && [ -n "$clave" ] && [ -n "$remitente" ]; then
     poner MAIL_DRIVER smtp; poner SMTP_HOST smtp-relay.brevo.com; poner SMTP_PORT 2525

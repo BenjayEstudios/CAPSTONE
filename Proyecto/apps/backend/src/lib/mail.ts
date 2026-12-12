@@ -47,12 +47,15 @@ function crearTransporte(env: EnvCorreo): ServicioCorreo {
 // 1. plantillas: con `db`, arma asunto y cuerpo con la plantilla activa de
 //    plantilla_correo (sin fila, inactiva o con la base caida, el contenido
 //    por defecto) y los envuelve en el diseno de Cotizapp (marcaCorreo);
-// 2. MAIL_REDIRIGIR_A: si esta, todo va a esa casilla con "[para: ...]" en el asunto;
+// 2. MAIL_REDIRIGIR_A: si esta, todo va a esas casillas (un envio con todas
+//    en "Para") con "[para: ...]" en el asunto;
 // 3. el transporte (consola o SMTP).
 export function crearServicioCorreo(env: EnvCorreo, db?: DbClient): ServicioCorreo {
   let servicio = crearTransporte(env);
-  if (env.MAIL_REDIRIGIR_A) {
-    logger.warn(`MAIL_REDIRIGIR_A activo: todos los correos se envian a ${env.MAIL_REDIRIGIR_A}`);
+  if (env.MAIL_REDIRIGIR_A && env.MAIL_REDIRIGIR_A.length > 0) {
+    const n = env.MAIL_REDIRIGIR_A.length;
+    // Con una casilla, el mismo mensaje de siempre; con varias, la cuenta y la lista.
+    logger.warn(`MAIL_REDIRIGIR_A activo: todos los correos se envian a ${n > 1 ? `${n} casillas: ` : ""}${env.MAIL_REDIRIGIR_A.join(", ")}`);
     servicio = new CorreoRedirigido(servicio, env.MAIL_REDIRIGIR_A);
   }
   if (!db) return servicio;

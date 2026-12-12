@@ -2,9 +2,11 @@ import { DatePipe } from "@angular/common";
 import { Component, computed, ElementRef, inject, OnDestroy, OnInit, signal, ViewChild } from "@angular/core";
 import { DomSanitizer, SafeHtml } from "@angular/platform-browser";
 import { BorradorPlantilla, PlantillaCorreo, VistaPreviaCorreo } from "../../core/models/plantillas-correo.models";
+import { SessionState } from "../../core/state/session.state";
 import { PlantillasCorreoService } from "./plantillas-correo.service";
 import {
-  ANCHOS_VISTA, AnchoVista, borradorDe, CampoPlantilla, contenidoDe, hayCambios, insertarEnTexto, marcaVariable, mensajeErrorPlantillas, paraEnviar
+  ANCHOS_VISTA, AnchoVista, borradorDe, CampoPlantilla, contenidoDe, hayCambios, insertarEnTexto, leerDestinatarios, marcaVariable,
+  MAXIMO_DESTINATARIOS_PRUEBA, mensajeErrorPlantillas, paraEnviar
 } from "./plantillas-correo.util";
 import { CargandoComponent } from "../../shared/ui/cargando.component";
 
@@ -23,6 +25,7 @@ import { CargandoComponent } from "../../shared/ui/cargando.component";
 export class PlantillasCorreoComponent implements OnInit, OnDestroy {
   private readonly svc = inject(PlantillasCorreoService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly session = inject(SessionState);
 
   @ViewChild("campoAsunto") campoAsunto?: ElementRef<HTMLInputElement>;
   @ViewChild("campoHtml") campoHtml?: ElementRef<HTMLTextAreaElement>;
@@ -39,7 +42,10 @@ export class PlantillasCorreoComponent implements OnInit, OnDestroy {
   readonly vista = signal<VistaPreviaCorreo | null>(null);
   readonly verTexto = signal(false);
   readonly anchoVista = signal<AnchoVista>("escritorio");
-  readonly paraPrueba = signal("");
+  /** Destinatarios de la prueba, separados por coma; parte con el correo del admin conectado. */
+  readonly paraPrueba = signal(this.session.usuario()?.email ?? "");
+  readonly destinatariosPrueba = computed(() => leerDestinatarios(this.paraPrueba()));
+  readonly maximoDestinatarios = MAXIMO_DESTINATARIOS_PRUEBA;
 
   readonly cargando = signal(false);
   readonly guardando = signal(false);
@@ -199,11 +205,15 @@ export class PlantillasCorreoComponent implements OnInit, OnDestroy {
   enviarPrueba(): void {
     const clave = this.seleccion();
     const b = this.borrador();
-    const para = this.paraPrueba().trim();
-    if (!clave || !b || !para) return;
-    this.enviando.set(true);
+    if (!clave || !b || !this.paraPrueba().trim()) return;
+    const { correos, error } = this.destinatariosPrueba();
     this.limpiarMensajes();
-    this.svc.enviarPrueba(clave, para, contenidoDe(b)).subscribe({
+    if (error) {
+      this.errorAccion.set(error);
+      return;
+    }
+    this.enviando.set(true);
+    this.svc.enviarPrueba(clave, correos, contenidoDe(b)).subscribe({
       next: (r) => {
         this.enviando.set(false);
         this.ok.set(`Correo de prueba enviado a ${r.para} («${r.asunto}»).`);

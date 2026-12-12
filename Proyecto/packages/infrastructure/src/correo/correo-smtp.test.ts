@@ -97,4 +97,25 @@ describe("CorreoRedirigido", () => {
       { para: "demo@gmail.com", asunto: "[para: compras@elfogon.test] Confirmacion de compra CM-1", texto: "t", html: "<p>t</p>" }
     ]);
   });
+
+  it("con varias casillas manda UN correo con todas en Para; el asunto conserva el destinatario original", async () => {
+    const memoria = new CorreoEnMemoria();
+    await new CorreoRedirigido(memoria, ["a@x.cl", "b@y.cl", "c@z.cl"]).enviar({ para: "compras@elfogon.test", asunto: "Nueva orden CM-1", texto: "t" });
+    expect(memoria.enviados).toEqual([{ para: "a@x.cl, b@y.cl, c@z.cl", asunto: "[para: compras@elfogon.test] Nueva orden CM-1", texto: "t" }]);
+    // Una lista de una casilla es lo mismo que el string de siempre.
+    const una = new CorreoEnMemoria();
+    await new CorreoRedirigido(una, ["demo@gmail.com"]).enviar({ para: "x@y.test", asunto: "A", texto: "t" });
+    expect(una.enviados[0]!.para).toBe("demo@gmail.com");
+    expect(() => new CorreoRedirigido(una, [])).toThrow(/al menos una casilla/);
+  });
+
+  it("por SMTP las tres casillas van en el mismo mensaje (RCPT TO por cada una)", async () => {
+    const srv = await servidorSmtp();
+    cerrar = srv.cerrar;
+    const smtp = new CorreoSmtp({ host: "127.0.0.1", port: srv.puerto, from: "Cotizapp <demo@x.cl>" });
+    await new CorreoRedirigido(smtp, ["a@x.cl", "b@y.cl", "c@z.cl"]).enviar({ para: "compras@elfogon.test", asunto: "Hola", texto: "t" });
+    expect(srv.mensajes).toHaveLength(1);
+    expect(srv.comandos.filter((c) => c.startsWith("RCPT TO"))).toEqual(["RCPT TO:<a@x.cl>", "RCPT TO:<b@y.cl>", "RCPT TO:<c@z.cl>"]);
+    expect(srv.mensajes[0]).toMatch(/^To: a@x\.cl, b@y\.cl, c@z\.cl/m);
+  });
 });

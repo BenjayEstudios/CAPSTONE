@@ -21,8 +21,10 @@ export const vistaPreviaPlantillaCorreoRoute: RouteOptions = {
 };
 
 // Envia el correo de prueba por el ServicioCorreo real (SMTP o consola, y
-// MAIL_REDIRIGIR_A). 502 CORREO_NO_ENVIADO si el SMTP lo rechaza; el intento
-// queda en auditoria_log (entidad correo_prueba) en ambos casos.
+// MAIL_REDIRIGIR_A) a uno o varios destinatarios (body.para: string separado
+// por coma o lista, hasta 5; un envio con todos). 502 CORREO_NO_ENVIADO si el
+// SMTP lo rechaza; el intento queda en auditoria_log (entidad correo_prueba,
+// con la lista) en ambos casos.
 export const pruebaPlantillaCorreoRoute: RouteOptions = {
   method: "POST",
   url: "/plantillas-correo/:clave/prueba",

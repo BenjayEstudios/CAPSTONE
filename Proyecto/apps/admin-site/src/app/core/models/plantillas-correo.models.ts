@@ -52,6 +52,8 @@ export interface ResultadoGuardadoPlantilla {
 
 export interface ResultadoPruebaCorreo {
   enviado: boolean;
+  /** Los destinatarios unidos por ", ". */
   para: string;
+  destinatarios: string[];
   asunto: string;
 }

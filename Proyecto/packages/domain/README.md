@@ -10,6 +10,8 @@ directamente sin arrastrar dependencias de servidor.
 src/
 ├── entities/       # entidades de dominio (ej. Organizacion, Producto, Oferta, Carro, Orden)
 ├── dtos/            # DTOs y schemas zod para entrada/salida de casos de uso
+│                       (lista-correos.dto.ts: lista de hasta 5 correos separados
+│                       por coma, la usan MAIL_REDIRIGIR_A y el correo de prueba)
 ├── repositories/     # interfaces de repositorio (puertos), implementadas
 │                       por @cotizapp/infrastructure
 └── services/          # puertos de servicios externos: PasarelaPago, ServicioCorreo,

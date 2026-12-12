@@ -22,7 +22,7 @@ src/
 ├── ia/                     # ExtractorListaPrecios (KAN-236): Claude con @anthropic-ai/sdk (vision, salida estructurada) y uno falso determinista
 ├── webhook/                # EmisorWebhook (KAN-228): fetch con timeout, solo https y sin red local; y uno en memoria
 ├── correo/                 # adaptadores de ServicioCorreo: CorreoConsola (dev), CorreoSmtp (nodemailer),
-│                            CorreoRedirigido (MAIL_REDIRIGIR_A, KAN-234) y CorreoEnMemoria (tests)
+│                            CorreoRedirigido (MAIL_REDIRIGIR_A, KAN-234; una o varias casillas en "Para") y CorreoEnMemoria (tests)
 ├── cron/                   # EvaluadorCron (KAN-235) con croner: valida expresiones de 5 campos y calcula
 │                            las proximas ejecuciones en una zona IANA (lo usa el planificador del backend)
 ├── storage/                # AlmacenArchivos: AlmacenLocal (disco, UPLOADS_DIR). Desde KAN-259 tambien
