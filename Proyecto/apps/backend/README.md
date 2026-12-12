@@ -33,6 +33,7 @@ src/
 cp .env.example .env
 pnpm dev            # tsx watch, puerto 3000 por defecto
 pnpm test
+pnpm test:coverage  # las mismas pruebas, con cobertura en coverage/ (KAN-240)
 pnpm build && pnpm start
 ```
 
@@ -245,6 +246,14 @@ Modulo opcional (plan Empresa en vista previa, sin cobro ni gating). `/inventari
 - `potenciales`: por comuna, cuantas organizaciones vieron (con sesion) un producto que el proveedor ofrece y en el rango se lo compraron a otro, ubicadas por la comuna de entrega de esa orden. `cubre` indica si el proveedor despacha ahi segun `proveedor_cobertura`.
 
 Tambien trae `desde`, `hasta` e `inicioMes`. Se arma con `AnaliticaRepository.embudoPorProducto`, `stockDelMes` y `potencialesPorComuna`.
+
+### Busquedas sin resultado (KAN-241)
+
+`GET /proveedor/demanda/busquedas-sin-resultado?desde&hasta` (mismo permiso, organizacion del token y rango que `/proveedor/demanda`; `busquedasSinResultadoProveedor` en application) devuelve lo que buscaron compradores de las comunas que el proveedor cubre y no encontraron, relacionado con lo que vende:
+
+- **Comuna de la busqueda:** la del evento (`comuna_id`) o, si no la trae, la de la direccion de la organizacion del comprador. Se cuenta si el proveedor la cubre por comuna o por region (`proveedor_cobertura`); sin comuna conocida no se cuenta (`AnaliticaRepository.terminosSinResultadosEnCobertura`).
+- **Categoria:** un evento sin resultado no trae categoria, asi que se relaciona por texto (`categoriaDelTermino`). Una palabra clave del termino (4 letras o mas, sin tildes, singular o plural, sin palabras vacias como "sin" o "extra") tiene que coincidir con el nombre de una categoria que vende (las de sus ofertas no borrador y su padre) o de un producto del catalogo en ella (`vocabularioDeMisCategorias`). Ejemplo: "leche sin lactosa" se relaciona con "Leche entera", de Leches y cremas.
+- **Respuesta:** `totalEnCobertura` (todas las sin resultado de sus comunas), `enMisCategorias` (las relacionadas) y `terminos` (top 10: `termino`, `veces`, `categoria`, `comunas` (3) y `otrasComunas`).
 
 ## Perfil de empresa (KAN-108)
 

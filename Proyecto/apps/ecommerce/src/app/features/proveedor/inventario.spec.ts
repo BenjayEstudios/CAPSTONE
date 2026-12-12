@@ -4,7 +4,8 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { environment } from "../../../environments/environment";
 import { MovimientoInventario, StockInventario } from "../../core/proveedor/inventario.service";
-import { cantidadConSigno, estadoCupo, InventarioProveedorComponent } from "./inventario.component";
+import { OfertaProveedor } from "../../core/proveedor/ofertas-proveedor.service";
+import { cantidadConSigno, estadoCupo, filaDesdeOferta, InventarioProveedorComponent } from "./inventario.component";
 
 const API = environment.apiUrl;
 const ACEITE: StockInventario = {
@@ -92,6 +93,110 @@ describe("Inventario del proveedor (KAN-230)", () => {
     expect(texto(el.querySelector(".tabla.stock tbody tr")!)).toContain("Cupo 35 sobre el stock");
     expect(el.querySelectorAll(".tabla.historial tbody tr").length).toBe(2);
     expect(document.activeElement?.id).toBe("campo-codigo");
+  });
+
+  describe("buscar por nombre (KAN-251)", () => {
+    // Sin EAN y todavia sin inventario: solo existe como oferta propia.
+    const HUEVOS: OfertaProveedor = {
+      id: 40, productoId: 8, precioUnitario: 41340, unidadesPorCaja: 1, cajasDisponibles: 15, cajasIniciales: 15, minimoCompra: null, plazoHoras: 24,
+      modalidadEntrega: "ambos", notasCliente: null, estado: "publicada", actualizadaEn: "2026-12-10T12:00:00Z",
+      producto: { id: 8, sku: "HUE-30", nombre: "Huevos blancos extra", formato: "Bandeja 30 un", unidad: "unidad", contenido: null, precioReferencia: 39990, topeSobreReferenciaPct: 30 }
+    };
+    const ACEITE_OFERTA: OfertaProveedor = { ...HUEVOS, id: 1, productoId: 1, producto: { ...HUEVOS.producto, id: 1, sku: "ACE-1", nombre: "Aceite vegetal maravilla", formato: "Bidón 5 L" } };
+
+    async function abrirYBuscar(q: string) {
+      (el.querySelector(".buscar-nombre") as HTMLButtonElement).click();
+      f.detectChanges();
+      await new Promise((r) => setTimeout(r));
+      const campo = el.querySelector("#campo-nombre") as HTMLInputElement;
+      expect(document.activeElement).toBe(campo);
+      campo.value = q;
+      campo.dispatchEvent(new Event("input"));
+      (el.querySelector("form.por-nombre") as HTMLFormElement).dispatchEvent(new Event("submit"));
+      f.detectChanges();
+    }
+    const opciones = () => Array.from(el.querySelectorAll<HTMLButtonElement>(".resultados-nombre .opcion"));
+
+    it("registra una entrada de un producto sin EAN y el lector vuelve a quedar enfocado", async () => {
+      await montar();
+      await abrirYBuscar("huevos");
+      ctrl.expectOne(`${API}/ofertas?pagina=1&tamano=8&q=huevos`).flush({ items: [HUEVOS], total: 1 });
+      await estable();
+      expect(texto(opciones()[0])).toContain("Huevos blancos extra");
+      expect(texto(opciones()[0])).toContain("SKU HUE-30");
+      opciones()[0].click();
+      await estable();
+      expect(el.querySelector("form.por-nombre")).toBeNull();
+      expect(texto(el.querySelector("#producto-leido")!)).toBe("Huevos blancos extra");
+      expect(texto(el.querySelector(".producto .suave")!)).toContain("EAN sin código");
+      expect(texto(el.querySelector(".cifras")!)).toContain("No está en tu inventario");
+      expect(texto(el.querySelector(".cifras")!)).toContain("15");
+      expect(document.activeElement?.id).toBe("campo-codigo");
+      (Array.from(el.querySelectorAll(".fila-cantidad .chip")).find((b) => texto(b) === "10") as HTMLButtonElement).click();
+      f.detectChanges();
+      (el.querySelector("form.movimiento") as HTMLFormElement).dispatchEvent(new Event("submit"));
+      const req = ctrl.expectOne(`${API}/inventario/movimientos`);
+      expect(req.request.body).toEqual({ productoId: 8, tipo: "entrada", cantidad: 10 });
+      req.flush({
+        movimiento: { ...MOV, id: 7, productoId: 8, producto: "Huevos blancos extra", tipo: "entrada", cantidad: 10, cajasResultantes: 10, nota: null, ordenId: null, usuario: "Ventas" },
+        stock: { ...filaDesdeOferta(HUEVOS), cajas: 10, cupoLibre: 10, diferencia: 5 }
+      });
+      await estable();
+      expect(texto(el.querySelector(".mensaje.ok")!)).toContain("Entrada de Huevos blancos extra registrada");
+      expect(el.querySelectorAll(".tabla.stock tbody tr").length).toBe(2);
+      expect(document.activeElement?.id).toBe("campo-codigo");
+      // El lector sigue igual despues.
+      await escanear("7801234000017");
+      ctrl.expectOne(`${API}/inventario/codigo/7801234000017`).flush(ACEITE);
+      await estable();
+      expect(texto(el.querySelector("#producto-leido")!)).toBe("Aceite vegetal maravilla");
+    });
+
+    it("si el producto ya esta en el inventario, usa su fila con el stock real", async () => {
+      await montar();
+      await abrirYBuscar("aceite");
+      ctrl.expectOne(`${API}/ofertas?pagina=1&tamano=8&q=aceite`).flush({ items: [ACEITE_OFERTA], total: 1 });
+      await estable();
+      opciones()[0].click();
+      await estable();
+      expect(f.componentInstance.actual()).toBe(ACEITE);
+      expect(texto(el.querySelector(".cifras")!)).toContain("12 cajas");
+    });
+
+    it("los digitos tecleados en el buscador no le devuelven el foco al lector", async () => {
+      await montar();
+      (el.querySelector(".buscar-nombre") as HTMLButtonElement).click();
+      f.detectChanges();
+      await new Promise((r) => setTimeout(r));
+      const campo = el.querySelector("#campo-nombre") as HTMLInputElement;
+      campo.dispatchEvent(new KeyboardEvent("keydown", { key: "5", bubbles: true }));
+      expect(document.activeElement).toBe(campo);
+    });
+
+    it("un codigo leido dentro del buscador va al escaneo de siempre", async () => {
+      await montar();
+      await abrirYBuscar("7801234000017");
+      ctrl.expectOne(`${API}/inventario/codigo/7801234000017`).flush(ACEITE);
+      await estable();
+      expect(el.querySelector("form.por-nombre")).toBeNull();
+      expect(texto(el.querySelector("#producto-leido")!)).toBe("Aceite vegetal maravilla");
+    });
+
+    it("sin resultados lo explica; un error se avisa; cerrar vuelve al lector", async () => {
+      await montar();
+      await abrirYBuscar("xyz");
+      ctrl.expectOne(`${API}/ofertas?pagina=1&tamano=8&q=xyz`).flush({ items: [], total: 0 });
+      await estable();
+      expect(texto(el.querySelector(".sin-resultados")!)).toContain("No encontramos productos tuyos con «xyz»");
+      (el.querySelector("form.por-nombre") as HTMLFormElement).dispatchEvent(new Event("submit"));
+      ctrl.expectOne(`${API}/ofertas?pagina=1&tamano=8&q=xyz`).flush({}, { status: 500, statusText: "x" });
+      await estable();
+      expect(texto(el.querySelector(".por-nombre .mensaje.error")!)).toContain("No pudimos buscar");
+      (el.querySelector(".buscar-nombre") as HTMLButtonElement).click();
+      f.detectChanges();
+      expect(el.querySelector("form.por-nombre")).toBeNull();
+      expect(document.activeElement?.id).toBe("campo-codigo");
+    });
   });
 
   it("no deja registrar una venta mayor al stock", async () => {

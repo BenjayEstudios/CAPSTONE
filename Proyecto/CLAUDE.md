@@ -137,7 +137,7 @@ Offer editing rules live in one place in `packages/application/src/use-cases/ofe
 
 ### Testing notes
 
-Backend/packages use vitest. `apps/admin-site` and `apps/ecommerce` use Karma + Jasmine with `ChromeHeadlessCI` (`--no-sandbox`); `karma.conf.js` falls back to `/usr/bin/chromium` when `CHROME_BIN` is unset (Docker). Use `ng test --browsers=Chrome` to watch locally.
+Backend/packages use vitest. `apps/admin-site` and `apps/ecommerce` use Karma + Jasmine with `ChromeHeadlessCI` (`--no-sandbox`); `karma.conf.js` falls back to `/usr/bin/chromium` when `CHROME_BIN` is unset (Docker). Use `ng test --browsers=Chrome` to watch locally. Coverage (KAN-240): `pnpm test:coverage` (root or any workspace) runs the same tests with coverage into each `coverage/` (vitest `@vitest/coverage-v8`; Karma via `karma.coverage.conf.js`), `pnpm cobertura:resumen` prints the per-workspace table; CI runs `test:coverage` instead of `test` with no threshold, posts that table to the job summary and uploads the html as the `cobertura` artifact (`infra/README.md`).
 
 ### Hot-reload mechanics
 

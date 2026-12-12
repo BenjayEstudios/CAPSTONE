@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import { DemandaProveedor, PanelProveedorService } from "../../core/proveedor/panel-proveedor.service";
+import { BusquedasSinResultadoProveedor, DemandaProveedor, PanelProveedorService } from "../../core/proveedor/panel-proveedor.service";
 import { formatearEntero } from "../../shared/formato";
 import { RELOJ } from "../../core/reloj";
 import { diaChile } from "../../shared/hora-chile";
@@ -16,6 +16,13 @@ export function desdeHace(dias: number, hoy: Date): string {
 /** 27.7 -> "27,7 %"; null -> "—". */
 export function textoPorcentaje(v: number | null): string {
   return v === null ? "—" : `${v.toLocaleString("es-CL", { maximumFractionDigits: 1 })} %`;
+}
+
+/** "Ñuñoa, Providencia y 2 comunas más". */
+export function textoComunas(comunas: string[], otras: number): string {
+  if (!comunas.length) return "";
+  const lista = comunas.length > 1 && !otras ? `${comunas.slice(0, -1).join(", ")} y ${comunas.at(-1)}` : comunas.join(", ");
+  return otras ? `${lista} y ${otras} ${otras === 1 ? "comuna" : "comunas"} más` : lista;
 }
 
 /** Ancho de una barra (0-100 %), relativo a `maximo`. */
@@ -44,6 +51,11 @@ export class DemandaProveedorComponent {
   readonly dias = signal(30);
   readonly datos = signal<DemandaProveedor | null>(null);
   readonly estado = signal<"cargando" | "ok" | "error">("cargando");
+  /** KAN-241: se carga aparte; si falla, el resto de la pantalla sigue. */
+  readonly busquedas = signal<BusquedasSinResultadoProveedor | null>(null);
+  readonly estadoBusquedas = signal<"cargando" | "ok" | "error">("cargando");
+  readonly comunas = textoComunas;
+  readonly maxBusquedas = computed(() => Math.max(0, ...(this.busquedas()?.terminos.map((t) => t.veces) ?? [])));
 
   readonly entero = formatearEntero;
   readonly porcentaje = textoPorcentaje;
@@ -67,12 +79,24 @@ export class DemandaProveedorComponent {
   }
 
   async cargar(): Promise<void> {
+    const desde = desdeHace(this.dias(), diaChile(this.hoy()));
     this.estado.set("cargando");
+    void this.cargarBusquedas(desde);
     try {
-      this.datos.set(await this.panel.demanda(desdeHace(this.dias(), diaChile(this.hoy()))));
+      this.datos.set(await this.panel.demanda(desde));
       this.estado.set("ok");
     } catch {
       this.estado.set("error");
+    }
+  }
+
+  async cargarBusquedas(desde = desdeHace(this.dias(), diaChile(this.hoy()))): Promise<void> {
+    this.estadoBusquedas.set("cargando");
+    try {
+      this.busquedas.set(await this.panel.busquedasSinResultado(desde));
+      this.estadoBusquedas.set("ok");
+    } catch {
+      this.estadoBusquedas.set("error");
     }
   }
 }

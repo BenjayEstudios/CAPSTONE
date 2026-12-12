@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { EstadoEnvio, VentaProveedor, VentasProveedorService } from "../../core/proveedor/ventas-proveedor.service";
 import { formatearClp, formatearEntero } from "../../shared/formato";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
+import { DetalleVentaComponent } from "./detalle-venta.component";
 
 const TAMANO = 50;
 const FECHA = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short" });
@@ -53,11 +54,12 @@ export function avisoAvance(v: Pick<VentaProveedor, "folio" | "cliente">, estado
 // folio, cliente, comuna, fecha, lineas, cajas, monto y estado. Filtros por
 // estado con su conteo y un boton por fila para avanzar el envio: preparar,
 // despachar (o dejar listo para retiro) y entregar. El proveedor solo ve su
-// tramo: sus lineas y su monto, nunca el total de la orden.
+// tramo: sus lineas y su monto, nunca el total de la orden. "Ver detalle"
+// (KAN-245) abre bajo la fila que preparar, donde entregar y cuanto recibe.
 @Component({
   selector: "app-ventas-proveedor",
   standalone: true,
-  imports: [CargandoComponent],
+  imports: [CargandoComponent, DetalleVentaComponent],
   templateUrl: "./ventas.component.html",
   styleUrl: "./ventas.component.css"
 })
@@ -74,6 +76,8 @@ export class VentasProveedorComponent {
   readonly moviendo = signal<number | null>(null);
   readonly error = signal<{ envioId: number; texto: string } | null>(null);
   readonly aviso = signal<string | null>(null);
+  /** Envios con el detalle abierto (KAN-245); se pueden abrir varios a la vez. */
+  readonly abiertos = signal<ReadonlySet<number>>(new Set());
 
   readonly clp = formatearClp;
   readonly entero = formatearEntero;
@@ -101,6 +105,14 @@ export class VentasProveedorComponent {
 
   constructor() {
     void this.cargar();
+  }
+
+  alternarDetalle(envioId: number): void {
+    this.abiertos.update((s) => {
+      const n = new Set(s);
+      if (!n.delete(envioId)) n.add(envioId);
+      return n;
+    });
   }
 
   filtrar(estado: EstadoEnvio | null): void {

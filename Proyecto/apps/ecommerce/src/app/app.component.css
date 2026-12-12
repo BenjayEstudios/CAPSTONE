@@ -76,3 +76,9 @@
   .logo { width: auto; }
   .logo img { width: auto; height: 40px; }
 }
+
+/* KAN-249: primer elemento con Tab; oculto hasta que recibe el foco. */
+.saltar { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: var(--radius-md); background: var(--color-primary); color: #fff; font-weight: 700; text-decoration: none; box-shadow: var(--shadow-card); transition: top .12s; }
+.saltar:focus, .saltar:focus-visible { top: 12px; outline: 2px solid #fff; outline-offset: -4px; }
+/* El <main> recibe el foco por programa (tabindex="-1"): sin marco. */
+.principal:focus { outline: none; }

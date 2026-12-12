@@ -49,7 +49,7 @@ html, body { height: 100%; }
 body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); font-size: 15px; line-height: 1.5; accent-color: var(--color-primary); -webkit-font-smoothing: antialiased; }
 h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 10px; text-wrap: balance; }
 a { color: var(--color-accent); }
-a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 .contenedor { max-width: var(--ancho-contenido); margin: 0 auto; padding-inline: max(16px, 3vw); }
 

@@ -196,3 +196,62 @@ describe("Mis productos publicados (KAN-103)", () => {
     expect(textoDiferencia({ posicion: 3, total: 3, diferenciaPorUnidad: 0 })).toBe("empatas con el más bajo");
   });
 });
+
+describe("Mis productos con más de 100 ofertas (KAN-250)", () => {
+  let ctrl: HttpTestingController;
+  // 150 ofertas: 120 publicadas, 20 pausadas y 10 borradores.
+  const MUCHAS = Array.from({ length: 150 }, (_, i) =>
+    oferta(1000 + i, `Producto ${String(i + 1).padStart(3, "0")}`, { estado: i < 120 ? "publicada" : i < 140 ? "pausada" : "borrador" })
+  );
+
+  async function montar(paginas: (r: HttpTestingController) => Promise<void>) {
+    TestBed.configureTestingModule({ imports: [MisProductosComponent], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    ctrl = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(MisProductosComponent);
+    f.detectChanges();
+    await paginas(ctrl);
+    await f.whenStable();
+    ctrl.expectOne(`${API}/ofertas/comparacion`).flush({ items: [] });
+    await new Promise((r) => setTimeout(r));
+    await f.whenStable();
+    f.detectChanges();
+    return f;
+  }
+  const pagina = async (n: number, items: OfertaProveedor[], total: number) => {
+    await new Promise((r) => setTimeout(r));
+    ctrl.expectOne(`${API}/ofertas?pagina=${n}&tamano=100`).flush({ items, total });
+  };
+  const filas = (el: HTMLElement) => el.querySelectorAll("tbody tr:not(.editor)").length;
+
+  afterEach(() => ctrl.verify());
+
+  it("pide la segunda página, muestra las 150 y los contadores cuadran", async () => {
+    const f = await montar(async () => {
+      await pagina(1, MUCHAS.slice(0, 100), 150);
+      await pagina(2, MUCHAS.slice(100), 150);
+    });
+    const el = f.nativeElement as HTMLElement;
+    expect(filas(el)).toBe(150);
+    expect(el.querySelector("#titulo-productos small")!.textContent).toContain("120 publicadas · 20 pausadas · 10 borradores");
+    expect(el.querySelector(".incompleto")).toBeNull();
+    // El filtro por estado recorre las 150, no solo la primera página.
+    f.componentInstance.filtro.set("borrador");
+    f.detectChanges();
+    expect(filas(el)).toBe(10);
+  });
+
+  it("si una página llega vacía, se detiene y avisa \"N de M\"", async () => {
+    const f = await montar(async () => {
+      await pagina(1, MUCHAS.slice(0, 100), 150);
+      await pagina(2, [], 150);
+    });
+    const el = f.nativeElement as HTMLElement;
+    expect(filas(el)).toBe(100);
+    expect(el.querySelector(".incompleto")!.textContent).toContain("Mostrando 100 de 150 productos");
+  });
+
+  it("con 100 o menos no pide más páginas", async () => {
+    const f = await montar(async () => pagina(1, MUCHAS.slice(0, 100), 100));
+    expect(filas(f.nativeElement)).toBe(100);
+  });
+});

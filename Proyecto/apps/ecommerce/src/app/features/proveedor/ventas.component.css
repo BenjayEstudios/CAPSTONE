@@ -15,7 +15,7 @@ h2 small { font-family: var(--font-body); font-weight: 400; font-size: 13px; col
 .tabla { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 880px; }
 .tabla th, .tabla td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--color-divider); vertical-align: middle; }
 .tabla thead th { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-soft); font-weight: 600; }
-.tabla tbody tr:not(.fila-error):hover { background: color-mix(in srgb, var(--color-text) 3%, transparent); }
+.tabla tbody tr:not(.fila-error):not(.fila-detalle):hover { background: color-mix(in srgb, var(--color-text) 3%, transparent); }
 .tabla small { display: block; font-size: 11.5px; color: var(--color-text-soft); }
 .folio { font-family: var(--font-heading); font-weight: 600; white-space: nowrap; }
 .num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -28,6 +28,8 @@ h2 small { font-family: var(--font-body); font-weight: 400; font-size: 13px; col
 .accion { text-align: right !important; white-space: nowrap; }
 .accion .btn { font-size: 13px; padding: 6px 12px; }
 .fila-error td { background: #fff; }
+.accion .ver-detalle { font-size: 13px; margin-right: 12px; vertical-align: middle; }
+.fila-detalle > td { background: #fff; padding: 16px 18px 18px; box-shadow: inset 3px 0 0 var(--color-accent); }
 .fila-error .mensaje { margin: 0; }
 .mas { display: flex; gap: 12px; align-items: center; margin-top: 14px; font-size: 13px; }
 

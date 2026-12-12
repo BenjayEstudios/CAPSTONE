@@ -1,0 +1,73 @@
+@switch (estado()) {
+  @case ("cargando") { <p class="cargando">Cargando el detalle de {{ venta().folio }}…</p> }
+  @case ("error") {
+    <p class="mensaje error" role="alert">No pudimos cargar el detalle de {{ venta().folio }}. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p>
+  }
+  @default {
+    @if (envio(); as e) {
+      <div class="detalle">
+        <section class="preparar" [attr.aria-labelledby]="'preparar-' + e.id">
+          <h3 [id]="'preparar-' + e.id">Qué preparar</h3>
+          @if (e.lineas?.length) {
+            <table class="lineas">
+              <thead>
+                <tr><th scope="col">Producto</th><th scope="col" class="num">Cajas</th><th scope="col" class="num">Precio por caja</th><th scope="col" class="num">Total</th></tr>
+              </thead>
+              <tbody>
+                @for (l of e.lineas; track l.ofertaId) {
+                  <tr>
+                    <th scope="row">{{ l.nombreProducto }}@if (l.formato) { <small>{{ l.formato }}</small> }</th>
+                    <td class="num">{{ entero(l.cantidad) }}</td>
+                    <td class="num">{{ clp(l.precioUnitario) }}</td>
+                    <td class="num">{{ clp(l.totalLinea) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="suave">Esta orden no trae el detalle de productos.</p>
+          }
+        </section>
+
+        <section class="entrega" [attr.aria-labelledby]="'entrega-' + e.id">
+          <h3 [id]="'entrega-' + e.id">{{ e.modalidad === "retiro" ? "Retiro en tu bodega" : "Despacho a domicilio" }}</h3>
+          @if (e.modalidad === "retiro") {
+            @if (e.puntoRetiro; as p) {
+              <p class="lugar"><strong>{{ p.nombre }}</strong><span>{{ p.direccion }}</span>
+                @if (p.horario) { <span class="suave">{{ p.horario }}</span> }</p>
+            } @else {
+              <p class="suave">Sin punto de retiro registrado.</p>
+            }
+            <p class="suave">El cliente retira aquí. Márcalo listo para retiro cuando lo tengas preparado.</p>
+          } @else {
+            @if (orden()?.direccionEntrega; as d) {
+              <p class="lugar"><strong>{{ textoDireccion(d) }}</strong><span class="suave">{{ d.regionNombre }}</span>
+                @if (d.referencia) { <span>{{ d.referencia }}</span> }</p>
+            } @else {
+              <p class="suave">Sin dirección de despacho registrada.</p>
+            }
+            <p class="suave">Plazo comprometido: {{ plazo(e.plazoHoras) }}.</p>
+          }
+          @if (orden()?.cliente; as c) {
+            <p class="cliente"><span class="suave">Cliente</span> {{ c.organizacion }} · {{ c.nombre }}</p>
+          }
+          <app-seguimiento-courier [envio]="e" />
+        </section>
+
+        <section class="dinero" [attr.aria-labelledby]="'montos-' + e.id">
+          <h3 [id]="'montos-' + e.id">Montos</h3>
+          <dl class="montos">
+            <div><dt>Productos</dt><dd>{{ clp(e.subtotal) }}</dd></div>
+            <div><dt>{{ e.modalidad === "retiro" ? "Retiro" : "Despacho" }}</dt><dd>{{ e.costoDespacho ? clp(e.costoDespacho) : "Sin costo" }}</dd></div>
+            @if (e.comisionMonto !== null) {
+              <div><dt>Comisión Cotizapp@if (textoComision(e.comisionPct); as pct) { ({{ pct }})}</dt><dd>−{{ clp(e.comisionMonto) }}</dd></div>
+            }
+            @if (e.montoALiquidar !== null) {
+              <div class="fuerte"><dt>Recibes</dt><dd>{{ clp(e.montoALiquidar) }}</dd></div>
+            }
+          </dl>
+        </section>
+      </div>
+    }
+  }
+}

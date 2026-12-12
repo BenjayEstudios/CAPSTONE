@@ -29,6 +29,7 @@ pnpm install
 pnpm dev     # ng serve en :4200, apunta a apps/backend en :8000 (environment.development.ts)
 pnpm build
 pnpm test
+pnpm test:coverage   # las mismas pruebas, con cobertura en coverage/ (karma.coverage.conf.js, KAN-240)
 ```
 
 ## Estilo visual (tema Laguna)
@@ -50,6 +51,12 @@ Comparte el tema del admin-site: azul marino, teal, menta y crema, Manrope, boto
 - **Botón en espera:** `@if (guardando()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { … }`. Sin texto el mini es decorativo; `sobreOscuro` va en los botones turquesa.
 
 El atenuado de una lista que se recarga (`.atenuado`) se queda. Criterios en `docs/diseno/IDENTIDAD-VISUAL.md#indicador-de-carga`.
+
+## Navegación y accesibilidad (KAN-249)
+
+- **Scroll al navegar** (`core/navegacion/desplazamiento.ts`, registrado en `app.config.ts`): el router usa `withInMemoryScrolling({ scrollPositionRestoration: "disabled" })` solo para emitir los eventos `Scroll`, y `DesplazamientoAlNavegar` decide qué hacer. Al cambiar de página (otro path) sube; con los mismos path y otros query params (filtros, orden, paginación) no se mueve; con Atrás/Adelante vuelve a la posición guardada, reintentando hasta 2 s mientras la página crece (el catálogo carga por HTTP). Deja `history.scrollRestoration` en `manual` para que el navegador no restaure por su cuenta.
+- **"Saltar al contenido"**: es lo primero con Tab (`app.component.html`), oculto hasta recibir el foco. Lleva el foco a `<main id="contenido" tabindex="-1">` sin pasar por el router, así la URL no cambia.
+- **Foco visible**: `:focus-visible` cubre `a`, `button`, `input`, `select`, `textarea` y `summary` (`styles.css`).
 
 ## Cuenta y sesión (KAN-97)
 
@@ -100,6 +107,8 @@ Para probar el pago en local usar `http://localhost:4200`: el ambiente de integr
 
 `features/pedidos/`: `/pedidos` (historial de `GET /ordenes` con filtros por estado y páginas en la URL) y `/pedidos/:id` (el detalle de KAN-96 con el seguimiento de cada envío y "Pagar ahora" si sigue pendiente). Los textos de estados y los pasos del seguimiento están en `estados.ts`, alineados con `transicionesPermitidas` del backend. "Mis pedidos" va en la cabecera solo para compradores.
 
+"Volver a comprar" (KAN-248, en el título de `/pedidos/:id`, salvo si el pedido sigue pendiente de pago): `CarroState.volverAComprar` suma todas las líneas del pedido al carro en un solo `PUT /carro`. Lo que ya estaba suma cajas y conserva su `precioVisto`; lo nuevo va con el precio pagado, así el carro avisa si cambió. Si el backend rechaza ofertas (`409 OFERTA_NO_DISPONIBLE` o `404 OFERTA_NO_ENCONTRADA` con `detalle.ofertaIds`), reintenta sin ellas; si una era una línea que ya estaba en el carro y tampoco estaba disponible, también la quita y lo cuenta aparte. Termina en `/carro`, que muestra una vez el aviso que dejó en `CarroState.avisoPendiente` ("Agregamos 3 productos de tu pedido CM-10009. Uno ya no está disponible…"). Si no queda ninguna, no toca el carro y lo explica en el pedido.
+
 ## Calificar al distribuidor (KAN-99)
 
 `features/pedidos/calificar-envio.component.ts`: en cada envío entregado del detalle, cinco estrellas y comentario opcional (`POST /ordenes/envios/:id/calificacion`), una vez; si ya calificó muestra su calificación (`envios[].calificacion` del detalle). El promedio se ve en la ficha de producto.
@@ -132,6 +141,8 @@ Un proveedor con la empresa `en_revision` ya puede ingresar, pero con el panel r
 
 `features/proveedor/productos.component.ts`: pestaña "Mis productos" (`/proveedor/productos`). Tabla de las ofertas (`GET /ofertas`) con filtros; "Editar" abre la fila con precio, cajas y motivo (`PATCH /ofertas/:id`) y el historial de precio y stock (`GET /ofertas/:id/historial`); pausar, reactivar, publicar un borrador o borrarlo. Una publicada no se guarda sobre el tope.
 
+**Más de 100 ofertas (KAN-250).** `GET /ofertas` entrega como mucho 100 por página, así que la pantalla usa `listarTodas()` (`core/proveedor/ofertas-proveedor.service.ts`): pide las páginas siguientes mientras `items < total`, quita repetidas por id y se corta ante una página vacía o a las 50 páginas. Los filtros, la búsqueda y los contadores son del lado del cliente y cubren todo lo cargado. Si quedó corto, la pantalla avisa "Mostrando N de M productos" con "Volver a cargar".
+
 "Importar desde Excel" (KAN-227, `features/proveedor/importar-ofertas.component.ts`, abierto desde la barra de herramientas de "Mis productos"): descarga la plantilla (`GET /ofertas/importar/plantilla`), elige el `.xlsx`, **simula** (`POST /ofertas/importar?simular=true`) mostrando el resultado fila a fila (se crea, se actualiza con qué cambia, sin cambios o el error) y solo entonces deja **aplicar** (`simular=false`). Al aplicar emite `aplicado` y la pantalla recarga la tabla y la comparación.
 
 "Cargar lista con IA" (KAN-236, `features/proveedor/cargar-lista-ia.component.ts`, junto a "Importar desde Excel"): subir una foto, un PDF o un `.txt`/`.csv`, o pegar el texto → **Leer y simular** (`POST /ofertas/importar-ia?simular=true`) → tabla con lo que leyó la IA, el producto del catálogo con su confianza en color (alta teal, media crema, baja salmón), el resultado y el detalle. Las filas que se crearían o actualizarían traen casilla (las de confianza baja empiezan desmarcadas); **Aplicar** reenvía solo las marcadas como `{ filas }` con `simular=false`, sin volver a leer el archivo. Con `IA_NO_CONFIGURADA` muestra "La carga con IA no está configurada en este entorno".
@@ -142,17 +153,27 @@ Arriba de la tabla, "Cómo se compara tu precio" (KAN-104): por cada oferta publ
 
 `features/proveedor/inventario.component.ts`: pestaña "Inventario" (`/proveedor/inventario`), marcada "Plan Empresa · vista previa" (sin cobro ni gating). Un lector de códigos USB o Bluetooth actúa como teclado y manda el código + Enter: el campo de escaneo queda enfocado al cargar y después de cada acción, y un dígito tecleado fuera de un campo vuelve a él. Al leer muestra el producto (`GET /inventario/codigo/:codigo`), su stock y su cupo; se elige entrada, venta en local o ajuste (conteo), la cantidad en cajas (atajos 1, 2, 5, 10, 24; escanear otra vez el mismo producto suma una caja) y se registra (`POST /inventario/movimientos`). Debajo, la tabla de stock con el cupo de la oferta, "Igualar cupo" (stock libre o una cifra menor) y los últimos movimientos. Servicio: `core/proveedor/inventario.service.ts`. Las pestañas con `plan` en `PESTANAS_PROVEEDOR` llevan la insignia del plan.
 
+**Buscar por nombre (KAN-251).** Junto al campo de escaneo, para productos sin EAN o si no hay lector. Busca en las ofertas propias (`GET /ofertas?q=`, hasta 8), y al elegir una carga el producto como lo haría el lector: si ya está en el inventario usa esa fila; si no, la arma desde la oferta (`filaDesdeOferta`, sin stock), y la API revalida el producto al registrar. Después el foco vuelve al lector. El `HostListener` de dígitos no le roba el foco al buscador porque ignora los campos, y si un lector escribe un código de 8 a 14 dígitos dentro del buscador, se manda al escaneo normal.
+
 ## Órdenes de venta (KAN-105)
 
 `features/proveedor/ventas.component.ts`: pestaña "Órdenes" (`/proveedor/ventas`). Tabla de los envíos del proveedor (`GET /proveedor/ventas`): folio, cliente, comuna, fecha, líneas, cajas, monto y estado, con filtros por estado y su conteo, y "Ver más" de a 50. Cada fila tiene el botón del siguiente paso (Preparar → Marcar despachado o listo para retiro → Marcar entregado), que llama a `PATCH /ordenes/envios/:id/estado` y recarga. Servicio: `core/proveedor/ventas-proveedor.service.ts`.
+
+"Ver detalle" (KAN-245, `features/proveedor/detalle-venta.component.ts`) abre bajo la fila lo que el proveedor necesita para despachar: qué preparar (producto, formato, cajas, precio por caja y total), dónde entregar (dirección y referencia del comprador con el plazo, o el punto de retiro con su horario), el cliente, el código del courier si lo hay (reusa `app-seguimiento-courier`) y el desglose productos, despacho, comisión y "Recibes". Lo pide a `GET /ordenes/:id`, que con alcance de proveedor devuelve solo su envío; el componente igual lo busca por `envioId` y, si no está, lo trata como error. Se vuelve a pedir si cambia el estado del envío. Se pueden abrir varias filas a la vez.
 
 ## Tus clientes (KAN-106)
 
 `features/proveedor/clientes.component.ts`: pestaña "Clientes" (`/proveedor/clientes`). Tabla de `GET /proveedor/clientes`: cliente con su contacto (o "Contacto disponible con su primera orden pagada"), tipo, comuna, órdenes (y las por pagar), comprado, última compra y recompra. "Ver más" de a 50.
 
+## Calificaciones recibidas (KAN-246)
+
+`features/proveedor/calificaciones.component.ts`: pestaña "Calificaciones" (`/proveedor/calificaciones`), lo que en la app es el botón "Reseñas". Lee `GET /calificaciones/recibidas` (servicio `core/proveedor/calificaciones-proveedor.service.ts`, forma en `apps/mobile/API_CONTRACT.md`): resumen con el promedio (es-CL, "4,67"), la cantidad, el % de entregas a tiempo (si viene) y la distribución de 5 a 1 estrellas como tabla con barras (caption y encabezados ocultos para lectores de pantalla); abajo la lista de la más nueva a la más antigua (estrellas, cliente, folio, fecha y comentario) con "Ver más" de a 20. Estado vacío, y error con "Reintentar". Con esta pestaña son 11; el espacio entre pestañas bajó a 14 px para que quepan sin scroll en el ancho del contenido.
+
 ## Demanda y cobertura (KAN-107)
 
 `features/proveedor/demanda.component.ts`: pestaña "Demanda" (`/proveedor/demanda`). Muestra lo más visto y clickeado (vistas, clicks, conversión y cajas vendidas), los productos restantes frente al inicio del mes y los clientes potenciales por comuna, con "Despachas" o "Sin cobertura" (`GET /proveedor/demanda`). Muestra los últimos 30 días, con un botón para ver los últimos 90.
+
+**Lo que buscan y no encuentran (KAN-241).** Es un bloque más en la columna derecha (`GET /proveedor/demanda/busquedas-sin-resultado`, mismo período). Muestra los términos sin resultado de compradores de las comunas que cubre, relacionados con sus categorías, cada uno con su categoría, comunas, veces y una barra, más el resumen "N de M búsquedas sin resultado de tus comunas se relacionan con lo que vendes". Se carga aparte: si falla, el resto de la pantalla sigue y tiene su propio "Reintentar". Cuando no hay términos, distingue si hubo búsquedas en sus comunas de otras categorías.
 
 ## Perfil de empresa (KAN-108)
 
@@ -193,6 +214,10 @@ En el checkout, `checkout.component.ts` usa `coberturas` de `GET /carro/opciones
 - **Últimos avisos:** entregas con estado (en cola, reintentando, entregada, falló), intentos, respuesta HTTP o error y próximo intento.
 
 El dashboard, Demanda y Documentos toman la fecha del token `RELOJ` (`core/reloj.ts`), que los tests reemplazan.
+
+## Privacidad, Términos y 404 (KAN-247)
+
+`features/legal/`: `/privacidad` y `/terminos` son componentes estáticos marcados "Borrador para la demo" (no revisados legalmente), con el contenido de `docs/negocio/INCORPORACION-DE-PROVEEDORES.md` ("Seguridad de sus datos"): los datos del distribuidor son suyos, agregados anónimos en la analítica, la tarjeta nunca pasa por Cotizapp y la Ley 21.719. No fijan cifras que el equipo no decidió (la comisión va en el contrato). Se enlazan desde el pie, y `/registro` y `/vender` dicen que al enviar se aceptan. La ruta comodín (`**`) muestra `NoEncontradaComponent` ("No encontramos esta página", con la URL pedida y enlaces al inicio y al catálogo) en vez de redirigir a la portada sin avisar.
 
 ## Tests
 

@@ -82,6 +82,39 @@
                 </li>
               }
             </ul>
+
+            <h3 class="separado" id="titulo-busquedas">Lo que buscan y no encuentran</h3>
+            <p class="nota">Búsquedas sin resultado de compradores de las comunas que cubres, relacionadas por nombre con las categorías que vendes. Son productos que podrías ofrecer.</p>
+            @switch (estadoBusquedas()) {
+              @case ("cargando") { <p class="cargando">Cargando las búsquedas…</p> }
+              @case ("error") { <p class="mensaje error busquedas-error" role="alert">No pudimos cargar las búsquedas. <button type="button" class="btn-link" (click)="cargarBusquedas()">Reintentar</button></p> }
+              @default {
+                @if (busquedas(); as b) {
+                  @if (!b.terminos.length) {
+                    <p class="vacio busquedas-vacio">
+                      @if (b.totalEnCobertura) {
+                        Hubo {{ entero(b.totalEnCobertura) }} {{ b.totalEnCobertura === 1 ? "búsqueda" : "búsquedas" }} sin resultado en tus comunas, pero ninguna se relaciona con lo que vendes.
+                      } @else {
+                        Nadie de tus comunas buscó algo sin encontrarlo en este período.
+                      }
+                    </p>
+                  } @else {
+                    <ul class="barras busquedas" aria-labelledby="titulo-busquedas">
+                      @for (t of b.terminos; track t.termino) {
+                        <li>
+                          <div class="fila">
+                            <span class="nombre">«{{ t.termino }}»<small>{{ t.categoria }} · {{ comunas(t.comunas, t.otrasComunas) }}</small></span>
+                            <span class="valor">{{ entero(t.veces) }} {{ t.veces === 1 ? "vez" : "veces" }}</span>
+                          </div>
+                          <div class="barra" aria-hidden="true"><span [style.width]="ancho(t.veces, maxBusquedas())"></span></div>
+                        </li>
+                      }
+                    </ul>
+                    <p class="nota resumen-busquedas">{{ entero(b.enMisCategorias) }} de {{ entero(b.totalEnCobertura) }} búsquedas sin resultado de tus comunas se relacionan con lo que vendes.</p>
+                  }
+                }
+              }
+            }
           </div>
         </div>
       }

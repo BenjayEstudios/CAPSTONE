@@ -54,6 +54,29 @@ describe("AppComponent (cabecera)", () => {
     expect(cats).toEqual(["Todos", "Abarrotes", "Aceites"]);
   });
 
+  it("KAN-249: lo primero con Tab es \"Saltar al contenido\", que lleva el foco al <main>", async () => {
+    const f = crear();
+    await f.whenStable();
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    try {
+      const enfocables = el.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea");
+      const saltar = enfocables[0]!;
+      expect(saltar.textContent!.trim()).toBe("Saltar al contenido");
+      expect(saltar.getAttribute("href")).toBe("#contenido");
+      const main = el.querySelector<HTMLElement>("main")!;
+      expect(main.id).toBe("contenido");
+      expect(main.getAttribute("tabindex")).toBe("-1");
+      const url = TestBed.inject(Router).url;
+      saltar.click();
+      expect(document.activeElement).toBe(main);
+      expect(TestBed.inject(Router).url).toBe(url);
+    } finally {
+      el.remove();
+    }
+  });
+
   it("el buscador lleva a /catalogo?q=", () => {
     const f = crear();
     const nav = spyOn(TestBed.inject(Router), "navigate").and.resolveTo(true);

@@ -92,6 +92,8 @@
         </div>
       </div>
 
+      <p class="legal-form">Al crear tu cuenta aceptas los <a routerLink="/terminos">Términos y condiciones</a> y la <a routerLink="/privacidad">Política de privacidad</a>.</p>
+
       <button type="submit" class="btn btn-primary btn-block" [disabled]="cargando()">
         @if (cargando()) { <app-cargando tamano="mini" sobreOscuro /> Creando tu cuenta... } @else { Crear cuenta }
       </button>

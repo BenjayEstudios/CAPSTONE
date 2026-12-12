@@ -58,3 +58,4 @@
 .acciones-enviada { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
 .acciones-enviada .btn { min-height: 44px; }
 @media (max-width: 480px) { .acciones-enviada, .acciones-enviada .btn { width: 100%; } }
+.legal-form { margin: 0; font-size: 13px; color: var(--color-text-soft); }

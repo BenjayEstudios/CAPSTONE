@@ -66,6 +66,20 @@ export interface DemandaProveedor {
   potenciales: Array<{ comunaId: number; comuna: string; region: string; clientes: number; cubre: boolean }>;
 }
 
+/**
+ * GET /proveedor/demanda/busquedas-sin-resultado (KAN-241): lo que buscaron
+ * compradores de mis comunas y no encontraron, relacionado con lo que vendo.
+ */
+export interface BusquedasSinResultadoProveedor {
+  desde: string;
+  hasta: string;
+  /** Busquedas sin resultado de las comunas que cubro (todas las categorias). */
+  totalEnCobertura: number;
+  /** De esas, las relacionadas con las categorias que vendo. */
+  enMisCategorias: number;
+  terminos: Array<{ termino: string; veces: number; categoria: string; comunas: string[]; otrasComunas: number }>;
+}
+
 export interface DireccionPerfil {
   calle: string;
   numero: string | null;
@@ -218,6 +232,11 @@ export class PanelProveedorService {
   /** Demanda y cobertura de los ultimos `dias` (KAN-107). */
   demanda(desde: string): Promise<DemandaProveedor> {
     return firstValueFrom(this.api.get<DemandaProveedor>(`/proveedor/demanda?desde=${desde}`));
+  }
+
+  /** Busquedas sin resultado de mis comunas y categorias desde `desde` (KAN-241). */
+  busquedasSinResultado(desde: string): Promise<BusquedasSinResultadoProveedor> {
+    return firstValueFrom(this.api.get<BusquedasSinResultadoProveedor>(`/proveedor/demanda/busquedas-sin-resultado?desde=${desde}`));
   }
 
   // ---- Cobertura y puntos de retiro (KAN-109)

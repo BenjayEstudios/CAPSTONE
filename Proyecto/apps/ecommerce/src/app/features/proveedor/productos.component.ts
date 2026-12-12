@@ -139,6 +139,9 @@ export class MisProductosComponent {
       .filter((o) => !q || o.producto.nombre.toLowerCase().includes(q) || o.producto.sku.toLowerCase().includes(q))
       .sort((a, b) => a.producto.nombre.localeCompare(b.producto.nombre, "es"));
   });
+  /** Total que informa la API; si no se alcanzo a cargar todo, se avisa "N de M". */
+  readonly totalServidor = signal(0);
+  readonly incompleto = computed(() => this.ofertas().length < this.totalServidor());
   readonly conteo = computed(() => {
     const t = { publicada: 0, pausada: 0, borrador: 0 };
     for (const o of this.ofertas()) t[o.estado]++;
@@ -152,7 +155,10 @@ export class MisProductosComponent {
   async cargar(): Promise<void> {
     this.estado.set("cargando");
     try {
-      this.ofertas.set((await this.servicio.listar({ tamano: 100 })).items);
+      // KAN-250: todas las paginas; los filtros y contadores son del lado del cliente.
+      const r = await this.servicio.listarTodas();
+      this.ofertas.set(r.items);
+      this.totalServidor.set(r.total);
       this.estado.set("ok");
       void this.compararPrecios();
     } catch {

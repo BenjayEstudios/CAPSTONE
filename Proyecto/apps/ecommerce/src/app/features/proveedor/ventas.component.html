@@ -40,6 +40,8 @@
                   <td class="num fuerte">{{ clp(v.monto) }}</td>
                   <td><span class="tag" [attr.data-tono]="estados[v.estado].tono">{{ estados[v.estado].texto }}</span></td>
                   <td class="accion">
+                    <button type="button" class="btn-link ver-detalle" [attr.aria-expanded]="abiertos().has(v.envioId)" [attr.aria-controls]="'detalle-' + v.envioId"
+                      (click)="alternarDetalle(v.envioId)">{{ abiertos().has(v.envioId) ? "Ocultar detalle" : "Ver detalle" }}<span class="visualmente-oculto"> de {{ v.folio }}</span></button>
                     @if (v.siguiente; as s) {
                       <button type="button" class="btn" [class.btn-primary]="v.estado === 'por_despachar'" [class.btn-secondary]="v.estado !== 'por_despachar'"
                         [disabled]="moviendo() !== null" (click)="avanzar(v)">@if (moviendo() === v.envioId) { <app-cargando tamano="mini" [sobreOscuro]="v.estado === 'por_despachar'" /> Guardando… } @else { {{ textoAccion(s) }} }</button>
@@ -48,6 +50,9 @@
                 </tr>
                 @if (error()?.envioId === v.envioId) {
                   <tr class="fila-error"><td colspan="9"><p class="mensaje error" role="alert">{{ error()!.texto }}</p></td></tr>
+                }
+                @if (abiertos().has(v.envioId)) {
+                  <tr class="fila-detalle" [id]="'detalle-' + v.envioId"><td colspan="9"><app-detalle-venta [venta]="v" /></td></tr>
                 }
               }
             </tbody>

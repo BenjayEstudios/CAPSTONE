@@ -13,6 +13,7 @@ export const PESTANAS_PROVEEDOR: Array<{ ruta: string; etiqueta: string; exacta?
   { ruta: "/proveedor/inventario", etiqueta: "Inventario", plan: "Empresa" },
   { ruta: "/proveedor/ventas", etiqueta: "Órdenes" },
   { ruta: "/proveedor/clientes", etiqueta: "Clientes" },
+  { ruta: "/proveedor/calificaciones", etiqueta: "Calificaciones" },
   { ruta: "/proveedor/demanda", etiqueta: "Demanda" },
   { ruta: "/proveedor/cobertura", etiqueta: "Cobertura" },
   { ruta: "/proveedor/documentos", etiqueta: "Documentos" },
@@ -92,8 +93,8 @@ export const PESTANAS_PROVEEDOR_EN_REVISION: typeof PESTANAS_PROVEEDOR = [
     .revision-acciones { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
     .revision-acciones .btn { min-height: 44px; }
     .revision-acciones .aviso-revision { margin: 0; font-size: 14px; font-weight: 600; }
-    .pestanas { display: flex; gap: 22px; border-bottom: 1px solid var(--color-divider); margin: 18px 0 26px; overflow-x: auto; }
-    .pestanas a { padding: 10px 0; color: var(--color-text-soft); text-decoration: none; font-size: 14.5px; border-bottom: 3px solid transparent; white-space: nowrap; }
+    .pestanas { display: flex; gap: 14px; border-bottom: 1px solid var(--color-divider); margin: 18px 0 26px; overflow-x: auto; }
+    .pestanas a { padding: 10px 0; color: var(--color-text-soft); text-decoration: none; font-size: 14px; border-bottom: 3px solid transparent; white-space: nowrap; }
     .pestanas .plan { margin-left: 6px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: var(--color-crema); color: var(--tinta); vertical-align: 1px; }
     .pestanas a.activa { color: var(--color-accent-800); border-bottom-color: var(--color-accent); font-weight: 600; }
     @media (max-width: 640px) {

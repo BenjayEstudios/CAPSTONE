@@ -82,6 +82,15 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
     async potencialesPorComuna() {
       return [{ comunaId: 20, comuna: "Ñuñoa", region: "RM", clientes: 2, cubre: true }];
     }
+    async terminosSinResultadosEnCobertura() {
+      return [
+        { termino: "leche sin lactosa", veces: 5, comunas: ["Ñuñoa"] },
+        { termino: "levadura", veces: 2, comunas: ["Ñuñoa"] }
+      ];
+    }
+    async vocabularioDeMisCategorias() {
+      return [{ categoria: "Leches y cremas", texto: "Leche entera" }];
+    }
   },
   DrizzleOrdenRepository: class {
     async listar() {
@@ -207,6 +216,22 @@ describe("GET /proveedor/demanda (KAN-107)", () => {
       potenciales: [{ comuna: "Ñuñoa", clientes: 2, cubre: true }]
     });
     expect((await app.inject({ method: "GET", url: "/proveedor/demanda?desde=2020-01-01", headers: bearer("7") })).statusCode).toBe(400);
+  });
+});
+
+describe("GET /proveedor/demanda/busquedas-sin-resultado (KAN-241)", () => {
+  it("sin token 401; sin permiso de proveedor 403; el proveedor ve lo relacionado con lo que vende", async () => {
+    const url = "/proveedor/demanda/busquedas-sin-resultado";
+    expect((await app.inject({ method: "GET", url })).statusCode).toBe(401);
+    expect((await app.inject({ method: "GET", url, headers: bearer("5") })).statusCode).toBe(403);
+    const r = await app.inject({ method: "GET", url, headers: bearer("7") });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({
+      totalEnCobertura: 7,
+      enMisCategorias: 5,
+      terminos: [{ termino: "leche sin lactosa", veces: 5, categoria: "Leches y cremas", comunas: ["Ñuñoa"], otrasComunas: 0 }]
+    });
+    expect((await app.inject({ method: "GET", url: `${url}?desde=2020-01-01`, headers: bearer("7") })).statusCode).toBe(400);
   });
 });
 
