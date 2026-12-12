@@ -3,7 +3,8 @@ import { inject, Injectable } from "@angular/core";
 import { map } from "rxjs";
 import { ApiClient } from "../../core/api/api.client";
 import {
-  CorridasRespuesta, FiltrosLiquidaciones, Liquidacion, LiquidacionDetalle, LiquidacionesRespuesta, ResultadoGeneracion
+  CorridasRespuesta, FiltrosLiquidaciones, FiltrosSolicitudesAnticipo, Liquidacion, LiquidacionDetalle, LiquidacionesRespuesta, ResultadoAprobacion,
+  ResultadoGeneracion, SolicitudAnticipo, SolicitudesAnticipoRespuesta
 } from "../../core/models/liquidaciones.models";
 import { nombreArchivoNomina, normalizarLiquidacion } from "./liquidaciones.util";
 
@@ -12,6 +13,16 @@ export function construirParams(f: FiltrosLiquidaciones): HttpParams {
   if (f.proveedorId !== undefined && f.proveedorId !== "") p = p.set("proveedorId", String(f.proveedorId));
   if (f.estado) p = p.set("estado", f.estado);
   if (f.tipo) p = p.set("tipo", f.tipo);
+  if (f.desde) p = p.set("desde", f.desde);
+  if (f.hasta) p = p.set("hasta", f.hasta);
+  return p.set("pagina", String(f.pagina ?? 1)).set("tamano", String(f.tamano ?? 20));
+}
+
+/** Query de GET /liquidaciones/solicitudes (omite los filtros vacios). */
+export function construirParamsSolicitudes(f: FiltrosSolicitudesAnticipo): HttpParams {
+  let p = new HttpParams();
+  if (f.estado) p = p.set("estado", f.estado);
+  if (f.proveedorId !== undefined && f.proveedorId !== "") p = p.set("proveedorId", String(f.proveedorId));
   if (f.desde) p = p.set("desde", f.desde);
   if (f.hasta) p = p.set("hasta", f.hasta);
   return p.set("pagina", String(f.pagina ?? 1)).set("tamano", String(f.tamano ?? 20));
@@ -35,6 +46,22 @@ export class LiquidacionesService {
   }
   generar(desde: string, hasta: string) {
     return this.api.post<ResultadoGeneracion>("/liquidaciones/generar", { desde, hasta });
+  }
+
+  // ---- 2026-12-12 (contrato v2): solicitudes de deposito anticipado
+  solicitudes(f: FiltrosSolicitudesAnticipo) {
+    return this.api.get<SolicitudesAnticipoRespuesta>(`/liquidaciones/solicitudes?${construirParamsSolicitudes(f).toString()}`);
+  }
+  solicitud(id: number) {
+    return this.api.get<SolicitudAnticipo>(`/liquidaciones/solicitudes/${id}`);
+  }
+  /** Aprueba con el neto que el admin esta viendo (409 ACUMULADO_CAMBIO trae el monto de ahora en error.detalle). */
+  aprobarSolicitud(id: number, netoConfirmado: number) {
+    return this.api.post<ResultadoAprobacion>(`/liquidaciones/solicitudes/${id}/aprobar`, { netoConfirmado });
+  }
+  /** Rechaza con motivo (5 a 300 caracteres); libera los envios. */
+  rechazarSolicitud(id: number, motivo: string) {
+    return this.api.post<{ solicitud: SolicitudAnticipo }>(`/liquidaciones/solicitudes/${id}/rechazar`, { motivo });
   }
 
   /** 2026-12-12: nominas de pago (una por corrida que genero liquidaciones). */

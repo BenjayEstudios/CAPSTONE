@@ -46,11 +46,13 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `GET /calificaciones/recibidas` | ✅ | Calificaciones recibidas (KAN-135, API en KAN-200) |
 | `GET /alertas/proveedor` | ✅ | Alertas (KAN-137, KAN-101) |
 | `GET /ofertas` · `PATCH /ofertas/:id` | ✅ | Mis ofertas: pausar, reanudar, cupo y precio por caja (KAN-229, API de KAN-146) |
+| `POST /ofertas/importar-ia?simular=` | ✅ | Cargar lista con IA desde Mis ofertas: foto, galería, PDF o texto (KAN-236, en la app desde el 2026-12-12) |
 | `POST /auth/recuperar` | ✅ | "¿Olvidaste tu contraseña?" (2026-12-12) |
 | `GET /cuenta/perfil` · `PATCH /cuenta/perfil` | 🆕 | Mi perfil (2026-12-12) |
 | `POST /cuenta/contrasena` | 🆕 | Cambiar contraseña (2026-12-12) |
 | `GET /proveedor/documentos` | ✅ + campos 🆕 | Documentos de la empresa y pantalla en revisión (2026-12-12) |
-| `GET /liquidaciones/anticipada` · `POST /liquidaciones/anticipada` | 🆕 | Depósito anticipado (2026-12-12) |
+| `GET /liquidaciones/anticipada[?envios=]` · `POST /liquidaciones/anticipada` | 🆕 | Depósito anticipado con selección de entregas; el POST crea una solicitud que aprueba el admin (2026-12-12) |
+| `POST /liquidaciones/anticipada/solicitudes/:id/cancelar` | 🆕 | Cancelar la solicitud de depósito anticipado pendiente (2026-12-12) |
 | `GET /proveedor/ventas/resumen` | 🆕 | Badge "por preparar" y aviso de orden nueva (2026-12-12) |
 | `GET /proveedor/ventas/:envioId` | 🆕 | Detalle de la orden del distribuidor (2026-12-12) |
 | `POST /proveedor/ventas/:envioId/anular` | 🆕 | Anular productos con motivo (2026-12-12) |
@@ -808,6 +810,56 @@ cambia. Respuesta `200 { "oferta": <igual que en GET>, "revisionPrecio": null }`
   `400 VALIDACION` (`"(raiz): Indica al menos un campo a modificar"`,
   `"cajasDisponibles: Number must be greater than or equal to 0"`).
 
+## ✅ `POST /ofertas/importar-ia?simular=true|false` — KAN-236 (en la app desde el 2026-12-12)
+
+"Cargar lista con IA" de Mis ofertas. Ruta del backend:
+`apps/backend/src/routes/ofertas/importar-ia.ts`; tipos en
+`packages/domain/src/dtos/importar-ofertas-ia.dto.ts`. Permiso
+`publicar_precio_stock`; mismo flujo que la web (`cargar-lista-ia`).
+
+- **Leer y simular** (`simular=true`, no guarda nada):
+  - foto o PDF: `multipart/form-data` con el campo **`archivo`** (la app
+    manda `filename` y `contentType`, pero el backend reconoce el tipo por los
+    primeros bytes: JPEG, PNG o `%PDF-`). La foto sale del teléfono achicada
+    (lado mayor 2000 px, JPEG 80 %);
+  - texto pegado: JSON `{ "texto": "..." }` (hasta 60.000 caracteres).
+- **Aplicar** (`simular=false`): JSON `{ "filas": [{ fila, productoId,
+  extraida, confianza }] }` con las filas que el distribuidor dejó marcadas
+  (`extraida` tal como vino en la simulación). No vuelve a llamar a la IA ni
+  cuenta para el límite.
+- Respuesta (las dos): `{ simulacion, totalFilas, resumen: { creadas,
+  actualizadas, sinCambios, errores, noEncontradas }, modelo, filas: [{ fila,
+  sku, ean, producto?, accion: crear|actualizar|sin_cambios|error|no_encontrado,
+  ofertaId?, estado?, cambios?: ["precio $49.960 -> $48.960", ...], aviso?,
+  revisionPrecio?, error?: { codigo, mensaje }, extraida: { nombre, marca,
+  formato, precioCaja, unidadesPorCaja, cajasDisponibles, sku, ean,
+  confianza: alta|media|baja, nota }, productoAsociado: { id, sku, ean, nombre,
+  marca, formato } | null, asociacion: { via, confianza } | null, confianza }] }`.
+  `modelo` es el modelo de IA, `"falso"` con `IA_EXTRACTOR=falso`, `null` al
+  aplicar. Los montos de `extraida` pueden venir decimales: la app los redondea.
+- Errores de toda la carga y lo que muestra la app (`mensajeErrorListaIA`):
+
+  | Status | `code` | Mensaje en la app |
+  |---|---|---|
+  | 503 | `IA_NO_CONFIGURADA` | "La carga con IA no está configurada en este entorno…" (sugiere "Importar desde Excel" en la web) |
+  | 429 | `RATE_LIMIT` | "Llegaste al límite de lecturas con IA por ahora…" (10 lecturas cada 10 min por usuario) |
+  | 413 | `ARCHIVO_DEMASIADO_GRANDE`, `FST_REQ_FILE_TOO_LARGE` (backend o Nginx), `LISTA_DEMASIADO_LARGA` | "El archivo supera el tamaño máximo (5 MB)…" / "El texto supera los 60.000 caracteres…" |
+  | 422 | `LISTA_SIN_FILAS`, `IA_RECHAZO` | Foto ilegible: "No encontramos productos con precio en la lista. Prueba con una foto más nítida…" |
+  | 422 / 502 | `IA_RESPUESTA_INVALIDA`, `IA_NO_DISPONIBLE` | El mensaje del backend |
+  | 400 | `ARCHIVO_INVALIDO`, `ARCHIVO_VACIO` | "Sube una foto (JPG o PNG) o un PDF…" / "La lista está vacía." |
+  | 403 | `PROVEEDOR_EN_REVISION`, `PROVEEDOR_SUSPENDIDO` | "Tu empresa está en revisión…" / "…suspendida…" |
+  | 504 o sin respuesta a tiempo | — | "La lectura tardó demasiado…" |
+
+  La app espera hasta 75 s esta ruta (el resto, 15 s): el backend corta la
+  IA a los 55 s y Nginx a los 60 s. Una foto de más de 5 MB no se sube.
+- Errores de una fila (no cortan la carga): `PRODUCTO_NO_ENCONTRADO`,
+  `PRECIO_SOBRE_TOPE`, `PROVEEDOR_NO_ACTIVO`, `PRODUCTO_REPETIDO_EN_ARCHIVO`,
+  `VALIDACION`, etc., en `filas[].error`.
+
+Verificado el 2026-12-12 contra un backend local con `IA_EXTRACTOR=falso`
+(`test/integracion/lista_ia_api_local_test.dart`): multipart de la foto,
+JSON del texto, aplicar y `ARCHIVO_INVALIDO`.
+
 ## Endpoints del 2026-12-12
 
 Lo que la app lee y manda de los contratos "Cuenta y seguridad",
@@ -847,14 +899,64 @@ muestra un mensaje por línea sin el nombre del campo.
   calcula desde `actual`.
 - `GET /liquidaciones/mias`: cada liquidación suma `tipo` (`semanal |
   anticipada`) y `comisionAnticipo`.
-- `GET /liquidaciones/anticipada` → `{disponible, motivo, mensaje,
-  acumulado: {envios, montoBruto, comision, montoNeto, desde, hasta},
-  comisionAnticipo, netoARecibir, tramo, tramos, solicitudAbierta}`.
-  `motivo`: `SIN_PENDIENTES | ANTICIPO_ABIERTO | MONTO_INSUFICIENTE`.
-- `POST /liquidaciones/anticipada` `{netoConfirmado}` → `201 {liquidacion,
-  corridaId}`. `409 ACUMULADO_CAMBIO` si cambió lo acumulado: la app recarga
-  la vista previa. Comisión: menos de $300.000 → $3.000; $300.000 a
-  $1.999.999 → 1,5 % con tope de $10.000; $2.000.000 o más → 1 %.
+- `GET /liquidaciones/anticipada[?envios=12,15,18]` → `{disponible, motivo,
+  mensaje, acumulado: {envios, montoBruto, comision, montoNeto, desde,
+  hasta}, comisionAnticipo, netoARecibir, tramo, tramos, solicitudAbierta,
+  elegibles, seleccion}`. `motivo`: `SIN_PENDIENTES | ANTICIPO_ABIERTO |
+  MONTO_INSUFICIENTE`. `envios` (opcional) son ids de envío separados por
+  coma (1 a 500; vacío o mal formado → `400 VALIDACION`); sin él se calcula
+  sobre todas las entregas elegibles.
+  - `acumulado`, `comisionAnticipo`, `netoARecibir` y `tramo` son **de la
+    selección** (`seleccion`, los ids usados en el cálculo).
+  - `elegibles[]` trae siempre todas las entregas que se pueden adelantar
+    (entregadas y sin liquidar), por fecha de entrega: `{envioId, ordenId,
+    ordenCodigo, cliente, entregadoEn, montoBruto, comision, montoNeto}`
+    (`montoNeto` = bruto − comisión Cotizapp, lo que recibiría el martes).
+  - Sin `elegibles` (backend anterior) la app muestra el flujo antiguo: el
+    resumen de todo, sin lista, y el POST sin `envios`.
+  - Aprobación del admin (contrato v2): `solicitudPendiente`
+    (`SolicitudAnticipo | null`) y `solicitudes` (las últimas 5, más nuevas
+    primero, cualquier estado). `elegibles` ya no trae los envíos reservados
+    por una solicitud pendiente. `motivo` suma `SOLICITUD_PENDIENTE`, con
+    prioridad: `SOLICITUD_PENDIENTE > ANTICIPO_ABIERTO > SIN_PENDIENTES >
+    MONTO_INSUFICIENTE`.
+- `SolicitudAnticipo`: `{id, proveedorId, proveedorNombre, estado
+  (pendiente | aprobada | rechazada | cancelada), cantidadEnvios, montoBruto,
+  comision, comisionAnticipo, montoNeto (lo que recibe), tramo, envios[]
+  (misma forma que elegibles, foto al solicitar), solicitadaEn, solicitadaPor,
+  resueltaEn, resueltaPor, motivoRechazo, liquidacionId}`.
+- `POST /liquidaciones/anticipada` `{envios?, netoConfirmado}` → `201
+  {solicitud}` (pendiente): **no liquida**, reserva los envíos elegidos
+  hasta que el admin la aprueba (ahí se liquida) o la rechaza con motivo
+  (los libera). Sin `envios` toma todas las elegibles; `envios: []` → `400
+  VALIDACION`. Lo no elegido queda para la liquidación del martes, sin
+  comisión de anticipo. Con el backend anterior respondía `{liquidacion,
+  corridaId, envios}` y la app lo sigue aceptando (`PedidoAnticipo`).
+- `POST /liquidaciones/anticipada/solicitudes/:id/cancelar` (sin body) →
+  `200 {solicitud}` (cancelada, envíos liberados). `404
+  SOLICITUD_NO_ENCONTRADA`; `409 SOLICITUD_NO_PENDIENTE` si el admin ya la
+  resolvió: la app avisa y recarga el estado.
+- Errores 409 (GET con `?envios=` y POST): `ENVIO_NO_ELEGIBLE` con
+  `error.detalle.envios: [{envioId, motivo}]` (`NO_ENCONTRADO | NO_ENTREGADO
+  | YA_LIQUIDADO | RESERVADO`); en el POST además `SOLICITUD_PENDIENTE`,
+  `SIN_PENDIENTES`, `ANTICIPO_ABIERTO`, `MONTO_INSUFICIENTE` y
+  `ACUMULADO_CAMBIO` (el neto de la selección no es el confirmado). Ante
+  `ENVIO_NO_ELEGIBLE` o `ACUMULADO_CAMBIO` la app avisa y recarga la vista
+  previa, quitando de la selección lo que ya no está.
+- Las rutas del admin (`/liquidaciones/solicitudes...`, aprobar y
+  rechazar) no las usa la app: son del admin-site.
+- Cómo lo usa la app: la hoja de **Pedir depósito anticipado** lista las
+  elegibles con todas marcadas; cada cambio vuelve a pedir el GET con
+  `?envios=` (espera de 350 ms y descarta respuestas viejas), así la
+  comisión y el tramo los calcula siempre el backend. El botón queda
+  deshabilitado sin selección o mientras recalcula, y pide confirmación con
+  el resumen. Al enviar: "Enviamos tu solicitud; Cotizapp la revisa y te
+  avisamos por correo". La tarjeta muestra la solicitud **Pendiente de
+  aprobación** (monto, entregas, fecha) con **Cancelar solicitud** (con
+  confirmación), y debajo el historial corto (Aprobada, Rechazada con su
+  motivo, Cancelada). Comisión (solo la calcula el backend): menos de $300.000 →
+  $3.000; $300.000 a $1.999.999 → 1,5 % con tope de $10.000; $2.000.000 o
+  más → 1 %, sobre la suma neta elegida.
 
 ### Órdenes de venta del distribuidor
 

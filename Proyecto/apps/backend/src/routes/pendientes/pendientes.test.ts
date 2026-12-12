@@ -45,9 +45,9 @@ describe("GET /admin/pendientes", () => {
   it("solo los contadores que el permiso deja ver, sin cache", async () => {
     const res = await app.inject({ method: "GET", url: "/admin/pendientes", headers: bearer("1") });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ moderacion: 3, proveedores: 3, liquidaciones: 3 });
+    expect(res.json()).toEqual({ moderacion: 3, proveedores: 3, liquidaciones: 3, anticipos: 3 });
     expect(res.headers["cache-control"]).toBe("no-store");
-    expect(pedidos.at(-1)).toEqual(["moderacion", "proveedores", "liquidaciones"]);
+    expect(pedidos.at(-1)).toEqual(["moderacion", "proveedores", "liquidaciones", "anticipos"]);
   });
   it("un comprador recibe 403", async () => {
     expect((await app.inject({ method: "GET", url: "/admin/pendientes", headers: bearer("2") })).statusCode).toBe(403);

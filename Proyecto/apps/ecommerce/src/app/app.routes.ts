@@ -6,17 +6,28 @@ import { invitadoGuard, proveedorEnRevisionGuard, proveedorGuard, sesionGuard } 
 // sesionGuard.
 export const routes: Routes = [
   {
+    // Portada = tienda (2026-12-12, "tienda en portada"): categorias a la
+    // izquierda, carruseles y el catalogo, con una franja delgada de
+    // bienvenida arriba que enlaza a /como-funciona.
     path: "",
     pathMatch: "full",
-    // Bienvenida: propuesta de valor, como funciona y para quien (2026-12-12).
-    loadComponent: () => import("./features/inicio/inicio.component").then((m) => m.InicioComponent),
+    loadComponent: () => import("./features/tienda/tienda.component").then((m) => m.TiendaComponent),
     title: "Cotizapp · Compra a distribuidores comparando precios"
   },
   {
-    // Home de productos: categorias a la izquierda, carruseles y el catalogo (2026-12-12).
+    // /tienda fue la home de productos hasta que paso a ser la portada: se
+    // redirige a / (conserva los query params) para no romper enlaces
+    // guardados ni dejar dos URL con la misma pantalla.
     path: "tienda",
-    loadComponent: () => import("./features/tienda/tienda.component").then((m) => m.TiendaComponent),
-    title: "Tienda · Cotizapp"
+    pathMatch: "full",
+    redirectTo: ""
+  },
+  {
+    // La bienvenida que era / (KAN-89), tal cual: propuesta, como funciona,
+    // para compradores y distribuidores, y mayor diferencia de precio hoy.
+    path: "como-funciona",
+    loadComponent: () => import("./features/como-funciona/como-funciona.component").then((m) => m.ComoFuncionaComponent),
+    title: "Cómo funciona · Cotizapp"
   },
   {
     path: "catalogo",

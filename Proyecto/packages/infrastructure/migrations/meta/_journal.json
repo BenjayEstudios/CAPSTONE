@@ -78,6 +78,13 @@
       "when": 1797053621449,
       "tag": "0010_anulacion_lineas",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1797055992699,
+      "tag": "0011_anticipo_solicitudes",
+      "breakpoints": true
     }
   ]
 }

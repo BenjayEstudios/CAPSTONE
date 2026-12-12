@@ -11,19 +11,20 @@ export function contador(n: number): string {
   return n >= 10_000 ? `${formatearEntero(Math.round(n / 1000))} mil` : formatearEntero(n);
 }
 
-// Bienvenida del ecommerce (/, KAN-89; separada de la tienda el 2026-12-12):
-// propuesta de valor con las cifras reales, como funciona, que gana cada
-// perfil (comprador y distribuidor) y "Mayor diferencia de precio hoy" como
-// prueba con datos de hoy. Comprar se hace en /tienda (home de productos con
-// categorias y carruseles) y /catalogo.
+// "Como funciona" (/como-funciona, desde el 2026-12-12 "tienda en portada"):
+// la bienvenida que antes era / (KAN-89), sin cambios de contenido. Propuesta
+// de valor con las cifras reales, como funciona, que gana cada perfil
+// (comprador y distribuidor) y "Mayor diferencia de precio hoy" como prueba
+// con datos de hoy. La portada (/) ahora es la tienda, con una franja delgada
+// que enlaza aqui.
 @Component({
-  selector: "app-inicio",
+  selector: "app-como-funciona",
   standalone: true,
   imports: [CargandoComponent, RouterLink],
-  templateUrl: "./inicio.component.html",
-  styleUrl: "./inicio.component.css"
+  templateUrl: "./como-funciona.component.html",
+  styleUrl: "./como-funciona.component.css"
 })
-export class InicioComponent implements OnInit {
+export class ComoFuncionaComponent implements OnInit {
   private readonly catalogo = inject(CatalogoService);
   private readonly router = inject(Router);
   readonly session = inject(SessionState);

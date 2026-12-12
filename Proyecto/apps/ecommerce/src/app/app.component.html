@@ -12,7 +12,7 @@
   </div>
 
   <div class="contenedor marca-fila">
-    <a [routerLink]="inicioLogo()" class="marca" [attr.aria-label]="inicioLogo() === '/tienda' ? 'Cotizapp, tienda' : 'Cotizapp, inicio'">
+    <a routerLink="/" class="marca" aria-label="Cotizapp, inicio">
       <picture class="logo">
         <!-- Bajo 360 px no caben el logo completo, el carro e Ingresar: va solo el isotipo. -->
         <source media="(max-width: 359px)" srcset="marca/isotipo.svg" width="249" height="227" />
@@ -61,10 +61,11 @@
   <!-- Secciones (las categorias viven en el panel vertical de la tienda y el catalogo). -->
   <nav class="secciones-barra" aria-label="Secciones">
     <div class="contenedor secciones">
-      <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
-      <a routerLink="/tienda" routerLinkActive="activo">Tienda</a>
+      <!-- La portada es la tienda (2026-12-12): una sola entrada, sin "Inicio" aparte. -->
+      <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="soloPortada">Tienda</a>
       <a routerLink="/catalogo" routerLinkActive="activo">Catálogo</a>
       <a routerLink="/catalogo" [queryParams]="{ orden: 'diferencia' }">Donde más ahorras</a>
+      <a routerLink="/como-funciona" routerLinkActive="activo">Cómo funciona</a>
       @if (!session.autenticado()) { <a routerLink="/vender" routerLinkActive="activo" class="vender">¿Eres distribuidor? Vende en Cotizapp</a> }
     </div>
   </nav>
@@ -80,8 +81,9 @@
 <footer class="pie">
   <div class="contenedor pie-fila">
     <img class="logo-pie" src="marca/logo-horizontal-fondo-oscuro.svg" alt="Cotizapp" width="884" height="227" />
-    <a routerLink="/tienda">Tienda</a>
+    <a routerLink="/">Tienda</a>
     <a routerLink="/catalogo">Catálogo</a>
+    <a routerLink="/como-funciona">Cómo funciona</a>
     <a routerLink="/vender">Vender en Cotizapp</a>
     <a routerLink="/terminos">Términos</a>
     <a routerLink="/privacidad">Privacidad</a>

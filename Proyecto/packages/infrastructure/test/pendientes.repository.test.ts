@@ -13,7 +13,8 @@ describeDb("DrizzlePendientesRepository", (db) => {
   const opciones = { horasAtraso: 48, ahora: new Date() };
 
   it("cuenta lo mismo que las tablas y solo los modulos pedidos", async () => {
-    const r = await repo().contar(["moderacion", "proveedores", "ordenes", "reembolsos", "liquidaciones"], opciones);
+    const r = await repo().contar(["moderacion", "proveedores", "ordenes", "reembolsos", "liquidaciones", "anticipos"], opciones);
+    expect(r.anticipos).toBe(await n(db(), sql`SELECT COUNT(*) AS n FROM liquidacion_solicitud WHERE estado = 'pendiente'`));
     expect(r.moderacion).toBe(await n(db(), sql`SELECT COUNT(*) AS n FROM moderacion_caso WHERE estado = 'abierto'`));
     expect(r.liquidaciones).toBe(await n(db(), sql`SELECT COUNT(*) AS n FROM liquidacion WHERE estado = 'pendiente'`));
     // Las Palmas (seed) esta en revision.

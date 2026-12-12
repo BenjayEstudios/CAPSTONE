@@ -1,5 +1,5 @@
 import {
-  CorridaLiquidacion, EstadoLiquidacion, Liquidacion, OrigenCorrida, TipoLiquidacion
+  CorridaLiquidacion, EstadoLiquidacion, EstadoSolicitudAnticipo, Liquidacion, OrigenCorrida, TipoLiquidacion
 } from "../../core/models/liquidaciones.models";
 
 export const ETIQUETA_ESTADO: Record<EstadoLiquidacion, string> = { pendiente: "Pendiente", pagada: "Pagada" };
@@ -108,4 +108,57 @@ export function mensajeErrorLiquidaciones(e: { status?: number; error?: { error?
   if (e?.status === 403) return "No tienes permiso para esta acción.";
   if (e?.status === 404) return "La liquidación no existe.";
   return e?.error?.error?.message ?? "No se pudo completar la operación. Intenta de nuevo.";
+}
+
+// ---- 2026-12-12 (contrato v2): solicitudes de deposito anticipado
+
+export const ETIQUETA_ESTADO_SOLICITUD: Record<EstadoSolicitudAnticipo, string> = {
+  pendiente: "Pendiente",
+  aprobada: "Aprobada",
+  rechazada: "Rechazada",
+  cancelada: "Cancelada"
+};
+
+export const MOTIVO_MIN = 5;
+export const MOTIVO_MAX = 300;
+
+/** Motivo de rechazo: obligatorio, de 5 a 300 caracteres (sin contar espacios al borde). null si es valido. */
+export function validarMotivoRechazo(motivo: string): string | null {
+  const m = motivo.trim();
+  if (!m) return "Escribe el motivo del rechazo: el proveedor lo recibe por correo.";
+  if (m.length < MOTIVO_MIN) return `El motivo debe tener al menos ${MOTIVO_MIN} caracteres.`;
+  if (m.length > MOTIVO_MAX) return `El motivo puede tener hasta ${MOTIVO_MAX} caracteres.`;
+  return null;
+}
+
+const MOTIVO_ENVIO: Record<string, string> = {
+  NO_ENCONTRADO: "ya no existe",
+  NO_ENTREGADO: "no está entregado",
+  YA_LIQUIDADO: "ya está liquidado",
+  RESERVADO: "está en otra solicitud"
+};
+
+type ErrorHttp = { status?: number; error?: { error?: { code?: string; message?: string; detalle?: unknown } } };
+
+/** Mensaje de un error de aprobar/rechazar/consultar una solicitud de anticipo. */
+export function mensajeErrorSolicitud(e: ErrorHttp): string {
+  const err = e?.error?.error;
+  switch (err?.code) {
+    case "SOLICITUD_NO_PENDIENTE":
+      return "La solicitud ya se resolvió (o el proveedor la canceló). Actualizamos la información.";
+    case "SOLICITUD_NO_ENCONTRADA":
+      return "La solicitud no existe.";
+    case "LIQUIDACION_EN_CURSO":
+      return "En este momento se están generando las liquidaciones de la semana. Reintenta en unos minutos.";
+    case "ENVIO_NO_ELEGIBLE": {
+      const envios = ((err.detalle as { envios?: Array<{ envioId: number; motivo?: string }> } | undefined)?.envios ?? [])
+        .map((x) => `#${x.envioId}${x.motivo && MOTIVO_ENVIO[x.motivo] ? ` (${MOTIVO_ENVIO[x.motivo]})` : ""}`);
+      return `Algunos envíos ya no se pueden liquidar${envios.length ? `: ${envios.join(", ")}` : ""}. Rechaza la solicitud para liberar el resto.`;
+    }
+    case "VALIDACION":
+      return err.message ?? "Revisa los datos.";
+  }
+  if (e?.status === 403) return "No tienes permiso para esta acción.";
+  if (e?.status === 404) return "La solicitud no existe.";
+  return err?.message ?? "No se pudo completar la operación. Intenta de nuevo.";
 }

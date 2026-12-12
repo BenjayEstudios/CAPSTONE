@@ -49,9 +49,13 @@ export class ShellComponent {
     const c = this.pendientes.conteos();
     const r: Record<string, { texto: string; etiqueta: string }> = {};
     for (const m of this.modulos()) {
-      const n = m.pendiente ? c[m.pendiente.clave] : undefined;
-      if (m.pendiente && n !== undefined && n > 0) {
-        r[m.path] = { texto: textoBadge(n), etiqueta: etiquetaPendientes(n, m.pendiente.uno, m.pendiente.varios) };
+      // El badge suma el contador del modulo y el extra (Liquidaciones + solicitudes de anticipo); el nombre accesible los separa.
+      const partes = [m.pendiente, m.pendienteExtra]
+        .map((p) => (p ? { p, n: c[p.clave] ?? 0 } : null))
+        .filter((x): x is { p: NonNullable<typeof m.pendiente>; n: number } => !!x && x.n > 0);
+      const n = partes.reduce((a, x) => a + x.n, 0);
+      if (n > 0) {
+        r[m.path] = { texto: textoBadge(n), etiqueta: partes.map((x) => etiquetaPendientes(x.n, x.p.uno, x.p.varios)).join(" y ") };
       }
     }
     return r;

@@ -245,6 +245,73 @@ export const CATALOGO_PLANTILLAS_CORREO: readonly PlantillaCorreoPorDefecto[] = 
       { nombre: "boton_liquidaciones", descripcion: "Bloque: botón «Ver liquidaciones»", ejemplo: "(botón Ver liquidaciones)", bloque: true }
     ]
   },
+  // 2026-12-12: el deposito anticipado pasa por aprobacion del admin.
+  {
+    clave: "solicitud_anticipo_admin",
+    nombre: "Solicitud de depósito anticipado (al admin)",
+    descripcion:
+      "A los usuarios internos que aprueban liquidaciones (liquidar_proveedor total), cuando un proveedor pide un depósito anticipado.",
+    asunto: "Solicitud de depósito anticipado #{{solicitud}} de {{proveedor}}",
+    preheader: "{{proveedor}} pide adelantar {{cantidad}} entregas: recibiría {{neto}}.",
+    motivo: "Recibes este correo porque apruebas liquidaciones en Cotizapp.",
+    cuerpoHtml:
+      "<h1>Solicitud de depósito anticipado #{{solicitud}}</h1>\n" +
+      "<p><strong>{{proveedor}}</strong> pide adelantar <strong>{{cantidad}}</strong> entregas por un bruto de {{bruto}}. Con la comisión de anticipo de {{comision_anticipo}}, recibiría <strong>{{neto}}</strong>.</p>\n" +
+      "{{boton_liquidaciones}}\n" +
+      "<p>Apruébala o recházala en el panel de administración (Liquidaciones, Solicitudes de anticipo). Mientras esté pendiente, esas entregas no entran en la liquidación del martes.</p>\n" +
+      FIRMA_HTML,
+    cuerpoTexto:
+      "Solicitud de depósito anticipado #{{solicitud}}\n\n" +
+      "{{proveedor}} pide adelantar {{cantidad}} entregas por un bruto de {{bruto}}. Con la comisión de anticipo de {{comision_anticipo}}, recibiría {{neto}}.\n\n" +
+      "{{boton_liquidaciones}}\n\n" +
+      "Apruébala o recházala en el panel de administración (Liquidaciones, Solicitudes de anticipo). Mientras esté pendiente, esas entregas no entran en la liquidación del martes." +
+      FIRMA_TEXTO,
+    variables: [
+      { nombre: "solicitud", descripcion: "Número de la solicitud", ejemplo: "4" },
+      { nombre: "proveedor", descripcion: "Razón social del proveedor", ejemplo: "Los Andes Food Service" },
+      { nombre: "cantidad", descripcion: "Entregas elegidas", ejemplo: "2" },
+      { nombre: "bruto", descripcion: "Bruto de las entregas (subtotal + despacho), con formato CLP", ejemplo: "$141.800" },
+      { nombre: "comision_anticipo", descripcion: "Comisión por anticipo, con formato CLP", ejemplo: "$3.000" },
+      { nombre: "neto", descripcion: "Lo que recibiría el proveedor, con formato CLP", ejemplo: "$128.254" },
+      { nombre: "url_liquidaciones", descripcion: "Enlace a Liquidaciones en el panel de administración", ejemplo: "https://admin.cotizapp.duckdns.org/liquidaciones" },
+      { nombre: "boton_liquidaciones", descripcion: "Bloque: botón «Ver liquidaciones»", ejemplo: "(botón Ver liquidaciones)", bloque: true }
+    ]
+  },
+  {
+    clave: "anticipo_resuelto",
+    nombre: "Depósito anticipado aprobado o rechazado (al proveedor)",
+    descripcion: "Al email de contacto del proveedor, cuando el admin aprueba o rechaza su solicitud de depósito anticipado.",
+    asunto: "Tu depósito anticipado: {{resultado}}",
+    preheader: "Tu solicitud de depósito anticipado por {{neto}} quedó {{resultado}}.",
+    motivo: "Recibes este correo porque esta dirección es el contacto de {{nombre_proveedor}} en Cotizapp.",
+    cuerpoHtml:
+      "<h1>Tu depósito anticipado quedó {{resultado}}</h1>\n" +
+      "<p>Hola {{nombre_proveedor}}, revisamos tu solicitud de depósito anticipado por <strong>{{cantidad}}</strong> entregas (recibirías {{neto}}) y quedó <strong>{{resultado}}</strong>.</p>\n" +
+      "{{detalle_resolucion}}\n" +
+      "{{boton_liquidaciones}}\n" +
+      FIRMA_HTML,
+    cuerpoTexto:
+      "Hola {{nombre_proveedor}},\n\n" +
+      "Revisamos tu solicitud de depósito anticipado por {{cantidad}} entregas (recibirías {{neto}}) y quedó {{resultado}}.\n\n" +
+      "{{detalle_resolucion}}\n\n" +
+      "{{boton_liquidaciones}}" +
+      FIRMA_TEXTO,
+    variables: [
+      { nombre: "nombre_proveedor", descripcion: "Nombre de fantasía o razón social del proveedor", ejemplo: "Distribuidora Los Andes" },
+      { nombre: "resultado", descripcion: "«aprobado» o «rechazado»", ejemplo: "rechazado" },
+      { nombre: "cantidad", descripcion: "Entregas de la solicitud", ejemplo: "2" },
+      { nombre: "neto", descripcion: "Lo que recibe el proveedor, con formato CLP", ejemplo: "$128.254" },
+      { nombre: "motivo_rechazo", descripcion: "Motivo del rechazo (vacío si se aprobó)", ejemplo: "Hay un reclamo abierto por la orden CM-10009" },
+      { nombre: "url_liquidaciones", descripcion: "Enlace a la pestaña Liquidaciones del panel", ejemplo: "https://cotizapp.duckdns.org/proveedor/liquidaciones" },
+      {
+        nombre: "detalle_resolucion",
+        descripcion: "Bloque: si se aprobó, cuándo llega el depósito; si se rechazó, el motivo y qué pasa con las entregas",
+        ejemplo: "(recuadro con el motivo del rechazo)",
+        bloque: true
+      },
+      { nombre: "boton_liquidaciones", descripcion: "Bloque: botón «Ver liquidaciones»", ejemplo: "(botón Ver liquidaciones)", bloque: true }
+    ]
+  },
   // 2026-12-12: avisos al comprador cuando un proveedor mueve su parte del
   // pedido (cambio de estado) o anula productos (con el reembolso).
   {

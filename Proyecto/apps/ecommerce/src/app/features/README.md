@@ -11,8 +11,8 @@ globales) vive en `apps/admin-site`, no acá.
 
 | Carpeta | Qué tiene | Tickets |
 |---|---|---|
-| `inicio` | Bienvenida (`/`): qué es Cotizapp, buscador y accesos; desde el 2026-12-12 la home de productos es `tienda` | KAN-89, revisión del 2026-12-12 |
-| `tienda` | Tienda del comprador (`/tienda`, 2026-12-12): panel vertical de categorías, carruseles y mayor diferencia de precio | revisión del 2026-12-12 |
+| `tienda` | Portada y tienda del comprador (`/`; `/tienda` redirige): franja de bienvenida que se puede cerrar, panel vertical de categorías, carruseles y catálogo | revisión del 2026-12-12 |
+| `como-funciona` | `/como-funciona`: la explicación completa (propuesta, cómo funciona, para compradores y distribuidores, mayor diferencia de precio); fue la bienvenida en `/` (`inicio`) hasta el 2026-12-12 | KAN-89, revisión del 2026-12-12 |
 | `catalogo` | Catálogo con filtros y búsqueda | KAN-90, KAN-91 |
 | `producto` | Ficha con el comparador en tabla y lado a lado | KAN-92, KAN-93 |
 | `carro` | Carro multiproveedor: página `/carro` y carro lateral (`carro-drawer`, 2026-12-12) | KAN-94, revisión del 2026-12-12 |

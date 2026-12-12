@@ -70,11 +70,18 @@ void main() {
       await _tocar(tester, find.byKey(const Key('pedir-anticipo')));
       expect(find.text('Depósito anticipado'), findsWidgets);
       expect(find.text('Comisión por anticipo'), findsOneWidget);
+      // La entrega recién marcada viene en la lista, marcada.
+      expect(find.text('CM-10002'), findsOneWidget);
+      expect(find.text('Entregas a adelantar: 1 de 1'), findsOneWidget);
       await _tocar(tester, find.byKey(const Key('confirmar-anticipo')));
-      expect(find.textContaining('Pediste un depósito anticipado de'), findsOneWidget);
-      // Ya hay uno en curso: no se puede pedir otro.
+      // Confirmación con el resumen.
+      expect(find.text('¿Enviar la solicitud de depósito anticipado?'), findsOneWidget);
+      await _tocar(tester, find.byKey(const Key('aceptar-anticipo')));
+      // Queda pendiente de aprobación del admin: no se puede pedir otro.
+      expect(find.text('Enviamos tu solicitud; Cotizapp la revisa y te avisamos por correo.'), findsOneWidget);
       expect(find.byKey(const Key('pedir-anticipo')), findsNothing);
-      expect(find.textContaining('Ya tienes un depósito anticipado en curso'), findsOneWidget);
+      expect(find.text('Pendiente de aprobación'), findsOneWidget);
+      expect(find.byKey(const Key('cancelar-solicitud')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -141,7 +148,7 @@ void main() {
           throwsA(isA<ForbiddenFailure>().having((f) => f.code, 'code', 'PROVEEDOR_EN_REVISION')));
     });
 
-    test('depósito anticipado: el neto confirmado tiene que calzar y solo uno a la vez', () {
+    test('depósito anticipado: el neto confirmado tiene que calzar y una solicitud a la vez', () {
       expect(backend.vistaDepositoAnticipado(4)['motivo'], 'SIN_PENDIENTES', reason: 'el seed ya liquidó todo');
       // Los Andes entrega su envío listo para retiro (CM-10002).
       final envio = backend.ordenes.expand((o) => o.envios).firstWhere((e) => e.proveedorId == 2 && e.estado == 'listo_retiro');
@@ -152,7 +159,10 @@ void main() {
       expect(vista['netoARecibir'], neto - comisionAnticipoFake(neto));
       expect(() => backend.pedirDepositoAnticipado(4, {'netoConfirmado': 1}),
           throwsA(isA<ValidationFailure>().having((f) => f.code, 'code', 'ACUMULADO_CAMBIO')));
-      backend.pedirDepositoAnticipado(4, {'netoConfirmado': vista['netoARecibir']});
+      final solicitud = backend.pedirDepositoAnticipado(4, {'netoConfirmado': vista['netoARecibir']})['solicitud'];
+      expect(backend.vistaDepositoAnticipado(4)['motivo'], 'SOLICITUD_PENDIENTE');
+      // Al aprobarla queda la liquidación anticipada por pagar.
+      backend.aprobarSolicitudAnticipo(solicitud['id'] as int);
       expect(backend.vistaDepositoAnticipado(4)['motivo'], 'ANTICIPO_ABIERTO');
     });
 

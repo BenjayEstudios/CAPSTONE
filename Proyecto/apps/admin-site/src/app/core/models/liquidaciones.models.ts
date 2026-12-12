@@ -98,3 +98,69 @@ export interface ResultadoGeneracion {
   /** 2026-12-12: la nomina de pago de esta generacion (null si no se creo ninguna liquidacion). */
   corrida?: CorridaLiquidacion | null;
 }
+
+// ---- 2026-12-12 (contrato v2): solicitudes de deposito anticipado que aprueba el admin.
+
+export type EstadoSolicitudAnticipo = "pendiente" | "aprobada" | "rechazada" | "cancelada";
+
+/** Un envio de la solicitud (foto de los montos al momento de solicitar). */
+export interface EnvioSolicitudAnticipo extends EnvioLiquidado {
+  cliente?: string;
+}
+
+/**
+ * Solicitud de anticipo: el proveedor la crea (pendiente, reserva sus envios);
+ * al aprobarla se liquida (liquidacion tipo anticipada); al rechazarla o
+ * cancelarla se liberan los envios. montoNeto = bruto - comision - comisionAnticipo.
+ */
+export interface SolicitudAnticipo {
+  id: number;
+  proveedorId: number;
+  proveedorNombre: string;
+  estado: EstadoSolicitudAnticipo;
+  cantidadEnvios: number;
+  montoBruto: number;
+  comision: number;
+  comisionAnticipo: number;
+  montoNeto: number;
+  tramo: string | null;
+  envios: EnvioSolicitudAnticipo[];
+  solicitadaEn: string;
+  solicitadaPor: number | null;
+  resueltaEn: string | null;
+  resueltaPor: number | null;
+  motivoRechazo: string | null;
+  liquidacionId: number | null;
+}
+
+export interface SolicitudesAnticipoRespuesta {
+  items: SolicitudAnticipo[];
+  pagina: number;
+  tamano: number;
+  total: number;
+  totalPaginas: number;
+}
+
+export interface FiltrosSolicitudesAnticipo {
+  estado?: EstadoSolicitudAnticipo | "";
+  proveedorId?: number | "";
+  desde?: string;
+  hasta?: string;
+  pagina?: number;
+  tamano?: number;
+}
+
+/** Montos de una solicitud; el 409 ACUMULADO_CAMBIO trae el calculo de ahora en `detalle`. */
+export interface MontosSolicitud {
+  montoBruto: number;
+  comision: number;
+  comisionAnticipo: number;
+  montoNeto: number;
+  tramo: string | null;
+}
+
+export interface ResultadoAprobacion {
+  solicitud: SolicitudAnticipo;
+  liquidacion: Liquidacion;
+  corridaId: number | null;
+}

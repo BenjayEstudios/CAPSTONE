@@ -1,6 +1,6 @@
 import { Component, computed, inject, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
+import { IsActiveMatchOptions, Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { AuthService } from "./core/auth/auth.service";
 import { CatalogoService } from "./core/catalogo/catalogo.service";
 import { CarroDrawerState } from "./core/state/carro-drawer.state";
@@ -16,7 +16,9 @@ import { IconoComponent } from "./shared/icono/icono.component";
 // fecha y los proveedores activos, marca con buscador y carro, y la barra de
 // secciones. Desde el 2026-12-12 las categorias ya no van aqui (estan en el
 // panel vertical de la tienda y el catalogo) y el boton del carro abre el
-// carro lateral (CarroDrawerComponent) en vez de navegar a /carro.
+// carro lateral (CarroDrawerComponent) en vez de navegar a /carro. Desde la
+// "tienda en portada" (2026-12-12) el logo y "Tienda" llevan a / para todos
+// (la portada es la tienda) y "Cómo funciona" tiene su propia entrada.
 @Component({
   selector: "app-root",
   standalone: true,
@@ -39,12 +41,8 @@ export class AppComponent implements OnInit {
   readonly clp = formatearClp;
   readonly entero = formatearEntero;
   readonly resumen = this.catalogo.resumen;
-  /**
-   * El logo lleva a la tienda a un comprador con sesion (ya conoce Cotizapp y
-   * viene a comprar) y a la bienvenida a los demas (visitas nuevas y
-   * distribuidores, que tienen "Mi panel").
-   */
-  readonly inicioLogo = computed(() => (this.session.esComprador() ? "/tienda" : "/"));
+  /** "Tienda" se marca solo en la portada, con o sin query params (p. ej. /?utm=...). */
+  readonly soloPortada: IsActiveMatchOptions = { paths: "exact", queryParams: "ignored", fragment: "ignored", matrixParams: "ignored" };
   /** Lo que lee un lector de pantalla en el boton del carro. */
   readonly etiquetaCarro = computed(() => {
     const n = this.carro.productos();

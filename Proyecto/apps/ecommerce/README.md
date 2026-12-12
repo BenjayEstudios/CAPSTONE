@@ -36,7 +36,7 @@ pnpm test:coverage   # las mismas pruebas, con cobertura en coverage/ (karma.cov
 
 Comparte el tema del admin-site: azul marino, teal, menta y crema, Manrope, botones en píldora y tarjetas redondeadas (detalle en `docs/diseno/IDENTIDAD-VISUAL.md`).
 
-**Ancho (2026-12-12).** `.contenedor` es fluido: márgenes de 16 a 48 px y un máximo de 1680 px (`--ancho-contenido`). Las grillas de productos suman columnas con el ancho (`auto-fill, minmax(210px, 1fr)`). Lo que se lee de corrido limita su ancho: cuenta y pago 1320 px, carro 1440 px, Mis pedidos 1100 px. Los tokens están en `src/styles.css` (se mantienen los nombres propios, p. ej. `--color-accent`, y se suman los del admin-site: `--tinta`, `--color-primary`, `--color-menta`, `--ondas-laguna`). Los estilos de cada feature van junto a su componente y usan solo esas variables: para cambiar el aspecto se tocan los valores, no cada componente. La cabecera (franja marina), la portada (`features/inicio`), el panel de cuenta (`features/cuenta/cuenta.css`) y el pie llevan sol crema y ondas.
+**Ancho (2026-12-12).** `.contenedor` es fluido: márgenes de 16 a 48 px y un máximo de 1680 px (`--ancho-contenido`). Las grillas de productos suman columnas con el ancho (`auto-fill, minmax(210px, 1fr)`). Lo que se lee de corrido limita su ancho: cuenta y pago 1320 px, carro 1440 px, Mis pedidos 1100 px. Los tokens están en `src/styles.css` (se mantienen los nombres propios, p. ej. `--color-accent`, y se suman los del admin-site: `--tinta`, `--color-primary`, `--color-menta`, `--ondas-laguna`). Los estilos de cada feature van junto a su componente y usan solo esas variables: para cambiar el aspecto se tocan los valores, no cada componente. La cabecera (franja marina), "Cómo funciona" (`features/como-funciona`), el panel de cuenta (`features/cuenta/cuenta.css`) y el pie llevan sol crema y ondas.
 
 **Logo y favicon.** Los archivos salen de `docs/diseno/logo/`, que es la fuente; si cambian, se regeneran ahí y se vuelven a copiar.
 
@@ -74,18 +74,27 @@ El atenuado de una lista que se recarga (`.atenuado`) se queda. Criterios en `do
 
 ## Cabecera
 
-`app.component.*`: franja con la fecha y los distribuidores activos; logo, buscador, botón del carro y cuenta; barra de secciones (Inicio, Tienda, Catálogo, "Donde más ahorras" y, sin sesión, "Vende en Cotizapp"). Las categorías ya no van en la cabecera (2026-12-12): están en el panel vertical de la tienda y el catálogo.
+`app.component.*`: franja con la fecha y los distribuidores activos; logo, buscador, botón del carro y cuenta; barra de secciones (Tienda (`/`), Catálogo, "Donde más ahorras", "Cómo funciona" y, sin sesión, "Vende en Cotizapp"; desde el 2026-12-12 no hay "Inicio" aparte porque la portada es la tienda, y "Tienda" se marca en `/` aunque traiga query params). Las categorías ya no van en la cabecera (2026-12-12): están en el panel vertical de la tienda y el catálogo.
 
-- **Logo:** lleva a `/tienda` a un comprador con sesión y a `/` (bienvenida) a los demás.
+- **Logo:** lleva a `/` (la tienda) para todos.
+- **Pie:** Tienda (`/`), Catálogo, Cómo funciona, Vender en Cotizapp, Términos y Privacidad.
 - **Botón del carro:** ícono, badge con la cantidad (oculto en 0) y el monto solo si hay productos; bajo 420 px solo el ícono y el badge. No navega: abre el carro lateral. Sale de `core/state/carro.state.ts` (`GET /carro`, solo compradores).
 
-## Bienvenida (KAN-89)
+## Cómo funciona (KAN-89)
 
-`features/inicio/` en `/`: propuesta de valor con las cifras reales (distribuidores, productos y categorías con productos), "Cómo funciona", "Para compradores" y "Para distribuidores", y "Mayor diferencia de precio hoy". Datos de `GET /catalogo/resumen` y `GET /catalogo/productos?orden=diferencia` (`core/catalogo/catalogo.service.ts`). Desde el 2026-12-12 comprar se hace en `/tienda`.
+`features/como-funciona/` en `/como-funciona` (hasta el 2026-12-12 era la bienvenida en `/`, carpeta `features/inicio/`): propuesta de valor con las cifras reales (distribuidores, productos y categorías con productos), "Cómo funciona", "Para compradores" y "Para distribuidores", y "Mayor diferencia de precio hoy". Datos de `GET /catalogo/resumen` y `GET /catalogo/productos?orden=diferencia` (`core/catalogo/catalogo.service.ts`). Se enlaza desde la franja de la portada, la barra de secciones y el pie; sus botones "Ir a la tienda" y "Ver la tienda" van a `/`.
 
-## Tienda (2026-12-12)
+## Tienda en la portada (2026-12-12)
 
-`features/tienda/` en `/tienda`: el home de productos. Panel de categorías a la izquierda; a la derecha una cinta de bienvenida, tres carruseles (`shared/carrusel/`: "Donde más ahorras eligiendo bien" con `orden=diferencia`, "Compra por categoría" y "Entrega en 24 horas" con `plazoMaxHoras=24`) y las primeras 24 tarjetas del catálogo con "Ver el catálogo completo". Cada sección carga y falla por separado ("Reintentar").
+`features/tienda/` en `/` (la portada). `/tienda`, donde estuvo primero, **redirige a `/`** conservando los query params, para no romper enlaces guardados ni tener dos URL con la misma pantalla.
+
+**Franja de bienvenida** (`features/tienda/franja-bienvenida.component.*`), arriba y a todo el ancho, de 64 px de alto en escritorio:
+- **Contenido:** "Compara el mismo producto entre {N} distribuidores y paga todo en un solo carro.", las cifras en línea (distribuidores · productos, de `GET /catalogo/resumen`), "¿Cómo funciona?" (→ `/como-funciona`) y una ×.
+- **La × se recuerda** en `localStorage` (`cotizapp.ecommerce.franjaBienvenidaCerrada`); al cerrarla el foco pasa al `<h1>`.
+- **No se muestra a un comprador con sesión**, que ve como título "Hola, {nombre}. ¿Qué compras hoy?". Para los demás el `<h1>` está oculto a la vista.
+- **Bajo 900 px** apila: la frase con la × a su derecha y debajo las cifras y el botón. Es `role="region"` con `aria-label`, y la × tiene `aria-label` y mide 44 px.
+
+**Debajo:** panel de categorías a la izquierda; a la derecha tres carruseles (`shared/carrusel/`: "Donde más ahorras eligiendo bien" con `orden=diferencia`, "Compra por categoría" y "Entrega en 24 horas" con `plazoMaxHoras=24`) y las primeras 24 tarjetas del catálogo con "Ver el catálogo completo". Cada sección carga y falla por separado ("Reintentar").
 
 **Componentes compartidos de la tienda y el catálogo** (`shared/`):
 - `tarjeta-producto/`: foto entera (contain sobre blanco en un cuadrado fijo), insignia "Ahorra hasta $X c/u" con 2+ distribuidores, precio por unidad desde, kg/L, plazo y "Comparar N distribuidores".
@@ -261,9 +270,22 @@ En el checkout, `checkout.component.ts` usa `coberturas` de `GET /carro/opciones
 - **Detalle:** "Ver envíos" abre los envíos de cada una (`GET /liquidaciones/mias/:id`). En una anticipada el pie suma los envíos, resta la comisión por depósito anticipado y muestra el neto depositado.
 - **Depósito anticipado (2026-12-12):** el botón **Pedir depósito anticipado** abre un panel en la misma página, con el foco en su título.
   - **Vista previa:** `GET /liquidaciones/anticipada` trae el acumulado pendiente (neto, envíos y período), la comisión de anticipo, el tramo aplicado, lo que recibe y la tabla de tramos, con el tramo aplicado marcado. Incluye la explicación "El depósito normal es el martes; si lo pides antes, Cotizapp cobra esta comisión".
-  - **Confirmar:** hace `POST` con `netoConfirmado = netoARecibir`. Si sale bien, cierra el panel, avisa el monto y recarga la lista.
+  - **Elegir qué entregas adelantar (2026-12-12, tarde):** si la vista previa trae `elegibles`, el panel muestra una tabla con casillas (orden y n.º de envío, cliente, fecha de entrega, bruto, comisión y neto), todas marcadas al abrir, y una casilla **Marcar todas / Desmarcar todas** con estado indeterminado. Un texto aclara que lo que no se marca se paga el martes, sin comisión.
+    - **Totales en vivo:** monto elegido (neto de la selección), comisión de anticipo con su tramo y lo que recibe. Los calcula siempre el backend: cada cambio vuelve a pedir `GET /liquidaciones/anticipada?envios=12,15` tras `ESPERA_RECALCULO_MS` (250 ms) y descarta las respuestas que llegan tarde (un contador de turnos). Mientras recalcula lo indica y no deja continuar. Un resumen corto se anuncia por `aria-live`.
+    - **Continuar** queda deshabilitado sin selección, mientras recalcula, si los montos no son de la selección actual (`seleccion` de la respuesta) o si la vista previa trae `motivo` (por ejemplo `MONTO_INSUFICIENTE` para esa selección); el motivo se muestra bajo el botón.
+    - **Resumen y confirmación:** "Continuar con N entregas" lleva a un resumen (cantidad, monto elegido, comisión y lo que recibe), con el foco en su título; "Volver a elegir" devuelve el foco al botón. Ahí se confirma con `POST { envios, netoConfirmado }`.
+    - **En pantallas angostas** (≤ 640 px) cada entrega es una tarjeta con la casilla a la izquierda (44 px), orden y neto arriba y el resto debajo.
+    - **Sin `elegibles`** (backend anterior) queda el flujo de antes: adelanta todo, sin tabla, y el `POST` va sin `envios`.
+  - **Aprobación del admin (contrato v2, 2026-12-12):** el `POST` ya no liquida: responde `{ solicitud }` (pendiente) y esas entregas quedan reservadas. El resumen lo dice ("Cotizapp revisa tu solicitud antes de depositar…") y el botón pasa a **Solicitar depósito de $Z** (se detecta porque la vista previa trae `solicitudes` o `solicitudPendiente`). Tras enviar, el panel se cierra, sale el aviso "Enviamos tu solicitud… Cotizapp la revisa y te avisamos por correo" y se recarga la vista previa.
+    - **Estado al entrar:** la pestaña pide `GET /liquidaciones/anticipada` al cargar (`cargarResumenAnticipo`), sin bloquear la lista; si falla se ignora. La tarjeta de la solicitud pendiente y el historial van **fuera del panel**, en la pestaña. Con una solicitud pendiente no aparece "Pedir depósito anticipado".
+    - **Solicitud pendiente** (`motivo: "SOLICITUD_PENDIENTE"`, `solicitudPendiente`): tarjeta con el monto, las entregas (folios), la fecha y la insignia **Pendiente de aprobación**, con **Cancelar solicitud**. Tras cancelar, el aviso va junto a la tarjeta (`avisoSolicitud`) y el foco al botón "Pedir depósito anticipado". Esta pide confirmación ("Esas entregas vuelven a quedar para el pago del martes") con el foco en el botón de confirmar y llama a `POST /liquidaciones/anticipada/solicitudes/:id/cancelar`. Un 409 `SOLICITUD_NO_PENDIENTE` o un 404 `SOLICITUD_NO_ENCONTRADA` avisan y recargan (`ERRORES_CANCELAR`).
+    - **Historial** (`solicitudes`, las últimas 5): fecha, monto, entregas e insignia **Pendiente de aprobación**, **Aprobada**, **Rechazada** (con el motivo) o **Cancelada** (`ESTADO_SOLICITUD`).
+    - Un 409 `SOLICITUD_PENDIENTE` al confirmar recarga la vista completa. Un `ENVIO_NO_ELEGIBLE` con motivo `RESERVADO` dice que esas entregas ya están en otra solicitud (`ERRORES_ANTICIPO.ENVIO_RESERVADO`, `detalleNoElegibles`).
+    - Un backend anterior que responde `{ liquidacion, corridaId }` mantiene el flujo de antes: cierra el panel, avisa el depósito y recarga la lista.
+  - **Confirmar (sin selección):** hace `POST` con `netoConfirmado = netoARecibir`. Si sale bien, cierra el panel, avisa el monto y recarga la lista.
   - **Errores 409** (`ERRORES_ANTICIPO`):
-    - `ACUMULADO_CAMBIO` vuelve a pedir la vista previa y avisa que revise los montos nuevos.
+    - `ENVIO_NO_ELEGIBLE` (en el `POST` o en la vista previa) quita de la selección los ids de `error.detalle.envios` (`enviosNoElegibles`), vuelve a pedir la vista previa y avisa. Sin detalle, recarga la lista completa sin marcar nada nuevo.
+    - `ACUMULADO_CAMBIO` vuelve a pedir la vista previa (con la misma selección) y avisa que revise los montos nuevos.
     - `ANTICIPO_ABIERTO`, `SIN_PENDIENTES` y `MONTO_INSUFICIENTE` también recalculan y lo explican.
     - `LIQUIDACION_EN_CURSO` pide reintentar en unos minutos.
   - **No disponible** (`disponible: false`): muestra `mensaje` (o un texto según `motivo`) y, si hay `solicitudAbierta`, ese depósito pendiente con su monto.

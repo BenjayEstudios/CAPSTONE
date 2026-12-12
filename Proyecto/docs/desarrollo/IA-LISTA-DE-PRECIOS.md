@@ -118,5 +118,36 @@ se lee sin IA, así que el recorrido es idéntico (la respuesta dice
 `"modelo": "falso"`). En QA sin clave, mostrar el mensaje "no configurada" y
 pasar a "Importar desde Excel".
 
+### Desde la app (2026-12-12)
+
+La app del distribuidor tiene la misma carga en **Ofertas → Cargar lista con
+IA** (botón al principio de la lista y el ícono de la barra), contra la
+misma ruta y con las mismas reglas
+([entrada](../cambios/2026-12-12-mobile-lista-con-ia.md)):
+
+1. Elegir **Sacar foto** (la cámara del teléfono), **Elegir de la galería**,
+   **Elegir PDF** o **Pegar texto**. La foto se achica en el teléfono antes de
+   subirla (lado mayor 2000 px, JPEG 80 %): una foto de 4 a 8 MB queda en
+   menos de 1 MB, bajo el tope de 5 MB.
+2. **Leer con IA y simular**: una sola carga mientras lee (puede tardar
+   hasta un minuto; la app espera 75 s). Cada fila muestra lo que leyó la IA,
+   el producto del catálogo con su confianza (color, ícono y texto: "Confianza
+   alta/media/baja"), qué pasa ("Se crea", "Se actualiza", "Sin cambios",
+   "No encontrado", "Error") y el cambio de precio y cupo.
+3. Desmarcar lo que no se quiera → **Aplicar N filas** → "Lista aplicada: X
+   ofertas creadas y Y actualizadas. Z filas omitidas." → **Ver mis ofertas**,
+   ya recargada.
+
+Los mismos errores que la web, con su mensaje: 503 sin clave ("no está
+configurada"), 429 límite, 413 archivo grande, 422 foto ilegible, 403 empresa
+en revisión. En el APK de respaldo (`USE_FAKES=true`) la foto devuelve
+siempre una lista de ejemplo con productos del seed de la app (aceite, leche
+y azúcar se actualizan, crema y mozzarella se crean, salsa de soya no está),
+igual que `IA_EXTRACTOR=falso`; el texto pegado se lee sin IA.
+
+Para mostrarlo con la IA real hay que pasarle la foto al teléfono
+(`lista-precios-ejemplo.png` por WhatsApp o Drive y **Elegir de la
+galería**) o sacarle una foto a la lista en la pantalla del computador.
+
 Si se repite la demo, las filas ya aplicadas salen "Sin cambios". Para
 volver a mostrar cambios, editar un precio a mano antes o usar otra lista.

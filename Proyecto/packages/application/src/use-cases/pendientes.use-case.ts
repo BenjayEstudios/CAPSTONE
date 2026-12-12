@@ -9,7 +9,8 @@ export const PERMISO_PENDIENTE: Record<ModuloPendiente, string> = {
   proveedores: "aprobar_proveedor",
   ordenes: "ver_todas_ordenes",
   reembolsos: "emitir_reembolso",
-  liquidaciones: "liquidar_proveedor"
+  liquidaciones: "liquidar_proveedor",
+  anticipos: "liquidar_proveedor"
 };
 
 /** Una orden pagada que lleva mas de esto sin despacharse cuenta como "con problema". */

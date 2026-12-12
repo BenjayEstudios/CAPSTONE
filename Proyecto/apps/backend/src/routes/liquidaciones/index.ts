@@ -1,15 +1,20 @@
 import type { FastifyRequest, RouteOptions } from "fastify";
 import { idParamSchema } from "@cotizapp/domain";
 import {
+  aprobarSolicitudAnticipo,
+  cancelarSolicitudAnticipo,
   candadoDeTarea,
   generarArchivoNomina,
   generarLiquidacionesConNomina,
   listarCorridas,
   listarLiquidaciones,
+  listarSolicitudesAnticipo,
   listarMisLiquidaciones,
   obtenerMiLiquidacion,
   obtenerLiquidacion,
+  obtenerSolicitudAnticipo,
   pagarLiquidacion,
+  rechazarSolicitudAnticipo,
   solicitarAnticipo,
   vistaPreviaAnticipo
 } from "@cotizapp/application";
@@ -35,7 +40,8 @@ const deps = (request: FastifyRequest) => ({
     log
   }),
   liquidacionRepository: new DrizzleLiquidacionRepository(request.server.db),
-  usuarioRepository: new DrizzleUsuarioRepository(request.server.db)
+  usuarioRepository: new DrizzleUsuarioRepository(request.server.db),
+  urlEcommerce: request.server.ecommerceUrl
 });
 const uid = (request: FastifyRequest) => Number(request.auth?.sub);
 // Lectura: cualquier nivel (parcial o total). Escritura: total.
@@ -69,30 +75,67 @@ const miaRoute: RouteOptions = {
   handler: async (request) => obtenerMiLiquidacion(deps(request))(uid(request), idParamSchema.parse(request.params).id)
 };
 
-// Deposito anticipado (2026-12-12): vista previa (no escribe) y confirmacion.
-// Regla y contrato en docs/decisiones/LIQUIDACION-ANTICIPADA.md.
+// Deposito anticipado (2026-12-12): el proveedor elige entregas (?envios=12,15
+// en la vista previa) y SOLICITA ({ envios?, netoConfirmado }): queda una
+// solicitud pendiente con las entregas reservadas, que el admin aprueba (se
+// liquida) o rechaza. Regla y contrato en docs/decisiones/LIQUIDACION-ANTICIPADA.md.
 const anticipoVistaRoute: RouteOptions = {
   method: "GET",
   url: "/liquidaciones/anticipada",
   preHandler: proveedor,
-  handler: async (request) => vistaPreviaAnticipo(deps(request))(uid(request))
+  handler: async (request) => vistaPreviaAnticipo(deps(request))(uid(request), request.query)
 };
 
 const anticipoRoute: RouteOptions = {
   method: "POST",
   url: "/liquidaciones/anticipada",
   preHandler: proveedor,
-  handler: async (request, reply) => {
-    const d = deps(request);
-    // Mismo candado que la tarea programada de liquidaciones: nunca corren a la vez.
+  handler: async (request, reply) => reply.status(201).send(await solicitarAnticipo(deps(request))(uid(request), request.body))
+};
+
+const anticipoCancelarRoute: RouteOptions = {
+  method: "POST",
+  url: "/liquidaciones/anticipada/solicitudes/:id/cancelar",
+  preHandler: proveedor,
+  handler: async (request) => cancelarSolicitudAnticipo(deps(request))(uid(request), idParamSchema.parse(request.params).id)
+};
+
+// Admin: solicitudes de deposito anticipado. ?estado=&proveedorId=&desde=&hasta=&pagina=&tamano=
+const solicitudesRoute: RouteOptions = {
+  method: "GET",
+  url: "/liquidaciones/solicitudes",
+  preHandler: lectura,
+  handler: async (request) => listarSolicitudesAnticipo(deps(request))(request.query)
+};
+
+const solicitudRoute: RouteOptions = {
+  method: "GET",
+  url: "/liquidaciones/solicitudes/:id",
+  preHandler: lectura,
+  handler: async (request) => obtenerSolicitudAnticipo(deps(request))(idParamSchema.parse(request.params).id)
+};
+
+// Body { netoConfirmado }. Liquida con el mismo candado de la tarea programada.
+const aprobarSolicitudRoute: RouteOptions = {
+  method: "POST",
+  url: "/liquidaciones/solicitudes/:id/aprobar",
+  preHandler: escritura,
+  handler: async (request) => {
     const candado = candadoDeTarea(
       { tareaRepository: new DrizzleTareaProgramadaRepository(request.server.db), evaluadorCron: new EvaluadorCronCroner(), log },
       "liquidaciones",
       uid(request)
     );
-    const r = await solicitarAnticipo({ ...d, candado })(uid(request), request.body);
-    return reply.status(201).send(r);
+    return aprobarSolicitudAnticipo({ ...deps(request), candado })(idParamSchema.parse(request.params).id, request.body, uid(request));
   }
+};
+
+// Body { motivo } (5 a 300 caracteres).
+const rechazarSolicitudRoute: RouteOptions = {
+  method: "POST",
+  url: "/liquidaciones/solicitudes/:id/rechazar",
+  preHandler: escritura,
+  handler: async (request) => rechazarSolicitudAnticipo(deps(request))(idParamSchema.parse(request.params).id, request.body, uid(request))
 };
 
 // Corridas (nominas de pago) y su Excel (2026-12-12).
@@ -147,6 +190,11 @@ export const liquidacionRoutes: RouteOptions[] = [
   miaRoute,
   anticipoVistaRoute,
   anticipoRoute,
+  anticipoCancelarRoute,
+  solicitudesRoute,
+  solicitudRoute,
+  aprobarSolicitudRoute,
+  rechazarSolicitudRoute,
   corridasRoute,
   nominaRoute,
   getRoute,

@@ -19,6 +19,7 @@ export * from "./punto-retiro.schema.js";
 export * from "./carro.schema.js";
 export * from "./orden.schema.js";
 export * from "./liquidacion-corrida.schema.js";
+export * from "./liquidacion-solicitud.schema.js";
 export * from "./liquidacion.schema.js";
 export * from "./orden-envio.schema.js";
 export * from "./orden-linea.schema.js";

@@ -1,9 +1,10 @@
 import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
-import { TestBed } from "@angular/core/testing";
+import { fakeAsync, flush, flushMicrotasks, TestBed, tick } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
-import { Liquidacion, VistaPreviaAnticipada } from "../../core/proveedor/panel-proveedor.service";
-import { ERRORES_ANTICIPO, LiquidacionesProveedorComponent, textoFechaPago, textoMotivoAnticipo, textoPeriodo } from "./liquidaciones.component";
+import { EnvioElegibleAnticipo, Liquidacion, SolicitudAnticipo, VistaPreviaAnticipada } from "../../core/proveedor/panel-proveedor.service";
+import { ERRORES_CANCELAR, enviosNoElegibles, ERRORES_ANTICIPO, ESPERA_RECALCULO_MS, LiquidacionesProveedorComponent, textoFechaPago, textoMotivoAnticipo, textoPeriodo } from "./liquidaciones.component";
+import { HttpErrorResponse } from "@angular/common/http";
 
 const API = environment.apiUrl;
 const liq = (id: number, desde: string, hasta: string, neto: number, estado: Liquidacion["estado"], pagadaEn: string | null): Liquidacion => ({
@@ -29,16 +30,53 @@ const ANTICIPADA: Liquidacion = {
   montoNeto: 472479, estado: "pendiente", pagadaEn: null, tipo: "anticipada", corridaId: 7
 };
 
+/** Seleccion de entregas (2026-12-12, tarde). */
+const ELEGIBLES: EnvioElegibleAnticipo[] = [
+  { envioId: 12, ordenId: 40, ordenCodigo: "CM-90412", cliente: "Almacén Don Pepe", entregadoEn: "2026-12-09T15:00:00.000Z", montoBruto: 100000, comision: 10000, montoNeto: 90000 },
+  { envioId: 15, ordenId: 41, ordenCodigo: "CM-90415", cliente: "Restorán La Ola", entregadoEn: "2026-12-10T15:00:00.000Z", montoBruto: 100000, comision: 10000, montoNeto: 90000 },
+  { envioId: 18, ordenId: 44, ordenCodigo: "CM-90418", cliente: "Panadería Sol", entregadoEn: "2026-12-12T15:00:00.000Z", montoBruto: 50000, comision: 5000, montoNeto: 45000 }
+];
+/** Lo que responderia el backend para esa seleccion (la comision la calcula el, aca es un fijo de prueba). */
+function vistaSel(ids: number[], elegibles = ELEGIBLES): VistaPreviaAnticipada {
+  const els = elegibles.filter((e) => ids.includes(e.envioId));
+  const suma = (k: "montoBruto" | "comision" | "montoNeto") => els.reduce((a, e) => a + e[k], 0);
+  return {
+    disponible: true, motivo: null, mensaje: null,
+    acumulado: { envios: els.length, montoBruto: suma("montoBruto"), comision: suma("comision"), montoNeto: suma("montoNeto"), desde: els[0]!.entregadoEn.slice(0, 10), hasta: els.at(-1)!.entregadoEn.slice(0, 10) },
+    comisionAnticipo: 3000, netoARecibir: suma("montoNeto") - 3000, tramo: TRAMOS[0]!, tramos: TRAMOS, solicitudAbierta: null,
+    elegibles, seleccion: ids
+  };
+}
+
+/** Contrato v2: solicitudes de anticipo que aprueba el admin. */
+const sol = (id: number, estado: SolicitudAnticipo["estado"], extra: Partial<SolicitudAnticipo> = {}): SolicitudAnticipo => ({
+  id, proveedorId: 2, estado, cantidadEnvios: 3, montoBruto: 250000, comision: 25000, comisionAnticipo: 3000, montoNeto: 222000,
+  tramo: TRAMOS[0]!, envios: ELEGIBLES.map((e) => ({ ...e })), solicitadaEn: "2026-12-12T06:30:00.000Z",
+  resueltaEn: null, motivoRechazo: null, liquidacionId: null, ...extra
+});
+const PENDIENTE = sol(4, "pendiente");
+const vistaConPendiente = (solicitudes: SolicitudAnticipo[] = [PENDIENTE]): VistaPreviaAnticipada => ({
+  disponible: false, motivo: "SOLICITUD_PENDIENTE", mensaje: "Ya tienes una solicitud esperando aprobación.",
+  acumulado: { envios: 0, montoBruto: 0, comision: 0, montoNeto: 0, desde: null, hasta: null },
+  comisionAnticipo: 0, netoARecibir: 0, tramo: null, tramos: TRAMOS, solicitudAbierta: null,
+  elegibles: [], seleccion: [], solicitudPendiente: PENDIENTE, solicitudes
+});
+
 describe("Liquidaciones del proveedor (KAN-111)", () => {
   let ctrl: HttpTestingController;
 
-  async function montar(total = LISTA.length) {
+  /** Al entrar tambien se pide el estado del anticipo (contrato v2); `resumen` es su respuesta (null = falla). */
+  async function montar(total = LISTA.length, resumen: object | null = VISTA) {
     TestBed.configureTestingModule({ imports: [LiquidacionesProveedorComponent], providers: [provideHttpClient(), provideHttpClientTesting()] });
     ctrl = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(LiquidacionesProveedorComponent);
     f.detectChanges();
     ctrl.expectOne(`${API}/alertas/proveedor`).flush(ALERTAS);
     ctrl.expectOne(`${API}/liquidaciones/mias?pagina=1&tamano=20`).flush({ items: LISTA, total, pagina: 1, totalPaginas: Math.ceil(total / 20) });
+    await new Promise((r) => setTimeout(r));
+    const inicial = ctrl.expectOne((r) => r.method === "GET" && r.urlWithParams === `${API}/liquidaciones/anticipada`);
+    if (resumen) inicial.flush(resumen);
+    else inicial.flush({ error: { code: "INTERNO", message: "x" } }, { status: 500, statusText: "Error" });
     await f.whenStable();
     f.detectChanges();
     return f;
@@ -100,6 +138,8 @@ describe("Liquidaciones del proveedor (KAN-111)", () => {
     f.detectChanges();
     ctrl.expectOne(`${API}/alertas/proveedor`).flush(ALERTAS);
     ctrl.expectOne(`${API}/liquidaciones/mias?pagina=1&tamano=20`).flush({ items: [ANTICIPADA, ...LISTA], total: 3, pagina: 1, totalPaginas: 1 });
+    await new Promise((r) => setTimeout(r));
+    ctrl.expectOne(`${API}/liquidaciones/anticipada`).flush(VISTA);
     await f.whenStable();
     f.detectChanges();
     const [anticipada, semanal] = Array.from((f.nativeElement as HTMLElement).querySelectorAll(".tabla > tbody > tr"));
@@ -194,6 +234,350 @@ describe("Liquidaciones del proveedor (KAN-111)", () => {
     expect(texto(panel.querySelector(".abierta")!)).toContain("$472.479");
     expect(panel.querySelector(".btn-primary")).toBeNull();
     expect(textoMotivoAnticipo({ mensaje: null, motivo: "SIN_PENDIENTES" })).toBe("No tienes entregas pendientes de liquidar.");
+  });
+
+  describe("deposito anticipado con seleccion de entregas", () => {
+    const URL = `${API}/liquidaciones/anticipada`;
+    let f: ReturnType<typeof TestBed.createComponent<LiquidacionesProveedorComponent>>;
+    const el = () => f.nativeElement as HTMLElement;
+    const q = <T extends HTMLElement = HTMLElement>(id: string) => el().querySelector<T>(`[data-testid='${id}']`);
+    const casilla = (id: number | "todas") => q<HTMLInputElement>(id === "todas" ? "casilla-todas" : `casilla-envio-${id}`)!;
+    const continuar = () => q<HTMLButtonElement>("continuar-anticipo")!;
+    const pinchar = (e: HTMLElement) => {
+      e.click();
+      f.detectChanges();
+    };
+    const responder = (url: string, cuerpo: object) => {
+      ctrl.expectOne((r) => r.method === "GET" && r.urlWithParams === url).flush(cuerpo);
+      flushMicrotasks();
+      f.detectChanges();
+    };
+
+    /** Entra a la pestana (el GET inicial responde `vista`) y, si no hay solicitud pendiente, abre el panel. */
+    function abrir(vista: VistaPreviaAnticipada = vistaSel([12, 15, 18])) {
+      TestBed.configureTestingModule({ imports: [LiquidacionesProveedorComponent], providers: [provideHttpClient(), provideHttpClientTesting()] });
+      ctrl = TestBed.inject(HttpTestingController);
+      f = TestBed.createComponent(LiquidacionesProveedorComponent);
+      f.detectChanges();
+      ctrl.expectOne(`${API}/alertas/proveedor`).flush(ALERTAS);
+      ctrl.expectOne(`${API}/liquidaciones/mias?pagina=1&tamano=20`).flush({ items: LISTA, total: 2, pagina: 1, totalPaginas: 1 });
+      flushMicrotasks();
+      responder(URL, vista);
+      if (vista.solicitudPendiente) return;
+      pinchar(q("boton-anticipo")!);
+      responder(URL, vista);
+      tick();
+    }
+
+    it("abre con todas las entregas marcadas, la tabla y los totales que manda el backend", fakeAsync(() => {
+      abrir();
+      expect(texto(q("panel-anticipo")!)).toContain("Elige qué entregas adelantar: lo que no marques se paga el martes, sin comisión.");
+      const filas = Array.from(el().querySelectorAll("[data-testid='tabla-elegibles'] tbody tr"));
+      expect(filas.length).toBe(3);
+      expect(celdas(filas[0]!).slice(1)).toEqual(["CM-90412Envío #12", "Almacén Don Pepe", "9 dic", "$100.000", "−$10.000", "$90.000"]);
+      expect(ELEGIBLES.every((e) => casilla(e.envioId).checked)).toBeTrue();
+      expect(casilla(12).labels![0]!.textContent).toContain("Adelantar la orden CM-90412");
+      expect(casilla("todas").checked).toBeTrue();
+      expect(casilla("todas").indeterminate).toBeFalse();
+      expect(texto(q("cuenta-marcadas")!)).toBe("3 de 3 marcadas");
+      expect(texto(q("monto-elegido")!)).toBe("$225.000");
+      expect(texto(q("comision-anticipo")!)).toBe("−$3.000");
+      expect(texto(q("neto-a-recibir")!)).toBe("$222.000");
+      expect(texto(q("anuncio-totales")!)).toContain("recibes $222.000");
+      expect(continuar().disabled).toBeFalse();
+      flush();
+    }));
+
+    it("desmarcar pide la vista previa con ?envios= de la seleccion, tras la espera, y descarta respuestas viejas", fakeAsync(() => {
+      abrir();
+      pinchar(casilla(15));
+      expect(q("recalculando")).not.toBeNull();
+      expect(continuar().disabled).toBeTrue();
+      tick(ESPERA_RECALCULO_MS - 50);
+      pinchar(casilla(18)); // reinicia la espera: un solo pedido con lo ultimo
+      tick(ESPERA_RECALCULO_MS - 50);
+      ctrl.expectNone((r) => r.url.startsWith(URL));
+      tick(50);
+      const viejo = ctrl.expectOne(`${URL}?envios=12`);
+
+      pinchar(casilla(18)); // cambia otra vez antes de que llegue la respuesta
+      tick(ESPERA_RECALCULO_MS);
+      responder(`${URL}?envios=12,18`, vistaSel([12, 18]));
+      viejo.flush(vistaSel([12])); // llega tarde: no pisa la vista
+      flushMicrotasks();
+      f.detectChanges();
+      expect(f.componentInstance.vistaPrevia()!.seleccion).toEqual([12, 18]);
+      expect(texto(q("monto-elegido")!)).toBe("$135.000");
+      expect(texto(q("neto-a-recibir")!)).toBe("$132.000");
+      expect(q("recalculando")).toBeNull();
+      expect(continuar().disabled).toBeFalse();
+      expect(texto(continuar())).toBe("Continuar con 2 entregas");
+      flush();
+    }));
+
+    it("marcar/desmarcar todo, con estado indeterminado; sin seleccion no se pide nada y no se puede continuar", fakeAsync(() => {
+      abrir();
+      pinchar(casilla(12));
+      expect(casilla("todas").indeterminate).toBeTrue();
+      expect(casilla("todas").checked).toBeFalse();
+      pinchar(casilla("todas")); // marca todas
+      expect(ELEGIBLES.every((e) => casilla(e.envioId).checked)).toBeTrue();
+      expect(casilla("todas").indeterminate).toBeFalse();
+      pinchar(casilla("todas")); // desmarca todas
+      expect(ELEGIBLES.some((e) => casilla(e.envioId).checked)).toBeFalse();
+      tick(ESPERA_RECALCULO_MS * 2);
+      ctrl.expectNone((r) => r.url.startsWith(URL));
+      f.detectChanges();
+      expect(continuar().disabled).toBeTrue();
+      expect(texto(q("motivo-sin-continuar")!)).toBe("Marca al menos una entrega para continuar.");
+      expect(q("totales-anticipo")).toBeNull();
+      expect(texto(q("anuncio-totales")!)).toBe("No marcaste entregas.");
+      f.componentInstance.revisarAnticipo();
+      expect(f.componentInstance.paso()).toBe("elegir");
+      flush();
+    }));
+
+    it("continuar muestra el resumen con el foco y confirma con POST { envios, netoConfirmado }", fakeAsync(() => {
+      abrir();
+      pinchar(casilla(18));
+      tick(ESPERA_RECALCULO_MS);
+      responder(`${URL}?envios=12,15`, vistaSel([12, 15]));
+      pinchar(continuar());
+      tick();
+      const conf = q("confirmacion-anticipo")!;
+      expect(document.activeElement?.id).toBe("titulo-confirmar");
+      expect(q("tabla-elegibles")).toBeNull();
+      expect(texto(conf)).toContain("Vas a adelantar 2 entregas (del 9 al 10 dic).");
+      expect(texto(q("confirmar-monto-elegido")!)).toBe("$180.000");
+      expect(texto(q("confirmar-comision")!)).toBe("−$3.000");
+      expect(texto(q("confirmar-neto")!)).toBe("$177.000");
+      expect(texto(q("nota-martes")!)).toBe("La entrega que no marcaste se paga el martes, sin comisión.");
+
+      pinchar(q("confirmar-anticipo")!);
+      const req = ctrl.expectOne((r) => r.method === "POST" && r.url === URL);
+      expect(req.request.body).toEqual({ envios: [12, 15], netoConfirmado: 177000 });
+      req.flush({ liquidacion: { ...ANTICIPADA, montoNeto: 177000 }, corridaId: 31, envios: [12, 15] }, { status: 201, statusText: "Created" });
+      flushMicrotasks();
+      ctrl.expectOne(`${API}/alertas/proveedor`).flush(ALERTAS);
+      ctrl.expectOne(`${API}/liquidaciones/mias?pagina=1&tamano=20`).flush({ items: [ANTICIPADA, ...LISTA], total: 3, pagina: 1, totalPaginas: 1 });
+      flushMicrotasks();
+      f.detectChanges();
+      expect(f.componentInstance.anticipoAbierto()).toBeFalse();
+      expect(texto(el().querySelector(".mensaje.ok")!)).toContain("Pedimos tu depósito anticipado por $177.000 (2 entregas)");
+      flush();
+    }));
+
+    it("volver a elegir devuelve el foco al boton continuar", fakeAsync(() => {
+      abrir();
+      pinchar(continuar());
+      tick();
+      pinchar(q("volver-anticipo")!);
+      tick();
+      expect(document.activeElement).toBe(continuar());
+      flush();
+    }));
+
+    it("409 ENVIO_NO_ELEGIBLE al confirmar: quita esas entregas, recalcula y avisa", fakeAsync(() => {
+      abrir();
+      pinchar(continuar());
+      tick();
+      pinchar(q("confirmar-anticipo")!);
+      const req = ctrl.expectOne((r) => r.method === "POST" && r.url === URL);
+      expect(req.request.body).toEqual({ envios: [12, 15, 18], netoConfirmado: 222000 });
+      req.flush(
+        { error: { code: "ENVIO_NO_ELEGIBLE", message: "Algunas entregas ya no se pueden adelantar: #15.", detalle: { envios: [{ envioId: 15, motivo: "YA_LIQUIDADO" }] } } },
+        { status: 409, statusText: "Conflict" }
+      );
+      flushMicrotasks();
+      const sin15 = ELEGIBLES.filter((e) => e.envioId !== 15);
+      responder(`${URL}?envios=12,18`, vistaSel([12, 18], sin15));
+      expect(f.componentInstance.paso()).toBe("elegir");
+      expect(texto(q("aviso-anticipo")!)).toBe(ERRORES_ANTICIPO["ENVIO_NO_ELEGIBLE"]!);
+      expect(q("casilla-envio-15")).toBeNull();
+      expect(casilla(12).checked && casilla(18).checked).toBeTrue();
+      expect(texto(q("neto-a-recibir")!)).toBe("$132.000");
+      expect(continuar().disabled).toBeFalse();
+      flush();
+    }));
+
+    it("409 ENVIO_NO_ELEGIBLE en la vista previa: quita el id y vuelve a pedir", fakeAsync(() => {
+      abrir();
+      pinchar(casilla(18));
+      tick(ESPERA_RECALCULO_MS);
+      ctrl.expectOne(`${URL}?envios=12,15`).flush(
+        { error: { code: "ENVIO_NO_ELEGIBLE", message: "x", detalle: { envios: [{ envioId: 15, motivo: "NO_ENCONTRADO" }] } } },
+        { status: 409, statusText: "Conflict" }
+      );
+      flushMicrotasks();
+      responder(`${URL}?envios=12`, vistaSel([12], ELEGIBLES.filter((e) => e.envioId !== 15)));
+      expect([...f.componentInstance.seleccion()]).toEqual([12]);
+      expect(texto(q("aviso-anticipo")!)).toContain("ya no se pueden adelantar");
+      flush();
+    }));
+
+    it("409 ACUMULADO_CAMBIO al confirmar: recalcula con la misma seleccion", fakeAsync(() => {
+      abrir();
+      pinchar(continuar());
+      tick();
+      pinchar(q("confirmar-anticipo")!);
+      ctrl.expectOne((r) => r.method === "POST" && r.url === URL).flush({ error: { code: "ACUMULADO_CAMBIO", message: "x" } }, { status: 409, statusText: "Conflict" });
+      flushMicrotasks();
+      responder(`${URL}?envios=12,15,18`, { ...vistaSel([12, 15, 18]), netoARecibir: 230000 });
+      expect(texto(q("aviso-anticipo")!)).toBe(ERRORES_ANTICIPO["ACUMULADO_CAMBIO"]!);
+      expect(texto(q("neto-a-recibir")!)).toBe("$230.000");
+      expect(f.componentInstance.paso()).toBe("elegir");
+      flush();
+    }));
+
+    it("monto insuficiente para la seleccion: muestra el motivo y no deja continuar", fakeAsync(() => {
+      abrir();
+      pinchar(casilla(12));
+      pinchar(casilla(15));
+      tick(ESPERA_RECALCULO_MS);
+      responder(`${URL}?envios=18`, { ...vistaSel([18]), disponible: false, motivo: "MONTO_INSUFICIENTE", mensaje: "Lo que elegiste no alcanza a cubrir la comisión." });
+      expect(continuar().disabled).toBeTrue();
+      expect(texto(q("motivo-sin-continuar")!)).toBe("Lo que elegiste no alcanza a cubrir la comisión.");
+      expect(q("tabla-elegibles")).not.toBeNull();
+      flush();
+    }));
+
+    it("compatibilidad: sin elegibles (backend anterior) no hay tabla y el POST va sin envios", fakeAsync(() => {
+      abrir(VISTA);
+      expect(q("tabla-elegibles")).toBeNull();
+      expect(q("continuar-anticipo")).toBeNull();
+      expect(texto(q("panel-anticipo")!)).toContain("Adelantamos todo lo que entregaste y aún no se liquida.");
+      pinchar(q("confirmar-anticipo")!);
+      const req = ctrl.expectOne((r) => r.method === "POST" && r.url === URL);
+      expect(req.request.body).toEqual({ netoConfirmado: 472479 });
+      req.flush({ error: { code: "LIQUIDACION_EN_CURSO", message: "x" } }, { status: 409, statusText: "Conflict" });
+      flush();
+    }));
+
+    it("con un anticipo abierto no muestra la tabla aunque haya elegibles", fakeAsync(() => {
+      abrir({ ...vistaSel([12, 15, 18]), disponible: false, motivo: "ANTICIPO_ABIERTO", mensaje: "Ya tienes un depósito anticipado pendiente de pago.", solicitudAbierta: ANTICIPADA });
+      expect(q("tabla-elegibles")).toBeNull();
+      expect(texto(q("motivo-anticipo")!)).toBe("Ya tienes un depósito anticipado pendiente de pago.");
+      flush();
+    }));
+
+    it("contrato v2: el POST deja una solicitud pendiente; el panel la muestra con su estado e historial", fakeAsync(() => {
+      abrir({ ...vistaSel([12, 15, 18]), solicitudPendiente: null, solicitudes: [] });
+      expect(texto(q("panel-anticipo")!)).toContain("Cotizapp revisa cada solicitud antes de depositar.");
+      pinchar(continuar());
+      tick();
+      expect(texto(q("nota-aprobacion")!)).toContain("estas entregas quedan reservadas");
+      expect(texto(q("confirmar-anticipo")!)).toBe("Solicitar depósito de $222.000");
+      pinchar(q("confirmar-anticipo")!);
+      const req = ctrl.expectOne((r) => r.method === "POST" && r.url === URL);
+      expect(req.request.body).toEqual({ envios: [12, 15, 18], netoConfirmado: 222000 });
+      req.flush({ solicitud: PENDIENTE }, { status: 201, statusText: "Created" });
+      flushMicrotasks();
+      const rechazada = sol(3, "rechazada", { motivoRechazo: "Faltan las guías firmadas de CM-90412.", montoNeto: 87000, cantidadEnvios: 1 });
+      responder(URL, vistaConPendiente([PENDIENTE, rechazada, sol(2, "cancelada"), sol(1, "aprobada", { liquidacionId: 1050 })]));
+      tick();
+      // El panel se cierra: la solicitud y el historial quedan en la pestana, y no se ofrece pedir otro.
+      expect(f.componentInstance.anticipoAbierto()).toBeFalse();
+      expect(q("panel-anticipo")).toBeNull();
+      expect(q("boton-anticipo")).toBeNull();
+      expect(texto(el().querySelector(".mensaje.ok")!)).toBe("Enviamos tu solicitud de depósito anticipado por $222.000 (3 entregas). Cotizapp la revisa y te avisamos por correo.");
+      const pend = texto(q("solicitud-pendiente")!);
+      expect(pend).toContain("$222.000 · 3 entregas · Pendiente de aprobación");
+      expect(pend).toContain("CM-90412, CM-90415, CM-90418");
+      const hist = Array.from(el().querySelectorAll("[data-testid='historial-solicitudes'] li")).map(texto);
+      expect(hist.length).toBe(4);
+      expect(hist[1]).toBe("12 dic $87.000 · 1 entrega Rechazada Motivo: Faltan las guías firmadas de CM-90412.");
+      expect(hist[2]).toContain("Cancelada");
+      expect(hist[3]).toContain("Aprobada");
+      flush();
+    }));
+
+    it("al entrar muestra la solicitud pendiente fuera del panel; cancelarla pide confirmacion y vuelve a ofrecer el anticipo", fakeAsync(() => {
+      abrir(vistaConPendiente());
+      expect(q("panel-anticipo")).toBeNull();
+      expect(q("boton-anticipo")).toBeNull();
+      expect(texto(q("solicitud-pendiente")!)).toContain("$222.000 · 3 entregas · Pendiente de aprobación");
+      expect(q("historial-solicitudes")).not.toBeNull();
+      pinchar(q("cancelar-solicitud")!);
+      tick();
+      expect(texto(q("confirmar-cancelar")!)).toContain("¿Cancelar la solicitud por $222.000?");
+      expect(document.activeElement).toBe(q("si-cancelar-solicitud"));
+      pinchar(q("no-cancelar-solicitud")!); // se arrepiente: no se envia nada
+      tick();
+      expect(document.activeElement).toBe(q("cancelar-solicitud"));
+      ctrl.expectNone((r) => r.method === "POST");
+
+      pinchar(q("cancelar-solicitud")!);
+      tick();
+      pinchar(q("si-cancelar-solicitud")!);
+      const req = ctrl.expectOne((r) => r.method === "POST" && r.url === `${URL}/solicitudes/4/cancelar`);
+      req.flush({ solicitud: sol(4, "cancelada") });
+      flushMicrotasks();
+      responder(URL, { ...vistaSel([12, 15, 18]), solicitudPendiente: null, solicitudes: [sol(4, "cancelada")] });
+      tick();
+      expect(texto(q("aviso-solicitud")!)).toContain("Cancelaste tu solicitud.");
+      expect(q("solicitud-pendiente")).toBeNull();
+      expect(document.activeElement).toBe(q("boton-anticipo"));
+      expect(texto(q("solicitud-4")!)).toContain("Cancelada");
+      flush();
+    }));
+
+    it("cancelar una solicitud ya resuelta (409 SOLICITUD_NO_PENDIENTE): avisa y actualiza", fakeAsync(() => {
+      abrir(vistaConPendiente());
+      pinchar(q("cancelar-solicitud")!);
+      tick();
+      pinchar(q("si-cancelar-solicitud")!);
+      ctrl.expectOne((r) => r.method === "POST").flush({ error: { code: "SOLICITUD_NO_PENDIENTE", message: "x" } }, { status: 409, statusText: "Conflict" });
+      flushMicrotasks();
+      responder(URL, { ...vistaSel([12, 15, 18]), disponible: false, motivo: "ANTICIPO_ABIERTO", solicitudAbierta: ANTICIPADA, solicitudPendiente: null, solicitudes: [sol(4, "aprobada")] });
+      tick();
+      expect(texto(q("aviso-solicitud")!)).toBe(ERRORES_CANCELAR["SOLICITUD_NO_PENDIENTE"]!);
+      expect(q("solicitud-pendiente")).toBeNull();
+      expect(texto(q("solicitud-4")!)).toContain("Aprobada");
+      flush();
+    }));
+
+    it("409 SOLICITUD_PENDIENTE al confirmar recarga la vista completa; ENVIO_NO_ELEGIBLE por RESERVADO lo explica", fakeAsync(() => {
+      abrir({ ...vistaSel([12, 15, 18]), solicitudPendiente: null, solicitudes: [] });
+      pinchar(continuar());
+      tick();
+      pinchar(q("confirmar-anticipo")!);
+      ctrl.expectOne((r) => r.method === "POST").flush(
+        { error: { code: "ENVIO_NO_ELEGIBLE", message: "x", detalle: { envios: [{ envioId: 18, motivo: "RESERVADO" }] } } },
+        { status: 409, statusText: "Conflict" }
+      );
+      flushMicrotasks();
+      responder(`${URL}?envios=12,15`, { ...vistaSel([12, 15], ELEGIBLES.slice(0, 2)), solicitudPendiente: null, solicitudes: [] });
+      expect(texto(q("aviso-anticipo")!)).toBe(ERRORES_ANTICIPO["ENVIO_RESERVADO"]!);
+
+      pinchar(continuar());
+      tick();
+      pinchar(q("confirmar-anticipo")!);
+      ctrl.expectOne((r) => r.method === "POST").flush({ error: { code: "SOLICITUD_PENDIENTE", message: "x" } }, { status: 409, statusText: "Conflict" });
+      flushMicrotasks();
+      responder(URL, vistaConPendiente());
+      tick();
+      expect(texto(q("aviso-anticipo")!)).toBe(ERRORES_ANTICIPO["SOLICITUD_PENDIENTE"]!);
+      expect(q("solicitud-pendiente")).not.toBeNull();
+      flush();
+    }));
+  });
+
+  it("si falla el estado del anticipo al entrar, la lista se ve igual y se puede pedir el deposito", async () => {
+    const f = await montar(LISTA.length, null);
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelectorAll(".tabla > tbody > tr").length).toBe(2);
+    expect(el.querySelector("[data-testid='solicitud-pendiente']")).toBeNull();
+    expect(el.querySelector("[data-testid='historial-solicitudes']")).toBeNull();
+    expect(el.querySelector(".mensaje.error")).toBeNull();
+    expect(texto(el.querySelector("[data-testid='boton-anticipo']")!)).toBe("Pedir depósito anticipado");
+  });
+
+  it("enviosNoElegibles lee los ids del detalle del 409", () => {
+    const e409 = (error: object) => new HttpErrorResponse({ status: 409, error: { error } });
+    expect(enviosNoElegibles(e409({ code: "ENVIO_NO_ELEGIBLE", detalle: { envios: [{ envioId: 99, motivo: "NO_ENCONTRADO" }, { envioId: 15, motivo: "YA_LIQUIDADO" }] } }))).toEqual([99, 15]);
+    expect(enviosNoElegibles(e409({ code: "ENVIO_NO_ELEGIBLE" }))).toEqual([]);
+    expect(enviosNoElegibles(e409({ code: "ACUMULADO_CAMBIO" }))).toBeNull();
+    expect(enviosNoElegibles(new Error("x"))).toBeNull();
   });
 
   it("textos de periodo y fecha", () => {
