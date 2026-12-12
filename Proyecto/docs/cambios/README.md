@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-12 | [Presentación oficial (Canva) actualizada: flujo de caja, cómo opera, nuevo el 12-12, diagramas y cifras al día](2026-12-12-presentacion-oficial-canva.md) | KAN-202, KAN-203 | KAN-205 |
 | 2026-12-12 | [Presentación: flujo de caja, cómo opera, diagramas con íconos y tecnología emergente](2026-12-12-presentacion-flujo-de-caja-y-diagramas.md) | KAN-202, KAN-203 | KAN-205 |
 | 2026-12-12 | [Flujo de caja a 60 meses con créditos de los socios y de la empresa](2026-12-12-flujo-de-caja-con-creditos.md) | KAN-202 | KAN-205 |
 | 2026-12-12 | [Documentos del proveedor más claros (inicio de actividades, revisión por documento con correo), nómina de pago en Excel y depósito anticipado (migración `0009`)](2026-12-12-documentos-y-liquidaciones-anticipadas.md) | KAN-88 | KAN-259, KAN-235, KAN-152 |
