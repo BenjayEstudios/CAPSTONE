@@ -71,13 +71,13 @@ describe("alertasProveedor (KAN-101)", () => {
     const umbrales: number[] = [];
     const r = await alertasProveedor({
       analiticaRepository: { pendientesProveedor: async (_id: number, u: number) => (umbrales.push(u), pendientes) } as unknown as AnaliticaRepository,
-      proveedorRepository: { listarDocumentos: async () => [doc("carpeta_tributaria", "2026-11-17"), doc("resolucion_sanitaria", "2026-12-20")] } as unknown as ProveedorRepository,
+      proveedorRepository: { listarDocumentos: async () => [doc("inicio_actividades", "2026-11-17"), doc("resolucion_sanitaria", "2026-12-20")] } as unknown as ProveedorRepository,
       ofertaRepository,
       ahora
     })(2);
     expect(umbrales).toEqual([20]);
     expect(r.documentos).toEqual([
-      { tipo: "carpeta_tributaria", venceEn: "2026-11-17", revision: "aprobado", estado: "vencido", diasParaVencer: -3 },
+      { tipo: "inicio_actividades", venceEn: "2026-11-17", revision: "aprobado", estado: "vencido", diasParaVencer: -3 },
       { tipo: "resolucion_sanitaria", venceEn: "2026-12-20", revision: "aprobado", estado: "por_vencer", diasParaVencer: 30 },
       { tipo: "vigencia", venceEn: null, revision: null, estado: "falta", diasParaVencer: null }
     ]);

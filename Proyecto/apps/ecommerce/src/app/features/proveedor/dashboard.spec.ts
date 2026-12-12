@@ -15,7 +15,7 @@ const ventas = (ventasTotales: number, envios: number, semanas: VentasProveedor[
 const semana = (s: string, v: number) => ({ semana: s, envios: v ? 1 : 0, ventas: v, despacho: 0, comision: 0, neto: v });
 const ALERTAS: AlertasProveedor = {
   documentos: [
-    { tipo: "carpeta_tributaria", venceEn: "2026-11-17", revision: "aprobado", estado: "vencido", diasParaVencer: -3 },
+    { tipo: "inicio_actividades", venceEn: "2026-11-17", revision: "aprobado", estado: "vencido", diasParaVencer: -3 },
     { tipo: "resolucion_sanitaria", venceEn: "2026-12-20", revision: "aprobado", estado: "por_vencer", diasParaVencer: 30 },
     { tipo: "vigencia", venceEn: null, revision: null, estado: "falta", diasParaVencer: null }
   ],
@@ -48,9 +48,9 @@ describe("Dashboard del proveedor (KAN-101)", () => {
   it("Requiere atencion: documentos, stock, precio sobre la competencia, envios, borradores y cobro", () => {
     const a = armarAlertas(ALERTAS).map((x) => `${x.etiqueta}|${x.tono}|${x.texto}`);
     expect(a).toEqual([
-      "Documento|urgente|Carpeta tributaria: venció el 17 de noviembre. Súbela de nuevo para seguir vendiendo.",
+      "Documento|urgente|Inicio de actividades: venció el 17 de noviembre. Sube uno vigente para seguir vendiendo.",
       "Documento|aviso|Resolución sanitaria: vence en 30 días (20 de diciembre).",
-      "Documento|urgente|Certificado de vigencia: todavía no la subes.",
+      "Documento|urgente|Certificado de vigencia: todavía no subes este documento.",
       "Stock bajo|urgente|Leche entera: sin stock; los compradores ya no pueden pedirlo.",
       "Precio|aviso|Harina sin polvos de hornear: tu precio por unidad ($22.490) está $1.500 (7,1 %) sobre el más barato ($20.990); el aviso salta sobre $1.049. Tu oferta se sigue mostrando en el comparador.",
       "Órdenes|aviso|2 envíos pagados esperan que lo prepares.",

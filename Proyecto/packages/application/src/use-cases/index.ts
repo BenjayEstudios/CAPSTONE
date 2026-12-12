@@ -42,6 +42,7 @@ export * from "./perfil-proveedor.use-cases.js";
 export * from "./cobertura-proveedor.use-cases.js";
 export * from "./documentos-proveedor.use-cases.js";
 export * from "./liquidaciones.use-cases.js";
+export * from "./nomina-pago.js";
 export * from "./dashboard.use-cases.js";
 export * from "./documentos-tributarios.use-cases.js";
 export * from "./reembolsos.use-cases.js";

@@ -33,6 +33,15 @@
           bruto {{ clp(r.montoBruto) }}, comisión {{ clp(r.comision) }}, neto {{ clp(r.montoNeto) }}.
         }
       </div>
+      @if (r.corrida; as c) {
+        <div class="descarga-gen">
+          <span>Nómina de pago N° {{ c.id }}: {{ c.cantidad }} {{ c.cantidad === 1 ? "liquidación" : "liquidaciones" }}, neto {{ clp(c.montoNeto) }}.</span>
+          <button type="button" class="btn btn-secondary" data-testid="descargar-generada" [disabled]="descargando() !== null" (click)="descargarNomina(c.id)">
+            @if (descargando() === c.id) { <app-cargando tamano="mini" /> Descargando… } @else { Descargar Excel }
+          </button>
+        </div>
+        @if (errorDescarga()?.id === c.id) { <p class="mensaje" role="alert">{{ errorDescarga()!.texto }}</p> }
+      }
       @for (er of r.errores; track er.proveedorId) {
         <p class="mensaje" role="alert">Proveedor #{{ er.proveedorId }}: {{ er.mensaje }}</p>
       }
@@ -56,6 +65,15 @@
       <option value="" [selected]="estado() === ''">Todos</option>
       @for (e of estados; track e) {
         <option [value]="e" [selected]="estado() === e">{{ etiquetaEstado[e] }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-tipo">Tipo</label>
+    <select id="f-tipo" class="input" (change)="onTipo($any($event.target).value)">
+      <option value="" [selected]="tipo() === ''">Todos</option>
+      @for (t of tipos; track t) {
+        <option [value]="t" [selected]="tipo() === t">{{ etiquetaTipo[t] }}</option>
       }
     </select>
   </div>
@@ -84,17 +102,19 @@
         <table class="tabla">
           <thead>
             <tr>
-              <th>Proveedor</th><th>Periodo</th><th class="num">Bruto</th><th class="num">Comisión</th>
-              <th class="num">Neto</th><th>Estado</th><th>Pagada el</th>
+              <th>Proveedor</th><th>Tipo</th><th>Periodo</th><th class="num">Bruto</th><th class="num">Comisión</th>
+              <th class="num">Comisión anticipo</th><th class="num">Neto</th><th>Estado</th><th>Pagada el</th>
             </tr>
           </thead>
           <tbody>
             @for (l of items(); track l.id) {
               <tr [class.activa]="l.id === seleccionadoId()">
                 <td><button type="button" class="link" (click)="seleccionar(l.id)">{{ l.proveedorNombre }}</button></td>
+                <td><span [class]="'badge tipo-' + l.tipo">{{ etiquetaTipo[l.tipo] }}</span></td>
                 <td>{{ fechaCorta(l.periodoDesde) }} al {{ fechaCorta(l.periodoHasta) }}</td>
                 <td class="num">{{ clp(l.montoBruto) }}</td>
                 <td class="num">{{ clp(l.comision) }}</td>
+                <td class="num">{{ l.comisionAnticipo ? clp(l.comisionAnticipo) : "—" }}</td>
                 <td class="num">{{ clp(l.montoNeto) }}</td>
                 <td><span [class]="'badge ' + l.estado">{{ etiquetaEstado[l.estado] }}</span></td>
                 <td>{{ l.pagadaEn ? (l.pagadaEn | date: "dd-MM-yyyy") : "—" }}</td>
@@ -129,12 +149,15 @@
       @if (!errorDetalle() && detalle(); as d) {
         <dl class="datos">
           <dt>Proveedor</dt><dd>{{ d.proveedorNombre }}</dd>
+          <dt>Tipo</dt><dd><span [class]="'badge tipo-' + d.tipo">{{ etiquetaTipo[d.tipo] }}</span></dd>
           <dt>Periodo</dt><dd>{{ fechaCorta(d.periodoDesde) }} al {{ fechaCorta(d.periodoHasta) }}</dd>
           <dt>Estado</dt><dd><span [class]="'badge ' + d.estado">{{ etiquetaEstado[d.estado] }}</span></dd>
           <dt>Pagada el</dt><dd>{{ d.pagadaEn ? (d.pagadaEn | date: "dd-MM-yyyy") : "—" }}</dd>
           <dt>Bruto</dt><dd>{{ clp(d.montoBruto) }}</dd>
           <dt>Comisión</dt><dd>{{ clp(d.comision) }}</dd>
-          <dt>Neto</dt><dd><strong>{{ clp(d.montoNeto) }}</strong></dd>
+          <dt>Comisión anticipo</dt><dd>{{ d.comisionAnticipo ? clp(d.comisionAnticipo) : "—" }}</dd>
+          <dt>Neto</dt><dd><strong>{{ clp(d.montoNeto) }}</strong> <small class="formula">bruto − comisión − comisión anticipo</small></dd>
+          @if (d.corridaId) { <dt>Nómina</dt><dd>N° {{ d.corridaId }}</dd> }
         </dl>
 
         @if (aviso()) { <p class="aviso" role="status">{{ aviso() }}</p> }
@@ -193,6 +216,16 @@
                 <td class="num">{{ clp(totalesDetalle().comision) }}</td>
                 <td class="num">{{ clp(totalesDetalle().neto) }}</td>
               </tr>
+              @if (d.comisionAnticipo) {
+                <tr class="anticipo">
+                  <td colspan="4">Comisión por depósito anticipado</td>
+                  <td class="num">−{{ clp(d.comisionAnticipo) }}</td>
+                </tr>
+                <tr class="totales">
+                  <td colspan="4">Neto a depositar</td>
+                  <td class="num">{{ clp(d.montoNeto) }}</td>
+                </tr>
+              }
             </tbody>
           </table>
         </div>
@@ -200,3 +233,56 @@
     </aside>
   }
 </div>
+
+<section class="nominas" aria-labelledby="t-nominas">
+  <div class="cabecera-nominas">
+    <h3 id="t-nominas">Nóminas de pago</h3>
+    <p class="bajada">Cada generación de liquidaciones (la tarea programada, la manual o un depósito anticipado que pide el proveedor) deja un Excel con la nómina para cargar en el banco.</p>
+  </div>
+  @if (errorCorridas()) {
+    <p class="mensaje" role="alert">
+      {{ errorCorridas() }} <button type="button" class="btn btn-secondary" (click)="cargarCorridas()">Reintentar</button>
+    </p>
+  } @else if (cargandoCorridas() && corridas().length === 0) {
+    <app-cargando texto="Cargando nóminas de pago…" />
+  } @else if (corridas().length === 0) {
+    <p class="estado">Todavía no hay nóminas de pago.</p>
+  } @else {
+    <div class="tabla-wrap" [class.cargando]="cargandoCorridas()">
+      <table class="tabla" data-testid="tabla-nominas">
+        <thead>
+          <tr>
+            <th>N°</th><th>Tipo</th><th>Origen</th><th>Periodo</th><th class="num">Liquidaciones</th><th class="num">Total neto</th>
+            <th>Correo</th><th><span class="visualmente-oculto">Excel</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of corridas(); track c.id) {
+            <tr>
+              <td>{{ c.id }}</td>
+              <td><span [class]="'badge tipo-' + c.tipo">{{ etiquetaTipo[c.tipo] }}</span></td>
+              <td>{{ etiquetaOrigen[c.origen] }}</td>
+              <td>{{ fechaCorta(c.periodoDesde) }} al {{ fechaCorta(c.periodoHasta) }}</td>
+              <td class="num">{{ c.cantidad }}</td>
+              <td class="num">{{ clp(c.montoNeto) }}</td>
+              <td><span class="correo" [attr.data-tono]="estadoCorreo(c).tono">{{ estadoCorreo(c).texto }}</span></td>
+              <td class="accion-excel">
+                <button type="button" class="btn btn-secondary" [disabled]="descargando() !== null" [attr.aria-label]="'Descargar Excel de la nómina ' + c.id" (click)="descargarNomina(c.id)">
+                  @if (descargando() === c.id) { <app-cargando tamano="mini" /> Descargando… } @else { Descargar Excel }
+                </button>
+                @if (errorDescarga()?.id === c.id) { <p class="mensaje error-descarga" role="alert">{{ errorDescarga()!.texto }}</p> }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (totalPaginasCorridas() > 1) {
+      <nav class="paginacion" aria-label="Paginación de nóminas">
+        <span>{{ totalCorridas() }} nóminas · página {{ paginaCorridas() }} de {{ totalPaginasCorridas() }}</span>
+        <button type="button" class="btn btn-secondary" [disabled]="paginaCorridas() <= 1" (click)="irAPaginaCorridas(paginaCorridas() - 1)">Anterior</button>
+        <button type="button" class="btn btn-secondary" [disabled]="paginaCorridas() >= totalPaginasCorridas()" (click)="irAPaginaCorridas(paginaCorridas() + 1)">Siguiente</button>
+      </nav>
+    }
+  }
+</section>

@@ -3,6 +3,7 @@ import type { ResultadoTarea } from "@cotizapp/domain";
 import {
   actualizarTarea,
   CANDADO_VENCE_MS,
+  candadoDeTarea,
   ejecutarTarea,
   ejecutarTareaAhora,
   listarEjecuciones,
@@ -86,6 +87,32 @@ describe("listar y actualizar tareas", () => {
     m.tareas.splice(0, 1);
     expect(await falla(uc("webhooks", { activa: true }, 1))).toMatchObject({ statusCode: 404, code: "TAREA_NO_ENCONTRADA" });
     expect(m.auditoria).toHaveLength(0);
+  });
+});
+
+describe("candadoDeTarea (deposito anticipado, 2026-12-12)", () => {
+  it("libre: corre la operacion como ejecucion manual de la tarea y devuelve su valor", async () => {
+    const m = repoTareasMem();
+    const candado = candadoDeTarea({ tareaRepository: m.repo, evaluadorCron: evaluadorFalso, ahora: () => AHORA }, "liquidaciones", 5);
+    const r = await candado(async () => 42, (v) => `valor ${v}`);
+    expect(r).toEqual({ ocupada: false, valor: 42 });
+    expect(m.buscar("liquidaciones")).toMatchObject({ enEjecucion: false, ultimoResultado: "ok", ultimoResumen: "valor 42" });
+  });
+
+  it("con la tarea corriendo: ocupada y no ejecuta nada", async () => {
+    const m = repoTareasMem({ liquidaciones: { enEjecucion: true, bloqueadaDesde: new Date(AHORA.getTime() - 60_000) } });
+    const fn = vi.fn(async () => 1);
+    const r = await candadoDeTarea({ tareaRepository: m.repo, evaluadorCron: evaluadorFalso, ahora: () => AHORA }, "liquidaciones", 5)(fn, () => "");
+    expect(r).toEqual({ ocupada: true });
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("un error de la operacion queda en el historial, libera el candado y se relanza tal cual", async () => {
+    const m = repoTareasMem();
+    const candado = candadoDeTarea({ tareaRepository: m.repo, evaluadorCron: evaluadorFalso, ahora: () => AHORA }, "liquidaciones", 5);
+    const error = Object.assign(new Error("Tu acumulado cambió"), { code: "ACUMULADO_CAMBIO" });
+    await expect(candado(async () => { throw error; }, () => "")).rejects.toBe(error);
+    expect(m.buscar("liquidaciones")).toMatchObject({ enEjecucion: false, ultimoResultado: "error" });
   });
 });
 

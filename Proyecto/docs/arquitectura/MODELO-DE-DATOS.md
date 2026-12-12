@@ -16,7 +16,7 @@ los tests de repositorios. El resto está partido por tema:
 
 ## Tablas
 
-30 tablas, un archivo por tabla en
+31 tablas, un archivo por tabla en
 `packages/infrastructure/src/db/schema/<tabla>.schema.ts`. Las principales:
 `organizacion`, `usuario`, `rol`, `categoria`, `producto`, `oferta` (precio
 por volumen/cantidad, no unitario), `carro`, `orden`, `orden_linea`,
@@ -27,7 +27,8 @@ de integración de proveedores (`proveedor_api_token`, `proveedor_webhook`,
 `proveedor_webhook_entrega`, KAN-228) y las del inventario del proveedor
 (`inventario_stock`, `inventario_movimiento`, KAN-230), `plantilla_correo`
 (plantillas de correo administrables, KAN-234) y las de tareas programadas
-(`tarea_programada`, `tarea_ejecucion`, KAN-235).
+(`tarea_programada`, `tarea_ejecucion`, KAN-235) y `liquidacion_corrida` (nóminas
+de pago de liquidaciones, 2026-12-12).
 
 Patrón: enums inline con `mysqlEnum`, FKs vía
 `.references(() => otraTabla.columna)`. `categoria` es el ejemplo documentado.
@@ -53,6 +54,7 @@ del schema; `db:migrate` lo aplica contra `DATABASE_URL`.
 | `0006_kan230_inventario.sql` | Tablas `inventario_stock` y `inventario_movimiento` del módulo de inventario del proveedor (solo `CREATE TABLE`, FKs e índices). Se generó como `0005` en paralelo con KAN-228 y al integrarlas se renumeró a `0006`, regenerada con `db:generate` sobre los schemas de ambas | KAN-230 |
 | `0007_kan234_plantillas_correo.sql` | Tabla `plantilla_correo` (solo `CREATE TABLE`, unique de `clave` y FK de `actualizado_por`). Los datos los carga el seed; sin filas el sistema sigue enviando el texto del código | KAN-234 |
 | `0008_kan235_tareas_programadas.sql` | Tablas `tarea_programada` y `tarea_ejecucion` ([detalle](#tareas-programadas-kan-235)). A mano: inserta las 4 tareas con los horarios del cron y agrega el permiso `gestionar_tareas` a la matriz `rol.permisos` (`total` para `admin_general`, `ninguno` para el resto, solo donde aún no está). Se generó como `0007` en paralelo con KAN-234; al integrarlas el 11-12 quedó como `0008`, regenerada con `db:generate` sobre los schemas de ambas y con el SQL a mano agregado al final tal cual | KAN-235 |
+| `0009_docs_y_liquidaciones_anticipadas.sql` (local; en la integración del 12-12 se regenera una sola `0009` con los cambios de todos) | `proveedor_documento.tipo`: `inicio_actividades` reemplaza a `carpeta_tributaria` (a mano: amplía el enum, pasa las filas conservando su revisión y quita el valor viejo); `organizacion.tipo_cuenta_bancaria`; `liquidacion.tipo`, `comision_anticipo` y `corrida_id`; tabla `liquidacion_corrida` ([detalle](#documentos-del-proveedor-y-nómina-de-pago-2026-12-12)). A mano: nueva descripción de la tarea `liquidaciones` | Revisión 12-12 |
 
 Los índices compuestos de analítica
 ([KAN-143](MODELO-INDICES-Y-ANALITICA.md#analítica-de-los-paneles-kan-143)) quedaron fuera
@@ -138,3 +140,23 @@ transacción) y cada correo de prueba la suya (`entidad = correo_prueba`).
 
 Operación y API en
 [TAREAS-PROGRAMADAS.md](../desarrollo/TAREAS-PROGRAMADAS.md).
+
+## Documentos del proveedor y nómina de pago (2026-12-12)
+
+- **`proveedor_documento.tipo`**: `inicio_actividades`, `resolucion_sanitaria`,
+  `vigencia`. El inicio de actividades (SII) reemplazó a la carpeta
+  tributaria; la migración pasó las filas viejas conservando su revisión.
+  Nombres y textos de ayuda: `CATALOGO_DOCUMENTOS_PROVEEDOR` en domain.
+- **`organizacion.tipo_cuenta_bancaria`** (`corriente`, `vista`, `ahorro`,
+  `rut`): junto con `banco` y `cuenta_bancaria`, lo que pide la nómina.
+- **`liquidacion`**: `tipo` (`semanal` | `anticipada`), `comision_anticipo`
+  (ya descontada: `monto_neto = monto_bruto − comision − comision_anticipo`)
+  y `corrida_id`. Índice `(proveedor_id, tipo, estado)` para la regla de una
+  anticipada abierta a la vez.
+- **`liquidacion_corrida`**: cada ejecución que generó liquidaciones (la
+  tarea, "Generar" del admin o un depósito anticipado), con el registro del
+  correo a `LIQUIDACIONES_CORREO_BANCO`. El Excel no se guarda: se arma al
+  descargarlo con las liquidaciones de la corrida y los datos bancarios
+  vigentes. Formato en
+  [NOMINA-DE-PAGO.md](../desarrollo/NOMINA-DE-PAGO.md); regla del anticipo en
+  [LIQUIDACION-ANTICIPADA.md](../decisiones/LIQUIDACION-ANTICIPADA.md).

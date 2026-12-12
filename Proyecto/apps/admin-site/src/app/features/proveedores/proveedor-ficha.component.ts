@@ -5,12 +5,22 @@ import { ActivatedRoute, RouterLink } from "@angular/router";
 import { DocumentoProveedor, ProveedorFicha } from "../../core/models/proveedores.models";
 import { ProveedoresService } from "./proveedores.service";
 import {
-  ETIQUETA_ESTADO, accionesPermitidas, codigoDeErrorBlob, documentosVigentes, etiquetaDoc, faltantesParaAprobar,
-  formatearComision, mensajeErrorArchivo, mensajeErrorProveedor, textoFaltantes, validarComision, validarMotivo
+  ETIQUETA_ESTADO, ETIQUETA_REVISION_DOC, accionesPermitidas, codigoDeErrorBlob, etiquetaDoc, etiquetaTipoCuenta,
+  faltantesParaAprobar, formatearComision, mensajeErrorArchivo, mensajeErrorProveedor, tarjetasDocumentos, textoFaltantes,
+  validarComision, validarMotivo
 } from "./proveedores.util";
 import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 export type AccionProveedor = "aprobar" | "rechazar" | "suspender";
+
+/** Lo que se le dice al admin despues de revisar un documento (el backend le manda el correo al proveedor). */
+export const AVISO_REVISION_DOC = "Le avisamos al proveedor por correo.";
+
+// Ficha del proveedor (KAN-115; reordenada el 2026-12-12):
+// (a) datos de la empresa con la cuenta de deposito, (b) checklist de los tres
+// documentos exigidos con Aprobar/Rechazar en cada tarjeta, (c) Aprobar
+// proveedor (solo con los tres aprobados) y (d) otras acciones (rechazar la
+// solicitud, suspender), separadas como zona de cuidado.
 
 @Component({
   selector: "app-proveedor-ficha",
@@ -27,6 +37,8 @@ export class ProveedorFichaComponent {
 
   readonly etiquetaDoc = etiquetaDoc;
   readonly etiquetaEstado = ETIQUETA_ESTADO;
+  readonly etiquetaRevision = ETIQUETA_REVISION_DOC;
+  readonly etiquetaTipoCuenta = etiquetaTipoCuenta;
   readonly formatearComision = formatearComision;
   readonly maxMotivo = 240;
 
@@ -34,6 +46,9 @@ export class ProveedorFichaComponent {
   readonly cargando = signal(true);
   readonly error = signal<string | null>(null);
   readonly aviso = signal<string | null>(null);
+  /** Resultado de aprobar/rechazar un documento, junto al checklist. */
+  readonly avisoDoc = signal<string | null>(null);
+  readonly errorDoc = signal<string | null>(null);
   readonly enCurso = signal(false);
 
   // Accion del proveedor en curso (panel en la pagina) y su paso de confirmacion.
@@ -58,9 +73,11 @@ export class ProveedorFichaComponent {
     return f ? faltantesParaAprobar(f) : [];
   });
   readonly textoFaltantes = computed(() => textoFaltantes(this.faltantes()));
-  readonly puedeAprobar = computed(() => this.ficha()?.requisitos.puedeAprobar === true);
-  /** Ids de los documentos vigentes (el ultimo de cada tipo); el resto son versiones anteriores. */
-  readonly vigentes = computed(() => new Set([...documentosVigentes(this.ficha()?.documentos ?? []).values()].map((d) => d.id)));
+  /** Habilitado solo si el backend lo permite y no falta ningun documento. */
+  readonly puedeAprobar = computed(() => this.ficha()?.requisitos?.puedeAprobar === true && this.faltantes().length === 0);
+  /** Checklist: los tres documentos exigidos con su version vigente y las anteriores. */
+  readonly tarjetas = computed(() => tarjetasDocumentos(this.ficha()?.documentos ?? []));
+  readonly aprobados = computed(() => this.tarjetas().filter((t) => t.estado === "aprobado").length);
 
   // KAN-259: abrir el archivo de un documento (blob con el token).
   readonly viendo = signal<string | null>(null);
@@ -112,12 +129,13 @@ export class ProveedorFichaComponent {
     this.limpiar();
     this.enCurso.set(true);
     this.svc.revisarDocumento(this.id, d.id, "aprobado").subscribe({
-      next: () => this.terminar("Documento aprobado."),
-      error: (e) => this.fallar(e)
+      next: () => this.terminarDoc(`${etiquetaDoc(d.tipo)} aprobado. ${AVISO_REVISION_DOC}`),
+      error: (e) => this.fallarDoc(e)
     });
   }
 
   abrirRechazoDoc(d: DocumentoProveedor): void {
+    this.limpiar();
     this.docRechazando.set(d.id);
     this.docMotivo.set("");
     this.docError.set(null);
@@ -135,9 +153,9 @@ export class ProveedorFichaComponent {
     this.svc.revisarDocumento(this.id, d.id, "rechazado", this.docMotivo().trim()).subscribe({
       next: () => {
         this.docRechazando.set(null);
-        this.terminar("Documento rechazado.");
+        this.terminarDoc(`${etiquetaDoc(d.tipo)} rechazado. ${AVISO_REVISION_DOC}`);
       },
-      error: (e) => this.fallar(e)
+      error: (e) => this.fallarDoc(e)
     });
   }
 
@@ -177,7 +195,11 @@ export class ProveedorFichaComponent {
       next: () => {
         this.cancelarAccion();
         this.terminar(
-          a === "aprobar" ? "Proveedor aprobado." : a === "rechazar" ? "Proveedor rechazado." : "Proveedor suspendido."
+          a === "aprobar"
+            ? "Proveedor aprobado."
+            : a === "rechazar"
+              ? "Solicitud rechazada: la empresa quedó suspendida."
+              : "Proveedor suspendido."
         );
       },
       error: (e) => {
@@ -190,6 +212,20 @@ export class ProveedorFichaComponent {
   private limpiar(): void {
     this.error.set(null);
     this.aviso.set(null);
+    this.avisoDoc.set(null);
+    this.errorDoc.set(null);
+  }
+
+  /** Tras revisar un documento: aviso junto al checklist y recarga la ficha. */
+  private terminarDoc(msg: string): void {
+    this.enCurso.set(false);
+    this.avisoDoc.set(msg);
+    this.cargar();
+  }
+
+  private fallarDoc(e: unknown): void {
+    this.enCurso.set(false);
+    this.errorDoc.set(mensajeErrorProveedor(e));
   }
 
   private terminar(msg: string): void {

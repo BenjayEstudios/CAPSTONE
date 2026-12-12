@@ -5,7 +5,7 @@
     <p class="bajada">Publica tus precios donde los restaurantes y pymes comparan antes de comprar. Ellos pagan una vez; tú recibes tu parte en la liquidación semanal.</p>
     <ul class="razones">
       <li><div><strong>1 · Envías la solicitud</strong><span>Datos legales de la empresa, de quien la representa y de contacto.</span></div></li>
-      <li><div><strong>2 · Subes tus documentos</strong><span>Ingresas con tu correo y clave y subes la carpeta tributaria, la resolución sanitaria y el certificado de vigencia. El equipo de Cotizapp los revisa.</span></div></li>
+      <li><div><strong>2 · Subes tus documentos</strong><span>Ingresas con tu correo y clave y subes el inicio de actividades, la resolución sanitaria y el certificado de vigencia. El equipo de Cotizapp los revisa.</span></div></li>
       <li><div><strong>3 · Publicas tus ofertas</strong><span>Cuando aprobamos tu empresa se abre el panel completo: eliges productos del catálogo y fijas precio, stock y entrega.</span></div></li>
     </ul>
   </aside>
@@ -16,7 +16,7 @@
         <p class="etiqueta">Solicitud enviada</p>
         <h2 id="titulo-vender">Recibimos la solicitud de {{ e.empresa }}</h2>
         <p>Quedó <strong>en revisión</strong>. Ya puedes ingresar con <strong>{{ e.email }}</strong> y tu clave para subir los documentos de la empresa; cuando los revisemos y aprobemos tu empresa, tendrás el panel completo para publicar tus ofertas.</p>
-        <p class="sub">Necesitas la carpeta tributaria, la resolución sanitaria y el certificado de vigencia, en PDF, JPG o PNG de hasta 5 MB.</p>
+        <p class="sub">Necesitas el inicio de actividades, la resolución sanitaria y el certificado de vigencia, en PDF, JPG o PNG de hasta 5 MB.</p>
         <div class="acciones-enviada">
           <a routerLink="/ingresar" [queryParams]="{ returnUrl: '/proveedor/documentos' }" class="btn btn-primary">Ingresar y subir documentos</a>
           <a routerLink="/catalogo" class="btn btn-secondary">Ver el catálogo</a>

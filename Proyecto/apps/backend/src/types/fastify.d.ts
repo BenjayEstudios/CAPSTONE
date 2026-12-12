@@ -29,5 +29,7 @@ declare module "fastify" {
     /** Tareas programadas (KAN-235): los jobs invocables y el planificador (null con SCHEDULER_ENABLED=false). */
     ejecutoresTareas: EjecutoresTareas;
     planificador: Planificador | null;
+    /** LIQUIDACIONES_CORREO_BANCO (2026-12-12): casillas de la nomina de pago; vacio = no se envia. */
+    correoBancoLiquidaciones: readonly string[];
   }
 }

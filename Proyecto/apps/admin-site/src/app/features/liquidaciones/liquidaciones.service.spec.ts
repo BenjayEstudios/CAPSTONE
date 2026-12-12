@@ -3,7 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
 import { LiquidacionesService, construirParams } from "./liquidaciones.service";
-import { clp, fechaCorta, mensajeErrorLiquidaciones, semanaAnteriorYmd, validarFechaPago, validarRango } from "./liquidaciones.util";
+import {
+  clp, estadoCorreoNomina, fechaCorta, mensajeErrorLiquidaciones, nombreArchivoNomina, normalizarLiquidacion, semanaAnteriorYmd,
+  validarFechaPago, validarRango
+} from "./liquidaciones.util";
+import { Liquidacion } from "../../core/models/liquidaciones.models";
 
 const base = environment.apiUrl;
 
@@ -53,6 +57,32 @@ describe("LiquidacionesService", () => {
     expect(n.request.body).toEqual({ desde: "2026-10-12", hasta: "2026-10-18" });
     n.flush({});
   });
+
+  it("2026-12-12: filtra por tipo y completa tipo/comisionAnticipo/corridaId de un backend anterior", () => {
+    let items: Liquidacion[] = [];
+    svc.listar({ tipo: "anticipada" }).subscribe((r) => (items = r.items));
+    const req = http.expectOne((r) => r.urlWithParams.startsWith(`${base}/liquidaciones?`));
+    expect(new URL(req.request.urlWithParams, "http://x").searchParams.get("tipo")).toBe("anticipada");
+    req.flush({ items: [{ id: 1, montoNeto: 10 }], pagina: 1, tamano: 20, total: 1, totalPaginas: 1 });
+    expect(items[0]!.tipo).toBe("semanal");
+    expect(items[0]!.comisionAnticipo).toBe(0);
+    expect(items[0]!.corridaId).toBeNull();
+    expect(construirParams({ tipo: "" }).has("tipo")).toBeFalse();
+  });
+
+  it("2026-12-12: lista las nominas y baja el Excel con el nombre de Content-Disposition", () => {
+    svc.corridas(2, 10).subscribe();
+    http.expectOne(`${base}/liquidaciones/corridas?pagina=2&tamano=10`).flush({ items: [], pagina: 2, tamano: 10, total: 0, totalPaginas: 0 });
+    let nombre = "";
+    svc.nomina(7).subscribe((r) => (nombre = r.nombre));
+    const req = http.expectOne(`${base}/liquidaciones/corridas/7/nomina`);
+    expect(req.request.responseType).toBe("blob");
+    req.flush(new Blob(["xlsx"]), { headers: { "Content-Disposition": 'attachment; filename="nomina-2026-12-08.xlsx"' } });
+    expect(nombre).toBe("nomina-2026-12-08.xlsx");
+    svc.nomina(8).subscribe((r) => (nombre = r.nombre));
+    http.expectOne(`${base}/liquidaciones/corridas/8/nomina`).flush(new Blob(["xlsx"]));
+    expect(nombre).toBe("nomina-pago-8.xlsx");
+  });
 });
 
 describe("liquidaciones.util", () => {
@@ -78,5 +108,16 @@ describe("liquidaciones.util", () => {
   it("mensajes de error", () => {
     expect(mensajeErrorLiquidaciones({ status: 409, error: { error: { code: "LIQUIDACION_YA_PAGADA", message: "" } } })).toContain("ya estaba pagada");
     expect(mensajeErrorLiquidaciones({ status: 403 })).toContain("permiso");
+  });
+  it("2026-12-12: nombre del Excel, estado del correo y normalizacion", () => {
+    expect(nombreArchivoNomina(null, 3)).toBe("nomina-pago-3.xlsx");
+    expect(nombreArchivoNomina("attachment; filename*=UTF-8''n%C3%B3mina%203.xlsx", 3)).toBe("nómina 3.xlsx");
+    expect(nombreArchivoNomina('attachment; filename="../x/y.xlsx"', 3)).toBe("y.xlsx");
+    expect(nombreArchivoNomina("attachment", 3)).toBe("nomina-pago-3.xlsx");
+    expect(estadoCorreoNomina({ correoEnviadoA: "pagos@cotizapp.cl", correoError: null })).toEqual({ texto: "Enviado a pagos@cotizapp.cl", tono: "ok" });
+    expect(estadoCorreoNomina({ correoEnviadoA: null, correoError: null }).texto).toBe("No enviado");
+    expect(estadoCorreoNomina({ correoEnviadoA: null, correoError: "SMTP caído" })).toEqual({ texto: "Error al enviar: SMTP caído", tono: "error" });
+    const l = normalizarLiquidacion({ id: 1, tipo: "anticipada", comisionAnticipo: 7195, corridaId: 4 } as Liquidacion);
+    expect([l.tipo, l.comisionAnticipo, l.corridaId]).toEqual(["anticipada", 7195, 4]);
   });
 });

@@ -267,3 +267,39 @@ export function listarEjecuciones(deps: DepsTareas) {
     return { items, pagina: q.pagina, tamano: q.tamano, total, totalPaginas: Math.max(1, Math.ceil(total / q.tamano)) };
   };
 }
+
+/**
+ * El candado de una tarea para una operacion que no es la tarea misma pero no
+ * debe correr a la vez que ella (2026-12-12: el deposito anticipado toma el
+ * candado de "liquidaciones"). Corre `fn` como una ejecucion manual de la
+ * tarea (queda en su historial, con `resumen`); si la tarea ya esta corriendo,
+ * devuelve { ocupada: true } sin ejecutar nada. Un error de `fn` queda en el
+ * historial y se relanza tal cual. Sin la fila de la tarea (base sin la
+ * migracion 0008) corre `fn` directo, como los scripts job:*.
+ */
+export function candadoDeTarea(deps: DepsTareas, clave: ClaveTarea, usuarioId: number | null) {
+  return async <T>(fn: () => Promise<T>, resumen: (valor: T) => string): Promise<{ ocupada: true } | { ocupada: false; valor: T }> => {
+    let valor: T | undefined;
+    let fallo: { error: unknown } | null = null;
+    const ejecutor: EjecutorTarea = async () => {
+      try {
+        valor = await fn();
+        return { ok: true, resumen: resumen(valor) };
+      } catch (e) {
+        fallo = { error: e };
+        return { ok: false, resumen: "", error: e instanceof Error ? e.message : String(e) };
+      }
+    };
+    let inicio: InicioEjecucion;
+    try {
+      inicio = await ejecutarTarea({ ...deps, ejecutores: { [clave]: ejecutor } as EjecutoresTareas })(clave, { origen: "manual", usuarioId });
+    } catch (e) {
+      if (e instanceof ErrorAplicacion && e.code === "TAREA_NO_ENCONTRADA") return { ocupada: false, valor: await fn() };
+      throw e;
+    }
+    if (inicio.estado === "ocupada") return { ocupada: true };
+    await inicio.termino;
+    if (fallo) throw (fallo as { error: unknown }).error;
+    return { ocupada: false, valor: valor as T };
+  };
+}

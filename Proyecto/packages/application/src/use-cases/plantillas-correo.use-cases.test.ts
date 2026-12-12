@@ -11,6 +11,8 @@ import {
 import {
   plantillaConfirmacionCompra,
   plantillaInvitacionUsuario,
+  plantillaNominaLiquidaciones,
+  plantillaRevisionDocumento,
   plantillaNuevaOrdenProveedor,
   plantillaRecuperacionContrasena
 } from "./correos.js";
@@ -141,7 +143,31 @@ describe("render de plantillas", () => {
         detalle: { folio: "CM-1", comprador: "El Fogon", envio, comisionPct: "5.00", comision: 50, neto: 950 }
       }),
       plantillaRecuperacionContrasena({ para: "a@x.cl", nombre: "Ana", urlRecuperacion: "https://x.cl/r?t=1", minutosVigencia: 30 }),
-      plantillaInvitacionUsuario({ para: "u@x.cl", nombre: "Pedro", claveTemporal: "Cl4ve!", urlPanel: "https://admin.x.cl" })
+      plantillaInvitacionUsuario({ para: "u@x.cl", nombre: "Pedro", claveTemporal: "Cl4ve!", urlPanel: "https://admin.x.cl" }),
+      // 2026-12-12: revision de un documento (rechazado y aprobado, con y sin boton) y nomina de liquidaciones (con y sin aviso).
+      plantillaRevisionDocumento({ para: "p@x.cl", nombreProveedor: "Los Andes", documento: "Inicio de actividades", aprobado: false, motivo: "Ilegible", urlDocumentos: "https://x.cl/proveedor/documentos" }),
+      plantillaRevisionDocumento({ para: "p@x.cl", nombreProveedor: "Los Andes", documento: "Resolución sanitaria", aprobado: true, motivo: null }),
+      plantillaNominaLiquidaciones({
+        para: "banco@x.cl",
+        corrida: 3,
+        tipo: "semanal",
+        periodo: "09-11-2026 al 15-11-2026",
+        cantidad: 2,
+        total: 123456,
+        aviso: "",
+        adjunto: { nombre: "n.xlsx", tipo: "application/octet-stream", contenido: new Uint8Array([1]) }
+      }),
+      plantillaNominaLiquidaciones({
+        para: "banco@x.cl",
+        corrida: 4,
+        tipo: "anticipada",
+        periodo: "09-11-2026 al 12-12-2026",
+        cantidad: 1,
+        total: 472479,
+        aviso: "Depósito anticipado pedido por Los Andes.",
+        adjunto: { nombre: "n.xlsx", tipo: "application/octet-stream", contenido: new Uint8Array([1]) },
+        urlLiquidaciones: "https://admin.x.cl/liquidaciones"
+      })
     ];
     expect([...new Set(correos.map((c) => c.plantilla?.clave))].sort()).toEqual(CATALOGO_PLANTILLAS_CORREO.map((p) => p.clave).sort());
     for (const c of correos) {
