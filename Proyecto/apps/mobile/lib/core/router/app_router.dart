@@ -18,11 +18,17 @@ import '../../features/checkout/presentation/checkout_page.dart';
 import '../../features/checkout/presentation/pasarela_simulada_page.dart';
 import '../../features/checkout/presentation/resultado_pago_page.dart';
 import '../../features/conexion/presentation/conexion_page.dart';
+import '../../features/cuenta/presentation/cambiar_clave_page.dart';
+import '../../features/cuenta/presentation/mi_perfil_page.dart';
+import '../../features/cuenta/presentation/recuperar_clave_page.dart';
+import '../../features/documentos/presentation/documentos_page.dart';
+import '../../features/liquidaciones/presentation/liquidaciones_page.dart';
 import '../../features/estadisticas/presentation/resumen_proveedor_page.dart';
 import '../../features/ofertas/presentation/mis_ofertas_page.dart';
 import '../../features/ordenes/domain/orden.dart';
 import '../../features/ordenes/presentation/cliente/mis_pedidos_page.dart';
 import '../../features/ordenes/presentation/cliente/pedido_page.dart';
+import '../../features/ordenes/presentation/proveedor/badge_ordenes.dart';
 import '../../features/ordenes/presentation/proveedor/orden_proveedor_page.dart';
 import '../../features/ordenes/presentation/proveedor/ordenes_vigentes_page.dart';
 import 'perfil_shell.dart';
@@ -43,6 +49,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Rutas.splash, builder: (context, state) => const SplashPage()),
       GoRoute(path: Rutas.login, builder: (context, state) => const LoginPage()),
       GoRoute(path: Rutas.conexion, builder: (context, state) => const ConexionPage()),
+      GoRoute(
+        path: Rutas.recuperarClave,
+        builder: (context, state) => RecuperarClavePage(email: state.uri.queryParameters['email']),
+      ),
       GoRoute(path: Rutas.enRevision, builder: (context, state) => const CuentaEnRevisionPage()),
       // Fuera del shell: la pasarela ocupa toda la pantalla, como una externa.
       GoRoute(
@@ -63,6 +73,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+// Mi perfil y Cambiar contraseña cuelgan de la pestaña Cuenta de cada perfil
+// (/comprador/cuenta/perfil, /proveedor/cuenta/clave, ...).
+final _rutasCuenta = [
+  GoRoute(path: 'perfil', builder: (context, state) => const MiPerfilPage()),
+  GoRoute(path: 'clave', builder: (context, state) => const CambiarClavePage()),
+];
 
 final _shellComprador = StatefulShellRoute.indexedStack(
   builder: (context, state, shell) => PerfilShell(
@@ -136,7 +153,11 @@ final _shellComprador = StatefulShellRoute.indexedStack(
       ),
     ]),
     StatefulShellBranch(routes: [
-      GoRoute(path: Rutas.compradorCuenta, builder: (context, state) => const CuentaPage()),
+      GoRoute(
+        path: Rutas.compradorCuenta,
+        builder: (context, state) => const CuentaPage(),
+        routes: _rutasCuenta,
+      ),
     ]),
   ],
 );
@@ -144,11 +165,12 @@ final _shellComprador = StatefulShellRoute.indexedStack(
 final _shellProveedor = StatefulShellRoute.indexedStack(
   builder: (context, state, shell) => PerfilShell(
     shell: shell,
+    envolver: (hijo) => AvisoNuevaOrden(child: hijo),
     destinos: const [
       NavigationDestination(
           icon: Icon(Icons.bar_chart_rounded), selectedIcon: Icon(Icons.bar_chart_rounded), label: 'Resumen'),
-      NavigationDestination(
-          icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Órdenes'),
+      // Badge con los envíos por preparar (2026-12-12).
+      NavigationDestination(icon: IconoOrdenes(), selectedIcon: IconoOrdenes(seleccionado: true), label: 'Órdenes'),
       // Ofertas (KAN-229) toma la pestaña que era de Reseñas: pausar y
       // reanudar es de todos los días y una sexta pestaña no cabe en la
       // barra. Reseñas se abre desde el encabezado del Resumen.
@@ -185,10 +207,21 @@ final _shellProveedor = StatefulShellRoute.indexedStack(
       GoRoute(path: Rutas.proveedorOfertas, builder: (context, state) => const MisOfertasPage()),
     ]),
     StatefulShellBranch(routes: [
-      GoRoute(path: Rutas.proveedorAlertas, builder: (context, state) => const AlertasPage()),
+      GoRoute(
+        path: Rutas.proveedorAlertas,
+        builder: (context, state) => const AlertasPage(),
+        routes: [
+          GoRoute(path: 'documentos', builder: (context, state) => const DocumentosPage()),
+          GoRoute(path: 'liquidaciones', builder: (context, state) => const LiquidacionesPage()),
+        ],
+      ),
     ]),
     StatefulShellBranch(routes: [
-      GoRoute(path: Rutas.proveedorCuenta, builder: (context, state) => const CuentaPage()),
+      GoRoute(
+        path: Rutas.proveedorCuenta,
+        builder: (context, state) => const CuentaPage(),
+        routes: _rutasCuenta,
+      ),
     ]),
   ],
 );

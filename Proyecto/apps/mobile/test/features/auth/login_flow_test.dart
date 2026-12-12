@@ -34,14 +34,14 @@ void main() {
     await tester.pumpAndSettle();
     await _ingresar(tester, 'no-es-correo', '');
     expect(find.text('Correo no válido'), findsOneWidget);
-    expect(find.text('Ingresa tu clave'), findsOneWidget);
+    expect(find.text('Ingresa tu contraseña'), findsOneWidget);
   });
 
   testWidgets('clave incorrecta muestra el error y sigue en el login', (tester) async {
     await tester.pumpWidget(_app(tester, SesionEnMemoria()));
     await tester.pumpAndSettle();
     await _ingresar(tester, 'compras@elfogon.test', 'mala');
-    expect(find.text('Correo o clave incorrectos.'), findsOneWidget);
+    expect(find.text('Correo o contraseña incorrectos.'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 
@@ -62,8 +62,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Compras El Fogón'), findsOneWidget);
 
-    await tester.tap(find.text('Cerrar sesión'));
-    await tester.pumpAndSettle();
+    await tocarCerrarSesion(tester);
     expect(find.widgetWithText(FilledButton, 'Ingresar'), findsOneWidget);
     expect(local.guardada, isNull);
   });
@@ -95,7 +94,11 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     expect(local.guardada, isNotNull);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
+    // Debajo del estado de los documentos (2026-12-12): se lleva a la vista.
+    final salir = find.widgetWithText(FilledButton, 'Cerrar sesión');
+    await tester.ensureVisible(salir);
+    await tester.pumpAndSettle();
+    await tester.tap(salir);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, 'Ingresar'), findsOneWidget);
     expect(local.guardada, isNull);

@@ -121,21 +121,24 @@ class _Selector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget opcion(String texto, bool activa, VoidCallback onTap) => Semantics(
-          selected: activa,
-          button: true,
-          child: TextButton(
-            onPressed: onTap,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              backgroundColor: activa ? AppColors.aqua : Colors.transparent,
-              foregroundColor: activa ? AppColors.petroleo : Colors.white,
-              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(11))),
-              textStyle: TextStyle(
-                  fontFamily: 'Manrope', fontSize: 14, fontWeight: activa ? FontWeight.w800 : FontWeight.w700),
+    // Cada opción ocupa la mitad: en 360 dp con letra grande se desbordaba.
+    Widget opcion(String texto, bool activa, VoidCallback onTap) => Expanded(
+          child: Semantics(
+            selected: activa,
+            button: true,
+            child: TextButton(
+              onPressed: onTap,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                backgroundColor: activa ? AppColors.aqua : Colors.transparent,
+                foregroundColor: activa ? AppColors.petroleo : Colors.white,
+                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(11))),
+                textStyle: TextStyle(
+                    fontFamily: 'Manrope', fontSize: 14, fontWeight: activa ? FontWeight.w800 : FontWeight.w700),
+              ),
+              child: Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
-            child: Text(texto),
           ),
         );
     return Container(
@@ -146,7 +149,6 @@ class _Selector extends StatelessWidget {
         border: Border.all(color: AppColors.aqua.withValues(alpha: 0.3)),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
           opcion('Ventas', !visitas, () => onCambiar(false)),
           opcion('Visitas', visitas, () => onCambiar(true)),

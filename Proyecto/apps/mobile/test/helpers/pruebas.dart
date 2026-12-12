@@ -3,7 +3,7 @@ import 'package:cotizapp_mobile/features/auth/data/auth_datasource.dart';
 import 'package:cotizapp_mobile/features/auth/data/auth_fake_datasource.dart';
 import 'package:cotizapp_mobile/features/auth/data/sesion_local_datasource.dart';
 import 'package:cotizapp_mobile/features/auth/presentation/auth_providers.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,4 +40,17 @@ void usarPantallaDeTelefono(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
+}
+
+// "Cerrar sesión" de la pestaña Cuenta, que desde el 2026-12-12 queda más
+// abajo (Mi perfil, Cambiar contraseña y, al distribuidor, Documentos y
+// Liquidaciones): se cierran los avisos que lo tapan y se lleva a la vista.
+Future<void> tocarCerrarSesion(WidgetTester tester) async {
+  final salir = find.text('Cerrar sesión');
+  ScaffoldMessenger.of(tester.element(salir)).clearSnackBars();
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(salir);
+  await tester.pumpAndSettle();
+  await tester.tap(salir);
+  await tester.pumpAndSettle();
 }

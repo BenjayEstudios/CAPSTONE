@@ -41,9 +41,13 @@ class CarroController extends AsyncNotifier<CarroDetallado> {
 
   // Mientras se guarda se conserva el carro anterior en pantalla; si el
   // backend rechaza el cambio, se vuelve a él y el Failure sube a la UI.
+  // isRefresh: false deja el estado como "recargando" (isReloading) y no
+  // como "refrescando": así la pantalla distingue un guardado (barra fina)
+  // de un tirar-para-refrescar (solo el RefreshIndicator), y no muestra las
+  // dos cargas a la vez.
   Future<void> _guardar(List<ItemCarro> items) async {
     final anterior = state;
-    state = const AsyncLoading<CarroDetallado>().copyWithPrevious(anterior);
+    state = const AsyncLoading<CarroDetallado>().copyWithPrevious(anterior, isRefresh: false);
     try {
       state = AsyncData(await ref.read(carroRepositoryProvider).guardar(items));
     } catch (_) {

@@ -9,6 +9,7 @@ import '../../../core/error/failure.dart';
 import '../../../core/fake/seed.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/campo_clave.dart';
 import '../../../core/widgets/marca.dart';
 import 'sesion_controller.dart';
 
@@ -34,9 +35,9 @@ final _formatoEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
 // El backend responde en texto técnico y sin tildes; la app traduce por code.
 String _mensajeLogin(Failure f) => switch (f.code) {
-      'CREDENCIALES_INVALIDAS' => 'Correo o clave incorrectos.',
+      'CREDENCIALES_INVALIDAS' => 'Correo o contraseña incorrectos.',
       'USUARIO_NO_ACTIVO' => 'Tu cuenta todavía no está activa. Te avisaremos cuando se apruebe.',
-      'VALIDACION' => 'Revisa el correo y la clave.',
+      'VALIDACION' => 'Revisa el correo y la contraseña.',
       _ => f.message,
     };
 
@@ -52,7 +53,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _email = TextEditingController();
   final _clave = TextEditingController();
   bool _enviando = false;
-  bool _verClave = false;
   String? _error;
 
   @override
@@ -144,37 +144,35 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               },
             ),
             const SizedBox(height: 14),
-            const Text('Clave', style: etiqueta),
+            const Text('Contraseña', style: etiqueta),
             const SizedBox(height: 8),
-            TextFormField(
+            // El login no valida la política de contraseña (las cuentas
+            // existentes siguen entrando con la suya): solo que no esté vacía.
+            CampoClave(
               key: const Key('login-clave'),
               controller: _clave,
-              decoration: InputDecoration(
-                suffixIcon: Padding(
-                  padding: const EdgeInsets.all(3),
-                  child: IconButton(
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.superficie,
-                      foregroundColor: AppColors.petroleo,
-                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(13))),
-                    ),
-                    icon: Icon(_verClave ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
-                    tooltip: _verClave ? 'Ocultar clave' : 'Mostrar clave',
-                    onPressed: () => setState(() => _verClave = !_verClave),
-                  ),
-                ),
-              ),
-              obscureText: !_verClave,
-              autofillHints: const [AutofillHints.password],
-              textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _ingresar(),
-              validator: (v) => v == null || v.isEmpty ? 'Ingresa tu clave' : null,
+              validator: (v) => v == null || v.isEmpty ? 'Ingresa tu contraseña' : null,
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const Key('login-olvide-clave'),
+                onPressed: _enviando
+                    ? null
+                    : () => context.push(Uri(
+                          path: Rutas.recuperarClave,
+                          queryParameters: {if (_email.text.trim().isNotEmpty) 'email': _email.text.trim()},
+                        ).toString()),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+                child: const Text('¿Olvidaste tu contraseña?'),
+              ),
             ),
             if (_error != null) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 6),
               _AvisoError(mensaje: _error!),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
               onPressed: _enviando ? null : _ingresar,
@@ -190,11 +188,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               const Row(
                 children: [
                   Expanded(child: Divider(color: AppColors.divisor)),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      'Acceso rápido de demo',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textoSuave),
+                  // Flexible: en 360 dp con letra grande el texto no cabía.
+                  Flexible(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        'Acceso rápido de demo',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textoSuave),
+                      ),
                     ),
                   ),
                   Expanded(child: Divider(color: AppColors.divisor)),
