@@ -23,6 +23,20 @@ roles, liquidaciones y auditoría.
   KAN-88), con el
   [rediseño Laguna](../cambios/2026-11-21-integracion-rediseno-laguna-admin-site.md).
 - 22 archivos de test, 156 tests en verde (Karma + Jasmine, 2026-12-08).
+- Revisión del 12-12, antes de la presentación:
+  - pendientes en el menú;
+  - despublicar productos (una, varias, las sin imagen o una categoría
+    completa) y Frutas y verduras fuera del catálogo;
+  - Usuarios: Editar, Suspender y filtros verificados y arreglados;
+  - filtros nuevos en los módulos;
+  - Órdenes y Reembolsos rediseñados;
+  - análisis descriptivo con la tecnología emergente en el Dashboard.
+
+  Detalle en
+  [despublicar y pendientes](../cambios/2026-12-12-despublicar-pendientes-y-filtros-del-admin.md),
+  [órdenes y reembolsos](../cambios/2026-12-12-ordenes-y-reembolsos-admin.md)
+  y [BI descriptivo](../cambios/2026-12-12-bi-descriptivo-y-tecnologia-emergente.md).
+  Son 254 tests de admin-site en verde.
 
 ## Tickets
 

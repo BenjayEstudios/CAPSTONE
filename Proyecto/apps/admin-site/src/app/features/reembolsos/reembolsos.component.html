@@ -1,108 +1,243 @@
 <header class="cabecera">
-  <h2>Reembolsos</h2>
+  <div>
+    <h2>Reembolsos</h2>
+    <p class="bajada">Notas de crédito emitidas y la devolución del dinero. Para reembolsar, abre la orden por su folio.</p>
+  </div>
+  <form class="buscar-orden" role="search" aria-label="Abrir una orden por su folio" (submit)="$event.preventDefault(); buscar()">
+    <div class="field">
+      <label for="r-codigo">Folio de la orden</label>
+      <input id="r-codigo" class="input" type="text" placeholder="CM-90412" autocomplete="off" [value]="codigo()" (input)="codigo.set($any($event.target).value)" />
+    </div>
+    <button type="submit" class="btn btn-primary" [disabled]="!codigo().trim() || cargando()">Abrir orden</button>
+  </form>
 </header>
 
-<form class="busqueda" (submit)="$event.preventDefault(); buscar()">
-  <div class="field">
-    <label for="r-codigo">Folio de la orden</label>
-    <input id="r-codigo" class="input" type="text" placeholder="CM-90412" autocomplete="off" [value]="codigo()" (input)="codigo.set($any($event.target).value)" />
+@if (lista(); as l) {
+  <ul class="kpis" aria-label="Resumen de los reembolsos filtrados">
+    <li><span class="kpi-valor">{{ l.resumen.cantidad }}</span><span class="kpi-texto">{{ l.resumen.cantidad === 1 ? "reembolso" : "reembolsos" }}</span></li>
+    <li><span class="kpi-valor">{{ clp(l.resumen.monto) }}</span><span class="kpi-texto">reembolsado en notas de crédito</span></li>
+    <li [class.alerta]="l.resumen.porDevolverAMano > 0">
+      <span class="kpi-valor">{{ l.resumen.porDevolverAMano }}</span>
+      <span class="kpi-texto">por devolver a mano</span>
+      @if (l.resumen.porDevolverAMano > 0 && devolucion() === "") {
+        <button type="button" class="link" (click)="onFiltro('devolucion', 'fallido')">Ver los fallidos</button>
+      }
+    </li>
+  </ul>
+}
+
+<form class="filtros" role="search" aria-label="Filtrar reembolsos" (submit)="$event.preventDefault()">
+  <div class="field busqueda">
+    <label for="f-q">Buscar</label>
+    <input id="f-q" class="input" type="search" placeholder="Folio, N° de nota, cliente o RUT" autocomplete="off"
+      [value]="q()" (input)="onBusqueda($any($event.target).value)" />
   </div>
-  <button type="submit" class="btn btn-primary" [disabled]="!codigo().trim() || cargando()">Buscar orden</button>
+  <div class="field">
+    <label for="f-devolucion">Devolución</label>
+    <select id="f-devolucion" class="input" (change)="onFiltro('devolucion', $any($event.target).value)">
+      <option value="" [selected]="devolucion() === ''">Todas</option>
+      @for (d of devoluciones; track d) {
+        <option [value]="d" [selected]="devolucion() === d">{{ etiquetaDevolucion[d] }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-tipo">Tipo</label>
+    <select id="f-tipo" class="input" (change)="onFiltro('tipo', $any($event.target).value)">
+      <option value="" [selected]="tipo() === ''">Todos</option>
+      @for (t of tipos; track t) {
+        <option [value]="t" [selected]="tipo() === t">{{ etiquetaTipo[t] }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-desde">Desde</label>
+    <app-campo-fecha idCampo="f-desde" [valor]="desde()" [max]="hasta()" (cambio)="onFiltro('desde', $event)" />
+  </div>
+  <div class="field">
+    <label for="f-hasta">Hasta</label>
+    <app-campo-fecha idCampo="f-hasta" [valor]="hasta()" [min]="desde()" (cambio)="onFiltro('hasta', $event)" />
+  </div>
+  @if (nFiltros() > 0) {
+    <button type="button" class="btn btn-secondary limpiar" (click)="limpiarFiltros()">Limpiar filtros ({{ nFiltros() }})</button>
+  }
 </form>
 
-@if (cargando()) {
-  <app-cargando texto="Buscando orden…" />
-} @else if (error()) {
-  <p class="mensaje" role="alert">{{ error() }}</p>
-} @else if (!resumen()) {
-  <p class="estado">Busca una orden por su folio para ver su saldo reembolsable e historial.</p>
-}
-
-@if (resumen(); as r) {
-  @if (exito()) {
-    <p class="exito" role="status">{{ exito() }}</p>
-  }
-  <section class="panel" aria-label="Orden">
-    <h3>{{ r.orden.codigo }}</h3>
-    <dl class="datos">
-      <dt>Cliente</dt><dd>{{ r.orden.cliente }} <small>{{ r.orden.organizacion }}</small></dd>
-      <dt>Estado</dt><dd>{{ textoEstado(r.orden.estado, r.orden.estadoPago) }}</dd>
-      <dt>Total pagado</dt><dd>{{ clp(r.orden.total) }}</dd>
-      <dt>Reembolsado</dt><dd>{{ clp(r.reembolsado) }}</dd>
-      <dt>Saldo reembolsable</dt><dd><strong>{{ clp(r.saldo) }}</strong></dd>
-    </dl>
-
-    @if (!r.reembolsable) {
-      <p class="estado">
-        @if (r.orden.estadoPago === "reembolsado") { Esta orden ya fue reembolsada por completo. }
-        @else { La orden no está pagada: no admite reembolsos. }
+<div class="layout" [class.con-detalle]="folio() !== null">
+  <section class="lista" aria-label="Reembolsos emitidos">
+    @if (errorLista()) {
+      <p class="mensaje" role="alert">
+        {{ errorLista() }} <button type="button" class="btn btn-secondary" (click)="reintentarLista()">Reintentar</button>
       </p>
+    } @else if (cargandoLista() && !lista()) {
+      <app-cargando texto="Cargando reembolsos…" />
     } @else {
-      <form class="form" (submit)="$event.preventDefault(); revisar()">
-        <fieldset [disabled]="paso() === 2 || enviando()">
-          <legend>Tipo de reembolso</legend>
-          <label><input type="radio" name="modo" [checked]="modo() === 'total'" (change)="elegirModo('total')" /> Total ({{ clp(r.saldo) }})</label>
-          <label><input type="radio" name="modo" [checked]="modo() === 'parcial'" (change)="elegirModo('parcial')" /> Parcial</label>
-          @if (modo() === "parcial") {
-            <div class="field">
-              <label for="r-monto">Monto a reembolsar (CLP)</label>
-              <input id="r-monto" class="input" type="text" inputmode="numeric" [value]="montoTexto()" (input)="montoTexto.set($any($event.target).value)" />
-              @if (intentado() && validacion().error) { <small class="err" role="alert">{{ validacion().error }}</small> }
-            </div>
+      @if (lista(); as l) {
+      @if (l.items.length === 0) {
+        <div class="vacio">
+          @if (nFiltros() > 0) {
+            <p><strong>No hay reembolsos que coincidan.</strong></p>
+            <p>Prueba con otro rango de fechas o quita algún filtro.</p>
+            <button type="button" class="btn btn-secondary" (click)="limpiarFiltros()">Limpiar filtros</button>
+          } @else {
+            <p><strong>Aún no se ha emitido ningún reembolso.</strong></p>
+            <p>Para reembolsar, escribe el folio de la orden arriba o ábrela desde <a routerLink="/ordenes">Órdenes</a>.</p>
           }
-          <div class="field">
-            <label for="r-motivo">Motivo (máx. 300 caracteres)</label>
-            <textarea id="r-motivo" class="input" rows="3" maxlength="300" [value]="motivo()" (input)="motivo.set($any($event.target).value)"></textarea>
-            @if (intentado() && validacion().errorMotivo) { <small class="err" role="alert">{{ validacion().errorMotivo }}</small> }
-          </div>
-        </fieldset>
-
-        @if (errorEnvio()) {
-          <p class="mensaje" role="alert">{{ errorEnvio() }}</p>
-        }
-
-        @if (paso() === 1) {
-          <button type="submit" class="btn btn-primary">Revisar reembolso</button>
-        } @else {
-          <div class="confirmacion" role="alertdialog" aria-label="Confirmar reembolso">
-            <p>
-              Se emitirá una nota de crédito por <strong>{{ clp(validacion().monto) }}</strong>
-              ({{ modo() === "total" ? "reembolso total" : "reembolso parcial" }}) sobre la orden {{ r.orden.codigo }}.
-              Esta acción no se puede deshacer.
-            </p>
-            <button type="button" class="btn btn-primary" [disabled]="enviando()" (click)="confirmar()">
-              @if (enviando()) { <app-cargando tamano="mini" sobreOscuro /> Emitiendo… } @else { Confirmar reembolso }
-            </button>
-            <button type="button" class="btn btn-secondary" [disabled]="enviando()" (click)="volver()">Volver</button>
-          </div>
-        }
-      </form>
-    }
-  </section>
-
-  <section class="panel" aria-label="Historial de reembolsos">
-    <h3>Historial</h3>
-    @if (errorPdf()) { <p class="mensaje" role="alert">{{ errorPdf() }}</p> }
-    @if (r.items.length === 0) {
-      <p class="estado">Esta orden no tiene reembolsos.</p>
-    } @else {
-      <div class="tabla-wrap">
-        <table class="tabla">
-          <thead><tr><th>Nota de crédito</th><th>Fecha</th><th>Motivo</th><th class="num">Monto</th><th>Devolución</th><th>PDF</th></tr></thead>
-          <tbody>
-            @for (i of r.items; track i.id) {
+        </div>
+      } @else {
+        <div class="tabla-wrap" [class.cargando]="cargandoLista()">
+          <table class="tabla">
+            <thead>
               <tr>
-                <td>N° {{ i.folio }}</td>
-                <td>{{ i.creadoEn | date: "dd-MM-yyyy HH:mm" }}</td>
-                <td>{{ i.motivo || "—" }}</td>
-                <td class="num">{{ clp(i.monto) }}</td>
-                <td [class.devolucion-error]="i.devolucion?.resultado === 'error'">{{ textoDevolucion(i.devolucion) }}</td>
-                <td><button type="button" class="link" (click)="verPdf(i)">Ver PDF</button></td>
+                <th scope="col">Orden</th>
+                <th scope="col">Cliente</th>
+                <th scope="col" class="col-nota">Nota de crédito</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Devolución</th>
+                <th scope="col" class="num">Monto</th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              @for (r of l.items; track r.notaCreditoId) {
+                <tr [class.activa]="r.orden.codigo === folio()">
+                  <td>
+                    <button type="button" class="folio" [attr.aria-label]="'Abrir la orden ' + r.orden.codigo" (click)="abrir(r)">{{ r.orden.codigo }}</button>
+                  </td>
+                  <td class="cliente">
+                    <span class="nombre">{{ r.orden.cliente }}</span>
+                    <small>{{ r.orden.organizacion }}</small>
+                  </td>
+                  <td class="col-nota">N° {{ r.folio }} <small>· {{ etiquetaTipo[r.tipo] }}</small></td>
+                  <td class="fecha-celda">{{ r.emitidoEn | date: "dd-MM-yyyy" }}<small>{{ r.emitidoEn | date: "HH:mm" }}</small></td>
+                  <td><app-chip-estado [estado]="r.devolucion" [texto]="etiquetaDevolucion[r.devolucion]" /></td>
+                  <td class="num monto">{{ clp(r.monto) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <nav class="paginacion" aria-label="Paginación">
+          <span>{{ l.total }} {{ l.total === 1 ? "reembolso" : "reembolsos" }} · página {{ pagina() }} de {{ l.totalPaginas }}</span>
+          <button type="button" class="btn btn-secondary" [disabled]="pagina() <= 1" (click)="irAPagina(pagina() - 1)">Anterior</button>
+          <button type="button" class="btn btn-secondary" [disabled]="pagina() >= l.totalPaginas" (click)="irAPagina(pagina() + 1)">Siguiente</button>
+        </nav>
+      }
+      }
     }
   </section>
-}
+
+  @if (folio() !== null) {
+    <aside class="panel" aria-labelledby="detalle-reembolso-titulo">
+      <header class="panel-cab">
+        <div class="titulo">
+          <h3 id="detalle-reembolso-titulo" tabindex="-1">{{ resumen()?.orden?.codigo || folio() }}</h3>
+          @if (resumen(); as r) {
+            <app-chip-estado [estado]="r.orden.estado" [texto]="etiquetaDe(etiquetaOrden, r.orden.estado)" />
+            <app-chip-estado [estado]="r.orden.estadoPago" [texto]="etiquetaDe(etiquetaPago, r.orden.estadoPago)" />
+          }
+        </div>
+        <div class="acciones">
+          @if (resumen(); as r) {
+            <a class="btn btn-secondary" routerLink="/ordenes" [queryParams]="{ orden: r.orden.id }">Ver orden</a>
+          }
+          <button type="button" class="btn btn-secondary" (click)="cerrarOrden()" aria-label="Cerrar la orden">Cerrar</button>
+        </div>
+      </header>
+
+      @if (cargando()) {
+        <app-cargando texto="Buscando orden…" />
+      } @else if (error()) {
+        <p class="mensaje" role="alert">{{ error() }}</p>
+      }
+
+      @if (!cargando() && resumen(); as r) {
+        @if (exito()) {
+          <p class="exito" role="status">{{ exito() }}</p>
+        }
+        <p class="cliente-orden"><strong>{{ r.orden.cliente }}</strong> · {{ r.orden.organizacion }}</p>
+
+        <dl class="saldos" aria-label="Saldo de la orden">
+          <div><dt>Total pagado</dt><dd>{{ clp(r.orden.total) }}</dd></div>
+          <div><dt>Reembolsado</dt><dd>{{ clp(r.reembolsado) }}</dd></div>
+          <div class="saldo"><dt>Saldo reembolsable</dt><dd>{{ clp(r.saldo) }}</dd></div>
+        </dl>
+
+        <section class="bloque" aria-labelledby="t-emitir">
+          <h4 id="t-emitir">Emitir reembolso</h4>
+          @if (!r.reembolsable) {
+            <p class="suave">
+              @if (r.orden.estadoPago === "reembolsado") { Esta orden ya fue reembolsada por completo. }
+              @else { La orden no está pagada: no admite reembolsos. }
+            </p>
+          } @else {
+            <form class="form" (submit)="$event.preventDefault(); revisar()">
+              <fieldset [disabled]="paso() === 2 || enviando()">
+                <legend>Tipo de reembolso</legend>
+                <div class="opciones">
+                  <label class="opcion"><input type="radio" name="modo" [checked]="modo() === 'total'" (change)="elegirModo('total')" /> Total ({{ clp(r.saldo) }})</label>
+                  <label class="opcion"><input type="radio" name="modo" [checked]="modo() === 'parcial'" (change)="elegirModo('parcial')" /> Parcial</label>
+                </div>
+                @if (modo() === "parcial") {
+                  <div class="field">
+                    <label for="r-monto">Monto a reembolsar (CLP)</label>
+                    <input id="r-monto" class="input" type="text" inputmode="numeric" [value]="montoTexto()" (input)="montoTexto.set($any($event.target).value)" />
+                    @if (intentado() && validacion().error) { <small class="err" role="alert">{{ validacion().error }}</small> }
+                  </div>
+                }
+                <div class="field">
+                  <label for="r-motivo">Motivo (máx. 300 caracteres)</label>
+                  <textarea id="r-motivo" class="input" rows="3" maxlength="300" [value]="motivo()" (input)="motivo.set($any($event.target).value)"></textarea>
+                  @if (intentado() && validacion().errorMotivo) { <small class="err" role="alert">{{ validacion().errorMotivo }}</small> }
+                </div>
+              </fieldset>
+
+              @if (errorEnvio()) {
+                <p class="mensaje" role="alert">{{ errorEnvio() }}</p>
+              }
+
+              @if (paso() === 1) {
+                <button type="submit" class="btn btn-primary">Revisar reembolso</button>
+              } @else {
+                <div class="confirmacion" role="alertdialog" aria-label="Confirmar reembolso">
+                  <p>
+                    Se emitirá una nota de crédito por <strong>{{ clp(validacion().monto) }}</strong>
+                    ({{ modo() === "total" ? "reembolso total" : "reembolso parcial" }}) sobre la orden {{ r.orden.codigo }}.
+                    Esta acción no se puede deshacer.
+                  </p>
+                  <button type="button" class="btn btn-primary" [disabled]="enviando()" (click)="confirmar()">
+                    @if (enviando()) { <app-cargando tamano="mini" sobreOscuro /> Emitiendo… } @else { Confirmar reembolso }
+                  </button>
+                  <button type="button" class="btn btn-secondary" [disabled]="enviando()" (click)="volver()">Volver</button>
+                </div>
+              }
+            </form>
+          }
+        </section>
+
+        <section class="bloque" aria-labelledby="t-historial">
+          <h4 id="t-historial">Historial de la orden <span class="cuenta">{{ r.items.length }}</span></h4>
+          @if (errorPdf()) { <p class="mensaje" role="alert">{{ errorPdf() }}</p> }
+          @if (r.items.length === 0) {
+            <p class="suave">Esta orden no tiene reembolsos.</p>
+          } @else {
+            <ul class="historial">
+              @for (i of r.items; track i.id) {
+                <li>
+                  <div class="h-cab">
+                    <span class="h-nota">Nota de crédito N° {{ i.folio }}</span>
+                    <span class="num">{{ clp(i.monto) }}</span>
+                  </div>
+                  <p class="suave">{{ i.creadoEn | date: "dd-MM-yyyy HH:mm" }}@if (i.motivo) { · {{ i.motivo }} }</p>
+                  <div class="h-pie">
+                    <span class="devolucion" [class.devolucion-error]="i.devolucion?.resultado === 'error'">{{ textoDevolucion(i.devolucion) }}</span>
+                    <button type="button" class="btn btn-secondary btn-chico" (click)="verPdf(i)" [attr.aria-label]="'Ver PDF de la nota de crédito N° ' + i.folio">PDF</button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+    </aside>
+  }
+</div>

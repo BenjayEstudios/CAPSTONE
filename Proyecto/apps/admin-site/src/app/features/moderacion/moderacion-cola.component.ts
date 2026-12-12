@@ -1,6 +1,7 @@
 import { DatePipe } from "@angular/common";
 import { Component, DestroyRef, computed, inject, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Subject, debounceTime, distinctUntilChanged } from "rxjs";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { Caso, CasoDetalle, EstadoCaso, TipoCaso, UsuarioInterno } from "../../core/models/moderacion.models";
 import { SessionState } from "../../core/state/session.state";
@@ -48,6 +49,10 @@ export class ModeracionColaComponent {
   /** "" = todos los estados; por defecto la cola muestra los abiertos. */
   readonly estado = signal("abierto");
   readonly asignado = signal("");
+  readonly q = signal("");
+  private readonly busqueda$ = new Subject<string>();
+  /** "Limpiar filtros" aparece si algo difiere de la cola por defecto (abiertos, todos). */
+  readonly hayFiltros = computed(() => !!(this.tipo() || this.asignado() || this.q() || this.estado() !== "abierto"));
   readonly seleccionadoId = signal<number | null>(null);
 
   readonly detalle = signal<CasoDetalle | null>(null);
@@ -74,6 +79,7 @@ export class ModeracionColaComponent {
       const e = p.get("estado");
       this.estado.set(e === null ? "abierto" : e === "todos" ? "" : e);
       this.asignado.set(p.get("asignado") ?? "");
+      this.q.set(p.get("q") ?? "");
       this.pagina.set(Math.max(1, Number(p.get("pagina")) || 1));
       const sel = Number(p.get("caso")) || null;
       const cambioSel = sel !== this.seleccionadoId();
@@ -81,6 +87,9 @@ export class ModeracionColaComponent {
       this.cargar();
       if (cambioSel) this.cargarDetalle();
     });
+    this.busqueda$
+      .pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((q) => this.navegar({ q: q.trim() || null, pagina: null }));
     this.svc.usuariosInternos().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (r) => this.internos.set(r.items),
       error: () => this.internos.set([])
@@ -92,6 +101,13 @@ export class ModeracionColaComponent {
   }
   onEstado(v: string): void {
     this.navegar({ estado: v === "" ? "todos" : v === "abierto" ? null : v, pagina: null });
+  }
+  onBusqueda(v: string): void {
+    this.q.set(v);
+    this.busqueda$.next(v);
+  }
+  limpiarFiltros(): void {
+    this.navegar({ tipo: null, estado: null, asignado: null, q: null, pagina: null });
   }
   onAsignado(v: string): void {
     this.navegar({ asignado: v || null, pagina: null });
@@ -197,6 +213,7 @@ export class ModeracionColaComponent {
         tipo: this.tipo() as TipoCaso | "",
         estado: this.estado() as EstadoCaso | "",
         asignadoA: asignadoParaApi(this.asignado(), miId),
+        q: this.q(),
         pagina: this.pagina(),
         tamano: TAMANO
       })

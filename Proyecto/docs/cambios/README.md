@@ -10,6 +10,9 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-12 | [Despublicar productos (una, varias, sin imagen, categoría; Frutas y verduras fuera), pendientes en el menú del admin, Usuarios y filtros de los módulos](2026-12-12-despublicar-pendientes-y-filtros-del-admin.md) | KAN-86 | KAN-116, KAN-118, KAN-114, KAN-121, KAN-124, KAN-167 |
+| 2026-12-12 | [BI descriptivo y tecnología emergente en el Dashboard](2026-12-12-bi-descriptivo-y-tecnologia-emergente.md) | KAN-86 | KAN-113, KAN-236 |
+| 2026-12-12 | [Órdenes y Reembolsos del admin: detalle por secciones, chips de estado coherentes, filtros en la URL y listado de reembolsos (GET /admin/ordenes, GET /reembolsos)](2026-12-12-ordenes-y-reembolsos-admin.md) | KAN-86 | KAN-119, KAN-120 |
 | 2026-12-11 | [Correos a varias casillas: `MAIL_REDIRIGIR_A` y "Enviar prueba" con hasta 5 destinatarios](2026-12-11-correos-a-varias-casillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [APK 1.0.0+7 con la pantalla del distribuidor en revisión](2026-12-11-apk-v7-pantalla-de-revision.md) | KAN-87 | KAN-259 |
 | 2026-12-11 | [Isotipo animado en las cargas de la app mobile (1.0.0+6)](2026-12-11-loading-en-la-app.md) | KAN-87 | KAN-260 |

@@ -14,8 +14,11 @@
 
       <nav class="menu" aria-label="Módulos">
         @for (m of modulos(); track m.path) {
-          <a [routerLink]="'/' + m.path" routerLinkActive="activo" (click)="menuAbierto.set(false)">
-            <span class="punto" aria-hidden="true"></span>{{ m.label }}
+          <a [routerLink]="'/' + m.path" routerLinkActive="activo" (click)="menuAbierto.set(false)" [attr.aria-label]="etiquetaEnlace(m)">
+            <span class="punto" aria-hidden="true"></span><span class="label">{{ m.label }}</span>
+            @if (badges()[m.path]; as b) {
+              <span class="badge-pendientes" [attr.title]="b.etiqueta" aria-hidden="true">{{ b.texto }}</span>
+            }
           </a>
         }
       </nav>

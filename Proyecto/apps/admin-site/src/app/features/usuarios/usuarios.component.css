@@ -18,6 +18,8 @@
 .confirma { font-size: 13px; }
 .estado { padding: 24px 0; color: color-mix(in srgb, var(--color-text) 70%, transparent); }
 .mensaje { padding: 10px 12px; font-size: 14px; margin: 0 0 14px; border: 1px solid color-mix(in srgb, var(--color-accent-2) 35%, transparent); border-radius: var(--radius-md); background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
+.aviso-ok { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 8px 8px 14px; font-size: 14px; margin: 0 0 14px; border: 1px solid color-mix(in srgb, var(--color-ok) 35%, transparent); border-radius: var(--radius-md); background: var(--color-ok-100); color: var(--color-ok-800); }
+.panel { scroll-margin-top: 16px; }
 .paginacion { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 14px; font-size: 13px; }
 .paginacion span { margin-right: auto; }
 .panel { border: 1px solid var(--color-divider); background: var(--color-card); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 20px; }

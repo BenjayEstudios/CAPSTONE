@@ -1,5 +1,5 @@
 import { DatePipe, NgTemplateOutlet } from "@angular/common";
-import { Component, DestroyRef, computed, inject, signal } from "@angular/core";
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
 import { Subject, debounceTime } from "rxjs";
@@ -92,6 +92,9 @@ export class UsuariosComponent {
   readonly confirmacion = signal<{ id: number; accion: "suspender" | "reactivar" } | null>(null);
   readonly procesandoId = signal<number | null>(null);
   readonly errorAccion = signal<string | null>(null);
+  /** Confirmacion de lo que se hizo (2026-12-12): editar, suspender o reactivar. */
+  readonly aviso = signal<string | null>(null);
+  private readonly panelRef = viewChild<ElementRef<HTMLElement>>("panelRef");
 
   constructor() {
     this.svc.opciones().subscribe({ next: (o) => this.opciones.set(o), error: () => undefined });
@@ -154,7 +157,9 @@ export class UsuariosComponent {
   abrirCrear(): void {
     this.limpiarForm();
     this.resultado.set(null);
+    this.aviso.set(null);
     this.panel.set("crear");
+    this.mostrarPanel();
   }
   abrirEditar(u: UsuarioItem): void {
     this.limpiarForm();
@@ -165,7 +170,23 @@ export class UsuariosComponent {
     this.fOrgEtiqueta.set(u.organizacion.razonSocial);
     this.fTelefono.set(u.telefono ?? "");
     this.fMfa.set(u.mfaEstado);
+    this.aviso.set(null);
     this.panel.set(u);
+    this.mostrarPanel();
+  }
+
+  /**
+   * El formulario vive arriba del listado: al pulsar "Editar" en una fila de
+   * mas abajo quedaba fuera de la vista y parecia que el boton no hacia nada
+   * (revision del 12-12). Se lleva a la vista y se enfoca el primer campo.
+   */
+  private mostrarPanel(): void {
+    setTimeout(() => {
+      const el = this.panelRef()?.nativeElement;
+      if (!el) return;
+      if (typeof el.scrollIntoView === "function") el.scrollIntoView({ behavior: "smooth", block: "start" });
+      el.querySelector<HTMLInputElement>("#u-nombre")?.focus({ preventScroll: true });
+    });
   }
   cerrarPanel(): void {
     this.panel.set(null);
@@ -230,6 +251,7 @@ export class UsuariosComponent {
         next: () => {
           this.guardando.set(false);
           this.panel.set(null);
+          this.aviso.set(`Se guardaron los cambios de ${v.nombre.trim()}.`);
           this.cargar();
         },
         error: (e) => {
@@ -257,6 +279,7 @@ export class UsuariosComponent {
   // --- suspender / reactivar ---
   pedirConfirmacion(u: UsuarioItem, accion: "suspender" | "reactivar"): void {
     this.errorAccion.set(null);
+    this.aviso.set(null);
     this.confirmacion.set({ id: u.id, accion });
   }
   cancelarConfirmacion(): void {
@@ -271,6 +294,11 @@ export class UsuariosComponent {
       next: () => {
         this.procesandoId.set(null);
         this.confirmacion.set(null);
+        this.aviso.set(
+          c.accion === "suspender"
+            ? `Se suspendió a ${u.nombre}: ya no puede iniciar sesión y su sesión abierta deja de funcionar. Quedó registrado en la auditoría.`
+            : `Se reactivó a ${u.nombre}: puede volver a iniciar sesión. Quedó registrado en la auditoría.`
+        );
         this.cargar();
       },
       error: (e) => {

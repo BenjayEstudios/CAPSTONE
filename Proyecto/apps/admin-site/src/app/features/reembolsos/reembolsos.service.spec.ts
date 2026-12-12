@@ -2,8 +2,8 @@ import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
-import { ReembolsosService } from "./reembolsos.service";
-import { mensajeErrorReembolsos, textoDevolucion, validarReembolso } from "./reembolsos.util";
+import { ReembolsosService, construirParamsReembolsos } from "./reembolsos.service";
+import { filtrosReembolsosActivos, mensajeErrorReembolsos, normalizarFolio, textoDevolucion, validarReembolso } from "./reembolsos.util";
 import { textoEstadoOrdenPago } from "../ordenes/ordenes.util";
 
 const base = environment.apiUrl;
@@ -18,6 +18,20 @@ describe("ReembolsosService", () => {
   });
   afterEach(() => http.verify());
 
+  it("lista los reembolsos con filtros (2026-12-12)", () => {
+    svc.listar({ devolucion: "fallido", tipo: "", desde: "2026-12-01", q: " CM-1 ", pagina: 2 }).subscribe();
+    const req = http.expectOne((r) => r.urlWithParams.startsWith(`${base}/reembolsos?`));
+    const u = new URL(req.request.urlWithParams, "http://x");
+    expect(u.searchParams.get("devolucion")).toBe("fallido");
+    expect(u.searchParams.has("tipo")).toBeFalse();
+    expect(u.searchParams.get("desde")).toBe("2026-12-01");
+    expect(u.searchParams.get("q")).toBe("CM-1");
+    expect(u.searchParams.get("pagina")).toBe("2");
+    req.flush({ items: [], pagina: 2, tamano: 20, total: 0, totalPaginas: 1, resumen: { cantidad: 0, monto: 0, porDevolverAMano: 0 } });
+  });
+  it("sin filtros solo manda pagina y tamano", () => {
+    expect(construirParamsReembolsos({}).keys().sort()).toEqual(["pagina", "tamano"]);
+  });
   it("busca por codigo con encoding", () => {
     svc.buscar(" CM-1 2").subscribe();
     http.expectOne(`${base}/reembolsos/buscar?codigo=CM-1%202`).flush({});
@@ -62,6 +76,10 @@ describe("reembolsos.util", () => {
     expect(textoEstadoOrdenPago("reembolsada", "reembolsado")).toBe("Reembolsada · Reembolsado");
     expect(textoEstadoOrdenPago("pendiente_pago", "autorizado")).toBe("Pendiente de pago · Pago pendiente");
     expect(textoEstadoOrdenPago("otro", "raro")).toBe("otro · raro");
+  });
+  it("normaliza el folio y cuenta los filtros activos", () => {
+    expect(normalizarFolio(" cm-904 12 ")).toBe("CM-90412");
+    expect(filtrosReembolsosActivos({ devolucion: "manual", tipo: "", q: " x " })).toBe(2);
   });
   it("mapea errores del servidor", () => {
     expect(mensajeErrorReembolsos({ status: 409, error: { error: { code: "MONTO_EXCEDE_SALDO", message: "excede $10" } } })).toBe("excede $10");

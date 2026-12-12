@@ -38,6 +38,8 @@ export interface FiltrosAuditoria {
   entidad?: string;
   accion?: string;
   usuarioId?: string;
+  /** Id del registro auditado (2026-12-12). */
+  entidadId?: string;
   desde?: string;
   hasta?: string;
   pagina?: number;

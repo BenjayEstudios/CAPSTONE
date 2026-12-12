@@ -6,7 +6,7 @@ import { SessionState } from "../../core/state/session.state";
 import { PlantillasCorreoService } from "./plantillas-correo.service";
 import {
   ANCHOS_VISTA, AnchoVista, borradorDe, CampoPlantilla, contenidoDe, hayCambios, insertarEnTexto, leerDestinatarios, marcaVariable,
-  MAXIMO_DESTINATARIOS_PRUEBA, mensajeErrorPlantillas, paraEnviar
+  MAXIMO_DESTINATARIOS_PRUEBA, mensajeErrorPlantillas, paraEnviar, filtrarPlantillas, FiltroEstadoPlantilla
 } from "./plantillas-correo.util";
 import { CargandoComponent } from "../../shared/ui/cargando.component";
 
@@ -36,6 +36,10 @@ export class PlantillasCorreoComponent implements OnInit, OnDestroy {
   readonly opcionesAncho: AnchoVista[] = ["escritorio", "movil"];
 
   readonly plantillas = signal<PlantillaCorreo[]>([]);
+  // Filtros de la lista (2026-12-12): texto y estado, en el cliente (son pocos correos).
+  readonly filtroTexto = signal("");
+  readonly filtroEstado = signal<FiltroEstadoPlantilla>("");
+  readonly visibles = computed(() => filtrarPlantillas(this.plantillas(), this.filtroTexto(), this.filtroEstado()));
   readonly seleccion = signal<string | null>(null);
   readonly borrador = signal<BorradorPlantilla | null>(null);
   readonly campoActivo = signal<CampoPlantilla>("cuerpoHtml");

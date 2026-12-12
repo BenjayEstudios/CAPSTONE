@@ -1,5 +1,5 @@
 import { provideHttpClient } from "@angular/common/http";
-import { provideHttpClientTesting } from "@angular/common/http/testing";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { SessionState } from "../../core/state/session.state";
@@ -47,5 +47,38 @@ describe("ShellComponent", () => {
     TestBed.resetTestingModule();
     f = await montar("/dashboard?sinPermiso=otra");
     expect(f.nativeElement.querySelector(".aviso-sin-permiso").textContent).toContain("«esa sección»");
+  });
+});
+
+// Contadores de pendientes en el menu (2026-12-12).
+describe("ShellComponent: pendientes en el menu", () => {
+  afterEach(() => localStorage.clear());
+
+  it("muestra el badge solo donde hay pendientes, con nombre accesible", async () => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      imports: [ShellComponent],
+      providers: [provideRouter([{ path: "dashboard", children: [] }]), provideHttpClient(), provideHttpClientTesting()]
+    });
+    TestBed.inject(SessionState).iniciar("t", {
+      id: "1", nombre: "Admin", email: "a@x.cl", organizacionId: "1", rol: "admin_general",
+      permisos: { aprobar_proveedor: "total", ver_todas_ordenes: "total", emitir_reembolso: "total", liquidar_proveedor: "total" }
+    });
+    await TestBed.inject(Router).navigateByUrl("/dashboard");
+    const f = TestBed.createComponent(ShellComponent);
+    f.detectChanges();
+    await new Promise((r) => setTimeout(r, 20)); // el primer pedido sale con timer(0), fuera de la zona
+    const http = TestBed.inject(HttpTestingController);
+    const reqs = http.match((r) => r.url.endsWith("/admin/pendientes"));
+    expect(reqs.length).toBeGreaterThan(0);
+    reqs[0]!.flush({ moderacion: 3, proveedores: 0, ordenes: 1, reembolsos: 120 });
+    f.detectChanges();
+    const badges = Array.from(f.nativeElement.querySelectorAll(".badge-pendientes") as NodeListOf<HTMLElement>).map((b) => (b as HTMLElement).textContent?.trim());
+    expect(badges).toEqual(["3", "1", "99+"]);
+    const moderacion = Array.from(f.nativeElement.querySelectorAll(".menu a") as NodeListOf<HTMLElement>).find((a) => (a as HTMLElement).textContent?.includes("Moderación")) as HTMLElement;
+    expect(moderacion.getAttribute("aria-label")).toBe("Moderación, 3 casos abiertos");
+    const proveedores = Array.from(f.nativeElement.querySelectorAll(".menu a") as NodeListOf<HTMLElement>).find((a) => (a as HTMLElement).textContent?.includes("Proveedores")) as HTMLElement;
+    expect(proveedores.getAttribute("aria-label")).toBeNull();
+    f.destroy();
   });
 });

@@ -28,3 +28,4 @@ export * from "./despacho.dto.js";
 export * from "./integracion.dto.js";
 export * from "./inventario.dto.js";
 export * from "./tarea-programada.dto.js";
+export * from "./admin-ordenes.dto.js";

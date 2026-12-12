@@ -102,3 +102,61 @@ export interface KpisDashboard {
   };
   busquedas: BusquedasSinResultado;
 }
+
+// GET /dashboard/analisis (BI descriptivo, 2026-12-12): ¿que ha sucedido en el
+// periodo? Comparado con el periodo anterior de igual largo; cada bloque trae
+// una frase interpretativa armada en el backend con las mismas cifras.
+// Espejo de AnalisisDescriptivoDto (packages/domain/src/dtos/dashboard.dto.ts).
+export type PeriodoAnalisis = "7d" | "30d" | "90d" | "mes";
+
+export interface CategoriaAnalisis {
+  categoriaId: number;
+  nombre: string;
+  monto: number;
+  anterior: number;
+  variacionPct: number | null;
+  participacion: number;
+}
+
+export interface AnalisisDescriptivo {
+  periodo: PeriodoAnalisis;
+  desde: string;
+  hasta: string;
+  anterior: { desde: string; hasta: string };
+  etiqueta: string;
+  etiquetaAnterior: string;
+  resumen: string[];
+  ventas: { gmv: KpiDashboard; ordenes: KpiDashboard; ticketPromedio: KpiDashboard; comision: KpiDashboard; frase: string };
+  serie: Array<{ fecha: string; monto: number; fechaAnterior: string | null; montoAnterior: number }>;
+  categorias: { items: CategoriaAnalisis[]; frase: string };
+  productos: { items: Array<{ productoId: number; nombre: string; cajas: number; monto: number }>; frase: string };
+  proveedores: { items: Array<{ proveedorId: number; nombre: string; ordenes: number; monto: number; participacion: number }>; frase: string };
+  compradores: { total: number; nuevos: number; recurrentes: number; totalAnterior: number; frase: string };
+  busquedas: {
+    total: number;
+    sinResultados: number;
+    tasaSinResultados: number | null;
+    tasaAnterior: number | null;
+    terminos: Array<{ termino: string; veces: number }>;
+    frase: string;
+  };
+  conversion: { vistas: number; clicks: number; conversiones: number; tasa: number | null; tasaAnterior: number | null; frase: string };
+  comunas: { items: Array<{ comunaId: number; nombre: string; ordenes: number; monto: number; participacion: number }>; frase: string };
+  listaPreciosIA: UsoListaPreciosIA;
+}
+
+/** Tecnologia emergente: lectura de listas de precios con IA (KAN-236). */
+export interface UsoListaPreciosIA {
+  lecturas: number;
+  lecturasAnterior: number;
+  filasLeidas: number;
+  filasReconocidas: number;
+  coincidencia: number | null;
+  aplicaciones: number;
+  ofertasCreadas: number;
+  ofertasActualizadas: number;
+  proveedores: number;
+  segundosPorFila: number;
+  minutosAhorrados: number;
+  frase: string;
+}

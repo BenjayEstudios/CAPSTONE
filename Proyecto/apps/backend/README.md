@@ -88,6 +88,8 @@ pero con acceso restringido:
 | POST/PATCH `/productos`, POST/PATCH `/categorias` | `crear_producto` |
 | GET `/productos`, GET `/productos/:id`, GET `/categorias?incluirOcultas=true` | `crear_producto` o `cargar_imagenes` en `total` |
 | PUT `/productos/:id/imagenes`, POST `/productos/:id/imagenes/archivo` | `cargar_imagenes` en `total` |
+| POST `/productos/publicacion` (despublicar/publicar en lote, 2026-12-12) | `crear_producto` |
+| GET `/admin/pendientes` (contadores del menú del admin, 2026-12-12) | sesión de una organización `interna`; cada contador según su permiso |
 
 `cargar_imagenes: parcial` (rol proveedor) no basta: no hay modelo de
 pertenencia producto-proveedor todavia.
@@ -427,6 +429,17 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - `saludCatalogo`: el mismo bloque que en `/dashboard/resumen` (estado actual, no depende del mes).
 - `busquedas`: `{ total, sinResultados, tasaSinResultados, terminos }` del mes. `total` = eventos `busqueda`; `sinResultados` = los con `resultados = 0`; `tasaSinResultados` en [0, 1] (null sin busquedas); `terminos` = top 10 de terminos sin resultado (`LOWER(TRIM(termino))`).
 
+`GET /dashboard/analisis?periodo=7d|30d|90d|mes[&mes=AAAA-MM]` (BI descriptivo, 2026-12-12, permiso `ver_todas_ordenes`, solo lectura): responde "¿qué ha sucedido?" en el período contra el anterior de igual largo, con una frase interpretativa por bloque (`analisisDescriptivo` en `application/use-cases/analisis-descriptivo.use-cases.ts`; SQL en `DrizzleAnalisisRepository`).
+
+- Período: `7d`/`30d`/`90d` = los últimos N días de Chile hasta hoy (inclusive) vs los N días previos; `mes` = el mes completo vs el anterior completo, y si es el mes en curso, del 1 a hoy vs el mismo tramo del mes anterior. Por defecto `30d`.
+- Mismo criterio de orden contada que `/dashboard/resumen`. `ventas` (GMV neto de notas de crédito, órdenes, ticket promedio, comisión de envíos no cancelados) con `variacionPct`; `serie` diaria alineada por posición con el período anterior (`fechaAnterior` null si el anterior es más corto).
+- `categorias` (de primer nivel; las subcategorías suman al padre), `productos` y `proveedores`: montos brutos de líneas/envíos no cancelados (sin restar notas de crédito parciales), top 5, con `participacion` sobre el total de líneas. La frase de ventas nombra la categoría que más explica la variación.
+- `compradores`: organizaciones con órdenes contadas; nuevo = su primera orden pagada cae en el período.
+- `busquedas` y `conversion` (conversiones/vistas) desde `evento_analitico`; `comunas`: comuna de la dirección de entrega de la orden (las de retiro no cuentan).
+- `listaPreciosIA`: uso de la lectura con IA (KAN-236) leído de `auditoria_log` (entidad `lista_precios_ia`, ver abajo), con `coincidencia` = filas reconocidas / leídas y `minutosAhorrados` = ofertas creadas + actualizadas × `segundosPorFila` (60 s, supuesto documentado en `docs/cambios/2026-12-12-bi-descriptivo-y-tecnologia-emergente.md`).
+
+**Registro de uso de la IA:** cada `POST /ofertas/importar-ia` que termina bien inserta una fila `crear` en `auditoria_log` con `entidad = 'lista_precios_ia'`, `entidad_id` = el proveedor y en `datos_despues` `{ leyoIA, simulacion, filas, reconocidas, noEncontradas, creadas, actualizadas, sinCambios, errores, modelo, tipoArchivo }` (`DrizzleUsoListaIARepository`). Va en un try/catch: si falla, la carga responde igual.
+
 ## Documentos tributarios simulados (KAN-153) y reembolsos (KAN-120)
 
 **Simulacion**: no hay integracion real con el SII (fuera del MVP). Los DTE se "aceptan" al emitirse (`estado_sii = aceptado`, `track_id_sii = SIM-<tipo>-<folio>`), y el PDF
@@ -490,3 +503,18 @@ quedan solo los `dist/`, las dependencias de producción y
 deploy (`node packages/infrastructure/dist/db/migrar/run.js`, ver
 `packages/infrastructure/README.md`). Corre como `node`, en el puerto 8000, y
 guarda los archivos subidos en `/data/uploads`.
+
+## Publicacion del catalogo y pendientes del admin (2026-12-12)
+
+- `POST /productos/publicacion { accion: despublicar|publicar, motivo, ids? | seleccion?: { sinImagen?, categoriaId? } }`
+  -> `{ accion, solicitados, cambiados[], omitidos[] }`. Despublicar deja la
+  ficha `archivado` (fuera de catalogo, busqueda, ficha publica y carro, sin
+  borrar nada); publicar exige los minimos de `validarPublicable`. Una fila
+  `editar` en `auditoria_log` por ficha, en la misma transaccion.
+- `GET /productos?sinImagen=true`, `GET /moderacion/casos?q=`,
+  `GET /auditoria?entidadId=`, `GET /tareas-programadas/ejecuciones?estado=`,
+  `GET /admin/ordenes?problema=1`: filtros nuevos del admin.
+- `GET /admin/pendientes` -> `{ moderacion?, proveedores?, ordenes?, reembolsos?, liquidaciones? }`
+  (solo las claves que el permiso deja ver). Reglas en
+  `DrizzlePendientesRepository`; "ordenes con problema" = pago fallido sin
+  pagar o pagadas hace mas de 48 h sin despachar (`HORAS_ATRASO_DESPACHO`).

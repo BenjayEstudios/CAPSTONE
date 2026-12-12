@@ -53,8 +53,30 @@
 } @else if (raices().length === 0) {
   <p class="estado">Aún no hay categorías. Crea la primera con “Nueva categoría”.</p>
 } @else {
+  <div class="filtros">
+    <div class="field grow">
+      <label for="f-q">Buscar categoría</label>
+      <input id="f-q" class="input" type="search" placeholder="Nombre o slug" [value]="q()" (input)="q.set($any($event.target).value)" />
+    </div>
+    <div class="field">
+      <label for="f-estado">Estado</label>
+      <select id="f-estado" class="input" (change)="filtroEstado.set($any($event.target).value)">
+        <option value="" [selected]="filtroEstado() === ''">Todas</option>
+        <option value="activa" [selected]="filtroEstado() === 'activa'">Activas</option>
+        <option value="oculta" [selected]="filtroEstado() === 'oculta'">Ocultas</option>
+      </select>
+    </div>
+    @if (filtrando()) {
+      <button type="button" class="btn btn-secondary limpiar" (click)="limpiarFiltros()">Limpiar filtros</button>
+    }
+  </div>
+  @if (filtrando()) {
+    <p class="estado" role="status">
+      {{ visibles().length === 0 ? "Ninguna categoría coincide con los filtros." : "Mientras filtras no se puede cambiar el orden." }}
+    </p>
+  }
   <ul class="arbol">
-    @for (c of raices(); track c.id; let i = $index; let ultimo = $last) {
+    @for (c of visibles(); track c.id; let i = $index; let ultimo = $last) {
       <li class="grupo">
         <div class="fila raiz" [class.oculta]="c.estado === 'oculta'">
           <span class="nombre">
@@ -64,9 +86,10 @@
           <span [class]="'badge ' + c.estado">{{ c.estado === "activa" ? "Activa" : "Oculta" }}</span>
           <span class="acciones">
             <span class="orden" role="group" aria-label="Cambiar orden">
-              <button type="button" class="btn btn-secondary icono" [disabled]="i === 0" (click)="mover(c, 'subir')" aria-label="Subir" title="Subir">↑</button>
-              <button type="button" class="btn btn-secondary icono" [disabled]="ultimo" (click)="mover(c, 'bajar')" aria-label="Bajar" title="Bajar">↓</button>
+              <button type="button" class="btn btn-secondary icono" [disabled]="i === 0 || filtrando()" (click)="mover(c, 'subir')" aria-label="Subir" title="Subir">↑</button>
+              <button type="button" class="btn btn-secondary icono" [disabled]="ultimo || filtrando()" (click)="mover(c, 'bajar')" aria-label="Bajar" title="Bajar">↓</button>
             </span>
+            <a class="btn btn-secondary" routerLink="/catalogo-maestro" [queryParams]="{ categoriaId: c.id }">Ver productos</a>
             <button type="button" class="btn btn-secondary" (click)="nueva(c.id)">Agregar sub</button>
             <button type="button" class="btn btn-secondary" (click)="editar(c)">Editar</button>
             <button type="button" class="btn btn-secondary" (click)="alternarEstado(c)">{{ c.estado === "activa" ? "Ocultar" : "Mostrar" }}</button>
@@ -83,8 +106,8 @@
                 <span [class]="'badge ' + h.estado">{{ h.estado === "activa" ? "Activa" : "Oculta" }}</span>
                 <span class="acciones">
                   <span class="orden" role="group" aria-label="Cambiar orden">
-                    <button type="button" class="btn btn-secondary icono" [disabled]="j === 0" (click)="mover(h, 'subir')" aria-label="Subir" title="Subir">↑</button>
-                    <button type="button" class="btn btn-secondary icono" [disabled]="ult" (click)="mover(h, 'bajar')" aria-label="Bajar" title="Bajar">↓</button>
+                    <button type="button" class="btn btn-secondary icono" [disabled]="j === 0 || filtrando()" (click)="mover(h, 'subir')" aria-label="Subir" title="Subir">↑</button>
+                    <button type="button" class="btn btn-secondary icono" [disabled]="ult || filtrando()" (click)="mover(h, 'bajar')" aria-label="Bajar" title="Bajar">↓</button>
                   </span>
                   <button type="button" class="btn btn-secondary" (click)="editar(h)">Editar</button>
                   <button type="button" class="btn btn-secondary" (click)="alternarEstado(h)">{{ h.estado === "activa" ? "Ocultar" : "Mostrar" }}</button>

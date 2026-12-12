@@ -13,6 +13,7 @@ import {
   type ResultadoFilaImportacionIA,
   type ResultadoImportacionIADto,
   type TipoArchivoLista,
+  type UsoListaIARepository,
   type ViaAsociacionIA
 } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
@@ -45,6 +46,12 @@ export interface DepsImportarOfertasIA extends DepsImportarOfertas {
   productoRepository: Pick<ProductoRepository, "buscarPorSku" | "buscarPorEan" | "buscarPorId" | "buscarCandidatos">;
   /** null = sin clave de API: responde 503 IA_NO_CONFIGURADA. */
   extractor: ExtractorListaPrecios | null;
+  /**
+   * Registro del uso para el BI del admin (tecnologia emergente, 2026-12-12):
+   * una fila por solicitud que termina bien. Opcional; si falla, no cambia la
+   * respuesta ni la importacion.
+   */
+  usoListaIA?: Pick<UsoListaIARepository, "registrar">;
 }
 
 export type EntradaImportacionIA = { archivo: ArchivoListaPrecios } | { filas: FilaConfirmadaIA[] };
@@ -118,7 +125,7 @@ function filaDePlanilla(f: FilaAsociada & { producto: Producto }): FilaImportaci
 export function importarOfertasIA(deps: DepsImportarOfertasIA) {
   return async (entrada: EntradaImportacionIA, usuarioId: number, opciones: { simular: boolean }): Promise<ResultadoImportacionIADto> => {
     // Primero la sesion: un usuario que no es proveedor no gasta una llamada a la IA.
-    await proveedorDeSesion(deps, usuarioId);
+    const ctx = await proveedorDeSesion(deps, usuarioId);
 
     let modelo: string | null = null;
     const filas: FilaAsociada[] = [];
@@ -187,7 +194,7 @@ export function importarOfertasIA(deps: DepsImportarOfertasIA) {
     });
 
     const cuenta = (a: ResultadoFilaImportacionIA["accion"]) => resultados.filter((r) => r.accion === a).length;
-    return {
+    const resultado: ResultadoImportacionIADto = {
       simulacion: opciones.simular,
       totalFilas: filas.length,
       resumen: {
@@ -200,5 +207,27 @@ export function importarOfertasIA(deps: DepsImportarOfertasIA) {
       filas: resultados,
       modelo
     };
+    if (deps.usoListaIA) {
+      try {
+        await deps.usoListaIA.registrar({
+          usuarioId,
+          proveedorId: ctx.organizacion.id,
+          leyoIA: "archivo" in entrada,
+          simulacion: opciones.simular,
+          filas: resultado.totalFilas,
+          reconocidas: asociadas.length,
+          noEncontradas: resultado.resumen.noEncontradas,
+          creadas: resultado.resumen.creadas,
+          actualizadas: resultado.resumen.actualizadas,
+          sinCambios: resultado.resumen.sinCambios,
+          errores: resultado.resumen.errores,
+          modelo,
+          tipoArchivo: "archivo" in entrada ? entrada.archivo.tipo : null
+        });
+      } catch {
+        // El registro es solo para el BI: nunca cambia el resultado de la carga.
+      }
+    }
+    return resultado;
   };
 }

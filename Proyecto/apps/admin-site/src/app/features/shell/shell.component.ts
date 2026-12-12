@@ -4,7 +4,8 @@ import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } fr
 import { AuthService } from "../../core/auth/auth.service";
 import { PARAM_SIN_PERMISO } from "../../core/auth/guards";
 import { BRAND } from "../../core/config/brand";
-import { MODULOS } from "../../core/navigation/modulos.config";
+import { ModuloAdmin, MODULOS } from "../../core/navigation/modulos.config";
+import { etiquetaPendientes, PendientesService, textoBadge } from "../../core/navigation/pendientes.service";
 import { SessionState } from "../../core/state/session.state";
 import { MarcaComponent } from "../../shared/ui/marca.component";
 import { OndasComponent } from "../../shared/ui/ondas.component";
@@ -23,6 +24,7 @@ export class ShellComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap);
+  private readonly pendientes = inject(PendientesService);
 
   readonly brand = BRAND;
   /**
@@ -42,6 +44,29 @@ export class ShellComponent {
   readonly modulos = computed(() => MODULOS.filter((m) => m.permiso === null || this.session.tienePermiso(m.permiso)));
   /** Sin ninguna seccion con permiso (solo queda el Dashboard, que es siempre visible). */
   readonly sinSecciones = computed(() => this.modulos().every((m) => m.permiso === null));
+  /** Badge de pendientes por modulo (solo si hay al menos uno). */
+  readonly badges = computed(() => {
+    const c = this.pendientes.conteos();
+    const r: Record<string, { texto: string; etiqueta: string }> = {};
+    for (const m of this.modulos()) {
+      const n = m.pendiente ? c[m.pendiente.clave] : undefined;
+      if (m.pendiente && n !== undefined && n > 0) {
+        r[m.path] = { texto: textoBadge(n), etiqueta: etiquetaPendientes(n, m.pendiente.uno, m.pendiente.varios) };
+      }
+    }
+    return r;
+  });
+
+  constructor() {
+    this.pendientes.iniciar();
+  }
+
+  /** Nombre accesible del enlace: "Moderación, 3 casos abiertos". */
+  etiquetaEnlace(m: ModuloAdmin): string | null {
+    const b = this.badges()[m.path];
+    return b ? `${m.label}, ${b.etiqueta}` : null;
+  }
+
   readonly fecha = new Date().toLocaleDateString("es-CL", {
     weekday: "long",
     day: "numeric",

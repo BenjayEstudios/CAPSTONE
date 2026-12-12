@@ -9,6 +9,7 @@ import {
 export function construirParamsEjecuciones(f: FiltrosEjecuciones): HttpParams {
   let p = new HttpParams();
   if (f.clave) p = p.set("clave", f.clave);
+  if (f.estado) p = p.set("estado", f.estado);
   return p.set("pagina", String(f.pagina ?? 1)).set("tamano", String(f.tamano ?? 20));
 }
 

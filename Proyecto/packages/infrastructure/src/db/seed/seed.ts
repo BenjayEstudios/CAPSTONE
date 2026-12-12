@@ -4,7 +4,7 @@ import { CATALOGO_PLANTILLAS_CORREO } from "@cotizapp/domain";
 import { TAREAS_PREDETERMINADAS, ZONA_HORARIA_POR_DEFECTO } from "@cotizapp/domain";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "../schema/index.js";
-import { categorias, comunaId, comunas, estadoCategoria, estadoProducto, productos, ROL, roles } from "./catalogo.js";
+import { categorias, comunaId, comunas, estadoCategoria, estadoProducto, motivoArchivo, productos, ROL, roles } from "./catalogo.js";
 
 type Db = MySql2Database<typeof schema>;
 
@@ -301,7 +301,7 @@ export async function seed(db: Db) {
       datosDespues: { estado: "activa" }
     })),
     { usuarioId: USR.editor, entidad: "producto", entidadId: 1, accion: "crear" as const, datosDespues: { sku: "ACE-0001", estado: "publicado" } },
-    // KAN-222: lo que no es alimento sale del catalogo de la demo.
+    // KAN-222 (y 2026-12-12, frutas y verduras): lo que no es del rubro sale del catalogo de la demo.
     ...productos
       .filter((p) => p.estado === "archivado")
       .map((p) => ({
@@ -310,7 +310,7 @@ export async function seed(db: Db) {
         entidadId: p.id,
         accion: "editar" as const,
         datosAntes: { sku: p.sku, estado: "publicado" },
-        datosDespues: { sku: p.sku, estado: "archivado", motivo: "Catálogo solo de alimentos; sus ofertas quedan pausadas" },
+        datosDespues: { sku: p.sku, estado: "archivado", motivo: motivoArchivo(p.categoriaId) },
         creadoEn: new Date("2026-10-23T12:00:00Z")
       }))
   ]);
