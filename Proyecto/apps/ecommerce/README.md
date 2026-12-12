@@ -222,7 +222,7 @@ En el checkout, `checkout.component.ts` usa `coberturas` de `GET /carro/opciones
   - Un 404 se muestra en la tarjeta: `ARCHIVO_NO_DISPONIBLE` dice que es un dato de ejemplo sin archivo (los documentos del seed) y `DOCUMENTO_NO_ENCONTRADO` pide recargar.
   - El código se lee del cuerpo `Blob` con `core/api/error-blob.ts`.
 - **Subida:** el formulario envía el archivo en `FormData` (`POST /proveedor/documentos?tipo=&venceEn=`). Antes de enviar revisa que haya archivo, el tamaño y el vencimiento. Al subir avisa que el documento queda pendiente de revisión.
-- **Catálogos locales:** `core/proveedor/catalogos-proveedor.ts` tiene copias de `TIPOS_DOCUMENTO_PROVEEDOR`, los nombres de los documentos, `BANCOS_CHILE`, `TIPOS_CUENTA_BANCARIA` y `ETIQUETA_TIPO_CUENTA` de `@cotizapp/domain`. Hay que mantenerlas alineadas a mano. El ecommerce no importa el paquete porque el build de nginx (`infra/nginx/Dockerfile`) compila solo las apps, sin `packages/domain`, y su `dist` no está en el repo.
+- **Catálogos del proveedor:** `core/proveedor/catalogos-proveedor.ts` reexporta `TIPOS_DOCUMENTO_PROVEEDOR`, los nombres de los documentos, `BANCOS_CHILE`, `TIPOS_CUENTA_BANCARIA` y `ETIQUETA_TIPO_CUENTA` de `packages/domain` por los alias `@cotizapp/documentos-proveedor` y `@cotizapp/bancos` de `tsconfig.json` (integración del 12-12; antes eran copias). Es el mismo mecanismo que `@cotizapp/reglas-cuenta`: se importa el archivo fuente por ruta, que no importa nada más, así que el build de nginx (`infra/nginx/Dockerfile`, que copia `packages/` pero no compila el paquete) lo compila junto con la app.
 
 ## Liquidaciones (KAN-111)
 

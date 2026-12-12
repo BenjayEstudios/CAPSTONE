@@ -263,10 +263,14 @@ export async function seed(db: Db) {
     { ofertaId: ofertaDe(16, ORG.valleCentral).id, cajasAnteriores: 12, cajasNuevas: 0, motivo: "Quiebre de stock, oferta pausada", cambiadoPor: USR.valleCentral, cambiadoEn: new Date("2026-10-18T16:45:00") }
   ]);
 
+  // Integracion 12-12: la tercera linea era el tomate (15) de Valle Central;
+  // Frutas y verduras salio del catalogo, asi que ahora son las lentejas (4)
+  // del mismo proveedor, para que el carro de la demo no traiga una linea no
+  // disponible. La app mobile replica este carro (seed_operacion.dart).
   await db.insert(schema.carro).values({
     usuarioId: USR.elFogon,
     estado: "abierto",
-    items: [ofertaDe(9, ORG.losAndes), ofertaDe(7, ORG.frigoSur), ofertaDe(15, ORG.valleCentral)].map((o, i) => ({
+    items: [ofertaDe(9, ORG.losAndes), ofertaDe(7, ORG.frigoSur), ofertaDe(4, ORG.valleCentral)].map((o, i) => ({
       oferta_id: o.id,
       cantidad: [2, 1, 2][i], // cajas
       precio_visto: o.precioUnitario

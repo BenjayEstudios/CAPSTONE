@@ -1,31 +1,20 @@
+// 2026-12-12: "inicio_actividades" reemplaza a "carpeta_tributaria". Los tipos,
+// nombres de documentos y tipos de cuenta se leen de @cotizapp/domain por ruta
+// (alias "@cotizapp/documentos-proveedor" y "@cotizapp/bancos" de tsconfig.json,
+// el mismo mecanismo que "@cotizapp/reglas-cuenta"): ya no son copias.
+import { CATALOGO_DOCUMENTOS_PROVEEDOR, type ProveedorDocumentoTipo } from "@cotizapp/documentos-proveedor";
+import type { TipoCuentaBancaria } from "@cotizapp/bancos";
+
+export { TIPOS_DOCUMENTO_PROVEEDOR } from "@cotizapp/documentos-proveedor";
+export { ETIQUETA_TIPO_CUENTA } from "@cotizapp/bancos";
+export type { TipoCuentaBancaria };
+export type TipoDocumento = ProveedorDocumentoTipo;
 export type EstadoProveedor = "en_revision" | "activa" | "suspendida";
-/**
- * 2026-12-12: "inicio_actividades" reemplaza a "carpeta_tributaria".
- * Copia de ProveedorDocumentoTipo / TIPOS_DOCUMENTO_PROVEEDOR de @cotizapp/domain
- * (packages/domain/src/entities/proveedor-documento.entity.ts); mantener alineado.
- * El admin-site no importa @cotizapp/domain: el build de nginx compila las apps
- * sin compilar los paquetes.
- */
-export type TipoDocumento = "inicio_actividades" | "resolucion_sanitaria" | "vigencia";
-export const TIPOS_DOCUMENTO_PROVEEDOR: readonly TipoDocumento[] = ["inicio_actividades", "resolucion_sanitaria", "vigencia"];
 
-/** Nombres de CATALOGO_DOCUMENTOS_PROVEEDOR de @cotizapp/domain; mantener alineado. */
 export const NOMBRE_DOCUMENTO: Readonly<Record<TipoDocumento, string>> = {
-  inicio_actividades: "Inicio de actividades",
-  resolucion_sanitaria: "Resolución sanitaria",
-  vigencia: "Certificado de vigencia"
-};
-
-/**
- * Copia de TIPOS_CUENTA_BANCARIA y ETIQUETA_TIPO_CUENTA de @cotizapp/domain
- * (packages/domain/src/entities/banco.entity.ts); mantener alineado.
- */
-export type TipoCuentaBancaria = "corriente" | "vista" | "ahorro" | "rut";
-export const ETIQUETA_TIPO_CUENTA: Readonly<Record<TipoCuentaBancaria, string>> = {
-  corriente: "Cuenta corriente",
-  vista: "Cuenta vista",
-  ahorro: "Cuenta de ahorro",
-  rut: "CuentaRUT"
+  inicio_actividades: CATALOGO_DOCUMENTOS_PROVEEDOR.inicio_actividades.nombre,
+  resolucion_sanitaria: CATALOGO_DOCUMENTOS_PROVEEDOR.resolucion_sanitaria.nombre,
+  vigencia: CATALOGO_DOCUMENTOS_PROVEEDOR.vigencia.nombre
 };
 export type VigenciaDocumento = "al_dia" | "por_vencer" | "vencido";
 export type RevisionEstado = "pendiente" | "aprobado" | "rechazado";

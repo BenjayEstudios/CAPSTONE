@@ -688,7 +688,7 @@ Token proveedor. Todo lo que la pestaña Alertas necesita en una llamada:
 ```json
 {
   "documentos": [
-    { "tipo": "carpeta_tributaria", "venceEn": null, "estado": "al_dia", "diasParaVencer": null },
+    { "tipo": "inicio_actividades", "venceEn": null, "estado": "al_dia", "diasParaVencer": null },
     { "tipo": "resolucion_sanitaria", "venceEn": "2026-11-15", "estado": "vencido", "diasParaVencer": -3 }
   ],
   "stockBajo": [{ "ofertaId": 17, "productoId": 9, "producto": "Leche entera", "cajasDisponibles": 20, "cajasIniciales": 39 }],

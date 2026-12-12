@@ -43,7 +43,7 @@ void main() {
     expect(find.text('3 productos · 3 proveedores'), findsOneWidget);
     expect(find.text('Los Andes Food Service'), findsOneWidget);
     expect(find.text('Leche entera'), findsOneWidget);
-    expect(find.text(r'$157.110'), findsWidgets);
+    expect(find.text(r'$156.870'), findsWidgets);
     // Precio por caja con el precio por unidad al lado (KAN-212).
     expect(find.text(r'Caja 1 L · $13.080 por caja (12 un.) · $1.090 c/u'), findsOneWidget);
     expect(find.text('Ir a pagar'), findsOneWidget);
@@ -56,17 +56,17 @@ void main() {
 
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Ir a pagar')).onPressed, isNotNull);
 
-    // +1 caja de queso gauda ($62.940) sobre $157.110; FrigoSur pasa los
+    // +1 caja de queso gauda ($62.940) sobre $156.870; FrigoSur pasa los
     // $120.000 y su despacho ($6.990) queda gratis.
     await tocarEnLinea(tester, 'Queso gauda laminado', 'Agregar uno');
     await tester.pumpAndSettle();
-    expect(find.text(r'$213.060'), findsWidgets);
+    expect(find.text(r'$212.820'), findsWidgets);
 
     // Sin la leche (2 × $13.080) el despacho de Los Andes también sale: -$26.160 - $4.990.
     await tocarEnLinea(tester, 'Leche entera', 'Quitar del carro');
     expect(find.text('Leche entera'), findsNothing);
     expect(find.descendant(of: find.byType(Badge), matching: find.text('2')), findsOneWidget);
-    expect(find.text(r'$181.910'), findsWidgets);
+    expect(find.text(r'$181.670'), findsWidgets);
   });
 
   testWidgets('agregar desde la ficha suma al carro', (tester) async {

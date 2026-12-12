@@ -419,7 +419,8 @@ Table proveedor_documento {
   }
 
   Note: '''
-    Carpeta tributaria, resolución sanitaria, vigencia.
+    Inicio de actividades (desde el 2026-12-12; antes carpeta tributaria),
+    resolución sanitaria, vigencia.
     Los documentos se aprueban o rechazan manualmente desde admin
     (revision_estado, con motivo al rechazar); "estado" es solo vigencia.
     Para aprobar un proveedor, el documento más reciente (id mayor) de cada

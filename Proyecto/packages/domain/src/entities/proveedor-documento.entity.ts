@@ -1,3 +1,6 @@
+// El ecommerce y el admin-site importan ESTE archivo por ruta (alias
+// "@cotizapp/documentos-proveedor" de su tsconfig, integracion del 12-12):
+// no debe importar nada.
 // 2026-12-12: "inicio_actividades" (Inicio de actividades del SII) reemplaza a
 // "carpeta_tributaria". La migracion pasa las filas existentes de un tipo al
 // otro conservando su revision (docs/decisiones/DECISIONES-CERRADAS.md).

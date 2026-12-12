@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Carga interactiva de secretos y opciones en infra/.env del droplet
 # (KAN-233 PayPal, KAN-234 correo, KAN-235 planificador, KAN-236 IA,
-# KAN-237 Redis, KAN-163 aviso de vigilancia). Se corre A MANO como deploy:
+# KAN-237 Redis, KAN-163 aviso de vigilancia, KAN-259 correo de la nómina
+# de liquidaciones). Se corre A MANO como deploy:
 #
 #   cd /opt/cotizapp/Proyecto/infra && ./deploy/cargar-secretos.sh
 #
@@ -63,6 +64,18 @@ pedir_secreto() { # pedir_secreto VAR "texto"
   local r; read -r -s -p "$2 (no se muestra): " r; echo; printf -v "$1" '%s' "$r"; }
 si() { local r; read -r -p "$1 [s/N]: " r; [[ $r =~ ^[sS] ]]; }
 estado() { if [ -n "$(actual "$1")" ]; then echo "definido"; else echo "vacío"; fi; }
+# lista_correos "a@x.cl, b@y.cl": 0 si son 1 a 5 correos con forma válida. El
+# backend valida lo mismo al arrancar (listaCorreosSchema) y NO arranca con un
+# valor inválido, así que es mejor rechazarlo acá.
+lista_correos() {
+  local IFS=, c n=0
+  for c in $1; do
+    c=$(echo "$c" | xargs)
+    [[ $c =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || return 1
+    n=$((n + 1))
+  done
+  [ "$n" -ge 1 ] && [ "$n" -le 5 ]
+}
 
 cambios=0
 
@@ -72,12 +85,12 @@ if [ -n "$DESDE" ]; then
   while IFS= read -r linea || [ -n "$linea" ]; do
     clave=${linea%%=*}; valor=${linea#*=}
     case "$clave" in
-      MAIL_DRIVER|SMTP_HOST|SMTP_PORT|SMTP_SECURE|SMTP_USER|SMTP_PASS|SMTP_FROM|MAIL_REDIRIGIR_A|PASARELAS|PAYPAL_ENTORNO|PAYPAL_CLIENT_ID|PAYPAL_CLIENT_SECRET|PAYPAL_CLP_POR_USD|ANTHROPIC_API_KEY)
+      MAIL_DRIVER|SMTP_HOST|SMTP_PORT|SMTP_SECURE|SMTP_USER|SMTP_PASS|SMTP_FROM|MAIL_REDIRIGIR_A|PASARELAS|PAYPAL_ENTORNO|PAYPAL_CLIENT_ID|PAYPAL_CLIENT_SECRET|PAYPAL_CLP_POR_USD|ANTHROPIC_API_KEY|LIQUIDACIONES_CORREO_BANCO)
         valor=${valor#\'}; valor=${valor%\'}
         poner "$clave" "$valor"; n=$((n + 1)) ;;
     esac
   done < "$DESDE"
-  echo "Tomadas $n variables de $DESDE (Brevo, PayPal, Anthropic)."
+  echo "Tomadas $n variables de $DESDE (Brevo, PayPal, Anthropic, nómina de liquidaciones)."
   [ "$n" -gt 0 ] && cambios=1
   echo
 fi
@@ -149,8 +162,23 @@ if si "¿Configurar el aviso cuando algo falla?"; then
 fi
 echo
 
+echo "== 6. Nómina de pago de liquidaciones (KAN-259). LIQUIDACIONES_CORREO_BANCO actual: $(actual LIQUIDACIONES_CORREO_BANCO)"
+echo "   Casillas que reciben el Excel de cada corrida (tarea semanal y depósitos anticipados)."
+echo "   Vacía = no se envía; el Excel se baja igual desde el admin (Liquidaciones > Nóminas de pago)."
+if si "¿Configurar el correo de la nómina?"; then
+  pedir banco "Casillas separadas por coma (máx. 5; \"-\" = vacía)" "$(actual LIQUIDACIONES_CORREO_BANCO)"
+  if [ "$banco" = "-" ] || [ -z "$banco" ]; then
+    poner LIQUIDACIONES_CORREO_BANCO ""; cambios=1; echo "   Queda vacía: no se envía la nómina por correo."
+  elif lista_correos "$banco"; then
+    poner LIQUIDACIONES_CORREO_BANCO "$banco"; cambios=1; echo "   Guardado."
+  else
+    echo "   \"$banco\" no es una lista de 1 a 5 correos válidos; no se cambia."
+  fi
+fi
+echo
+
 planificador=0
-echo "== 6. Planificador de tareas (KAN-235). SCHEDULER_ENABLED actual: $(actual SCHEDULER_ENABLED)"
+echo "== 7. Planificador de tareas (KAN-235). SCHEDULER_ENABLED actual: $(actual SCHEDULER_ENABLED)"
 if si "¿Activar el planificador y quitar los jobs del crontab?"; then
   poner SCHEDULER_ENABLED true; cambios=1; planificador=1
 fi

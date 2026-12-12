@@ -17,7 +17,9 @@
     "module": "ES2022",
     "lib": ["ES2022", "dom"],
     "paths": {
-      "@cotizapp/reglas-cuenta": ["../../packages/domain/src/validaciones/reglas-cuenta.ts"]
+      "@cotizapp/reglas-cuenta": ["../../packages/domain/src/validaciones/reglas-cuenta.ts"],
+      "@cotizapp/documentos-proveedor": ["../../packages/domain/src/entities/proveedor-documento.entity.ts"],
+      "@cotizapp/bancos": ["../../packages/domain/src/entities/banco.entity.ts"]
     }
   },
   "angularCompilerOptions": {

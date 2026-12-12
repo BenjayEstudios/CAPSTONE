@@ -32,7 +32,7 @@ la aprobación. El flujo real ahora es:
    abre el caso de moderación "alta de proveedor".
 2. **Ingresa de inmediato** con su correo y clave a un **panel restringido**:
    un aviso "Cuenta en revisión", los tres documentos que se piden
-   (carpeta tributaria, resolución sanitaria y certificado de vigencia) con
+   (inicio de actividades, resolución sanitaria y certificado de vigencia) con
    su estado (falta, en revisión, aprobado o rechazado con el motivo) y su
    perfil de empresa. Puede subir cada documento (PDF, JPG o PNG de hasta
    5 MB) y abrirlo con **Ver**. Nada más: publicar ofertas, ventas,

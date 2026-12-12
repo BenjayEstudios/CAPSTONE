@@ -308,7 +308,7 @@ function generar01() {
   const documentos: Fila[] = [];
   let idDoc = 1000;
   NUEVOS.forEach((p, i) => {
-    for (const tipo of ["carpeta_tributaria", "resolucion_sanitaria", "vigencia"] as const) {
+    for (const tipo of ["inicio_actividades", "resolucion_sanitaria", "vigencia"] as const) {
       const vence = tipo === "resolucion_sanitaria" ? new Date(Date.UTC(2027, 1 + i * 2, 28)) : null;
       const porVencer = p.id === 1002 && tipo === "resolucion_sanitaria";
       const activo = p.estado === "activa";
@@ -332,7 +332,7 @@ function generar01() {
     creado_en: new Date(DESDE.getTime() - (33 - i * 6) * DIA)
   }));
   const moderacion: Fila[] = [
-    { id: 1000, tipo: "alta_proveedor", entidad: "organizacion", entidad_id: 1004, detalle: "Solicitud de alta de Pesquera Caleta Sur: falta revisar carpeta tributaria y resolución sanitaria", estado: "abierto", asignado_a: USR_SEED.soporte, creado_en: new Date(HOY.getTime() - 3 * DIA), resuelto_en: null }
+    { id: 1000, tipo: "alta_proveedor", entidad: "organizacion", entidad_id: 1004, detalle: "Solicitud de alta de Pesquera Caleta Sur: falta revisar inicio de actividades y resolución sanitaria", estado: "abierto", asignado_a: USR_SEED.soporte, creado_en: new Date(HOY.getTime() - 3 * DIA), resuelto_en: null }
   ];
 
   archivo("01-organizaciones-y-usuarios.sql", "Datos de QA 01: proveedores y compradores nuevos, sus usuarios, cobertura y documentos", [

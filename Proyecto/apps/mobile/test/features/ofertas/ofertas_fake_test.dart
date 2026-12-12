@@ -33,7 +33,9 @@ void main() {
     expect(andes.items.first.id, 34);
 
     final valle = await repoDe(valleCentral).listar(estado: EstadoOferta.pausada);
-    expect(valle.items.map((o) => o.nombreProducto), ['Bebida cola']);
+    // La bebida cola, y desde el 12-12 la palta y el tomate (Frutas y verduras
+    // despublicada: sus ofertas quedan pausadas, como en seed.ts).
+    expect(valle.items.map((o) => o.nombreProducto), ['Bebida cola', 'Tomate larga vida', 'Palta Hass calibre 18']);
 
     // Sin distinguir tildes ni mayúsculas, por nombre o SKU.
     expect((await repoDe(losAndes).listar(texto: 'ACEITE')).total, 2);

@@ -1,6 +1,8 @@
 import { inject, Injectable } from "@angular/core";
 import { firstValueFrom } from "rxjs";
 import { ApiClient } from "../api/api.client";
+import type { ProveedorDocumentoTipo } from "@cotizapp/documentos-proveedor";
+import type { TipoCuentaBancaria } from "@cotizapp/bancos";
 
 // Datos del panel del proveedor (KAN-101). Mismas formas que el contrato de
 // la app movil (GET /estadisticas/proveedor/ventas y GET /alertas/proveedor).
@@ -168,15 +170,15 @@ export interface PuntoRetiroProveedor {
 }
 
 /**
- * Copia de ProveedorDocumentoTipo de @cotizapp/domain (2026-12-12: "inicio_actividades"
- * reemplaza a "carpeta_tributaria"). Las apps web no dependen del paquete
- * domain: el build de nginx no lo compila (ver apps/ecommerce/README.md).
+ * ProveedorDocumentoTipo de @cotizapp/domain (2026-12-12: "inicio_actividades"
+ * reemplaza a "carpeta_tributaria"), leido por el alias
+ * "@cotizapp/documentos-proveedor" (ver catalogos-proveedor.ts).
  */
-export type TipoDocumento = "inicio_actividades" | "resolucion_sanitaria" | "vigencia";
+export type TipoDocumento = ProveedorDocumentoTipo;
 /** Revision de un documento: sin_subir si no hay version actual. */
 export type RevisionDocumento = "sin_subir" | "pendiente" | "aprobado" | "rechazado";
-/** Copia de TipoCuentaBancaria de @cotizapp/domain. */
-export type TipoCuentaBancaria = "corriente" | "vista" | "ahorro" | "rut";
+/** TipoCuentaBancaria de @cotizapp/domain (alias "@cotizapp/bancos"). */
+export type { TipoCuentaBancaria };
 
 /** El documento vigente de un tipo (el ultimo subido). */
 export interface DocumentoSubido {

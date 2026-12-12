@@ -1,3 +1,6 @@
+// El ecommerce y el admin-site importan ESTE archivo por ruta (alias
+// "@cotizapp/bancos" de su tsconfig, integracion del 12-12): no debe importar
+// nada.
 // Datos bancarios del proveedor para la nomina de pago de liquidaciones
 // (2026-12-12). El banco se guarda por su nombre (organizacion.banco, texto
 // libre desde antes); el codigo de la nomina sale de este catalogo.

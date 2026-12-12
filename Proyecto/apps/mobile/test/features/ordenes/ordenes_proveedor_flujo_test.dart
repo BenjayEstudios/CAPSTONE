@@ -57,7 +57,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(overrides: overridesDePrueba(), child: const CotizappMobileApp()));
     await tester.pumpAndSettle();
 
-    // Comprador: paga queso de FrigoSur y tomate de Valle Central.
+    // Comprador: paga queso de FrigoSur y lentejas de Valle Central.
     await tester.tap(find.text('Comprador'));
     await tester.pumpAndSettle();
     await irA(tester, 'Carro');
