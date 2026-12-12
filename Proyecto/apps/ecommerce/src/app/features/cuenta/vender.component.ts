@@ -5,6 +5,7 @@ import { AuthError, AuthService } from "../../core/auth/auth.service";
 import { RegistroProveedorRequest, RegistroProveedorResponse } from "../../core/models/auth.models";
 import { clavesIgualesValidator, claveValidator, formatearRut, normalizarRut, rutValidator } from "../../shared/validacion/validadores";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
+import { PanelCuentaComponent } from "./panel-cuenta.component";
 
 // /vender (KAN-100): "Vender en Cotizapp". Una distribuidora pide su alta con
 // los datos legales de la empresa (razon social, RUT, giro), los de su
@@ -14,7 +15,7 @@ import { CargandoComponent } from "../../shared/cargando/cargando.component";
 @Component({
   selector: "app-vender",
   standalone: true,
-  imports: [CargandoComponent, ReactiveFormsModule, RouterLink],
+  imports: [CargandoComponent, PanelCuentaComponent, ReactiveFormsModule, RouterLink],
   templateUrl: "./vender.component.html",
   styleUrl: "./cuenta.css"
 })

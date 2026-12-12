@@ -5,6 +5,8 @@ import { CatalogoService } from "../../core/catalogo/catalogo.service";
 import { FiltrosCatalogo, OrdenCatalogo, PaginaCatalogo } from "../../core/models/catalogo.models";
 import { formatearClp, plazo, precioPorMedida } from "../../shared/formato";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
+import { PanelCategoriasComponent } from "../../shared/panel-categorias/panel-categorias.component";
+import { TarjetaProductoComponent } from "../../shared/tarjeta-producto/tarjeta-producto.component";
 
 export const POR_PAGINA = 24;
 export type Vista = "tarjetas" | "lista";
@@ -20,14 +22,15 @@ function vistaGuardada(): Vista {
 
 const entero = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : undefined);
 
-// /catalogo (KAN-90): listado filtrable por categoria, plazo y minimo de
+// /catalogo (KAN-90): listado filtrable por categoria (panel vertical de
+// categorias desde el 2026-12-12), plazo y minimo de
 // compra, ordenado por el precio mas bajo publicado, en tarjetas o en tabla
 // (las variantes "Tarjetas" y "Lista densa" del mockup). Los filtros viven en
 // la URL: se pueden compartir y el boton atras funciona.
 @Component({
   selector: "app-catalogo",
   standalone: true,
-  imports: [CargandoComponent, RouterLink],
+  imports: [CargandoComponent, PanelCategoriasComponent, RouterLink, TarjetaProductoComponent],
   templateUrl: "./catalogo.component.html",
   styleUrl: "./catalogo.component.css"
 })
@@ -36,7 +39,6 @@ export class CatalogoComponent {
   private readonly router = inject(Router);
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
-  readonly categorias = computed(() => (this.catalogo.resumen()?.categorias ?? []).filter((c) => c.productos > 0));
   readonly filtros = computed(() => {
     const q = this.query();
     const orden = q.get("orden");

@@ -4,15 +4,18 @@ import { CatalogoService } from "../../core/catalogo/catalogo.service";
 import { ProductoCatalogo } from "../../core/models/catalogo.models";
 import { formatearClp, formatearEntero } from "../../shared/formato";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
+import { SessionState } from "../../core/state/session.state";
 
 /** 1248 -> "1.248"; 34000 -> "34 mil" (como los contadores del mockup). */
 export function contador(n: number): string {
   return n >= 10_000 ? `${formatearEntero(Math.round(n / 1000))} mil` : formatearEntero(n);
 }
 
-// Inicio del ecommerce (KAN-89), siguiendo la portada del mockup del cliente:
-// propuesta y contadores a la izquierda; categorias con su conteo y "Mayor
-// diferencia de precio hoy" a la derecha. Todo con datos reales del API.
+// Bienvenida del ecommerce (/, KAN-89; separada de la tienda el 2026-12-12):
+// propuesta de valor con las cifras reales, como funciona, que gana cada
+// perfil (comprador y distribuidor) y "Mayor diferencia de precio hoy" como
+// prueba con datos de hoy. Comprar se hace en /tienda (home de productos con
+// categorias y carruseles) y /catalogo.
 @Component({
   selector: "app-inicio",
   standalone: true,
@@ -23,6 +26,7 @@ export function contador(n: number): string {
 export class InicioComponent implements OnInit {
   private readonly catalogo = inject(CatalogoService);
   private readonly router = inject(Router);
+  readonly session = inject(SessionState);
 
   readonly resumen = this.catalogo.resumen;
   readonly categorias = computed(() =>

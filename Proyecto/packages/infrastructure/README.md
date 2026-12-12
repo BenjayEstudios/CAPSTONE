@@ -181,6 +181,12 @@ definida, el MySQL local del `docker-compose.yml`. Si el host no es local
 - `DrizzlePlantillaCorreoRepository` (KAN-234): plantillas de correo por
   clave; `guardar` hace upsert y escribe `auditoria_log` en la misma
   transacción.
+- `DrizzleCatalogoRepository` (KAN-145): catálogo público con SQL a mano
+  (FULLTEXT, precio por unidad). Desde el 2026-12-12 el listado, la
+  búsqueda y el resumen solo cuentan ofertas **con stock** (`ofertaConStock`:
+  `cajas_disponibles` NULL, o al menos el mínimo de compra); un producto sin
+  ninguna no aparece. La ficha trae todas las ofertas publicadas, porque el
+  carro las necesita; el ecommerce marca las agotadas.
 - `DrizzleAnaliticaRepository` (KAN-143): ventas por semana y por producto
   y embudo vista → click → conversión del panel proveedor; KPIs y búsquedas
   sin resultados del panel admin. Planes de ejecución revisados con EXPLAIN

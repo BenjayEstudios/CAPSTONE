@@ -42,28 +42,42 @@
             @for (g of grupos(); track g.proveedorId) {
               <fieldset class="entrega">
                 <legend>{{ g.nombre }} <small>· {{ productos(g) }}</small></legend>
-                @if (despachaPorModalidad(g)) {
-                  <label class="radio" [class.deshabilitado]="!cubre(g)">
-                    <input type="radio" [name]="'entrega-' + g.proveedorId" [disabled]="!cubre(g)" [checked]="entregaDe(g)?.tipo === 'despacho'" (change)="elegirEntrega(g, { tipo: 'despacho' })" />
-                    <span>Despacho a domicilio
-                      @if (!cubre(g)) {
-                        <small class="sin-cobertura">no despacha a {{ destino()?.nombre }}</small>
-                      } @else if (coberturaDe(g)) {
-                        <small>@if (despachoDe(g) === 0 && entregaDe(g)?.tipo === "despacho") { gratis } @else { {{ clp(coberturaDe(g)!.costoDespacho) }} } · entrega {{ plazo(g.plazoHoras) }}</small>
-                      } @else {
-                        <small>@if (g.despacho.tipo === "gratis") { gratis } @else if (g.despacho.tipo === "sin-cobertura") { no despacha a la comuna de tu cuenta } @else { {{ clp(g.despacho.costo) }} } · entrega {{ plazo(g.plazoHoras) }}</small>
+                <div class="opciones-entrega">
+                  @if (despachaPorModalidad(g)) {
+                    <label class="radio opcion-entrega" [class.deshabilitado]="!cubre(g)">
+                      <input type="radio" [name]="'entrega-' + g.proveedorId" [disabled]="!cubre(g)" [checked]="entregaDe(g)?.tipo === 'despacho'" (change)="elegirEntrega(g, { tipo: 'despacho' })" />
+                      <span class="icono-entrega"><app-icono nombre="camion" /></span>
+                      <span class="texto-entrega">
+                        <strong>Despacho a domicilio</strong>
+                        @if (!cubre(g)) {
+                          <small class="sin-cobertura">no despacha a {{ destino()?.nombre }}</small>
+                        } @else {
+                          <small>Llega en {{ plazo(g.plazoHoras) }}</small>
+                        }
+                      </span>
+                      @if (cubre(g)) {
+                        <span class="precio-entrega">
+                          @if (coberturaDe(g)) {
+                            @if (despachoDe(g) === 0 && entregaDe(g)?.tipo === "despacho") { Gratis } @else { {{ clp(coberturaDe(g)!.costoDespacho) }} }
+                          } @else {
+                            @if (g.despacho.tipo === "gratis") { Gratis } @else if (g.despacho.tipo === "sin-cobertura") { A confirmar } @else { {{ clp(g.despacho.costo) }} }
+                          }
+                        </span>
                       }
-                    </span>
-                  </label>
-                }
-                @for (p of puntosDe(g); track p.id) {
-                  <label class="radio">
-                    <input type="radio" [name]="'entrega-' + g.proveedorId" [checked]="esRetiro(g, p.id)" (change)="elegirEntrega(g, { tipo: 'retiro', puntoRetiroId: p.id })" />
-                    <span>Retiro en {{ p.nombre }}, sin costo
-                      <small>{{ p.direccion }}@if (p.horario) { · {{ p.horario }} }</small>
-                    </span>
-                  </label>
-                }
+                    </label>
+                  }
+                  @for (p of puntosDe(g); track p.id) {
+                    <label class="radio opcion-entrega">
+                      <input type="radio" [name]="'entrega-' + g.proveedorId" [checked]="esRetiro(g, p.id)" (change)="elegirEntrega(g, { tipo: 'retiro', puntoRetiroId: p.id })" />
+                      <span class="icono-entrega retiro"><app-icono nombre="tienda" /></span>
+                      <span class="texto-entrega">
+                        <strong>Retiro en {{ p.nombre }}</strong>
+                        <small>{{ p.direccion }}@if (p.horario) { · {{ p.horario }} }</small>
+                      </span>
+                      <span class="precio-entrega gratis">Gratis</span>
+                    </label>
+                  }
+                </div>
                 @if (!puedeDespachar(g) && !puntosDe(g).length) {
                   @if (despachaPorModalidad(g)) {
                     <p class="mensaje error">{{ g.nombre }} no despacha a {{ destino()?.nombre }} y no tiene retiro para este pedido. Elige otra dirección o quítalo del carro.</p>

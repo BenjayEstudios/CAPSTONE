@@ -1,0 +1,94 @@
+@if (!session.autenticado()) {
+  <div class="cuerpo vacio">
+    <span class="vacio-icono"><app-icono nombre="carro" /></span>
+    <h3>Ingresa para armar tu carro</h3>
+    <p>Puedes mirar el catálogo sin cuenta. Para comprar, ingresa o crea tu cuenta de comprador: es gratis.</p>
+    <a class="btn btn-primary btn-block" routerLink="/ingresar" [queryParams]="{ returnUrl: urlActual }">Ingresar</a>
+    <a class="btn btn-secondary btn-block" routerLink="/registro">Crear cuenta</a>
+  </div>
+} @else if (!session.esComprador()) {
+  <div class="cuerpo vacio">
+    <h3>El carro es para cuentas de comprador</h3>
+    <p>Con una cuenta de distribuidor no se compra en Cotizapp.</p>
+  </div>
+} @else if (!carro.cargado()) {
+  <div class="cuerpo"><app-cargando tamano="mini" texto="Cargando tu carro…" /></div>
+} @else if (!resumen().productos) {
+  <div class="cuerpo vacio">
+    <span class="vacio-icono"><app-icono nombre="carro" /></span>
+    <h3>Tu carro está vacío</h3>
+    <p>Abre un producto, compara a sus distribuidores y agrega el que te convenga.</p>
+    <a class="btn btn-primary btn-block" routerLink="/tienda">Ir a la tienda</a>
+  </div>
+} @else {
+  <div class="cuerpo">
+    @if (error(); as e) { <p class="mensaje error" role="alert">{{ e }}</p> }
+
+    @for (g of resumen().grupos; track g.proveedorId) {
+      <section class="grupo" [attr.aria-label]="g.nombre">
+        <header class="cabecera-grupo">
+          <h3>{{ g.nombre }}</h3>
+          <span class="subtotal-grupo">{{ clp(g.subtotal) }}</span>
+        </header>
+        <p class="chips">
+          <span class="chip"><app-icono nombre="reloj" /> Entrega {{ plazo(g.plazoHoras) }}</span>
+          <span class="chip" [class.chip-retiro]="g.despacho.tipo === 'retiro'">
+            <app-icono [nombre]="g.despacho.tipo === 'retiro' ? 'tienda' : 'camion'" /> {{ entrega(g) }}
+          </span>
+        </p>
+        <ul class="lineas">
+          @for (l of g.lineas; track l.ofertaId) {
+            <li class="linea" [class.atenuada]="guardando() === l.ofertaId">
+              <span class="miniatura">
+                @if (l.imagenUrl) { <img [src]="l.imagenUrl" [alt]="l.nombre" loading="lazy" /> }
+              </span>
+              <div class="producto">
+                @if (l.productoId) { <a class="nombre" [routerLink]="['/producto', l.productoId]">{{ l.nombre }}</a> }
+                @else { <span class="nombre">{{ l.nombre }}</span> }
+                <span class="detalle">{{ precioCaja(l) }}</span>
+                @if (l.precioCambio) { <span class="alerta">Cambió de precio: antes {{ clp(l.precioVisto) }}</span> }
+                @if (l.sinStock) { <span class="alerta">Solo quedan {{ l.cajasDisponibles }} cajas</span> }
+                @else if (l.bajoMinimo) { <span class="alerta">Bajo el mínimo de compra ({{ l.minCajas }} cajas)</span> }
+                <div class="fila-cantidad">
+                  <div class="cantidad" role="group" [attr.aria-label]="'Cantidad de ' + l.nombre">
+                    <button type="button" class="paso" [disabled]="guardando() !== null || !puedeBajar(l)" [attr.aria-label]="'Quitar una caja de ' + l.nombre" (click)="menos(l)">
+                      <app-icono nombre="menos" />
+                    </button>
+                    <span class="numero" aria-live="polite">{{ l.cantidad }} {{ l.cantidad === 1 ? "caja" : "cajas" }}</span>
+                    <button type="button" class="paso" [disabled]="guardando() !== null || !puedeSubir(l)" [attr.aria-label]="'Agregar una caja de ' + l.nombre" (click)="mas(l)">
+                      <app-icono nombre="mas" />
+                    </button>
+                  </div>
+                  <span class="subtotal">{{ clp(l.subtotal) }}</span>
+                </div>
+              </div>
+              <button type="button" class="quitar" [disabled]="guardando() !== null" [attr.aria-label]="'Quitar ' + l.nombre + ' del carro'" (click)="quitar(l)">
+                <app-icono nombre="basura" />
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (resumen().noDisponibles.length) {
+      <p class="mensaje aviso">{{ resumen().noDisponibles.length === 1 ? "Un producto ya no está disponible" : resumen().noDisponibles.length + " productos ya no están disponibles" }}. Quítalos desde el carro completo.</p>
+    }
+  </div>
+
+  <footer class="pie">
+    <dl class="totales">
+      <div><dt>Productos</dt><dd>{{ clp(resumen().subtotal) }}</dd></div>
+      <div><dt>Despachos ({{ resumen().grupos.length }})</dt><dd>{{ resumen().despachos ? clp(resumen().despachos) : "Sin costo" }}</dd></div>
+      @if (resumen().ahorro > 0) { <div class="ahorro"><dt>Ahorras vs. el más caro</dt><dd>{{ clp(resumen().ahorro) }}</dd></div> }
+      <div class="total"><dt>Total</dt><dd>{{ clp(resumen().total) }}</dd></div>
+    </dl>
+    @if (resumen().bloqueos.length) {
+      <ul class="bloqueos">
+        @for (b of resumen().bloqueos; track b) { <li>{{ b }}</li> }
+      </ul>
+    }
+    <button type="button" class="btn btn-primary btn-block ir-a-pagar" [disabled]="resumen().bloqueos.length > 0" (click)="irAPagar()">Ir a pagar</button>
+    <a class="btn btn-secondary btn-block" routerLink="/carro">Ver carro completo</a>
+  </footer>
+}

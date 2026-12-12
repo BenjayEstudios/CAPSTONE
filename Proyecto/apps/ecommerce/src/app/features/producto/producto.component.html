@@ -45,82 +45,109 @@
                 </div>
                 <ul class="datos">
                   <li>{{ porMedida(barata) }}</li>
-                  <li>{{ f.ofertas.length }} {{ f.ofertas.length === 1 ? "distribuidor publica" : "distribuidores publican" }} este producto</li>
-                  @if (f.ofertas.length > 1) {
+                  <li>{{ disponibles().length }} {{ disponibles().length === 1 ? "distribuidor publica" : "distribuidores publican" }} este producto</li>
+                  @if (disponibles().length > 1) {
                     <li class="diferencia">{{ clp(diferencia()) }} por unidad entre el más barato y el más caro</li>
                   }
                 </ul>
               </div>
+            } @else {
+              <p class="mensaje aviso">Hoy ningún distribuidor tiene stock de este producto. Vuelve a revisar pronto.</p>
             }
 
             @if (aviso(); as a) {
               <p class="mensaje" [class.ok]="a.tipo === 'ok'" [class.error]="a.tipo === 'error'" role="status">
                 {{ a.texto }}
-                @if (a.conEnlaceCarro) { <a routerLink="/carro">Ver carro</a> }
+                @if (a.conEnlaceCarro) { <button type="button" class="btn-link" (click)="drawer.abrir()">Ver carro</button> }
               </p>
             }
 
-            <div class="cabecera-comparador">
-              <h2>
-                @if (vista() === "lado") { Comparación lado a lado <small>los {{ tresMasBaratas().length }} más baratos de {{ f.ofertas.length }}</small> }
-                @else { Distribuidores que lo venden <small>ordenados por precio por unidad</small> }
-              </h2>
-              @if (f.ofertas.length > 1) {
-                <div class="segmento" role="group" aria-label="Vista del comparador">
-                  <button type="button" [class.activo]="vista() === 'tabla'" [attr.aria-pressed]="vista() === 'tabla'" (click)="cambiarVista('tabla')">Tabla</button>
-                  <button type="button" [class.activo]="vista() === 'lado'" [attr.aria-pressed]="vista() === 'lado'" (click)="cambiarVista('lado')">Lado a lado</button>
-                </div>
-              }
-            </div>
+            @if (f.descripcion) {
+              <section class="sobre">
+                <h2>Sobre este producto</h2>
+                <p>{{ f.descripcion }}</p>
+              </section>
+            }
+          </div>
+        </div>
 
-            @if (vista() === "tabla" || f.ofertas.length <= 1) {
-              <div class="tabla-contenedor">
-                <table class="tabla">
-                  <thead>
-                    <tr>
-                      <th scope="col">Distribuidor</th>
-                      <th scope="col" class="num">Precio por caja</th>
-                      <th scope="col" class="num">Por unidad</th>
-                      <th scope="col" class="num">Precio por {{ f.unidad === "unidad" ? "unidad de contenido" : f.unidad }}</th>
-                      <th scope="col">Entrega</th>
-                      <th scope="col">Mínimo</th>
-                      <th scope="col"><span class="visualmente-oculto">Acción</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (o of f.ofertas; track o.id; let primera = $first) {
-                      <tr [class.mas-bajo]="primera">
-                        <th scope="row">
-                          <span class="proveedor">{{ o.proveedor.nombre }}</span>
-                          <span class="zona">
-                            @if (o.proveedor.zona; as z) { {{ z.comuna }} · {{ z.region }} }
-                            @if (o.proveedor.calificacion.promedio !== null) { · ★ {{ o.proveedor.calificacion.promedio }} ({{ o.proveedor.calificacion.cantidad }}) }
-                          </span>
-                          <span class="zona">{{ despacho(o) }}</span>
-                        </th>
-                        <td class="num fuerte">{{ clp(o.precioUnitario) }} <small class="suave">({{ unidadesCaja(o) }})</small></td>
-                        <td class="num">{{ clp(o.precioPorUnidad) }} c/u</td>
-                        <td class="num suave">{{ porMedida(o) }}</td>
-                        <td>{{ plazo(o.plazoHoras) }}</td>
-                        <td>{{ textoMinimo(o.minimoCompra) }}</td>
-                        <td class="accion">
-                          @if (primera && f.ofertas.length > 1) { <span class="insignia">Más bajo</span> }
+        <section class="comparador" aria-labelledby="titulo-comparador">
+          <div class="cabecera-comparador">
+            <h2 id="titulo-comparador">
+              @if (vista() === "lado") { Comparación lado a lado <small>los {{ tresMasBaratas().length }} más baratos de {{ disponibles().length }}</small> }
+              @else { Distribuidores que lo venden <small>ordenados por precio por unidad</small> }
+            </h2>
+            @if (disponibles().length > 1) {
+              <div class="segmento" role="group" aria-label="Vista del comparador">
+                <button type="button" [class.activo]="vista() === 'tabla'" [attr.aria-pressed]="vista() === 'tabla'" (click)="cambiarVista('tabla')">Tabla</button>
+                <button type="button" [class.activo]="vista() === 'lado'" [attr.aria-pressed]="vista() === 'lado'" (click)="cambiarVista('lado')">Lado a lado</button>
+              </div>
+            }
+          </div>
+
+          @if (vista() === "tabla" || disponibles().length <= 1) {
+            <!-- En pantallas anchas es una tabla; bajo 900 px cada fila se vuelve una tarjeta (CSS), sin scroll de lado. -->
+            <div class="tabla-contenedor">
+              <table class="tabla">
+                <thead>
+                  <tr>
+                    <th scope="col">Distribuidor</th>
+                    <th scope="col" class="num">Precio por caja</th>
+                    <th scope="col" class="num">Por unidad</th>
+                    <th scope="col" class="num">Precio por {{ f.unidad === "unidad" ? "unidad de contenido" : f.unidad }}</th>
+                    <th scope="col">Entrega</th>
+                    <th scope="col">Mínimo</th>
+                    <th scope="col"><span class="visualmente-oculto">Acción</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (o of ofertas(); track o.id; let primera = $first) {
+                    <tr [class.mas-bajo]="primera && conStock(o)" [class.agotada]="!conStock(o)">
+                      <th scope="row">
+                        <span class="proveedor">{{ o.proveedor.nombre }}</span>
+                        <span class="zona">
+                          @if (o.proveedor.zona; as z) { {{ z.comuna }} · {{ z.region }} }
+                          @if (o.proveedor.calificacion.promedio !== null) { · ★ {{ o.proveedor.calificacion.promedio }} ({{ o.proveedor.calificacion.cantidad }}) }
+                        </span>
+                      </th>
+                      <td class="num fuerte" data-etiqueta="Precio por caja">{{ clp(o.precioUnitario) }} <small class="suave">({{ unidadesCaja(o) }})</small></td>
+                      <td class="num" data-etiqueta="Por unidad">{{ clp(o.precioPorUnidad) }} c/u</td>
+                      <td class="num suave" [attr.data-etiqueta]="'Por ' + (f.unidad === 'unidad' ? 'unidad de contenido' : f.unidad)">{{ porMedida(o) }}</td>
+                      <td class="entrega" data-etiqueta="Entrega">
+                        <ul class="chips">
+                          @for (c of entregas(o); track c.tipo) {
+                            <li [class]="'chip chip-' + c.tipo">
+                              <app-icono [nombre]="c.tipo === 'retiro' ? 'tienda' : 'camion'" />
+                              <span>{{ c.texto }}@if (c.nota) { <small>{{ c.nota }}</small> }</span>
+                            </li>
+                          }
+                        </ul>
+                      </td>
+                      <td data-etiqueta="Mínimo">{{ textoMinimo(o.minimoCompra) }}</td>
+                      <td class="accion">
+                        @if (!conStock(o)) {
+                          <span class="insignia agotado">Sin stock</span>
+                        } @else {
+                          @if (primera && disponibles().length > 1) { <span class="insignia">Más bajo</span> }
                           <button type="button" class="btn btn-comprar" [disabled]="comprando() !== null" (click)="comprar(o)">
                             @if (comprando() === o.id) { <app-cargando tamano="mini" sobreOscuro /> Agregando… } @else { Comprar }
                           </button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              @if (f.ofertas.length >= 2 && vista() === "tabla") {
-                <p class="pie-comparador">
-                  <button type="button" class="btn btn-secondary" (click)="cambiarVista('lado')">Comparar lado a lado</button>
-                  Puedes mezclar distribuidores distintos en el mismo carro.
-                </p>
-              }
-            } @else {
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (disponibles().length >= 2 && vista() === "tabla") {
+              <p class="pie-comparador">
+                <button type="button" class="btn btn-secondary" (click)="cambiarVista('lado')">Comparar lado a lado</button>
+                Puedes mezclar distribuidores distintos en el mismo carro.
+              </p>
+            }
+          } @else {
+            @if (tresMasBaratas().length > 1) { <p class="pista-deslizar" aria-hidden="true">Desliza de lado para ver los demás distribuidores →</p> }
+            <div class="lado-a-lado-contenedor">
               <div class="lado-a-lado" [style.--columnas]="tresMasBaratas().length">
                 <div class="fila encabezados">
                   <span></span>
@@ -165,8 +192,17 @@
                   }
                 </div>
                 <div class="fila">
-                  <span class="rotulo">Despacho</span>
-                  @for (o of tresMasBaratas(); track o.id) { <span class="valor chico">{{ despacho(o) }}</span> }
+                  <span class="rotulo">Entrega</span>
+                  @for (o of tresMasBaratas(); track o.id) {
+                    <ul class="chips">
+                      @for (c of entregas(o); track c.tipo) {
+                        <li [class]="'chip chip-' + c.tipo">
+                          <app-icono [nombre]="c.tipo === 'retiro' ? 'tienda' : 'camion'" />
+                          <span>{{ c.texto }}@if (c.nota) { <small>{{ c.nota }}</small> }</span>
+                        </li>
+                      }
+                    </ul>
+                  }
                 </div>
                 <div class="fila acciones">
                   <span></span>
@@ -177,20 +213,13 @@
                   }
                 </div>
               </div>
-              <p class="pie-comparador">
-                <button type="button" class="btn-link" (click)="cambiarVista('tabla')">Ver los {{ f.ofertas.length }} en tabla</button>
-                · Cada distribuidor vende por caja y las cajas pueden traer distintas unidades: el precio por unidad es la comparación real.
-              </p>
-            }
-
-            @if (f.descripcion) {
-              <section class="sobre">
-                <h2>Sobre este producto</h2>
-                <p>{{ f.descripcion }}</p>
-              </section>
-            }
-          </div>
-        </div>
+            </div>
+            <p class="pie-comparador">
+              <button type="button" class="btn-link" (click)="cambiarVista('tabla')">Ver los {{ ofertas().length }} en tabla</button>
+              · Cada distribuidor vende por caja y las cajas pueden traer distintas unidades: el precio por unidad es la comparación real.
+            </p>
+          }
+        </section>
       </div>
     } @else {
       <app-cargando class="contenedor" texto="Cargando el producto…" />

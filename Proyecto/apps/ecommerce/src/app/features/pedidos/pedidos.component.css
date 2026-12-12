@@ -1,4 +1,4 @@
-.pedidos { padding-block: 24px 64px; max-width: 860px; }
+.pedidos { padding-block: 24px 64px; max-width: 1100px; }
 h1 { font-size: clamp(30px, 4vw, 40px); margin: 0 0 6px; }
 .intro { font-size: 14px; color: var(--color-text-soft); margin: 0 0 20px; max-width: 60ch; }
 .cargando { color: var(--color-text-soft); padding-block: 32px; }

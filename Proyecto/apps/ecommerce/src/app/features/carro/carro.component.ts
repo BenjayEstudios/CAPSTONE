@@ -5,7 +5,7 @@ import { CarroState } from "../../core/state/carro.state";
 import { SessionState } from "../../core/state/session.state";
 import { cajas, textoMinimo, textoPrecioCaja } from "../../shared/compra";
 import { formatearClp, plazo } from "../../shared/formato";
-import { armarCarro, LineaCarro } from "./carro.calculo";
+import { armarCarro, LineaCarro, puedeBajar, puedeSubir } from "./carro.calculo";
 import { FichasDelCarro } from "./fichas-del-carro";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
@@ -60,20 +60,15 @@ export class CarroComponent {
     }
   }
 
-  puedeBajar(l: LineaCarro): boolean {
-    return l.disponible && l.cantidad > l.minCajas;
-  }
-
-  puedeSubir(l: LineaCarro): boolean {
-    return l.disponible && (l.cajasDisponibles === null || l.cantidad < l.cajasDisponibles);
-  }
+  readonly puedeBajar = puedeBajar;
+  readonly puedeSubir = puedeSubir;
 
   menos(l: LineaCarro): Promise<void> {
-    return this.puedeBajar(l) ? this.ejecutar(l.ofertaId, () => this.carro.cambiarCantidad(l.ofertaId, l.cantidad - 1)) : Promise.resolve();
+    return puedeBajar(l) ? this.ejecutar(l.ofertaId, () => this.carro.cambiarCantidad(l.ofertaId, l.cantidad - 1)) : Promise.resolve();
   }
 
   mas(l: LineaCarro): Promise<void> {
-    return this.puedeSubir(l) ? this.ejecutar(l.ofertaId, () => this.carro.cambiarCantidad(l.ofertaId, l.cantidad + 1)) : Promise.resolve();
+    return puedeSubir(l) ? this.ejecutar(l.ofertaId, () => this.carro.cambiarCantidad(l.ofertaId, l.cantidad + 1)) : Promise.resolve();
   }
 
   /** Lleva la linea a lo que hay en stock (o al minimo, si quedo bajo el). */

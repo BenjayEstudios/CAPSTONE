@@ -8,8 +8,15 @@ export const routes: Routes = [
   {
     path: "",
     pathMatch: "full",
+    // Bienvenida: propuesta de valor, como funciona y para quien (2026-12-12).
     loadComponent: () => import("./features/inicio/inicio.component").then((m) => m.InicioComponent),
     title: "Cotizapp · Compra a distribuidores comparando precios"
+  },
+  {
+    // Home de productos: categorias a la izquierda, carruseles y el catalogo (2026-12-12).
+    path: "tienda",
+    loadComponent: () => import("./features/tienda/tienda.component").then((m) => m.TiendaComponent),
+    title: "Tienda · Cotizapp"
   },
   {
     path: "catalogo",
