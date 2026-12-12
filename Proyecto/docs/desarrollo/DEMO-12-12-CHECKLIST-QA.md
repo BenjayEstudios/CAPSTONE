@@ -42,10 +42,11 @@ droplet, después del deploy del PR #27 (`7cf7529` en `main`) y del PR #29
 - [ ] Panel de Los Andes: dashboard, "cómo se compara tu precio", demanda y
       liquidaciones cargan sin error.
 - [ ] APK instalado en el teléfono o emulador de la demo, probado en modo
-      avión: `cotizapp-qa-2026-12-12-v7.apk` (1.0.0+7: el logo nuevo, las
-      cargas con la C que gira de la +6 y la pantalla del distribuidor en
-      revisión, KAN-259) y, de respaldo, `cotizapp-fake-2026-12-12-v7.apk`.
-      Se instalan encima de los +6 (`*-v6.apk`), de los +5 (`*-logo.apk`), de
+      avión: `cotizapp-qa-2026-12-12-v8.apk` (1.0.0+8: lo del +7, con el
+      logo, las cargas con la C que gira y la pantalla del distribuidor en
+      revisión, más la integración del 12-12) y, de respaldo,
+      `cotizapp-fake-2026-12-12-v8.apk`. Se instalan encima de los +7
+      (`*-v7.apk`), de los +6 (`*-v6.apk`), de los +5 (`*-logo.apk`), de
       los +4 y de los del 11-12 (misma firma). Revisar que el ícono del
       launcher sea la C con el check y no las ondas Laguna, y que al abrir el
       Resumen o el Inicio la carga sea el isotipo girando.
