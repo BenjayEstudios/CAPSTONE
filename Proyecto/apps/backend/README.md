@@ -285,14 +285,15 @@ Todo con `publicar_precio_stock`; la organizacion sale del token y una fila de o
 
 Con `publicar_precio_stock`; la organizacion sale del token. El proveedor en revision tambien los usa (KAN-259).
 
-- `GET /proveedor/documentos`: una fila por documento exigido (carpeta tributaria, resolucion sanitaria, certificado de vigencia).
+- `GET /proveedor/documentos`: una fila por documento exigido (inicio de actividades, resolucion sanitaria, certificado de vigencia; desde el 2026-12-12 el inicio de actividades reemplaza a la carpeta tributaria).
+  - Cada fila trae `nombre`, `descripcion` (que es) y `dondeObtener` (de `CATALOGO_DOCUMENTOS_PROVEEDOR` en domain) y `revision` (`sin_subir` | `pendiente` | `aprobado` | `rechazado`); la respuesta trae `resumen` (`aprobados`, `pendientes`, `rechazados`, `sinSubir`, `completo`).
   - Cada fila trae el ultimo subido (`actual`): `venceEn`, `vigencia` calculada hoy (45 dias, como las alertas), `diasParaVencer`, `revisionEstado` y `motivoRechazo`.
   - Tambien `estado` (`al_dia` | `por_vencer` | `vencido` | `falta`), `requiereVencimiento` y `anteriores`.
 - `POST /proveedor/documentos?tipo=&venceEn=` (multipart, un archivo): PDF, JPG o PNG por firma binaria, hasta `UPLOADS_MAX_MB`.
   - Lo guarda en `AlmacenArchivos` como `proveedores/{id}/documentos/{tipo}-{uuid}.{ext}` y lo inserta en revision `pendiente` con auditoria (201).
   - 400 `VENCIMIENTO_REQUERIDO` (resolucion y vigencia), `DOCUMENTO_VENCIDO`, `FORMATO_NO_SOPORTADO`, `ARCHIVO_VACIO` o `ARCHIVO_REQUERIDO`; 413 si es muy grande.
   - Si falla el registro, borra el archivo.
-- La revision sigue en `PATCH /proveedores/:id/documentos/:documentoId/revision` (admin).
+- La revision sigue en `PATCH /proveedores/:id/documentos/:documentoId/revision` (admin). Desde el 2026-12-12 avisa al proveedor por correo (plantilla `revision_documento_proveedor`, al email de contacto); si el correo falla, la revision igual queda.
 - **Abrir el archivo (KAN-259):** nunca por URL publica. El backend no sirve `/uploads/proveedores/...` (`allowedPath` en `server/app.ts`; en QA nginx ya respondia 404).
   - `GET /proveedor/documentos/:id/archivo`: el proveedor dueño (tambien en revision). Documento ajeno o inexistente: 404 `DOCUMENTO_NO_ENCONTRADO`.
   - `GET /proveedores/:id/documentos/:documentoId/archivo`: admin con `aprobar_proveedor`. El documento debe ser del proveedor de la URL. La descarga se registra en el log del backend (no en `auditoria_log`: su enum no tiene una accion "ver").
@@ -351,6 +352,8 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Idempotente: un envio con `liquidacion_id` no se vuelve a liquidar; re-ejecutar el mismo periodo no crea nada.
 - Ejecucion manual: `pnpm job:liquidaciones` (semana anterior) o `pnpm job:liquidaciones 2026-10-12 [2026-10-18]`. Sale con codigo 1 si algun proveedor falla.
 - API: `POST /liquidaciones/generar {desde?,hasta?}`, `GET /liquidaciones`, `GET /liquidaciones/:id`, `POST /liquidaciones/:id/pagar {fechaPago}`, `GET /liquidaciones/mias` y `GET /liquidaciones/mias/:id` (proveedor: solo las de su organizacion, con los envios en el detalle; una ajena = 404, KAN-111). Permiso `liquidar_proveedor` (lectura cualquier nivel, escritura total).
+- **Nomina de pago (2026-12-12):** `generarLiquidacionesConNomina` (la tarea y `POST /liquidaciones/generar`) ademas registra la corrida (`liquidacion_corrida`), arma el Excel (`src/lib/nomina-pago.ts`, exceljs) y lo envia adjunto a `LIQUIDACIONES_CORREO_BANCO` (vacia = no envia). `GET /liquidaciones/corridas` y `GET /liquidaciones/corridas/:id/nomina` (admin). Formato en [NOMINA-DE-PAGO.md](../../docs/desarrollo/NOMINA-DE-PAGO.md).
+- **Deposito anticipado (2026-12-12):** `GET /liquidaciones/anticipada` (vista previa) y `POST /liquidaciones/anticipada {netoConfirmado}` (proveedor activo, `ver_ordenes_propias`). Liquida todas sus entregas sin liquidar con la comision por tramos descontada, bajo el candado de la tarea `liquidaciones` (`candadoDeTarea`), y genera su nomina. Regla en [LIQUIDACION-ANTICIPADA.md](../../docs/decisiones/LIQUIDACION-ANTICIPADA.md).
 - **Programarlo en produccion**: desde KAN-235 lo corre el planificador del backend (`SCHEDULER_ENABLED=true`, martes 06:00 hora de Chile, editable en el admin); ver [Tareas programadas](#tareas-programadas-kan-235). Con el planificador apagado, cron del host/contenedor, hora de Chile:
   `0 6 * * 2  cd /app/apps/backend && TZ=America/Santiago node dist/jobs/liquidaciones.js >> /var/log/liquidaciones.log 2>&1`
   (tras `pnpm build`; en dev `pnpm job:liquidaciones` usa tsx). Alternativas: Cron Job de DigitalOcean App Platform o GitHub Actions `schedule` ejecutando el mismo comando. Al ser idempotente, es seguro reintentar.

@@ -159,7 +159,8 @@ export async function seed(db: Db) {
     ofreceRetiro: ofreceRetiro ? 1 : 0,
     entregasATiempoPct,
     banco,
-    cuentaBancaria: `00-${String(id).padStart(3, "0")}-48213-0${id}`
+    cuentaBancaria: `00-${String(id).padStart(3, "0")}-48213-0${id}`,
+    tipoCuentaBancaria: "corriente" as const
   });
 
   // Alta de cada organizacion: antes de sus primeras ordenes (septiembre),
@@ -230,12 +231,12 @@ export async function seed(db: Db) {
   ]);
 
   // Los tres documentos que exige la aprobacion (TIPOS_DOCUMENTO_REQUERIDOS):
-  // carpeta tributaria, resolucion sanitaria y certificado de vigencia. Los
+  // inicio de actividades, resolucion sanitaria y certificado de vigencia. Los
   // de un proveedor activo estan revisados y aprobados (asi su "Cuenta
   // verificada" calza con sus documentos); los de Las Palmas, en revision,
   // quedan pendientes para mostrar la aprobacion en la demo.
   const documentosDe = (proveedorId: ProveedorId, venceSanitaria: string, revisado: boolean) =>
-    (["carpeta_tributaria", "resolucion_sanitaria", "vigencia"] as const).map((tipo) => ({
+    (["inicio_actividades", "resolucion_sanitaria", "vigencia"] as const).map((tipo) => ({
       proveedorId,
       tipo,
       url: `https://storage.cotizapp.test/proveedores/${proveedorId}/${tipo}.pdf`,

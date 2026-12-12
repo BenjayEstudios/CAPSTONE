@@ -100,3 +100,22 @@ desde `apps/backend`.
 
 Depende solo de `@cotizapp/domain` (entidades, DTOs, interfaces de
 repositorio). Nunca depende de `@cotizapp/infrastructure`.
+
+## Liquidaciones: nómina de pago y depósito anticipado (2026-12-12)
+
+`use-cases/liquidaciones.use-cases.ts` sigue siendo el único lugar donde se
+liquida (`generarLiquidaciones` → `liquidarProveedor` del repositorio). Encima:
+
+- `generarLiquidacionesConNomina`: la tarea semanal y "Generar" del admin.
+  Liquida, registra la corrida y envía el Excel a `correoBanco`. Un fallo del
+  correo o de la corrida no deshace las liquidaciones.
+- `vistaPreviaAnticipo` / `solicitarAnticipo`: el depósito anticipado del
+  proveedor. Recibe el candado por parámetro (`CandadoLiquidaciones`); el
+  backend le pasa `candadoDeTarea(..., "liquidaciones", usuarioId)` de
+  `tareas-programadas.use-cases.ts`, el mismo candado de la tarea.
+- `nomina-pago.ts`: funciones puras que arman las filas para el banco (RUT,
+  código de banco, glosa, quién queda sin datos). El archivo lo escribe el
+  puerto `GeneradorNominaPago`.
+- La comisión por tramos **no** está acá: es `comisionAnticipo` de domain.
+
+Regla completa en `docs/decisiones/LIQUIDACION-ANTICIPADA.md`.

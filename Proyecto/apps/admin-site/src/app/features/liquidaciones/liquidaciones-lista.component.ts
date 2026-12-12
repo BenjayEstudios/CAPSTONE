@@ -1,21 +1,23 @@
-import { DatePipe } from "@angular/common";
+import { DatePipe, DOCUMENT } from "@angular/common";
 import { Component, DestroyRef, computed, inject, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
 import {
-  EstadoLiquidacion, Liquidacion, LiquidacionDetalle, ResultadoGeneracion
+  CorridaLiquidacion, EstadoLiquidacion, Liquidacion, LiquidacionDetalle, ResultadoGeneracion, TipoLiquidacion
 } from "../../core/models/liquidaciones.models";
 import { ProveedorListadoItem } from "../../core/models/proveedores.models";
 import { SessionState } from "../../core/state/session.state";
 import { ProveedoresService } from "../proveedores/proveedores.service";
 import { LiquidacionesService } from "./liquidaciones.service";
 import {
-  ETIQUETA_ESTADO, clp, fechaCorta, hoyYmd, mensajeErrorLiquidaciones, semanaAnteriorYmd, validarFechaPago, validarRango
+  ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_TIPO, clp, descargarArchivo, estadoCorreoNomina, fechaCorta, hoyYmd,
+  mensajeErrorLiquidaciones, semanaAnteriorYmd, validarFechaPago, validarRango
 } from "./liquidaciones.util";
 import { CampoFechaComponent } from "../../shared/ui/campo-fecha.component";
 import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 const TAMANO = 20;
+const TAMANO_CORRIDAS = 10;
 
 @Component({
   selector: "app-liquidaciones-lista",
@@ -31,11 +33,16 @@ export class LiquidacionesListaComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly sesion = inject(SessionState);
+  private readonly document = inject(DOCUMENT);
   private solicitud = 0;
   private solicitudDetalle = 0;
 
   readonly estados = Object.keys(ETIQUETA_ESTADO) as EstadoLiquidacion[];
   readonly etiquetaEstado = ETIQUETA_ESTADO;
+  readonly tipos = Object.keys(ETIQUETA_TIPO) as TipoLiquidacion[];
+  readonly etiquetaTipo = ETIQUETA_TIPO;
+  readonly etiquetaOrigen = ETIQUETA_ORIGEN;
+  readonly estadoCorreo = estadoCorreoNomina;
   readonly clp = clp;
   readonly fechaCorta = fechaCorta;
 
@@ -47,6 +54,7 @@ export class LiquidacionesListaComponent {
   readonly pagina = signal(1);
   readonly proveedor = signal("");
   readonly estado = signal("");
+  readonly tipo = signal("");
   readonly desde = signal("");
   readonly hasta = signal("");
   readonly seleccionadoId = signal<number | null>(null);
@@ -85,10 +93,21 @@ export class LiquidacionesListaComponent {
   readonly errorGen = signal<string | null>(null);
   readonly resultado = signal<ResultadoGeneracion | null>(null);
 
+  // 2026-12-12: nominas de pago (Excel por corrida)
+  readonly corridas = signal<CorridaLiquidacion[]>([]);
+  readonly cargandoCorridas = signal(false);
+  readonly errorCorridas = signal<string | null>(null);
+  readonly paginaCorridas = signal(1);
+  readonly totalPaginasCorridas = signal(0);
+  readonly totalCorridas = signal(0);
+  readonly descargando = signal<number | null>(null);
+  readonly errorDescarga = signal<{ id: number; texto: string } | null>(null);
+
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((p) => {
       this.proveedor.set(p.get("proveedor") ?? "");
       this.estado.set(p.get("estado") ?? "");
+      this.tipo.set(p.get("tipo") ?? "");
       this.desde.set(p.get("desde") ?? "");
       this.hasta.set(p.get("hasta") ?? "");
       this.pagina.set(Math.max(1, Number(p.get("pagina")) || 1));
@@ -98,6 +117,7 @@ export class LiquidacionesListaComponent {
       this.cargar();
       if (cambio) this.cargarDetalle();
     });
+    this.cargarCorridas();
     // Opciones del filtro; si el usuario no puede ver proveedores el select queda vacio.
     this.proveedoresSvc.listar({ tamano: 100 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (r) => this.proveedores.set(r.items),
@@ -107,6 +127,7 @@ export class LiquidacionesListaComponent {
 
   onProveedor(v: string): void { this.navegar({ proveedor: v || null, pagina: null }); }
   onEstado(v: string): void { this.navegar({ estado: v || null, pagina: null }); }
+  onTipo(v: string): void { this.navegar({ tipo: v || null, pagina: null }); }
   onDesde(v: string): void { this.navegar({ desde: v || null, pagina: null }); }
   onHasta(v: string): void { this.navegar({ hasta: v || null, pagina: null }); }
   irAPagina(n: number): void {
@@ -185,10 +206,54 @@ export class LiquidacionesListaComponent {
         this.ejecutandoGen.set(false);
         this.resultado.set(r);
         this.cargar();
+        this.cargarCorridas();
       },
       error: (err) => {
         this.ejecutandoGen.set(false);
         this.errorGen.set(mensajeErrorLiquidaciones(err));
+      }
+    });
+  }
+
+  // --- nominas de pago ---
+  irAPaginaCorridas(n: number): void {
+    if (n < 1 || n > this.totalPaginasCorridas() || n === this.paginaCorridas()) return;
+    this.paginaCorridas.set(n);
+    this.cargarCorridas();
+  }
+
+  cargarCorridas(): void {
+    this.cargandoCorridas.set(true);
+    this.errorCorridas.set(null);
+    this.svc.corridas(this.paginaCorridas(), TAMANO_CORRIDAS).subscribe({
+      next: (r) => {
+        this.corridas.set(r.items);
+        this.totalPaginasCorridas.set(r.totalPaginas);
+        this.totalCorridas.set(r.total);
+        this.cargandoCorridas.set(false);
+      },
+      error: (e) => {
+        this.corridas.set([]);
+        this.errorCorridas.set(mensajeErrorLiquidaciones(e));
+        this.cargandoCorridas.set(false);
+      }
+    });
+  }
+
+  /** Baja el Excel de la nomina de una corrida (GET /liquidaciones/corridas/:id/nomina). */
+  descargarNomina(id: number): void {
+    if (this.descargando() !== null) return;
+    this.descargando.set(id);
+    this.errorDescarga.set(null);
+    this.svc.nomina(id).subscribe({
+      next: ({ blob, nombre }) => {
+        descargarArchivo(this.document, blob, nombre);
+        this.descargando.set(null);
+      },
+      error: (e) => {
+        const texto = e?.status === 404 ? "Esa nómina ya no existe." : e?.status === 403 ? "No tienes permiso para descargar nóminas." : "No se pudo descargar el Excel. Intenta de nuevo.";
+        this.errorDescarga.set({ id, texto });
+        this.descargando.set(null);
       }
     });
   }
@@ -205,6 +270,7 @@ export class LiquidacionesListaComponent {
       .listar({
         proveedorId: this.proveedor() ? Number(this.proveedor()) : "",
         estado: this.estado() as EstadoLiquidacion | "",
+        tipo: this.tipo() as TipoLiquidacion | "",
         desde: this.desde(),
         hasta: this.hasta(),
         pagina: this.pagina(),

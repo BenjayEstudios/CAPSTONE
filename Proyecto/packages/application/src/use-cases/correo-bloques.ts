@@ -212,6 +212,30 @@ export const bloqueBotonPedido = (url: string | null | undefined) => botonCorreo
 export const bloqueBotonOrden = (url: string | null | undefined) => botonCorreo("Ver la orden en mi panel", url);
 export const bloqueBotonRecuperacion = (url: string | null | undefined) => botonCorreo("Crear contraseña nueva", url, { enlaceAlternativo: true });
 export const bloqueBotonPanel = (url: string | null | undefined) => botonCorreo("Ingresar al panel", url);
+export const bloqueBotonDocumentos = (url: string | null | undefined) => botonCorreo("Ver mis documentos", url);
+export const bloqueBotonLiquidaciones = (url: string | null | undefined) => botonCorreo("Ver liquidaciones", url);
+
+/**
+ * Revision de un documento del proveedor (2026-12-12): si se rechazo, el
+ * motivo y que hacer; si se aprobo, la confirmacion.
+ */
+export function bloqueDetalleRevision(d: { aprobado: boolean; motivo: string | null }): BloqueCorreo {
+  if (d.aprobado) {
+    const texto = "Documento aprobado. No tienes que hacer nada más con él.";
+    return { html: recuadroHtml("Documento aprobado", p(`font-size:15px;line-height:1.6;color:${C.texto};`, escaparHtml(texto))), texto };
+  }
+  const motivo = d.motivo?.trim() || "Sin motivo indicado";
+  const accion = "Sube una versión corregida desde tu panel: queda otra vez en revisión.";
+  return {
+    html: recuadroHtml(
+      "Motivo del rechazo",
+      p(`font-size:15px;line-height:1.6;font-weight:700;color:${C.petroleo};`, escaparHtml(motivo)) +
+        p(`margin-top:8px;font-size:14px;line-height:1.6;color:${C.textoSuave};`, escaparHtml(accion)),
+      "arena"
+    ),
+    texto: `Motivo del rechazo: ${motivo}\n${accion}`
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Datos de ejemplo (vista previa y correo de prueba del admin). Cuadran con
@@ -267,6 +291,13 @@ export function bloquesDeEjemplo(clave: string): Record<string, BloqueCorreo> {
         datos_acceso: bloqueDatosAcceso({ email: "pedro.soto@cotizapp.test", claveTemporal: "Ejemplo.Clave-123" }),
         boton_panel: bloqueBotonPanel("https://admin.cotizapp.duckdns.org")
       };
+    case "revision_documento_proveedor":
+      return {
+        detalle_revision: bloqueDetalleRevision({ aprobado: false, motivo: "El documento no se lee completo" }),
+        boton_documentos: bloqueBotonDocumentos("https://cotizapp.duckdns.org/proveedor/documentos")
+      };
+    case "nomina_liquidaciones":
+      return { boton_liquidaciones: bloqueBotonLiquidaciones("https://admin.cotizapp.duckdns.org/liquidaciones") };
     default:
       return {};
   }

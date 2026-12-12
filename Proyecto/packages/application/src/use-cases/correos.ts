@@ -1,11 +1,14 @@
-import type { BloqueCorreo, CorreoSaliente, ServicioCorreo } from "@cotizapp/domain";
+import type { AdjuntoCorreo, BloqueCorreo, CorreoSaliente, ServicioCorreo } from "@cotizapp/domain";
 import {
+  bloqueBotonDocumentos,
+  bloqueBotonLiquidaciones,
   bloqueBotonOrden,
   bloqueBotonPanel,
   bloqueBotonPedido,
   bloqueBotonRecuperacion,
   bloqueDatosAcceso,
   bloqueDetalleCompra,
+  bloqueDetalleRevision,
   bloqueDetalleVenta,
   clp,
   type DetalleCompraCorreo,
@@ -142,6 +145,83 @@ export function plantillaRecuperacionContrasena(d: { para: string; nombre: strin
       variables: { nombre: d.nombre, url_recuperacion: d.urlRecuperacion, vigencia },
       bloques
     }
+  };
+}
+
+export function plantillaRevisionDocumento(d: {
+  para: string;
+  nombreProveedor: string;
+  documento: string;
+  aprobado: boolean;
+  motivo: string | null;
+  urlDocumentos?: string;
+}): CorreoSaliente {
+  const resultado = d.aprobado ? "aprobado" : "rechazado";
+  const bloques = {
+    detalle_revision: bloqueDetalleRevision({ aprobado: d.aprobado, motivo: d.motivo }),
+    boton_documentos: bloqueBotonDocumentos(d.urlDocumentos)
+  };
+  return {
+    para: d.para,
+    asunto: `Tu ${d.documento}: ${resultado}`,
+    texto:
+      parrafos(
+        `Hola ${d.nombreProveedor},`,
+        `El equipo de Cotizapp revisó tu ${d.documento} y quedó ${resultado}.`,
+        bloques.detalle_revision.texto,
+        bloques.boton_documentos.texto,
+        "En la pestaña Documentos de tu panel ves el estado de cada uno. Cuando los tres estén aprobados, aprobamos tu empresa."
+      ) + FIRMA,
+    plantilla: {
+      clave: "revision_documento_proveedor",
+      variables: {
+        nombre_proveedor: d.nombreProveedor,
+        documento: d.documento,
+        resultado,
+        motivo_rechazo: d.aprobado ? "" : (d.motivo ?? ""),
+        url_documentos: d.urlDocumentos ?? ""
+      },
+      bloques
+    }
+  };
+}
+
+/** Nomina de pago de una corrida de liquidaciones, con el Excel adjunto (2026-12-12). */
+export function plantillaNominaLiquidaciones(d: {
+  para: string;
+  corrida: number;
+  tipo: "semanal" | "anticipada";
+  periodo: string;
+  cantidad: number;
+  total: number;
+  aviso: string;
+  adjunto: AdjuntoCorreo;
+  /** Liquidaciones en el admin-site. */
+  urlLiquidaciones?: string;
+}): CorreoSaliente {
+  const bloques = { boton_liquidaciones: bloqueBotonLiquidaciones(d.urlLiquidaciones) };
+  const variables = {
+    corrida: String(d.corrida),
+    tipo: d.tipo,
+    periodo: d.periodo,
+    cantidad: d.cantidad.toLocaleString("es-CL"),
+    total: clp(d.total),
+    aviso: d.aviso,
+    url_liquidaciones: d.urlLiquidaciones ?? ""
+  };
+  return {
+    para: d.para,
+    asunto: `Nómina de pago ${variables.tipo} #${variables.corrida} · ${variables.periodo}`,
+    texto:
+      parrafos(
+        `Nómina de pago ${variables.tipo} #${variables.corrida}`,
+        `Se generaron ${variables.cantidad} liquidaciones del periodo ${variables.periodo} por un total de ${variables.total}. El Excel de la nómina va adjunto, con una fila por proveedor para cargar en el banco.`,
+        d.aviso,
+        bloques.boton_liquidaciones.texto,
+        "Cuando el banco confirme los depósitos, marca cada liquidación como pagada en el panel de administración (Liquidaciones)."
+      ) + FIRMA,
+    adjuntos: [d.adjunto],
+    plantilla: { clave: "nomina_liquidaciones", variables, bloques }
   };
 }
 

@@ -1,5 +1,6 @@
 import {
   aprobarProveedorSchema,
+  CATALOGO_DOCUMENTOS_PROVEEDOR,
   motivoProveedorSchema,
   type ModeracionRepository,
   type ProveedorEstado,
@@ -39,7 +40,7 @@ async function ejecutar(
   if (op === "aprobar") {
     const faltantes = documentosFaltantes(await repo.listarDocumentos(id));
     if (faltantes.length > 0) {
-      throw new ErrorAplicacion(409, "REQUISITOS_INCOMPLETOS", `Faltan documentos aprobados: ${faltantes.join(", ")}`);
+      throw new ErrorAplicacion(409, "REQUISITOS_INCOMPLETOS", `Faltan documentos aprobados: ${faltantes.map((t) => CATALOGO_DOCUMENTOS_PROVEEDOR[t].nombre).join(", ")}`);
     }
   }
   const final = ESTADO_FINAL[op];

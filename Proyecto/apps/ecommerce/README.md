@@ -122,7 +122,11 @@ Un proveedor con la empresa `en_revision` ya puede ingresar, pero con el panel r
 - **Marco:** `PanelProveedorComponent` muestra el banner **Cuenta en revisión** (los tres documentos y qué pasa después), solo las pestañas Documentos y Perfil de empresa (`PESTANAS_PROVEEDOR_EN_REVISION`) y no llama a `/alertas/proveedor`.
   - **Revisar si ya está aprobada:** vuelve a leer `/auth/me` (`AuthService.refrescarSesion`). Si la empresa ya está activa, abre el panel completo sin recargar la página.
 - **Perfil:** en revisión no pide `/alertas/proveedor`; la insignia dice "Cuenta en revisión".
-- **Suspendido:** el login sigue respondiendo `USUARIO_NO_ACTIVO`, con el texto "Tu cuenta no está activa en este momento…".
+- **Banner (2026-12-12):** dos columnas en escritorio (una en teléfono). A la izquierda qué pedimos y qué sigue; a la derecha el progreso **"X de 3 documentos aprobados"** con una barra y el estado de cada documento. El progreso sale de `DocumentosProveedorState` (`features/proveedor/documentos.state.ts`), el mismo estado que usa la pestaña Documentos, así que una carga en curso se comparte y los dos ven lo mismo.
+- **Suspendido (2026-12-12, hd-10):** cuando el admin pulsa "Rechazar solicitud" o "Suspender", la empresa queda `suspendida`. El login no lo deja entrar si el usuario tampoco está activo (`USUARIO_NO_ACTIVO`); si entra, o si la sesión guardada se refresca con `/auth/me`, el backend responde 403 `PROVEEDOR_SUSPENDIDO` a todo lo demás.
+  - El marco muestra solo el aviso **Cuenta suspendida**: qué pasó, qué hacer (revisar el correo y escribir al equipo) y el botón **Revisar el estado de mi cuenta**, que vuelve a leer `/auth/me`.
+  - No hay pestañas ni `router-outlet`: no se crea el dashboard ni ninguna pestaña, y no se llama a `/alertas/proveedor` ni a `/proveedor/documentos`.
+  - `proveedorEnRevisionGuard` deja solo el inicio del panel (`/proveedor`); cualquier otra hija vuelve ahí. `empresaSuspendida(session)` está en `core/auth/guards.ts`.
 
 ## Asignarme un producto (KAN-102)
 
@@ -158,6 +162,8 @@ Arriba de la tabla, "Cómo se compara tu precio" (KAN-104): por cada oferta publ
 
 `features/proveedor/perfil.component.ts`: `/proveedor/perfil`, desde el boton "Perfil de empresa" del marco del panel. Formulario con datos legales (razon social y RUT de solo lectura), contacto, direccion comercial y bodega (comunas agrupadas por region), tiempos de despacho y modalidad, y cuenta de liquidacion. Al lado va el estado de la cuenta. `cambiosPerfil` arma el PATCH con lo que cambio y `problemasPerfil` dice que falta antes de guardar.
 
+**Cuenta de liquidación (2026-12-12):** **Banco** es una lista con los bancos de la nómina (`BANCOS_CHILE`); si el perfil guardado tiene un banco que no está en la lista (texto libre de antes), aparece como primera opción para no perderlo (`opcionesBanco`). **Tipo de cuenta** (`tipoCuentaBancaria`: corriente, vista, ahorro o rut, con las etiquetas de `ETIQUETA_TIPO_CUENTA`) va en el PATCH solo si cambió. Un texto explica que Cotizapp usa estos datos para depositar las liquidaciones.
+
 ## Cobertura de despacho y puntos de retiro (KAN-109)
 
 `features/proveedor/cobertura.component.ts`: pestaña "Cobertura" (`/proveedor/cobertura`).
@@ -172,18 +178,33 @@ En el checkout, `checkout.component.ts` usa `coberturas` de `GET /carro/opciones
 
 ## Documentos del proveedor (KAN-110)
 
-`features/proveedor/documentos.component.ts`: pestaña "Documentos" (`/proveedor/documentos`).
-- **Tarjetas:** una por documento exigido, con "Al día", "Vence en N días", "Vencido" o "Falta", la etiqueta de revisión ("En revisión", "Aprobado" o "Rechazado", con el motivo debajo), la fecha de vencimiento y la revisión del admin.
-- **Ver (KAN-259):** el archivo ya no se sirve en una URL pública. El botón **Ver** lo baja con el token desde `GET /proveedor/documentos/:id/archivo` (blob) y lo abre en otra pestaña. Un 404 se muestra en la tarjeta: `ARCHIVO_NO_DISPONIBLE` dice que es un dato de ejemplo sin archivo (los documentos del seed) y `DOCUMENTO_NO_ENCONTRADO` pide recargar. El código se lee del cuerpo `Blob` con `core/api/error-blob.ts`.
-- **Subida:** el formulario envía el archivo en `FormData` (`POST /proveedor/documentos?tipo=&venceEn=`). Antes de enviar revisa que haya archivo, el tamaño y el vencimiento.
-- **Al subir:** avisa que el documento queda pendiente de revisión.
+`features/proveedor/documentos.component.ts`: pestaña "Documentos" (`/proveedor/documentos`). Los tres documentos son **Inicio de actividades**, **Resolución sanitaria** y **Certificado de vigencia**. Desde el 2026-12-12 el tipo `inicio_actividades` reemplaza a `carpeta_tributaria`.
+- **Tarjetas:** una por documento.
+  - **Qué es y dónde se obtiene:** salen de `descripcion` y `dondeObtener` de `GET /proveedor/documentos`; no se copian en el front.
+  - **Estado de revisión bien visible:** ícono y texto. Puede ser Aprobado ✓ (verde), Rechazado (con el **motivo** destacado y el botón **Volver a subir**), En revisión, o Sin subir (botón **Subir documento**).
+  - **Vigencia:** "Al día", "Vence en N días", "Vencido" o "Falta", con la fecha de vencimiento.
+- **De dónde sale el estado:** del campo `revision` de la respuesta; con un backend anterior se calcula desde `actual.revisionEstado` (`revisionDe`). El resumen "X de 3 documentos aprobados" usa `resumen` o se calcula (`resumenDocumentos`). Con la empresa en revisión el resumen no se repite en la pestaña, porque ya está en el banner del marco.
+- **Refresco automático:** mientras haya alguno "En revisión" la lista se vuelve a pedir cada 30 s (`REFRESCO_DOCUMENTOS_MS`) y al volver a la pestaña del navegador (`visibilitychange` o `focus`), sin el indicador de carga. Así el proveedor ve la revisión del admin sin recargar. El intervalo corre fuera de la zona de Angular, se detiene cuando ya no quedan pendientes y se limpia al destruir el componente.
+- **Ver archivo (KAN-259):** el archivo ya no se sirve en una URL pública. El botón lo baja con el token desde `GET /proveedor/documentos/:id/archivo` (blob) y lo abre en otra pestaña.
+  - Un 404 se muestra en la tarjeta: `ARCHIVO_NO_DISPONIBLE` dice que es un dato de ejemplo sin archivo (los documentos del seed) y `DOCUMENTO_NO_ENCONTRADO` pide recargar.
+  - El código se lee del cuerpo `Blob` con `core/api/error-blob.ts`.
+- **Subida:** el formulario envía el archivo en `FormData` (`POST /proveedor/documentos?tipo=&venceEn=`). Antes de enviar revisa que haya archivo, el tamaño y el vencimiento. Al subir avisa que el documento queda pendiente de revisión.
+- **Catálogos locales:** `core/proveedor/catalogos-proveedor.ts` tiene copias de `TIPOS_DOCUMENTO_PROVEEDOR`, los nombres de los documentos, `BANCOS_CHILE`, `TIPOS_CUENTA_BANCARIA` y `ETIQUETA_TIPO_CUENTA` de `@cotizapp/domain`. Hay que mantenerlas alineadas a mano. El ecommerce no importa el paquete porque el build de nginx (`infra/nginx/Dockerfile`) compila solo las apps, sin `packages/domain`, y su `dist` no está en el repo.
 
 ## Liquidaciones (KAN-111)
 
 `features/proveedor/liquidaciones.component.ts`: pestaña "Liquidaciones" (`/proveedor/liquidaciones`).
 - **Por cobrar:** viene de `porCobrar` de `GET /alertas/proveedor`, desglosado y con la próxima liquidación.
-- **Lista:** liquidaciones semanales (`GET /liquidaciones/mias`) con período, bruto, comisión, neto, estado y fecha de pago, de a 20.
-- **Detalle:** "Ver envíos" abre los envíos de cada una (`GET /liquidaciones/mias/:id`).
+- **Lista:** liquidaciones (`GET /liquidaciones/mias`) con período, bruto, comisión, neto, estado y fecha de pago, de a 20. Desde el 2026-12-12, una liquidación `anticipada` lleva la insignia **Anticipada** y, bajo la comisión, su comisión de anticipo. `montoNeto` ya la descuenta. Si el backend no manda `tipo` ni `comisionAnticipo`, se toman como semanal y 0.
+- **Detalle:** "Ver envíos" abre los envíos de cada una (`GET /liquidaciones/mias/:id`). En una anticipada el pie suma los envíos, resta la comisión por depósito anticipado y muestra el neto depositado.
+- **Depósito anticipado (2026-12-12):** el botón **Pedir depósito anticipado** abre un panel en la misma página, con el foco en su título.
+  - **Vista previa:** `GET /liquidaciones/anticipada` trae el acumulado pendiente (neto, envíos y período), la comisión de anticipo, el tramo aplicado, lo que recibe y la tabla de tramos, con el tramo aplicado marcado. Incluye la explicación "El depósito normal es el martes; si lo pides antes, Cotizapp cobra esta comisión".
+  - **Confirmar:** hace `POST` con `netoConfirmado = netoARecibir`. Si sale bien, cierra el panel, avisa el monto y recarga la lista.
+  - **Errores 409** (`ERRORES_ANTICIPO`):
+    - `ACUMULADO_CAMBIO` vuelve a pedir la vista previa y avisa que revise los montos nuevos.
+    - `ANTICIPO_ABIERTO`, `SIN_PENDIENTES` y `MONTO_INSUFICIENTE` también recalculan y lo explican.
+    - `LIQUIDACION_EN_CURSO` pide reintentar en unos minutos.
+  - **No disponible** (`disponible: false`): muestra `mensaje` (o un texto según `motivo`) y, si hay `solicitudAbierta`, ese depósito pendiente con su monto.
 
 ## Integraciones (KAN-228)
 

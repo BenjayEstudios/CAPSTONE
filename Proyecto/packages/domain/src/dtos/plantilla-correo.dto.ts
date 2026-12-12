@@ -171,6 +171,79 @@ export const CATALOGO_PLANTILLAS_CORREO: readonly PlantillaCorreoPorDefecto[] = 
       { nombre: "datos_acceso", descripcion: "Bloque: usuario y clave temporal destacados", ejemplo: "(recuadro con usuario y clave temporal)", bloque: true },
       { nombre: "boton_panel", descripcion: "Bloque: botón «Ingresar al panel»", ejemplo: "(botón Ingresar al panel)", bloque: true }
     ]
+  },
+  {
+    clave: "revision_documento_proveedor",
+    nombre: "Revisión de un documento del proveedor",
+    descripcion: "Al proveedor (email de contacto), cuando el equipo de Cotizapp aprueba o rechaza uno de sus documentos.",
+    asunto: "Tu {{documento}}: {{resultado}}",
+    preheader: "Revisamos tu {{documento}} y quedó {{resultado}}.",
+    motivo: "Recibes este correo porque esta dirección es el contacto de {{nombre_proveedor}} en Cotizapp.",
+    cuerpoHtml:
+      "<h1>Revisamos tu {{documento}}</h1>\n" +
+      "<p>Hola {{nombre_proveedor}}, el equipo de Cotizapp revisó tu <strong>{{documento}}</strong> y quedó <strong>{{resultado}}</strong>.</p>\n" +
+      "{{detalle_revision}}\n" +
+      "{{boton_documentos}}\n" +
+      "<p>En la pestaña Documentos de tu panel ves el estado de cada uno. Cuando los tres estén aprobados, aprobamos tu empresa.</p>\n" +
+      FIRMA_HTML,
+    cuerpoTexto:
+      "Hola {{nombre_proveedor}},\n\n" +
+      "El equipo de Cotizapp revisó tu {{documento}} y quedó {{resultado}}.\n\n" +
+      "{{detalle_revision}}\n\n" +
+      "{{boton_documentos}}\n\n" +
+      "En la pestaña Documentos de tu panel ves el estado de cada uno. Cuando los tres estén aprobados, aprobamos tu empresa." +
+      FIRMA_TEXTO,
+    variables: [
+      { nombre: "nombre_proveedor", descripcion: "Nombre de fantasía o razón social del proveedor", ejemplo: "Distribuidora Los Andes" },
+      { nombre: "documento", descripcion: "Documento revisado", ejemplo: "Inicio de actividades" },
+      { nombre: "resultado", descripcion: "«aprobado» o «rechazado»", ejemplo: "rechazado" },
+      { nombre: "motivo_rechazo", descripcion: "Motivo del rechazo (vacío si se aprobó)", ejemplo: "El documento no se lee completo" },
+      { nombre: "url_documentos", descripcion: "Enlace a la pestaña Documentos del panel", ejemplo: "https://cotizapp.duckdns.org/proveedor/documentos" },
+      {
+        nombre: "detalle_revision",
+        descripcion: "Bloque: si se rechazó, el motivo y qué hacer; si se aprobó, la confirmación",
+        ejemplo: "(recuadro con el motivo del rechazo)",
+        bloque: true
+      },
+      { nombre: "boton_documentos", descripcion: "Bloque: botón «Ver mis documentos»", ejemplo: "(botón Ver mis documentos)", bloque: true }
+    ]
+  },
+  {
+    clave: "nomina_liquidaciones",
+    nombre: "Nómina de pago de liquidaciones",
+    descripcion:
+      "A la casilla de LIQUIDACIONES_CORREO_BANCO, con el Excel de la nómina adjunto: cada corrida semanal y cada depósito anticipado que pide un proveedor.",
+    asunto: "Nómina de pago {{tipo}} #{{corrida}} · {{periodo}}",
+    preheader: "{{cantidad}} liquidaciones por {{total}}. El Excel va adjunto.",
+    motivo: "Recibes este correo porque esta dirección está configurada para recibir las nóminas de pago de Cotizapp.",
+    cuerpoHtml:
+      "<h1>Nómina de pago {{tipo}} #{{corrida}}</h1>\n" +
+      "<p>Se generaron <strong>{{cantidad}}</strong> liquidaciones del periodo {{periodo}} por un total de <strong>{{total}}</strong>. El Excel de la nómina va adjunto, con una fila por proveedor para cargar en el banco.</p>\n" +
+      "<p>{{aviso}}</p>\n" +
+      "{{boton_liquidaciones}}\n" +
+      "<p>Cuando el banco confirme los depósitos, marca cada liquidación como pagada en el panel de administración (Liquidaciones).</p>\n" +
+      FIRMA_HTML,
+    cuerpoTexto:
+      "Nómina de pago {{tipo}} #{{corrida}}\n\n" +
+      "Se generaron {{cantidad}} liquidaciones del periodo {{periodo}} por un total de {{total}}. El Excel de la nómina va adjunto, con una fila por proveedor para cargar en el banco.\n\n" +
+      "{{aviso}}\n\n" +
+      "{{boton_liquidaciones}}\n\n" +
+      "Cuando el banco confirme los depósitos, marca cada liquidación como pagada en el panel de administración (Liquidaciones)." +
+      FIRMA_TEXTO,
+    variables: [
+      { nombre: "corrida", descripcion: "Número de la corrida", ejemplo: "12" },
+      { nombre: "tipo", descripcion: "«semanal» o «anticipada»", ejemplo: "semanal" },
+      { nombre: "periodo", descripcion: "Periodo liquidado", ejemplo: "09-11-2026 al 15-11-2026" },
+      { nombre: "cantidad", descripcion: "Liquidaciones incluidas", ejemplo: "5" },
+      { nombre: "total", descripcion: "Total neto a depositar, con formato CLP", ejemplo: "$2.610.136" },
+      {
+        nombre: "aviso",
+        descripcion: "Proveedor del depósito anticipado y su comisión, o proveedores sin datos bancarios (vacío si no hay nada que avisar)",
+        ejemplo: "Falta la cuenta bancaria de 1 proveedor: revisa la hoja «Sin datos bancarios»."
+      },
+      { nombre: "url_liquidaciones", descripcion: "Enlace a Liquidaciones en el panel de administración", ejemplo: "https://admin.cotizapp.duckdns.org/liquidaciones" },
+      { nombre: "boton_liquidaciones", descripcion: "Bloque: botón «Ver liquidaciones»", ejemplo: "(botón Ver liquidaciones)", bloque: true }
+    ]
   }
 ];
 

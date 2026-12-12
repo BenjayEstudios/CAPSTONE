@@ -80,6 +80,22 @@ describe("CorreoSmtp", () => {
     expect(msg).toContain("text/html");
   });
 
+  it("2026-12-12: los adjuntos (el Excel de la nomina) viajan como attachment, tambien tras la redireccion", async () => {
+    const srv = await servidorSmtp();
+    cerrar = srv.cerrar;
+    const smtp = new CorreoSmtp({ host: "127.0.0.1", port: srv.puerto, from: "demo@x.cl", secure: false });
+    await new CorreoRedirigido(smtp, "demo@gmail.com").enviar({
+      para: "pagos@banco.test",
+      asunto: "Nómina de pago semanal #1",
+      texto: "Adjunto",
+      adjuntos: [{ nombre: "nomina-pago-1.xlsx", tipo: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", contenido: new Uint8Array([0x50, 0x4b, 3, 4]) }]
+    });
+    const msg = srv.mensajes[0]!;
+    expect(msg).toContain("spreadsheetml.sheet");
+    expect(msg).toMatch(/filename=.?nomina-pago-1\.xlsx/);
+    expect(msg).toContain("Content-Disposition: attachment");
+  });
+
   it("sin usuario no autentica", async () => {
     const srv = await servidorSmtp();
     cerrar = srv.cerrar;

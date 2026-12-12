@@ -10,8 +10,9 @@
   <app-cargando texto="Cargando proveedor…" />
 } @else {
 @if (ficha(); as f) {
-  <section class="bloque">
-    <h3>
+  <!-- (a) Datos de la empresa -->
+  <section class="bloque tarjeta" aria-labelledby="t-empresa" data-testid="datos-empresa">
+    <h3 id="t-empresa">
       {{ f.razonSocial }}
       <span class="badge" [class]="'badge ' + f.estado">{{ etiquetaEstado[f.estado] }}</span>
     </h3>
@@ -21,117 +22,187 @@
       <div><dt>Giro</dt><dd>{{ f.giro ?? "—" }}</dd></div>
       <div><dt>Email de contacto</dt><dd>{{ f.emailContacto ?? "—" }}</dd></div>
       <div><dt>Teléfono</dt><dd>{{ f.telefono ?? "—" }}</dd></div>
-      <div><dt>Banco</dt><dd>{{ f.banco ?? "—" }}</dd></div>
-      <div><dt>Cuenta bancaria</dt><dd>{{ f.cuentaBancaria ?? "—" }}</dd></div>
       <div><dt>Comisión</dt><dd>{{ formatearComision(f.comisionPct) }}</dd></div>
       <div><dt>Fecha de alta</dt><dd>{{ f.creadaEn | date: "dd-MM-yyyy" }}</dd></div>
     </dl>
+    <h4 class="sub">Cuenta para depositar las liquidaciones</h4>
+    <dl class="datos" data-testid="cuenta-bancaria">
+      <div><dt>Banco</dt><dd>{{ f.banco ?? "—" }}</dd></div>
+      <div><dt>Tipo de cuenta</dt><dd>{{ etiquetaTipoCuenta(f.tipoCuentaBancaria) }}</dd></div>
+      <div><dt>Número de cuenta</dt><dd>{{ f.cuentaBancaria ?? "—" }}</dd></div>
+    </dl>
   </section>
 
-  <section class="bloque">
-    <h3>Requisitos para aprobar</h3>
-    @if (puedeAprobar()) {
-      <p class="ok" data-testid="requisitos">Cumple todos los requisitos documentales: los tres documentos están aprobados.</p>
-    } @else {
-      <div class="mensaje" id="faltan-para-aprobar" data-testid="requisitos">
-        <p class="faltan-titulo">Para aprobar faltan: {{ textoFaltantes() }}.</p>
-        <ul class="faltan">
-          @for (x of faltantes(); track x.tipo) {
-            <li><strong>{{ x.etiqueta }}</strong>: {{ x.motivo }}</li>
+  <!-- (b) Documentos requeridos -->
+  <section class="bloque" aria-labelledby="t-docs">
+    <div class="titulo-docs">
+      <h3 id="t-docs">Documentos requeridos</h3>
+      <p class="progreso" data-testid="progreso-docs">{{ aprobados() }} de {{ tarjetas().length }} aprobados</p>
+    </div>
+    @if (avisoDoc()) { <p class="ok" role="status" data-testid="aviso-doc">{{ avisoDoc() }}</p> }
+    @if (errorDoc()) { <p class="mensaje" role="alert">{{ errorDoc() }}</p> }
+
+    <ul class="checklist">
+      @for (t of tarjetas(); track t.tipo) {
+        <li class="doc" [attr.data-estado]="t.estado" [attr.data-tipo]="t.tipo">
+          <div class="doc-cab">
+            <h4>{{ t.nombre }}</h4>
+            <span class="estado-doc" [class]="'estado-doc rev-' + t.estado">
+              @if (t.estado === "aprobado") { <span aria-hidden="true">✓ </span> }{{ etiquetaRevision[t.estado] }}
+            </span>
+          </div>
+
+          @if (t.actual; as d) {
+            <p class="meta">
+              @if (d.venceEn) { Vence el {{ d.venceEn | date: "dd-MM-yyyy" }} } @else { Sin vencimiento }
+              @if (d.vigencia === "vencido") { <span class="badge vig-vencido">Vencido</span> }
+              @if (d.vigencia === "por_vencer") { <span class="badge vig-por_vencer">Por vencer</span> }
+            </p>
+            @if (d.revisadoPor) {
+              <p class="meta suave">Revisado por {{ d.revisadoPor.nombre }}@if (d.revisadoEn) { el {{ d.revisadoEn | date: "dd-MM-yyyy" }} }</p>
+            }
+            @if (d.revisionEstado === "rechazado" && d.motivoRechazo) {
+              <p class="motivo"><strong>Motivo del rechazo:</strong> {{ d.motivoRechazo }}</p>
+            }
+
+            <button type="button" class="btn btn-secondary ver-doc" [disabled]="viendo() !== null" [attr.aria-label]="'Ver o descargar: ' + t.nombre" (click)="verDocumento(d)">
+              @if (viendo() === d.id) { <app-cargando tamano="mini" /> Abriendo… } @else { Ver / descargar }
+            </button>
+            @if (errorVer()?.id === d.id) { <p class="mensaje error-ver" role="alert">{{ errorVer()!.texto }}</p> }
+
+            @if (docRechazando() === d.id) {
+              <div class="rechazo">
+                <label [for]="'dm-' + d.id">Motivo del rechazo (obligatorio, lo verá el proveedor)</label>
+                <textarea [id]="'dm-' + d.id" class="input" rows="3" [attr.maxlength]="maxMotivo" [value]="docMotivo()" (input)="docMotivo.set($any($event.target).value)" [attr.aria-describedby]="'dm-cuenta-' + d.id"></textarea>
+                <small class="cuenta" [id]="'dm-cuenta-' + d.id">{{ docMotivo().length }} de {{ maxMotivo }} caracteres</small>
+                @if (docError()) { <small class="err" role="alert">{{ docError() }}</small> }
+                <div class="acciones">
+                  <button type="button" class="btn btn-peligro" [disabled]="enCurso()" (click)="confirmarRechazoDoc(d)">
+                    @if (enCurso()) { <app-cargando tamano="mini" sobreOscuro /> Rechazando… } @else { Confirmar rechazo }
+                  </button>
+                  <button type="button" class="btn btn-secondary" [disabled]="enCurso()" (click)="cancelarRechazoDoc()">Cancelar</button>
+                </div>
+              </div>
+            } @else {
+              <div class="acciones">
+                <button type="button" class="btn btn-primary" [disabled]="enCurso() || d.revisionEstado === 'aprobado'" [attr.aria-label]="'Aprobar ' + t.nombre" (click)="aprobarDocumento(d)">Aprobar</button>
+                <button type="button" class="btn btn-secondary" [disabled]="enCurso() || d.revisionEstado === 'rechazado'" [attr.aria-label]="'Rechazar ' + t.nombre" (click)="abrirRechazoDoc(d)">Rechazar</button>
+              </div>
+            }
+          } @else {
+            <p class="meta suave">El proveedor todavía no lo sube.</p>
           }
-        </ul>
-        <p class="faltan-pie">La empresa se aprueba cuando los tres documentos (carpeta tributaria, resolución sanitaria y vigencia) están aprobados.</p>
-      </div>
-    }
-  </section>
 
-  <section class="bloque">
-    <h3>Documentos</h3>
-    @if (f.documentos.length === 0) {
-      <p class="estado">El proveedor aún no ha subido documentos.</p>
-    }
-    @for (d of f.documentos; track d.id) {
-      <article class="doc">
-        <div class="doc-cab">
-          <strong>{{ etiquetaDoc(d.tipo) }}</strong>
-          <span class="badge" [class]="'badge rev-' + d.revisionEstado">{{ d.revisionEstado }}</span>
-          <span class="badge" [class]="'badge vig-' + d.vigencia">{{ d.vigencia.replace("_", " ") }}</span>
-          @if (!vigentes().has(d.id)) { <span class="badge anterior">versión anterior</span> }
-          <button type="button" class="btn btn-secondary ver-doc" [disabled]="viendo() !== null" [attr.aria-label]="'Ver documento: ' + etiquetaDoc(d.tipo)" (click)="verDocumento(d)">{{ viendo() === d.id ? "Abriendo…" : "Ver documento" }}</button>
-        </div>
-        @if (errorVer()?.id === d.id) { <p class="mensaje error-ver" role="alert">{{ errorVer()!.texto }}</p> }
-        <p class="meta">
-          Vence: {{ d.venceEn ? (d.venceEn | date: "dd-MM-yyyy") : "—" }}
-          @if (d.revisadoPor) { · Revisado por {{ d.revisadoPor.nombre }}@if (d.revisadoEn) { el {{ d.revisadoEn | date: "dd-MM-yyyy" }} } }
-        </p>
-        @if (d.revisionEstado === "rechazado" && d.motivoRechazo) {
-          <p class="meta">Motivo de rechazo: {{ d.motivoRechazo }}</p>
-        }
-        @if (docRechazando() === d.id) {
-          <div class="panel">
-            <label [for]="'dm-' + d.id">Motivo del rechazo (obligatorio, máx. {{ maxMotivo }} caracteres)</label>
-            <textarea [id]="'dm-' + d.id" class="input" rows="3" [attr.maxlength]="maxMotivo" [value]="docMotivo()" (input)="docMotivo.set($any($event.target).value)"></textarea>
-            @if (docError()) { <small class="err">{{ docError() }}</small> }
-            <div class="acciones">
-              <button type="button" class="btn btn-primary" [disabled]="enCurso()" (click)="confirmarRechazoDoc(d)">Confirmar rechazo</button>
-              <button type="button" class="btn btn-secondary" (click)="cancelarRechazoDoc()">Cancelar</button>
-            </div>
-          </div>
-        } @else {
-          <div class="acciones">
-            <button type="button" class="btn btn-secondary" [disabled]="enCurso() || d.revisionEstado === 'aprobado'" (click)="aprobarDocumento(d)">Aprobar</button>
-            <button type="button" class="btn btn-secondary" [disabled]="enCurso() || d.revisionEstado === 'rechazado'" (click)="abrirRechazoDoc(d)">Rechazar</button>
-          </div>
-        }
-      </article>
-    }
-  </section>
-
-  <section class="bloque">
-    <h3>Acciones sobre el proveedor</h3>
-    @if (!accion()) {
-      <div class="acciones">
-        @if (permitidas().aprobar) {
-          <button type="button" class="btn btn-primary" [disabled]="enCurso() || !puedeAprobar()" [attr.aria-describedby]="puedeAprobar() ? null : 'aprobar-deshabilitado'" (click)="abrirAccion('aprobar')">Aprobar proveedor</button>
-        }
-        @if (permitidas().rechazar) {
-          <button type="button" class="btn btn-secondary" [disabled]="enCurso()" (click)="abrirAccion('rechazar')">Rechazar</button>
-        }
-        @if (permitidas().suspender) {
-          <button type="button" class="btn btn-secondary" [disabled]="enCurso()" (click)="abrirAccion('suspender')">Suspender</button>
-        }
-      </div>
-      @if (permitidas().aprobar && !puedeAprobar()) {
-        <p class="meta" id="aprobar-deshabilitado" data-testid="aprobar-deshabilitado">"Aprobar proveedor" está deshabilitado: faltan {{ textoFaltantes() }}.</p>
+          @if (t.anteriores.length) {
+            <details class="anteriores">
+              <summary>Versiones anteriores ({{ t.anteriores.length }})</summary>
+              <ul>
+                @for (v of t.anteriores; track v.id) {
+                  <li>
+                    <span>
+                      <span class="badge" [class]="'badge rev-' + v.revisionEstado">{{ etiquetaRevision[v.revisionEstado] }}</span>
+                      @if (v.venceEn) { · vence el {{ v.venceEn | date: "dd-MM-yyyy" }} }
+                      @if (v.motivoRechazo) { · {{ v.motivoRechazo }} }
+                    </span>
+                    <button type="button" class="btn btn-secondary ver-doc" [disabled]="viendo() !== null" [attr.aria-label]="'Ver versión anterior de ' + t.nombre" (click)="verDocumento(v)">{{ viendo() === v.id ? "Abriendo…" : "Ver" }}</button>
+                    @if (errorVer()?.id === v.id) { <p class="mensaje error-ver" role="alert">{{ errorVer()!.texto }}</p> }
+                  </li>
+                }
+              </ul>
+            </details>
+          }
+        </li>
       }
-    } @else {
-      <div class="panel">
-        @if (!confirmando()) {
-          @if (accion() === "aprobar") {
+    </ul>
+  </section>
+
+  <div class="acciones-grid">
+    <!-- (c) Aprobar proveedor -->
+    <section class="bloque tarjeta" aria-labelledby="t-aprobar" data-testid="bloque-aprobar">
+      <h3 id="t-aprobar">Aprobar proveedor</h3>
+      @if (!permitidas().aprobar) {
+        <p class="meta">La empresa ya está aprobada y puede vender en Cotizapp.</p>
+      } @else if (accion() === "aprobar") {
+        <div class="panel">
+          @if (!confirmando()) {
             <label for="a-com">Comisión % (opcional, 0 a 100)</label>
             <input id="a-com" class="input" inputmode="decimal" [value]="comision()" (input)="comision.set($any($event.target).value)" />
+            @if (errorForm()) { <small class="err" role="alert">{{ errorForm() }}</small> }
+            <div class="acciones">
+              <button type="button" class="btn btn-primary" (click)="continuar()">Continuar</button>
+              <button type="button" class="btn btn-secondary" (click)="cancelarAccion()">Cancelar</button>
+            </div>
           } @else {
-            <label for="a-mot">Motivo (obligatorio, máx. {{ maxMotivo }} caracteres)</label>
-            <textarea id="a-mot" class="input" rows="3" [attr.maxlength]="maxMotivo" [value]="motivo()" (input)="motivo.set($any($event.target).value)"></textarea>
+            <p>¿Confirmas que quieres aprobar a {{ f.razonSocial }}? Podrá publicar ofertas y vender.</p>
+            <div class="acciones">
+              <button type="button" class="btn btn-primary" [disabled]="enCurso()" (click)="ejecutar()">
+                @if (enCurso()) { <app-cargando tamano="mini" sobreOscuro /> Aprobando… } @else { Sí, aprobar }
+              </button>
+              <button type="button" class="btn btn-secondary" [disabled]="enCurso()" (click)="cancelarAccion()">Cancelar</button>
+            </div>
           }
-          @if (errorForm()) { <small class="err">{{ errorForm() }}</small> }
-          <div class="acciones">
-            <button type="button" class="btn btn-primary" (click)="continuar()">Continuar</button>
-            <button type="button" class="btn btn-secondary" (click)="cancelarAccion()">Cancelar</button>
-          </div>
+        </div>
+      } @else {
+        @if (puedeAprobar()) {
+          <p class="ok" data-testid="requisitos">Los tres documentos están aprobados: ya puedes aprobar la empresa.</p>
         } @else {
-          <p>
-            ¿Confirmas que quieres
-            {{ accion() === "aprobar" ? "aprobar" : accion() === "rechazar" ? "rechazar" : "suspender" }}
-            a {{ f.razonSocial }}?
-          </p>
-          <div class="acciones">
-            <button type="button" class="btn btn-primary" [disabled]="enCurso()" (click)="ejecutar()">Sí, confirmar</button>
-            <button type="button" class="btn btn-secondary" [disabled]="enCurso()" (click)="cancelarAccion()">Cancelar</button>
+          <div class="falta" id="aprobar-deshabilitado" data-testid="requisitos">
+            <p class="falta-titulo">Para aprobar falta: {{ textoFaltantes() }}.</p>
+            <p class="falta-pie">Se habilita cuando el inicio de actividades, la resolución sanitaria y el certificado de vigencia están aprobados.</p>
           </div>
         }
-      </div>
+        <div class="acciones">
+          <button type="button" class="btn btn-primary" [disabled]="enCurso() || !puedeAprobar()" [attr.aria-describedby]="puedeAprobar() ? null : 'aprobar-deshabilitado'" (click)="abrirAccion('aprobar')">Aprobar proveedor</button>
+        </div>
+      }
+    </section>
+
+    <!-- (d) Otras acciones -->
+    @if (permitidas().rechazar || permitidas().suspender) {
+      <section class="bloque tarjeta peligro" aria-labelledby="t-otras" data-testid="otras-acciones">
+        <h3 id="t-otras">Otras acciones</h3>
+        @if (accion() === "rechazar" || accion() === "suspender") {
+          <div class="panel">
+            @if (!confirmando()) {
+              <label for="a-mot">Motivo (obligatorio, máx. {{ maxMotivo }} caracteres)</label>
+              <textarea id="a-mot" class="input" rows="3" [attr.maxlength]="maxMotivo" [value]="motivo()" (input)="motivo.set($any($event.target).value)"></textarea>
+              @if (errorForm()) { <small class="err" role="alert">{{ errorForm() }}</small> }
+              <div class="acciones">
+                <button type="button" class="btn btn-peligro" (click)="continuar()">Continuar</button>
+                <button type="button" class="btn btn-secondary" (click)="cancelarAccion()">Cancelar</button>
+              </div>
+            } @else {
+              <p>
+                ¿Confirmas que quieres {{ accion() === "rechazar" ? "rechazar la solicitud de" : "suspender a" }} {{ f.razonSocial }}?
+                La empresa quedará suspendida.
+              </p>
+              <div class="acciones">
+                <button type="button" class="btn btn-peligro" [disabled]="enCurso()" (click)="ejecutar()">
+                  @if (enCurso()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { Sí, confirmar }
+                </button>
+                <button type="button" class="btn btn-secondary" [disabled]="enCurso()" (click)="cancelarAccion()">Cancelar</button>
+              </div>
+            }
+          </div>
+        } @else {
+          @if (permitidas().rechazar) {
+            <div class="otra">
+              <p>
+                <strong>Rechazar solicitud:</strong> deja la empresa suspendida y no podrá usar su panel.
+                Para pedir correcciones no hace falta: basta con rechazar el documento que corresponda.
+              </p>
+              <button type="button" class="btn btn-secondary" [disabled]="enCurso()" (click)="abrirAccion('rechazar')">Rechazar solicitud</button>
+            </div>
+          }
+          @if (permitidas().suspender) {
+            <div class="otra">
+              <p><strong>Suspender:</strong> la empresa queda sin acceso a su panel hasta que la vuelvas a aprobar.</p>
+              <button type="button" class="btn btn-secondary" [disabled]="enCurso()" (click)="abrirAccion('suspender')">Suspender</button>
+            </div>
+          }
+        }
+      </section>
     }
-  </section>
+  </div>
 }
 }

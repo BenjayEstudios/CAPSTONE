@@ -40,6 +40,8 @@ export const organizacion = mysqlTable(
     entregasATiempoPct: decimal("entregas_a_tiempo_pct", { precision: 5, scale: 2 }),
     banco: varchar("banco", { length: 60 }),
     cuentaBancaria: varchar("cuenta_bancaria", { length: 40 }),
+    // 2026-12-12: tipo de cuenta para la nomina de pago de liquidaciones.
+    tipoCuentaBancaria: mysqlEnum("tipo_cuenta_bancaria", ["corriente", "vista", "ahorro", "rut"]),
     creadaEn: datetime("creada_en").notNull().default(sql`CURRENT_TIMESTAMP`)
   },
   // organizacion_razon_social_idx: busqueda por prefijo. El FULLTEXT organizacion_busqueda_ft

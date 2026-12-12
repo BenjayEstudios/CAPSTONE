@@ -118,6 +118,10 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
       MAIL_REDIRIGIR_A: ${MAIL_REDIRIGIR_A:-}
+      # Nomina de pago de liquidaciones (2026-12-12): casilla(s) que reciben el
+      # Excel de cada corrida (tarea semanal y depositos anticipados), hasta 5
+      # separadas por coma. Vacia = no se envia (se baja desde el admin).
+      LIQUIDACIONES_CORREO_BANCO: ${LIQUIDACIONES_CORREO_BANCO:-}
       # Planificador de tareas programadas (KAN-235): webhooks, liquidaciones,
       # vigencia de documentos y particiones, con el horario del admin. Con
       # "true" hay que quitar esas 4 líneas del crontab del droplet

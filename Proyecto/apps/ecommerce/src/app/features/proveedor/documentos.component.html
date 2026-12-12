@@ -1,6 +1,6 @@
 <section aria-labelledby="titulo-documentos">
   <h2 id="titulo-documentos">Documentos</h2>
-  <p class="bajada">Los documentos que exige Cotizapp para vender. El panel te avisa cuando uno vence en 45 días o menos. Cada documento nuevo lo revisa el equipo de Cotizapp.</p>
+  <p class="bajada">Para vender en Cotizapp pedimos tres documentos. El equipo de Cotizapp revisa cada uno y te avisa por correo si lo aprueba o lo rechaza. El panel te avisa cuando uno vence en 45 días o menos.</p>
 
   @if (aviso(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
 
@@ -8,30 +8,59 @@
     @case ("cargando") { <app-cargando texto="Cargando tus documentos…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus documentos. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
+      @if (!enRevision() && resumen(); as r) {
+        <p class="resumen" data-testid="resumen-documentos">
+          <strong>{{ r.aprobados }} de {{ documentos().length }}</strong> documentos aprobados
+          @if (r.pendientes) { <span> · {{ r.pendientes }} en revisión</span> }
+          @if (r.rechazados) { <span class="alerta"> · {{ r.rechazados }} {{ r.rechazados === 1 ? "rechazado" : "rechazados" }}</span> }
+          @if (r.sinSubir) { <span> · {{ r.sinSubir }} sin subir</span> }
+        </p>
+      }
       <ul class="documentos">
         @for (d of documentos(); track d.tipo) {
-          <li [attr.data-tono]="vigencia(d).tono">
+          @let rev = estadoRev(d);
+          <li [attr.data-revision]="revisionDe(d)" [attr.aria-labelledby]="'doc-' + d.tipo">
             <div class="cabeza">
-              <div>
-                <h3>{{ d.nombre }}</h3>
-                @if (d.actual; as a) {
-                  <p class="detalle">
-                    @if (a.venceEn) { Vence el {{ fecha(a.venceEn) }} } @else { Sin fecha de vencimiento }
-                    · <button type="button" class="btn-link ver" [disabled]="viendo() !== null" [attr.aria-label]="'Ver ' + d.nombre.toLowerCase()" (click)="ver(d)">{{ viendo() === a.id ? "Abriendo…" : "Ver" }}</button>
-                    @if (d.anteriores) { <span class="suave"> · {{ d.anteriores }} {{ d.anteriores === 1 ? "versión anterior" : "versiones anteriores" }}</span> }
-                  </p>
-                  <p class="revision" [attr.data-revision]="a.revisionEstado">{{ revision(a) }}</p>
-                } @else {
-                  <p class="detalle">Todavía no lo subes.</p>
-                }
+              <span class="icono" [attr.data-tono]="rev.tono" aria-hidden="true">{{ rev.icono }}</span>
+              <div class="titulo-doc">
+                <h3 [id]="'doc-' + d.tipo">{{ d.nombre }}</h3>
+                <p class="estado-revision" [attr.data-tono]="rev.tono">
+                  <span class="visualmente-oculto">Estado: </span>{{ rev.texto }}@if (rev.tono === "ok") { <span aria-hidden="true"> ✓</span> }
+                </p>
+              </div>
+            </div>
+
+            @if (revisionDe(d) === "rechazado") {
+              <div class="motivo" data-testid="motivo-rechazo">
+                <p class="motivo-titulo">Motivo del rechazo</p>
+                <p>{{ d.actual?.motivoRechazo || "El equipo de Cotizapp no indicó un motivo." }}</p>
+                <p class="motivo-pista">Corrige lo que se indica y vuelve a subir el documento: queda otra vez en revisión.</p>
+              </div>
+            } @else if (revisionDe(d) === "pendiente") {
+              <p class="nota">El equipo de Cotizapp lo está revisando. Esta página se actualiza sola.</p>
+            }
+
+            <div class="cuerpo">
+              <div class="ayuda">
+                @if (d.descripcion) { <p class="descripcion">{{ d.descripcion }}</p> }
+                @if (d.dondeObtener) { <p class="donde"><strong>Dónde se obtiene:</strong> {{ d.dondeObtener }}</p> }
               </div>
               <div class="lado">
-                <span class="etiquetas">
-                  <span class="tag" [attr.data-tono]="vigencia(d).tono">{{ vigencia(d).texto }}</span>
-                  @if (etiquetaRev(d.actual); as r) { <span class="tag tag-revision" [attr.data-tono]="r.tono">{{ r.texto }}</span> }
-                </span>
-                <button type="button" class="btn" [class.btn-primary]="d.estado !== 'al_dia'" [class.btn-secondary]="d.estado === 'al_dia'"
-                  [attr.aria-expanded]="abierto() === d.tipo" (click)="abrir(d.tipo)">{{ d.actual ? "Subir nueva versión" : "Subir documento" }}</button>
+                @if (d.actual; as a) {
+                  <p class="detalle">
+                    <span class="tag" [attr.data-tono]="vigencia(d).tono">{{ vigencia(d).texto }}</span>
+                    @if (a.venceEn) { <span>Vence el {{ fecha(a.venceEn) }}</span> } @else { <span>Sin fecha de vencimiento</span> }
+                  </p>
+                  <p class="detalle">
+                    <button type="button" class="btn-link ver" [disabled]="viendo() !== null" [attr.aria-label]="'Ver ' + d.nombre.toLowerCase()" (click)="ver(d)">{{ viendo() === a.id ? "Abriendo…" : "Ver archivo" }}</button>
+                    @if (d.anteriores) { <span class="suave">{{ d.anteriores }} {{ d.anteriores === 1 ? "versión anterior" : "versiones anteriores" }}</span> }
+                  </p>
+                } @else {
+                  <p class="detalle suave">Todavía no lo subes.</p>
+                }
+                <button type="button" class="btn subir" [class.btn-primary]="revisionDe(d) === 'sin_subir' || revisionDe(d) === 'rechazado' || d.estado !== 'al_dia'"
+                  [class.btn-secondary]="!(revisionDe(d) === 'sin_subir' || revisionDe(d) === 'rechazado' || d.estado !== 'al_dia')"
+                  [attr.aria-expanded]="abierto() === d.tipo" (click)="abrir(d.tipo)">{{ botonSubir(d) }}</button>
               </div>
             </div>
 

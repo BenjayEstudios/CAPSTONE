@@ -11,11 +11,20 @@ export interface BloqueCorreo {
   texto: string;
 }
 
+/** Archivo adjunto (ej. el Excel de la nomina de pago). */
+export interface AdjuntoCorreo {
+  nombre: string;
+  tipo: string;
+  contenido: Uint8Array;
+}
+
 export interface CorreoSaliente {
   para: string;
   asunto: string;
   texto: string;
   html?: string;
+  /** Adjuntos: pasan intactos por plantillas y redireccion. */
+  adjuntos?: AdjuntoCorreo[];
   /**
    * KAN-234: evento y variables del correo. Si viene y hay una plantilla
    * activa con esa clave en plantilla_correo, asunto/texto/html se arman con

@@ -18,6 +18,7 @@ export function obtenerProveedor(deps: { proveedorRepository: ProveedorRepositor
       comisionPct: p.comisionPct,
       banco: p.banco,
       cuentaBancaria: p.cuentaBancaria,
+      tipoCuentaBancaria: p.tipoCuentaBancaria ?? null,
       creadaEn: p.creadaEn,
       documentos,
       requisitos: { documentosFaltantes: faltantes, puedeAprobar: faltantes.length === 0 }

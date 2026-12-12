@@ -40,8 +40,9 @@ Enum producto_estado {
   archivado
 }
 
+// 2026-12-12: inicio_actividades (Inicio de actividades del SII) reemplaza a carpeta_tributaria.
 Enum proveedor_documento_tipo {
-  carpeta_tributaria
+  inicio_actividades
   resolucion_sanitaria
   vigencia
 }
@@ -124,6 +125,24 @@ Enum liquidacion_estado {
   pagada
 }
 
+Enum liquidacion_tipo {
+  semanal
+  anticipada
+}
+
+Enum liquidacion_corrida_origen {
+  tarea
+  manual
+  proveedor
+}
+
+Enum tipo_cuenta_bancaria {
+  corriente
+  vista
+  ahorro
+  rut
+}
+
 Enum evento_tipo {
   vista_producto
   click_oferta
@@ -197,6 +216,7 @@ Table organizacion {
   entregas_a_tiempo_pct    decimal(5,2) [note: 'solo proveedor']
   banco                    varchar(60) [note: 'solo proveedor']
   cuenta_bancaria          varchar(40) [note: 'solo proveedor']
+  tipo_cuenta_bancaria     tipo_cuenta_bancaria [note: 'solo proveedor; para la nomina de pago (2026-12-12)']
   creada_en                datetime [not null, default: `CURRENT_TIMESTAMP`]
 
   indexes {
@@ -648,9 +668,13 @@ Table liquidacion {
   monto_neto    "int unsigned" [not null]
   estado        liquidacion_estado [not null, default: 'pendiente']
   pagada_en     datetime
+  tipo          liquidacion_tipo [not null, default: 'semanal', note: 'anticipada = deposito pedido por el proveedor (2026-12-12)']
+  comision_anticipo "int unsigned" [not null, default: 0, note: 'comision por deposito anticipado, ya descontada de monto_neto']
+  corrida_id    bigint [ref: > liquidacion_corrida.id, note: 'nomina de pago en que salio; NULL en las anteriores al 2026-12-12']
 
   indexes {
     estado
+    (proveedor_id, tipo, estado) [name: 'liquidacion_proveedor_tipo_estado_idx']
   }
 
   Note: '''
@@ -658,6 +682,32 @@ Table liquidacion {
     anterior; se liquida los martes). El detalle por envío ya no vive
     en una tabla aparte: se obtiene con
     orden_envio WHERE liquidacion_id = liquidacion.id.
+    monto_neto = monto_bruto - comision - comision_anticipo (lo que se deposita).
+  '''
+}
+
+Table liquidacion_corrida {
+  id                bigint [pk, increment]
+  tipo              liquidacion_tipo [not null]
+  origen            liquidacion_corrida_origen [not null, note: 'tarea programada, Generar del admin o deposito anticipado del proveedor']
+  periodo_desde     date [not null]
+  periodo_hasta     date [not null]
+  cantidad          "int unsigned" [not null, default: 0]
+  monto_neto        "int unsigned" [not null, default: 0]
+  creada_por        bigint [ref: > usuario.id, note: 'NULL = la tarea programada']
+  creada_en         datetime [not null, default: `CURRENT_TIMESTAMP`]
+  correo_enviado_a  varchar(400) [note: 'casillas de LIQUIDACIONES_CORREO_BANCO; NULL = no se envio']
+  correo_enviado_en datetime
+  correo_error      varchar(300)
+
+  indexes {
+    creada_en
+  }
+
+  Note: '''
+    Una ejecucion que genero liquidaciones (2026-12-12). Su Excel de nomina
+    de pago se arma al descargarlo con las liquidaciones de la corrida
+    (formato en docs/desarrollo/NOMINA-DE-PAGO.md).
   '''
 }
 
@@ -1006,6 +1056,7 @@ TableGroup "5.6 Carro y órdenes" {
 TableGroup "5.7 SII y liquidaciones" {
   documento_tributario
   liquidacion
+  liquidacion_corrida
 }
 
 TableGroup "5.8 Analítica" {

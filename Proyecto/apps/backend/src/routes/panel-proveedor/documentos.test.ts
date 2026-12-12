@@ -16,7 +16,7 @@ const orgDe = (id: number) => (id === 8 ? { id: 3, tipo: "proveedor", estado: "e
 const documentos: Record<number, { id: number; proveedorId: number; tipo: string; url: string }> = {
   10: { id: 10, proveedorId: 2, tipo: "resolucion_sanitaria", url: "http://localhost/uploads/proveedores/2/documentos/resolucion_sanitaria-abc.pdf" },
   11: { id: 11, proveedorId: 3, tipo: "vigencia", url: "http://localhost/uploads/proveedores/3/documentos/vigencia-x.pdf" },
-  12: { id: 12, proveedorId: 3, tipo: "carpeta_tributaria", url: "http://localhost/uploads/proveedores/3/documentos/carpeta_tributaria-y.pdf" }
+  12: { id: 12, proveedorId: 3, tipo: "inicio_actividades", url: "http://localhost/uploads/proveedores/3/documentos/inicio_actividades-y.pdf" }
 };
 const creados: unknown[] = [];
 vi.mock("@cotizapp/infrastructure", async (orig) => ({
@@ -32,7 +32,7 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
       return documentos[id] ?? null;
     }
     async listarDocumentos() {
-      return [{ id: 1, proveedorId: 2, tipo: "carpeta_tributaria", url: "u", venceEn: null, vigencia: "al_dia", revisionEstado: "aprobado", motivoRechazo: null, revisadoPor: null, revisadoEn: null }];
+      return [{ id: 1, proveedorId: 2, tipo: "inicio_actividades", url: "u", venceEn: null, vigencia: "al_dia", revisionEstado: "aprobado", motivoRechazo: null, revisadoPor: null, revisadoEn: null }];
     }
     async crearDocumento(proveedorId: number, d: { tipo: string; url: string; venceEn: string | null }) {
       creados.push({ proveedorId, ...d });
@@ -87,7 +87,7 @@ describe("documentos del proveedor (KAN-110)", () => {
     const r = await app.inject({ method: "GET", url: "/proveedor/documentos", headers: auth("7") });
     expect(r.statusCode).toBe(200);
     expect(r.json().items.map((d: { tipo: string; estado: string }) => [d.tipo, d.estado])).toEqual([
-      ["carpeta_tributaria", "al_dia"],
+      ["inicio_actividades", "al_dia"],
       ["resolucion_sanitaria", "falta"],
       ["vigencia", "falta"]
     ]);
@@ -107,9 +107,9 @@ describe("documentos del proveedor (KAN-110)", () => {
     expect(vacio.statusCode).toBe(400);
     expect((await subir("?tipo=resolucion_sanitaria")).json().error.code).toBe("VENCIMIENTO_REQUERIDO");
     expect((await subir("?tipo=vigencia&venceEn=2020-01-01")).json().error.code).toBe("DOCUMENTO_VENCIDO");
-    expect((await subir("?tipo=carpeta_tributaria", formulario(Buffer.from("hola"), "a.txt", "text/plain"))).json().error.code).toBe("FORMATO_NO_SOPORTADO");
+    expect((await subir("?tipo=inicio_actividades", formulario(Buffer.from("hola"), "a.txt", "text/plain"))).json().error.code).toBe("FORMATO_NO_SOPORTADO");
     expect((await subir("?tipo=otro")).statusCode).toBe(400);
-    expect((await subir("?tipo=carpeta_tributaria", formulario(PDF), "5")).statusCode).toBe(403);
+    expect((await subir("?tipo=inicio_actividades", formulario(PDF), "5")).statusCode).toBe(403);
   });
 
   it("GET archivo (KAN-259): el dueno lo abre inline, sin cache y con nombre del servidor", async () => {
@@ -133,9 +133,9 @@ describe("documentos del proveedor (KAN-110)", () => {
 
   it("proveedor en revision (KAN-259): lista, sube y abre sus documentos", async () => {
     expect((await app.inject({ method: "GET", url: "/proveedor/documentos", headers: auth("8") })).statusCode).toBe(200);
-    const subido = await subir("?tipo=carpeta_tributaria", formulario(PDF), "8");
+    const subido = await subir("?tipo=inicio_actividades", formulario(PDF), "8");
     expect(subido.statusCode).toBe(201);
-    expect(guardados.at(-1)!.nombre).toMatch(/^proveedores\/3\/documentos\/carpeta_tributaria-/);
+    expect(guardados.at(-1)!.nombre).toMatch(/^proveedores\/3\/documentos\/inicio_actividades-/);
     expect((await app.inject({ method: "GET", url: "/proveedor/documentos/12/archivo", headers: auth("8") })).statusCode).toBe(200);
     const borrado = await app.inject({ method: "GET", url: "/proveedor/documentos/11/archivo", headers: auth("8") });
     expect([borrado.statusCode, borrado.json().error.code]).toEqual([404, "ARCHIVO_NO_DISPONIBLE"]);

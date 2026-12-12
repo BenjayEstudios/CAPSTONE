@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { AlertasProveedor, PanelProveedorService, VentasProveedor } from "../../core/proveedor/panel-proveedor.service";
+import { NOMBRE_DOCUMENTO } from "../../core/proveedor/catalogos-proveedor";
 import { RELOJ } from "../../core/reloj";
 import { diaChile } from "../../shared/hora-chile";
 import { formatearClp, formatearEntero } from "../../shared/formato";
@@ -12,11 +13,8 @@ const DIA_SEMANA = new Intl.DateTimeFormat("es-CL", { weekday: "long", day: "num
 const CORTA = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", timeZone: "UTC" });
 const PCT = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
-const DOCUMENTOS: Record<string, string> = {
-  carpeta_tributaria: "Carpeta tributaria",
-  resolucion_sanitaria: "Resolución sanitaria",
-  vigencia: "Certificado de vigencia"
-};
+// 2026-12-12: "Inicio de actividades" reemplaza a "Carpeta tributaria".
+const DOCUMENTOS: Record<string, string> = NOMBRE_DOCUMENTO;
 
 export interface Alerta {
   etiqueta: string;
@@ -31,9 +29,9 @@ export function armarAlertas(a: AlertasProveedor): Alerta[] {
   const alertas: Alerta[] = [];
   for (const d of a.documentos) {
     const nombre = DOCUMENTOS[d.tipo] ?? d.tipo;
-    if (d.estado === "vencido") alertas.push({ etiqueta: "Documento", tono: "urgente", texto: `${nombre}: venció el ${DIA_MES.format(fecha(d.venceEn!))}. Súbela de nuevo para seguir vendiendo.` });
-    else if (d.estado === "falta") alertas.push({ etiqueta: "Documento", tono: "urgente", texto: `${nombre}: todavía no la subes.` });
-    else if (d.revision === "rechazado") alertas.push({ etiqueta: "Documento", tono: "urgente", texto: `${nombre}: el equipo de Cotizapp la rechazó. Revisa el motivo y súbela de nuevo.` });
+    if (d.estado === "vencido") alertas.push({ etiqueta: "Documento", tono: "urgente", texto: `${nombre}: venció el ${DIA_MES.format(fecha(d.venceEn!))}. Sube uno vigente para seguir vendiendo.` });
+    else if (d.estado === "falta") alertas.push({ etiqueta: "Documento", tono: "urgente", texto: `${nombre}: todavía no subes este documento.` });
+    else if (d.revision === "rechazado") alertas.push({ etiqueta: "Documento", tono: "urgente", texto: `${nombre}: el equipo de Cotizapp rechazó este documento. Revisa el motivo y vuelve a subirlo.` });
     else if (d.estado === "por_vencer") alertas.push({ etiqueta: "Documento", tono: "aviso", texto: `${nombre}: vence en ${d.diasParaVencer} ${d.diasParaVencer === 1 ? "día" : "días"} (${DIA_MES.format(fecha(d.venceEn!))}).` });
   }
   for (const s of a.stockBajo) {
