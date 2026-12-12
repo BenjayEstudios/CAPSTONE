@@ -1,7 +1,7 @@
 :host { display: block; }
 /* Layout compartido de las pantallas de cuenta (ingresar, registro,
    recuperar y restablecer clave): panel de marca + tarjeta con el formulario. */
-.pagina { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(24px, 5vw, 64px); align-items: start; padding-block: clamp(28px, 6vw, 64px); }
+.pagina { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(24px, 5vw, 64px); align-items: start; padding-block: clamp(28px, 6vw, 64px); max-width: 1320px; }
 
 /* Panel marino con sol crema, aro y ondas: el mismo lenguaje del login del admin-site. */
 .panel { position: relative; overflow: hidden; isolation: isolate; color: #fff; padding: 32px 32px 130px; border-radius: 28px; background: linear-gradient(180deg, var(--tinta) 0%, #0d4a6b 100%); }
@@ -58,3 +58,4 @@
 .acciones-enviada { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
 .acciones-enviada .btn { min-height: 44px; }
 @media (max-width: 480px) { .acciones-enviada, .acciones-enviada .btn { width: 100%; } }
+.legal-form { margin: 0; font-size: 13px; color: var(--color-text-soft); }

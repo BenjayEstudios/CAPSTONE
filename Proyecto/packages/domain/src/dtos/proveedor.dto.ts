@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { TIPOS_CUENTA_BANCARIA } from "../entities/banco.entity.js";
+import { TIPOS_DOCUMENTO_PROVEEDOR } from "../entities/proveedor-documento.entity.js";
 
 export const listarProveedoresQuerySchema = z.object({
   estado: z.enum(["en_revision", "activa", "suspendida"]).optional(),
@@ -69,7 +71,8 @@ export const actualizarPerfilProveedorSchema = z
       .trim()
       .regex(/^[0-9][0-9-]{3,39}$/, "solo numeros y guiones")
       .nullable()
-      .optional()
+      .optional(),
+    tipoCuentaBancaria: z.enum(TIPOS_CUENTA_BANCARIA).nullable().optional()
   })
   .strict()
   .refine((o) => Object.keys(o).length > 0, "No hay cambios");
@@ -119,7 +122,7 @@ export const cambiosPuntoRetiroSchema = z
 // llega despues del archivo segun como lo arme el cliente).
 export const subirDocumentoQuerySchema = z
   .object({
-    tipo: z.enum(["carpeta_tributaria", "resolucion_sanitaria", "vigencia"]),
+    tipo: z.enum(TIPOS_DOCUMENTO_PROVEEDOR),
     venceEn: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, "formato AAAA-MM-DD")

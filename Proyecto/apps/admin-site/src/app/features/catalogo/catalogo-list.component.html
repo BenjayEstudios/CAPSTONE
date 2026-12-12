@@ -16,7 +16,7 @@
     <select id="f-estado" class="input" (change)="onEstado($any($event.target).value)">
       <option value="" [selected]="estado() === ''">Todos</option>
       @for (e of estados; track e) {
-        <option [value]="e" [selected]="estado() === e">{{ e }}</option>
+        <option [value]="e" [selected]="estado() === e">{{ etiquetaEstado[e] }}</option>
       }
     </select>
   </div>
@@ -29,7 +29,86 @@
       }
     </select>
   </div>
+  <label class="chip-filtro" [class.activo]="sinImagen()">
+    <input type="checkbox" [checked]="sinImagen()" (change)="onSinImagen($any($event.target).checked)" />
+    Sin imagen
+  </label>
+  @if (hayFiltros()) {
+    <button type="button" class="btn btn-secondary limpiar" (click)="limpiarFiltros()">Limpiar filtros</button>
+  }
 </div>
+
+@if (seleccionados().length > 0) {
+  <div class="barra-seleccion" role="region" aria-label="Productos seleccionados">
+    <strong>{{ seleccionados().length }} {{ seleccionados().length === 1 ? "seleccionado" : "seleccionados" }}</strong>
+    <button type="button" class="btn btn-primary" (click)="pedirSeleccion('despublicar')">Despublicar</button>
+    <button type="button" class="btn btn-secondary" (click)="pedirSeleccion('publicar')">Publicar</button>
+    <button type="button" class="btn btn-secondary" (click)="alternarTodos(false)">Quitar selección</button>
+  </div>
+} @else {
+  <div class="masivas" role="group" aria-label="Acciones masivas">
+    <span class="masivas-titulo">Acciones masivas</span>
+    <button type="button" class="btn btn-secondary" (click)="pedirSinImagen()">Despublicar los que no tienen imagen</button>
+    @if (categoriaId()) {
+      <button type="button" class="btn btn-secondary" (click)="pedirCategoria()">Despublicar la categoría completa</button>
+    }
+    <span class="masivas-ayuda">o marca productos en la tabla</span>
+  </div>
+}
+
+@if (pendiente(); as p) {
+  <section class="panel-accion" role="dialog" aria-modal="false" aria-labelledby="accion-titulo">
+    <h3 id="accion-titulo">{{ p.titulo }}</h3>
+    <p>{{ p.detalle }}</p>
+    @if (p.solicitud.seleccion && alcance() !== null) {
+      <p class="alcance" role="status">
+        <strong>{{ alcance() === 0 ? "No hay productos publicados que calcen: no se cambiará nada." : alcance() === 1 ? "Se despublicará 1 producto." : "Se despublicarán " + alcance() + " productos." }}</strong>
+      </p>
+    }
+    <div class="field">
+      <label for="accion-motivo">Motivo (queda en la auditoría)</label>
+      <textarea
+        #motivoInput
+        id="accion-motivo"
+        class="input"
+        rows="2"
+        maxlength="300"
+        [value]="motivo()"
+        (input)="motivo.set($any($event.target).value)"
+        placeholder="Ej.: No corresponde al rubro de la plataforma"
+      ></textarea>
+    </div>
+    @if (errorAccion()) {
+      <p class="mensaje" role="alert">{{ errorAccion() }}</p>
+    }
+    <div class="acciones">
+      <button type="button" class="btn btn-primary" [disabled]="enviando() || (!!p.solicitud.seleccion && alcance() === 0)" (click)="confirmar()">
+        @if (enviando()) {
+          <app-cargando tamano="mini" sobreOscuro texto="Aplicando…" />
+        } @else {
+          {{ p.accion === "despublicar" ? "Despublicar" : "Publicar" }}
+        }
+      </button>
+      <button type="button" class="btn btn-secondary" [disabled]="enviando()" (click)="cancelar()">Cancelar</button>
+    </div>
+  </section>
+}
+
+@if (resultado(); as r) {
+  <section class="resultado" role="status">
+    <div class="resultado-cabecera">
+      <strong>{{ mensajeResultado() }}</strong>
+      <button type="button" class="btn btn-secondary" (click)="cerrarResultado()" aria-label="Cerrar el resultado">Cerrar</button>
+    </div>
+    @if (omitidos().length > 0) {
+      <ul>
+        @for (o of omitidos(); track o.motivo) {
+          <li>{{ o.motivo }}: {{ o.cantidad }} ({{ o.ejemplos.join(", ") }}{{ o.cantidad > o.ejemplos.length ? "…" : "" }})</li>
+        }
+      </ul>
+    }
+  </section>
+}
 
 @if (error()) {
   <p class="mensaje" role="alert">
@@ -44,21 +123,40 @@
     <table class="tabla">
       <thead>
         <tr>
-          <th>Producto</th><th>SKU</th><th>Categoría</th><th>Formato</th>
+          <th class="check">
+            <input
+              type="checkbox"
+              aria-label="Seleccionar todos los productos de esta página"
+              [checked]="todosMarcados()"
+              (change)="alternarTodos($any($event.target).checked)"
+            />
+          </th>
+          <th>Producto</th><th>SKU</th><th>Categoría</th><th class="col-formato">Formato</th>
           <th class="num">Proveedores</th><th class="num" title="Precio de la caja más barata entre las ofertas activas">Caja desde</th><th class="num">Imágenes</th><th>Estado</th>
+          <th><span class="sr-only">Acciones</span></th>
         </tr>
       </thead>
       <tbody>
         @for (p of items(); track p.id) {
-          <tr>
+          <tr [class.marcada]="marcado(p)">
+            <td class="check">
+              <input type="checkbox" [attr.aria-label]="'Seleccionar ' + p.nombre" [checked]="marcado(p)" (change)="alternar(p, $any($event.target).checked)" />
+            </td>
             <td><a [routerLink]="[p.id]">{{ p.nombre }}</a></td>
             <td>{{ p.sku ?? "—" }}</td>
             <td>{{ p.categoria?.nombre ?? "—" }}</td>
-            <td>{{ p.formato ?? "—" }}</td>
+            <td class="col-formato">{{ p.formato ?? "—" }}</td>
             <td class="num">{{ p.proveedoresConOfertaActiva }}</td>
             <td class="num">{{ formatearPrecio(p.precioDesde) }}</td>
-            <td class="num">{{ p.nImagenes }}</td>
-            <td><span class="badge" [class]="'badge ' + p.estado">{{ p.estado }}</span></td>
+            <td class="num" [class.sin-imagen]="p.nImagenes === 0">{{ p.nImagenes }}</td>
+            <td><span [class]="'badge ' + p.estado">{{ etiquetaEstado[p.estado] }}</span></td>
+            <td class="fila-accion">
+              @if (p.estado === "publicado") {
+                <button type="button" class="btn btn-secondary btn-fila" (click)="pedirUno(p)" [attr.aria-label]="'Despublicar ' + p.nombre">Despublicar</button>
+              } @else {
+                <button type="button" class="btn btn-secondary btn-fila" (click)="pedirUno(p)" [attr.aria-label]="'Publicar ' + p.nombre">Publicar</button>
+              }
+            </td>
           </tr>
         }
       </tbody>

@@ -208,10 +208,158 @@ export function bloqueDatosAcceso(d: { email: string; claveTemporal: string }): 
   return { html, texto: `Usuario: ${d.email}\nClave temporal: ${d.claveTemporal}` };
 }
 
+// ---------------------------------------------------------------------------
+// Avisos al comprador por envio (2026-12-12)
+
+/** Estado del envio en el correo (los de orden_envio). */
+export type EstadoEnvioCorreo = "por_despachar" | "en_preparacion" | "listo_retiro" | "despachado" | "entregado" | "cancelado";
+
+/** Texto del estado para el comprador ("en preparación", "despachado"...). */
+export const TEXTO_ESTADO_ENVIO_CORREO: Record<EstadoEnvioCorreo, string> = {
+  por_despachar: "por preparar",
+  en_preparacion: "en preparación",
+  listo_retiro: "listo para retiro",
+  despachado: "despachado",
+  entregado: "entregado",
+  cancelado: "cancelado"
+};
+
+/** Que significa el estado para el comprador. */
+export function mensajeEstadoEnvio(estado: EstadoEnvioCorreo, modalidad: "despacho" | "retiro"): string {
+  switch (estado) {
+    case "por_despachar":
+      return "El distribuidor recibió tu pedido y pronto empezará a prepararlo.";
+    case "en_preparacion":
+      return "El distribuidor ya está preparando tus productos.";
+    case "despachado":
+      return "Tus productos van en camino a la dirección de entrega.";
+    case "listo_retiro":
+      return "Tus productos están listos: puedes retirarlos en el punto del distribuidor.";
+    case "entregado":
+      return modalidad === "retiro"
+        ? "Retiraste tus productos. Cuéntanos cómo te fue: califica al distribuidor desde Mis pedidos."
+        : "Tus productos fueron entregados. Cuéntanos cómo te fue: califica al distribuidor desde Mis pedidos.";
+    case "cancelado":
+      return "El distribuidor canceló su parte del pedido.";
+  }
+}
+
+export interface EstadoEnvioDetalleCorreo {
+  estado: EstadoEnvioCorreo;
+  envio: EnvioCorreo;
+  /** Codigo del courier si el envio salio por courier (KAN-215). */
+  codigoSeguimiento?: string | null;
+}
+
+/** Pasos del avance segun la modalidad: el actual y los anteriores quedan marcados. */
+function pasosEnvio(estado: EstadoEnvioCorreo, modalidad: "despacho" | "retiro") {
+  const salida = modalidad === "retiro" ? "listo_retiro" : "despachado";
+  const pasos: Array<{ estado: EstadoEnvioCorreo; texto: string }> = [
+    { estado: "en_preparacion", texto: "En preparación" },
+    { estado: salida, texto: modalidad === "retiro" ? "Listo para retiro" : "Despachado" },
+    { estado: "entregado", texto: "Entregado" }
+  ];
+  const orden: EstadoEnvioCorreo[] = ["por_despachar", "en_preparacion", salida, "entregado"];
+  const actual = orden.indexOf(estado);
+  return pasos.map((paso) => ({ ...paso, hecho: actual >= orden.indexOf(paso.estado), actual: paso.estado === estado }));
+}
+
+/** Cambio de estado: avance del envio, entrega y productos del distribuidor. */
+export function bloqueEstadoEnvio(d: EstadoEnvioDetalleCorreo): BloqueCorreo {
+  const e = d.envio;
+  const pasos = d.estado === "cancelado" ? [] : pasosEnvio(d.estado, e.modalidad);
+  const celdas = pasos
+    .map((paso, i) => {
+      const fondo = paso.actual ? C.turquesa : paso.hecho ? C.superficie : C.blanco;
+      const color = paso.actual ? C.blanco : paso.hecho ? C.petroleo : C.textoTenue;
+      const borde = paso.actual ? C.turquesa : C.borde;
+      const marca = paso.hecho ? "✓ " : "";
+      const separador = i < pasos.length - 1 ? `<td class="cz-apila" style="width:6px;font-size:0;line-height:0;">&nbsp;</td>` : "";
+      return (
+        `<td class="cz-apila" align="center" style="padding:10px 8px;background-color:${fondo};border:1px solid ${borde};border-radius:10px;vertical-align:middle;">` +
+        p(`font-size:13px;line-height:1.3;font-weight:700;color:${color};`, escaparHtml(marca + paso.texto)) +
+        `</td>` +
+        separador
+      );
+    })
+    .join("");
+  const avance = celdas
+    ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:4px 0 16px;border-collapse:separate;"><tr>${celdas}</tr></table>`
+    : "";
+  const seguimiento = d.codigoSeguimiento
+    ? recuadroHtml("Seguimiento", p(`font-size:15px;line-height:1.5;font-weight:700;color:${C.texto};`, escaparHtml(`Código del courier: ${d.codigoSeguimiento}`)))
+    : "";
+  const html = avance + seguimiento + tarjetaEnvioHtml(e);
+  const textoPasos = pasos.length ? pasos.map((paso) => `${paso.hecho ? "[x]" : "[ ]"} ${paso.texto}`).join("  ") : "";
+  const texto = [
+    textoPasos,
+    d.codigoSeguimiento ? `Código del courier: ${d.codigoSeguimiento}` : "",
+    `${e.proveedor}\n${[e.entrega, plazo(e.plazoHoras)].filter(Boolean).join(" · ")}\n${lineasTexto(e.lineas)}`
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { html, texto };
+}
+
+export interface AnulacionCorreo {
+  proveedor: string;
+  lineas: LineaCorreo[];
+  /** Costo de despacho devuelto (cuando se anula todo lo del distribuidor); 0 o null = no. */
+  despachoDevuelto: number | null;
+  /** Total que se devuelve: lineas + despacho devuelto. */
+  total: number;
+}
+
+/** Anulacion: productos anulados, despacho devuelto y total a devolver. */
+export function bloqueDetalleAnulacion(d: AnulacionCorreo): BloqueCorreo {
+  const lineas = tabla(d.lineas.map((l, i) => filaLineaHtml(l, i === 0)).join(""), "margin:0 0 8px;");
+  const montos = tabla(
+    (d.despachoDevuelto ? filaMontoHtml("Despacho devuelto", clp(d.despachoDevuelto), { borde: true }) : "") +
+      filaMontoHtml("Total a devolver", clp(d.total), { fuerte: true, borde: !d.despachoDevuelto }),
+    "margin:0 0 20px;"
+  );
+  const html =
+    p(
+      `margin:4px 0 6px;font-size:11px;line-height:1.4;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${C.textoSuave};`,
+      escaparHtml(`Productos anulados por ${d.proveedor}`)
+    ) +
+    lineas +
+    montos;
+  const texto =
+    `Productos anulados por ${d.proveedor}:\n${lineasTexto(d.lineas)}` +
+    (d.despachoDevuelto ? `\nDespacho devuelto: ${clp(d.despachoDevuelto)}` : "") +
+    `\nTotal a devolver: ${clp(d.total)}`;
+  return { html, texto };
+}
+
 export const bloqueBotonPedido = (url: string | null | undefined) => botonCorreo("Ver mi pedido", url);
 export const bloqueBotonOrden = (url: string | null | undefined) => botonCorreo("Ver la orden en mi panel", url);
 export const bloqueBotonRecuperacion = (url: string | null | undefined) => botonCorreo("Crear contraseña nueva", url, { enlaceAlternativo: true });
 export const bloqueBotonPanel = (url: string | null | undefined) => botonCorreo("Ingresar al panel", url);
+export const bloqueBotonDocumentos = (url: string | null | undefined) => botonCorreo("Ver mis documentos", url);
+export const bloqueBotonLiquidaciones = (url: string | null | undefined) => botonCorreo("Ver liquidaciones", url);
+
+/**
+ * Revision de un documento del proveedor (2026-12-12): si se rechazo, el
+ * motivo y que hacer; si se aprobo, la confirmacion.
+ */
+export function bloqueDetalleRevision(d: { aprobado: boolean; motivo: string | null }): BloqueCorreo {
+  if (d.aprobado) {
+    const texto = "Documento aprobado. No tienes que hacer nada más con él.";
+    return { html: recuadroHtml("Documento aprobado", p(`font-size:15px;line-height:1.6;color:${C.texto};`, escaparHtml(texto))), texto };
+  }
+  const motivo = d.motivo?.trim() || "Sin motivo indicado";
+  const accion = "Sube una versión corregida desde tu panel: queda otra vez en revisión.";
+  return {
+    html: recuadroHtml(
+      "Motivo del rechazo",
+      p(`font-size:15px;line-height:1.6;font-weight:700;color:${C.petroleo};`, escaparHtml(motivo)) +
+        p(`margin-top:8px;font-size:14px;line-height:1.6;color:${C.textoSuave};`, escaparHtml(accion)),
+      "arena"
+    ),
+    texto: `Motivo del rechazo: ${motivo}\n${accion}`
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Datos de ejemplo (vista previa y correo de prueba del admin). Cuadran con
@@ -262,11 +410,33 @@ export function bloquesDeEjemplo(clave: string): Record<string, BloqueCorreo> {
       };
     case "recuperacion_clave":
       return { boton_recuperacion: bloqueBotonRecuperacion("https://cotizapp.duckdns.org/restablecer-clave?token=ejemplo") };
+    case "estado_pedido":
+      return {
+        estado_envio: bloqueEstadoEnvio({ estado: "despachado", envio: ENVIO_LOS_ANDES, codigoSeguimiento: null }),
+        boton_pedido: bloqueBotonPedido("https://cotizapp.duckdns.org/pedidos/42")
+      };
+    case "productos_anulados":
+      return {
+        detalle_anulacion: bloqueDetalleAnulacion({
+          proveedor: "Distribuidora Los Andes",
+          lineas: [ENVIO_LOS_ANDES.lineas[1]!],
+          despachoDevuelto: null,
+          total: 12490
+        }),
+        boton_pedido: bloqueBotonPedido("https://cotizapp.duckdns.org/pedidos/42")
+      };
     case "invitacion_usuario":
       return {
         datos_acceso: bloqueDatosAcceso({ email: "pedro.soto@cotizapp.test", claveTemporal: "Ejemplo.Clave-123" }),
         boton_panel: bloqueBotonPanel("https://admin.cotizapp.duckdns.org")
       };
+    case "revision_documento_proveedor":
+      return {
+        detalle_revision: bloqueDetalleRevision({ aprobado: false, motivo: "El documento no se lee completo" }),
+        boton_documentos: bloqueBotonDocumentos("https://cotizapp.duckdns.org/proveedor/documentos")
+      };
+    case "nomina_liquidaciones":
+      return { boton_liquidaciones: bloqueBotonLiquidaciones("https://admin.cotizapp.duckdns.org/liquidaciones") };
     default:
       return {};
   }

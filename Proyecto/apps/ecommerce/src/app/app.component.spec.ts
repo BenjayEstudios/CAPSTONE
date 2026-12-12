@@ -4,6 +4,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { environment } from "../environments/environment";
 import { AppComponent } from "./app.component";
+import { CarroDrawerState } from "./core/state/carro-drawer.state";
 import { CarroState } from "./core/state/carro.state";
 import { SessionState } from "./core/state/session.state";
 import { usuarioDePrueba } from "./core/testing/usuario-de-prueba";
@@ -34,24 +35,76 @@ describe("AppComponent (cabecera)", () => {
     return f;
   }
 
-  it("sin sesion: ingresar, crear cuenta y el carro en cero", async () => {
+  it("sin sesion: ingresar, crear cuenta y el carro vacio sin badge ni monto", async () => {
     const f = crear();
     await f.whenStable();
     f.detectChanges();
     const texto = f.nativeElement.querySelector(".acciones").textContent.replace(/\s+/g, " ");
     expect(texto).toContain("Ingresar");
     expect(texto).toContain("Crear cuenta");
-    expect(texto).toContain("Ver carro · 0 · $0");
-    expect(texto).toContain("Sin proveedores aún");
+    const boton: HTMLButtonElement = f.nativeElement.querySelector(".boton-carro");
+    expect(boton.getAttribute("aria-label")).toBe("Abrir el carro (vacío)");
+    expect(boton.querySelector(".badge")).toBeNull();
+    expect(boton.querySelector(".monto")).toBeNull();
+    expect(texto).not.toContain("Sin proveedores aún");
   });
 
-  it("franja con proveedores activos y barra de categorias de nivel 1 y 2", async () => {
+  it("franja con proveedores activos; secciones en la cabecera y sin la barra de categorias", async () => {
     const f = crear();
     await f.whenStable();
     f.detectChanges();
     expect(f.nativeElement.querySelector(".franja").textContent).toContain("3 proveedores activos");
-    const cats = [...f.nativeElement.querySelectorAll(".categorias a")].map((a: HTMLElement) => a.textContent?.trim());
-    expect(cats).toEqual(["Todos", "Abarrotes", "Aceites"]);
+    expect(f.nativeElement.querySelector(".categorias")).toBeNull();
+    const secciones = [...f.nativeElement.querySelectorAll(".secciones a")].map((a: HTMLElement) => a.textContent?.trim());
+    expect(secciones).toEqual(["Inicio", "Tienda", "Catálogo", "Donde más ahorras", "¿Eres distribuidor? Vende en Cotizapp"]);
+  });
+
+  it("el boton del carro no navega: abre el carro lateral", async () => {
+    const f = crear();
+    await f.whenStable();
+    f.detectChanges();
+    const nav = spyOn(TestBed.inject(Router), "navigateByUrl").and.callThrough();
+    f.nativeElement.querySelector(".boton-carro").click();
+    f.detectChanges();
+    expect(TestBed.inject(CarroDrawerState).abierto()).toBeTrue();
+    expect(nav).not.toHaveBeenCalled();
+    const dialogo: HTMLDialogElement = f.nativeElement.querySelector("dialog.drawer");
+    expect(dialogo.open).toBeTrue();
+    // Sin sesion invita a ingresar.
+    expect(dialogo.textContent).toContain("Ingresa para armar tu carro");
+  });
+
+  it("el logo lleva a la bienvenida sin sesion y a la tienda a un comprador", async () => {
+    const f = crear();
+    f.detectChanges();
+    expect(f.nativeElement.querySelector("a.marca").getAttribute("href")).toBe("/");
+    TestBed.inject(SessionState).iniciar("t", usuarioDePrueba());
+    ctrl.match(url("/carro")).forEach((r) => r.flush({ id: 1, estado: "abierto", items: [] }));
+    f.detectChanges();
+    expect(f.nativeElement.querySelector("a.marca").getAttribute("href")).toBe("/tienda");
+  });
+
+  it("KAN-249: lo primero con Tab es \"Saltar al contenido\", que lleva el foco al <main>", async () => {
+    const f = crear();
+    await f.whenStable();
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    try {
+      const enfocables = el.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea");
+      const saltar = enfocables[0]!;
+      expect(saltar.textContent!.trim()).toBe("Saltar al contenido");
+      expect(saltar.getAttribute("href")).toBe("#contenido");
+      const main = el.querySelector<HTMLElement>("main")!;
+      expect(main.id).toBe("contenido");
+      expect(main.getAttribute("tabindex")).toBe("-1");
+      const url = TestBed.inject(Router).url;
+      saltar.click();
+      expect(document.activeElement).toBe(main);
+      expect(TestBed.inject(Router).url).toBe(url);
+    } finally {
+      el.remove();
+    }
   });
 
   it("el buscador lleva a /catalogo?q=", () => {
@@ -62,7 +115,7 @@ describe("AppComponent (cabecera)", () => {
     expect(nav).toHaveBeenCalledWith(["/buscar"], { queryParams: { q: "aceite" } });
   });
 
-  it("con sesion de comprador: saludo, y el carro con cantidad y total", async () => {
+  it("con sesion de comprador: saludo, y el carro con badge de cantidad y monto", async () => {
     TestBed.inject(SessionState).iniciar("t", usuarioDePrueba());
     const f = crear();
     TestBed.inject(CarroState).items.set([
@@ -75,7 +128,9 @@ describe("AppComponent (cabecera)", () => {
     f.detectChanges();
     const texto = f.nativeElement.querySelector(".acciones").textContent.replace(/\s+/g, " ");
     expect(texto).toContain("Hola, Marta");
-    expect(texto).toContain("Ver carro · 1 · $2.000");
-    expect(texto).toContain("1 proveedor");
+    const boton: HTMLButtonElement = f.nativeElement.querySelector(".boton-carro");
+    expect(boton.querySelector(".badge")?.textContent?.trim()).toBe("1");
+    expect(boton.querySelector(".monto")?.textContent?.trim()).toBe("$2.000");
+    expect(boton.getAttribute("aria-label")).toBe("Abrir el carro: 1 producto, $2.000");
   });
 });

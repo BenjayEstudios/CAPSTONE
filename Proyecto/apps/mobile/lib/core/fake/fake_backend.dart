@@ -27,6 +27,9 @@ class FakeLinea {
   final int id, ordenEnvioId, ofertaId, productoId, precioUnitario, cantidad;
   final String nombreProducto;
   final String? formato;
+  // Anulación del proveedor antes de despachar (2026-12-12): la línea queda
+  // en la orden, pero ya no suma al subtotal ni a la liquidación.
+  ({String motivo, String? detalle, DateTime en, String? usuario})? anulada;
   int get totalLinea => precioUnitario * cantidad;
 
   Map<String, dynamic> toJson() => {
@@ -66,9 +69,11 @@ class FakeEnvio {
   int? liquidacionId;
   final List<FakeLinea> lineas;
 
-  int get subtotal => lineas.fold(0, (s, l) => s + l.totalLinea);
+  // Solo las líneas vigentes (sin las anuladas por el proveedor).
+  int get subtotal => lineas.where((l) => l.anulada == null).fold(0, (s, l) => s + l.totalLinea);
   int get comisionMonto => (subtotal * comisionPct / 100).round();
-  int get neto => subtotal + costoDespacho - comisionMonto;
+  // Un envío cancelado (todas sus líneas anuladas) no liquida nada.
+  int get neto => estado == 'cancelado' ? 0 : subtotal + costoDespacho - comisionMonto;
 }
 
 class FakeOrden {
@@ -112,10 +117,16 @@ class FakeCalificacion {
 }
 
 class FakeLiquidacion {
-  FakeLiquidacion(this.id, this.proveedorId, this.periodoDesde, this.montoNeto, this.estado);
+  FakeLiquidacion(this.id, this.proveedorId, this.periodoDesde, this.montoNeto, this.estado,
+      {this.tipo = 'semanal', this.comisionAnticipo = 0, this.periodoHasta});
   final int id, proveedorId, montoNeto;
   final DateTime periodoDesde;
+  // Fin del período; null = el domingo de la semana de periodoDesde.
+  final DateTime? periodoHasta;
   String estado; // pendiente | pagada
+  // semanal | anticipada (depósito anticipado, 2026-12-12)
+  final String tipo;
+  final int comisionAnticipo;
 }
 
 typedef ItemCarroFake = ({int ofertaId, int cantidad, int precioVisto});
@@ -143,6 +154,17 @@ class FakeBackend {
   final calificaciones = <FakeCalificacion>[];
   final liquidaciones = <FakeLiquidacion>[];
   final eventos = <EventoSeed>[];
+  // Cuenta y seguridad (2026-12-12, fake_cuenta.dart): contraseña cambiada
+  // por usuario (sin entrada = claveSeed) y datos de perfil editados (usuario
+  // y organización), que pisan los del seed.
+  final clavesUsuario = <int, String>{};
+  final perfilUsuario = <int, Map<String, Object?>>{};
+  final perfilOrganizacion = <int, Map<String, Object?>>{};
+  // Panel del proveedor (2026-12-12, fake_proveedor_extra.dart): depósitos
+  // anticipados pedidos e historial de cada envío (cambios de estado y
+  // anulaciones hechos en esta sesión).
+  final depositosAnticipados = <Map<String, Object?>>[];
+  final historialEnvio = <int, List<Map<String, Object?>>>{};
   final direcciones = <({SeedDireccion direccion, int? organizacionId})>[
     for (final d in seedDirecciones)
       (direccion: d, organizacionId: seedDireccionDeCliente.entries.where((e) => e.value == d.id).firstOrNull?.key),
@@ -251,7 +273,12 @@ class FakeBackend {
 
   SeedUsuario usuario(int usuarioId) {
     final u = seedUsuarios.where((u) => u.id == usuarioId).firstOrNull;
-    if (u == null || u.estado != 'activo') error(401, 'UNAUTHORIZED', 'Sesion invalida');
+    // El invitado ya entró (el login lo activa, como en el backend): solo el
+    // suspendido pierde la sesión. Así el distribuidor en revisión del seed
+    // (Las Palmas, invitado) puede leer sus documentos.
+    if (u == null || (u.estado != 'activo' && u.estado != 'invitado')) {
+      error(401, 'UNAUTHORIZED', 'Sesion invalida');
+    }
     return u;
   }
 
@@ -788,6 +815,15 @@ class FakeBackend {
     return {'puntaje': c.puntaje, 'comentario': c.comentario, 'creadaEn': iso(c.creadaEn)};
   }
 
+  static const _etiquetaEstadoEnvio = {
+    'por_despachar': 'Por despachar',
+    'en_preparacion': 'En preparación',
+    'listo_retiro': 'Listo para retiro',
+    'despachado': 'Despachado',
+    'entregado': 'Entregado',
+    'cancelado': 'Cancelado',
+  };
+
   static const _estadosOrden = ['pendiente_pago', 'pagada', 'en_preparacion', 'despachada', 'entregada', 'reembolsada'];
   static const _estadosEnvio = [
     'por_despachar',
@@ -869,6 +905,11 @@ class FakeBackend {
     }
     if (orden.estado == 'pendiente_pago') error(409, 'ORDEN_NO_PAGADA', 'La orden aun no esta pagada');
     if (orden.estado == 'reembolsada') error(409, 'ORDEN_REEMBOLSADA', 'La orden fue reembolsada');
+    // Desde el 2026-12-12 el proveedor no cancela por acá: anula sus
+    // productos (POST /proveedor/ventas/:id/anular), que reembolsa.
+    if (nuevo == 'cancelado') {
+      error(409, 'USAR_ANULACION', 'Para cancelar, anula los productos del envío: así se reembolsa al comprador');
+    }
     final permitidas = transicionesPermitidas(envio.modalidad, envio.estado);
     if (!permitidas.contains(nuevo)) {
       error(409, 'TRANSICION_INVALIDA', 'No se puede pasar un envio de ${envio.estado} a $nuevo',
@@ -878,7 +919,15 @@ class FakeBackend {
       ..estado = nuevo
       ..actualizadoEn = ahora().toUtc();
     orden.estado = estadoOrdenDesdeEnvios(orden.envios.map((e) => e.estado).toList()) ?? orden.estado;
+    (historialEnvio[envio.id] ??= []).add({
+      'fecha': iso(envio.actualizadoEn),
+      'tipo': 'estado',
+      'estado': nuevo,
+      'texto': _etiquetaEstadoEnvio[nuevo],
+      'usuario': u.nombre,
+    });
     return {
+      'correoComprador': 'omitido',
       'id': envio.id,
       'ordenId': orden.id,
       'estado': envio.estado,

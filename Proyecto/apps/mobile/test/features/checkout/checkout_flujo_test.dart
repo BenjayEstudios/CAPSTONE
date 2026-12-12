@@ -26,12 +26,12 @@ void main() {
     // FrigoSur ofrece retiro en Planta Renca; Valle Central solo despacha.
     expect(find.text('Retiro en Planta Renca'), findsOneWidget);
     expect(find.text('Este proveedor solo despacha.'), findsOneWidget);
-    // queso 1 × 62940 + tomate 2 × 25020 (precio por caja) + despachos 6990 + 5990
-    expect(find.text(r'Pagar $125.960'), findsOneWidget);
+    // queso 1 × 62940 + lentejas 2 × 24900 (precio por caja) + despachos 6990 + 5990
+    expect(find.text(r'Pagar $125.720'), findsOneWidget);
 
     await tester.tap(find.text('Retiro en Planta Renca'));
     await tester.pumpAndSettle();
-    expect(find.text(r'Pagar $118.970'), findsOneWidget);
+    expect(find.text(r'Pagar $118.730'), findsOneWidget);
 
     await pagar(tester);
     expect(find.text('Pasarela de pago'), findsOneWidget);

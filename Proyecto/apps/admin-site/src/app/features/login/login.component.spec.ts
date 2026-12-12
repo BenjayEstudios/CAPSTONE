@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { environment } from "../../../environments/environment";
-import { LoginComponent } from "./login.component";
+import { avisoLogin, LoginComponent } from "./login.component";
 
 describe("LoginComponent (2FA)", () => {
   let ctrl: HttpTestingController;
@@ -84,5 +84,26 @@ describe("LoginComponent (2FA)", () => {
     await p;
     expect(c.enMfa()).toBeFalse();
     expect(c.error()).toContain("incorrecto o expiró");
+  });
+
+  it("la clave tiene ojito y hay enlace para recuperar la contraseña", () => {
+    const f = TestBed.createComponent(LoginComponent);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const boton = el.querySelector<HTMLButtonElement>("button.campo-clave-ojito")!;
+    expect(boton.getAttribute("aria-controls")).toBe("clave");
+    boton.click();
+    f.detectChanges();
+    expect(el.querySelector<HTMLInputElement>("#clave")!.type).toBe("text");
+    expect(el.querySelector<HTMLInputElement>("#codigo")).toBeNull();
+    const enlace = el.querySelector<HTMLAnchorElement>('a[href="/recuperar-clave"]');
+    expect(enlace?.textContent?.trim()).toBe("¿Olvidaste tu contraseña?");
+  });
+
+  it("avisoLogin: sesión expirada y contraseña actualizada; ignora otros valores", () => {
+    expect(avisoLogin("clave-actualizada")).toBe("Tu contraseña se actualizó. Ingresa con la nueva.");
+    expect(avisoLogin("expirada")).toContain("expiró");
+    expect(avisoLogin("constructor")).toBeNull();
+    expect(avisoLogin(null)).toBeNull();
   });
 });

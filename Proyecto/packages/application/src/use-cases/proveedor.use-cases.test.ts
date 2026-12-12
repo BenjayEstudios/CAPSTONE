@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type {
+  CorreoSaliente,
   ModeracionCaso,
   ModeracionRepository,
   Proveedor,
@@ -16,7 +17,7 @@ const prov = (id: number, estado: Proveedor["estado"] = "en_revision"): Proveedo
   id, tipo: "proveedor", razonSocial: `P${id}`, rut: `${id}-1`, nombreFantasia: null, giro: null, emailContacto: null,
   telefono: null, direccionId: null, estado, comisionPct: null, plazoEstandarHoras: null, plazoFueraRegionHoras: null,
   horaCorte: null, despachoGratisDesde: null, ofreceDespacho: null, ofreceRetiro: null, entregasATiempoPct: null,
-  banco: null, cuentaBancaria: null, creadaEn: new Date()
+  banco: null, cuentaBancaria: null, tipoCuentaBancaria: null, creadaEn: new Date()
 });
 const doc = (
   id: number,
@@ -53,17 +54,17 @@ function repoEnMemoria(provs: Proveedor[], docs: ProveedorDocumento[]) {
   return repo;
 }
 const tres = (pid: number, rev: ProveedorDocumento["revisionEstado"] = "aprobado") => [
-  doc(pid * 10 + 1, pid, "carpeta_tributaria", rev),
+  doc(pid * 10 + 1, pid, "inicio_actividades", rev),
   doc(pid * 10 + 2, pid, "resolucion_sanitaria", rev),
   doc(pid * 10 + 3, pid, "vigencia", rev)
 ];
 
 describe("aprobarProveedor", () => {
   it("409 REQUISITOS_INCOMPLETOS con la lista de faltantes", async () => {
-    const r = repoEnMemoria([prov(1)], [doc(11, 1, "carpeta_tributaria", "aprobado"), doc(12, 1, "vigencia", "pendiente")]);
+    const r = repoEnMemoria([prov(1)], [doc(11, 1, "inicio_actividades", "aprobado"), doc(12, 1, "vigencia", "pendiente")]);
     const uc = aprobarProveedor({ proveedorRepository: r });
     await expect(uc(1, {}, 9)).rejects.toMatchObject({ statusCode: 409, code: "REQUISITOS_INCOMPLETOS" });
-    await expect(uc(1, {}, 9)).rejects.toThrow(/resolucion_sanitaria, vigencia/);
+    await expect(uc(1, {}, 9)).rejects.toThrow("Faltan documentos aprobados: Resolución sanitaria, Certificado de vigencia");
   });
   it("el documento mas reciente de cada tipo es el que cuenta", async () => {
     const r = repoEnMemoria([prov(1)], [...tres(1), doc(99, 1, "vigencia", "rechazado")]);
@@ -212,6 +213,39 @@ describe("revisarDocumentoProveedor", () => {
     expect(r.docs[0]).toMatchObject({ revisionEstado: "aprobado", motivoRechazo: null });
     expect(r.auditoria.map((a) => a.accion)).toEqual(["editar", "aprobar"]);
   });
+  it("2026-12-12: avisa al proveedor por correo con el resultado de CADA documento (rechazo con motivo, aprobacion)", async () => {
+    const r = repoEnMemoria([{ ...prov(1), emailContacto: "ventas@p1.test", nombreFantasia: "Los Andes" }], tres(1, "pendiente"));
+    const enviados: CorreoSaliente[] = [];
+    const uc = revisarDocumentoProveedor({
+      proveedorRepository: r,
+      servicioCorreo: { enviar: async (c) => void enviados.push(c) },
+      urlEcommerce: "https://tienda.test/"
+    });
+    await uc(1, 11, { decision: "rechazado", motivo: "No se lee el RUT" }, 9);
+    await uc(1, 12, { decision: "aprobado" }, 9);
+    expect(enviados.map((c) => [c.para, c.asunto, c.plantilla?.clave])).toEqual([
+      ["ventas@p1.test", "Tu Inicio de actividades: rechazado", "revision_documento_proveedor"],
+      ["ventas@p1.test", "Tu Resolución sanitaria: aprobado", "revision_documento_proveedor"]
+    ]);
+    expect(enviados[0]!.plantilla!.variables).toMatchObject({ nombre_proveedor: "Los Andes", motivo_rechazo: "No se lee el RUT", url_documentos: "https://tienda.test/proveedor/documentos" });
+    expect(enviados[0]!.texto).toContain("Motivo del rechazo: No se lee el RUT");
+    expect(enviados[1]!.plantilla!.variables.motivo_rechazo).toBe("");
+  });
+  it("si el correo falla (o no hay email de contacto) la revision igual queda", async () => {
+    const r = repoEnMemoria([{ ...prov(1), emailContacto: "ventas@p1.test" }], tres(1, "pendiente"));
+    const logs: string[] = [];
+    const uc = revisarDocumentoProveedor({
+      proveedorRepository: r,
+      servicioCorreo: { enviar: async () => { throw new Error("smtp caido"); } },
+      log: (m) => logs.push(m)
+    });
+    await expect(uc(1, 11, { decision: "rechazado", motivo: "Vencido" }, 9)).resolves.toMatchObject({ revisionEstado: "rechazado" });
+    expect(logs[0]).toContain("documento 11");
+    const sinEmail = repoEnMemoria([prov(1)], tres(1, "pendiente"));
+    const nada: CorreoSaliente[] = [];
+    await revisarDocumentoProveedor({ proveedorRepository: sinEmail, servicioCorreo: { enviar: async (c) => void nada.push(c) } })(1, 11, { decision: "aprobado" }, 9);
+    expect(nada).toHaveLength(0);
+  });
   it("documento de otro proveedor -> 404", async () => {
     const r = repoEnMemoria([prov(1), prov(2)], [...tres(1), ...tres(2)]);
     await expect(revisarDocumentoProveedor({ proveedorRepository: r })(1, 21, { decision: "aprobado" }, 9)).rejects.toMatchObject({
@@ -223,7 +257,7 @@ describe("revisarDocumentoProveedor", () => {
 
 describe("obtenerProveedor", () => {
   it("resume requisitos", async () => {
-    const r = repoEnMemoria([prov(1)], [doc(11, 1, "carpeta_tributaria", "aprobado")]);
+    const r = repoEnMemoria([prov(1)], [doc(11, 1, "inicio_actividades", "aprobado")]);
     const res = await obtenerProveedor({ proveedorRepository: r })(1);
     expect(res.requisitos).toEqual({ documentosFaltantes: ["resolucion_sanitaria", "vigencia"], puedeAprobar: false });
   });

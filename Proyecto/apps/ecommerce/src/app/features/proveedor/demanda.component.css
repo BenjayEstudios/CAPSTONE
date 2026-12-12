@@ -15,7 +15,7 @@ h3 { font-size: 20px; margin: 0 0 4px; }
 h3.separado { margin-top: 36px; }
 .nota { font-size: 13px; color: var(--color-text-soft); margin: 0 0 12px; }
 
-.tabla-contenedor { overflow-x: auto; background: var(--color-card); border: 1px solid var(--color-divider); }
+.tabla-contenedor { position: relative; overflow-x: auto; background: var(--color-card); border: 1px solid var(--color-divider); }
 .tabla { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px; }
 .tabla th, .tabla td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--color-divider); vertical-align: middle; }
 .tabla thead th { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-soft); font-weight: 600; }
@@ -37,3 +37,7 @@ h3.separado { margin-top: 36px; }
 .barra span { display: block; height: 6px; background: var(--color-accent); }
 .bajo .barra span, .sin-cobertura .barra span { background: var(--color-accent-2); }
 .bajo .valor, .sin-cobertura .detalle { color: var(--color-accent-2-800); }
+
+/* KAN-241: lo que buscan y no encuentran. */
+.busquedas .barra span { background: var(--color-primary); }
+.resumen-busquedas { margin-top: 10px; }

@@ -44,7 +44,7 @@ export interface TareaProgramadaRepository {
   /** Cierra la ejecucion, libera el candado (si sigue siendo el propio) y guarda el ultimo resultado. */
   terminar(clave: ClaveTarea, fin: FinEjecucion): Promise<void>;
   /** Historial, mas reciente primero. */
-  ejecuciones(f: { clave?: ClaveTarea; pagina: number; tamano: number }): Promise<{ items: EjecucionTarea[]; total: number }>;
+  ejecuciones(f: { clave?: ClaveTarea; estado?: "en_curso" | "ok" | "error"; pagina: number; tamano: number }): Promise<{ items: EjecucionTarea[]; total: number }>;
   buscarEjecucion(id: number): Promise<EjecucionTarea | null>;
   /** Deja solo las `conservar` ejecuciones mas recientes de la tarea. */
   podarHistorial(clave: ClaveTarea, conservar: number): Promise<number>;

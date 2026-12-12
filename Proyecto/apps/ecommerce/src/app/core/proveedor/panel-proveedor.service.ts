@@ -1,6 +1,8 @@
 import { inject, Injectable } from "@angular/core";
 import { firstValueFrom } from "rxjs";
 import { ApiClient } from "../api/api.client";
+import type { ProveedorDocumentoTipo } from "@cotizapp/documentos-proveedor";
+import type { TipoCuentaBancaria } from "@cotizapp/bancos";
 
 // Datos del panel del proveedor (KAN-101). Mismas formas que el contrato de
 // la app movil (GET /estadisticas/proveedor/ventas y GET /alertas/proveedor).
@@ -25,7 +27,7 @@ export interface VentasProveedor {
 
 export interface AlertasProveedor {
   documentos: Array<{
-    tipo: "carpeta_tributaria" | "resolucion_sanitaria" | "vigencia";
+    tipo: TipoDocumento;
     venceEn: string | null;
     revision: "pendiente" | "aprobado" | "rechazado" | null;
     estado: "al_dia" | "por_vencer" | "vencido" | "falta";
@@ -66,6 +68,20 @@ export interface DemandaProveedor {
   potenciales: Array<{ comunaId: number; comuna: string; region: string; clientes: number; cubre: boolean }>;
 }
 
+/**
+ * GET /proveedor/demanda/busquedas-sin-resultado (KAN-241): lo que buscaron
+ * compradores de mis comunas y no encontraron, relacionado con lo que vendo.
+ */
+export interface BusquedasSinResultadoProveedor {
+  desde: string;
+  hasta: string;
+  /** Busquedas sin resultado de las comunas que cubro (todas las categorias). */
+  totalEnCobertura: number;
+  /** De esas, las relacionadas con las categorias que vendo. */
+  enMisCategorias: number;
+  terminos: Array<{ termino: string; veces: number; categoria: string; comunas: string[]; otrasComunas: number }>;
+}
+
 export interface DireccionPerfil {
   calle: string;
   numero: string | null;
@@ -93,6 +109,8 @@ export interface PerfilProveedor {
   ofreceDespacho: boolean;
   ofreceRetiro: boolean;
   banco: string | null;
+  /** 2026-12-12: tipo de cuenta para la nomina de pago. Opcional con un backend anterior. */
+  tipoCuentaBancaria?: TipoCuentaBancaria | null;
   cuentaBancaria: string | null;
   estado: "activa" | "en_revision" | "suspendida";
   comisionPct: number | null;
@@ -124,6 +142,7 @@ export interface CambiosPerfil {
   ofreceDespacho?: boolean;
   ofreceRetiro?: boolean;
   banco?: string | null;
+  tipoCuentaBancaria?: TipoCuentaBancaria | null;
   cuentaBancaria?: string | null;
 }
 
@@ -164,7 +183,16 @@ export interface PuntoRetiroProveedor {
   direccion: DireccionPerfil;
 }
 
-export type TipoDocumento = "carpeta_tributaria" | "resolucion_sanitaria" | "vigencia";
+/**
+ * ProveedorDocumentoTipo de @cotizapp/domain (2026-12-12: "inicio_actividades"
+ * reemplaza a "carpeta_tributaria"), leido por el alias
+ * "@cotizapp/documentos-proveedor" (ver catalogos-proveedor.ts).
+ */
+export type TipoDocumento = ProveedorDocumentoTipo;
+/** Revision de un documento: sin_subir si no hay version actual. */
+export type RevisionDocumento = "sin_subir" | "pendiente" | "aprobado" | "rechazado";
+/** TipoCuentaBancaria de @cotizapp/domain (alias "@cotizapp/bancos"). */
+export type { TipoCuentaBancaria };
 
 /** El documento vigente de un tipo (el ultimo subido). */
 export interface DocumentoSubido {
@@ -183,13 +211,40 @@ export interface DocumentoSubido {
 export interface DocumentoExigido {
   tipo: TipoDocumento;
   nombre: string;
+  /** Que es (2026-12-12). Opcional con un backend anterior. */
+  descripcion?: string;
+  /** Donde se obtiene (2026-12-12). */
+  dondeObtener?: string;
   requiereVencimiento: boolean;
   estado: "al_dia" | "por_vencer" | "vencido" | "falta";
+  /** actual.revisionEstado o sin_subir (2026-12-12). Si no viene se calcula desde actual. */
+  revision?: RevisionDocumento;
   actual: DocumentoSubido | null;
   anteriores: number;
 }
 
-/** Una liquidacion semanal (GET /liquidaciones/mias, KAN-111). */
+/** Resumen de la revision de los tres documentos (completo = los tres aprobados). */
+export interface ResumenDocumentos {
+  aprobados: number;
+  pendientes: number;
+  rechazados: number;
+  sinSubir: number;
+  completo: boolean;
+}
+
+/** GET /proveedor/documentos */
+export interface RespuestaDocumentos {
+  items: DocumentoExigido[];
+  /** 2026-12-12. Si no viene se calcula desde items. */
+  resumen?: ResumenDocumentos;
+}
+
+/**
+ * Una liquidacion (GET /liquidaciones/mias, KAN-111). Desde 2026-12-12 puede
+ * ser semanal o anticipada (la pide el proveedor, con comision de anticipo);
+ * montoNeto = montoBruto - comision - comisionAnticipo. Los campos nuevos son
+ * opcionales para no romper con un backend anterior (= semanal, 0, null).
+ */
 export interface Liquidacion {
   id: number;
   proveedorId: number;
@@ -200,6 +255,22 @@ export interface Liquidacion {
   montoNeto: number;
   estado: "pendiente" | "pagada";
   pagadaEn: string | null;
+  tipo?: "semanal" | "anticipada";
+  comisionAnticipo?: number;
+  corridaId?: number | null;
+}
+
+/** GET /liquidaciones/anticipada: vista previa del deposito anticipado (no escribe). */
+export interface VistaPreviaAnticipada {
+  disponible: boolean;
+  motivo: "SIN_PENDIENTES" | "ANTICIPO_ABIERTO" | "MONTO_INSUFICIENTE" | null;
+  mensaje: string | null;
+  acumulado: { envios: number; montoBruto: number; comision: number; montoNeto: number; desde: string | null; hasta: string | null };
+  comisionAnticipo: number;
+  netoARecibir: number;
+  tramo: string | null;
+  tramos: string[];
+  solicitudAbierta: Liquidacion | null;
 }
 
 /** GET /liquidaciones/mias/:id: con los envios incluidos. */
@@ -218,6 +289,11 @@ export class PanelProveedorService {
   /** Demanda y cobertura de los ultimos `dias` (KAN-107). */
   demanda(desde: string): Promise<DemandaProveedor> {
     return firstValueFrom(this.api.get<DemandaProveedor>(`/proveedor/demanda?desde=${desde}`));
+  }
+
+  /** Busquedas sin resultado de mis comunas y categorias desde `desde` (KAN-241). */
+  busquedasSinResultado(desde: string): Promise<BusquedasSinResultadoProveedor> {
+    return firstValueFrom(this.api.get<BusquedasSinResultadoProveedor>(`/proveedor/demanda/busquedas-sin-resultado?desde=${desde}`));
   }
 
   // ---- Cobertura y puntos de retiro (KAN-109)
@@ -258,8 +334,8 @@ export class PanelProveedorService {
   }
 
   // ---- Documentos (KAN-110)
-  documentos(): Promise<{ items: DocumentoExigido[] }> {
-    return firstValueFrom(this.api.get<{ items: DocumentoExigido[] }>("/proveedor/documentos"));
+  documentos(): Promise<RespuestaDocumentos> {
+    return firstValueFrom(this.api.get<RespuestaDocumentos>("/proveedor/documentos"));
   }
 
   /** El archivo va en multipart; tipo y vencimiento en la query. */
@@ -286,6 +362,16 @@ export class PanelProveedorService {
 
   liquidacion(id: number): Promise<LiquidacionDetalle> {
     return firstValueFrom(this.api.get<LiquidacionDetalle>(`/liquidaciones/mias/${id}`));
+  }
+
+  /** Vista previa del deposito anticipado (2026-12-12). */
+  anticipada(): Promise<VistaPreviaAnticipada> {
+    return firstValueFrom(this.api.get<VistaPreviaAnticipada>("/liquidaciones/anticipada"));
+  }
+
+  /** Confirma el deposito anticipado con el neto que el proveedor vio (409 ACUMULADO_CAMBIO si cambio). */
+  pedirAnticipada(netoConfirmado: number): Promise<{ liquidacion: Liquidacion; corridaId: number }> {
+    return firstValueFrom(this.api.post<{ liquidacion: Liquidacion; corridaId: number }>("/liquidaciones/anticipada", { netoConfirmado }));
   }
 
   perfil(): Promise<PerfilProveedor> {

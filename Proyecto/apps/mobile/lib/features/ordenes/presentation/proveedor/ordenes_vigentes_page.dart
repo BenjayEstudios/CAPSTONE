@@ -10,9 +10,63 @@ import '../estado_chip.dart';
 import '../ordenes_providers.dart';
 import 'avanzar_envio.dart';
 
-// Órdenes vigentes del distribuidor (KAN-136): sus envíos por preparar,
-// despachar o entregar, del más antiguo al más nuevo, con el botón para
-// avanzar cada uno. El historial muestra lo entregado y cancelado.
+// Filtros de la pestaña Órdenes (revisión del 2026-12-12): las vigentes por
+// defecto, cada estado por separado y todas. Se filtra en el teléfono sobre
+// GET /ordenes (hasta 100), así los contadores salen de la misma lista y
+// buscar no espera a la red.
+enum FiltroOrdenes {
+  vigentes('Vigentes'),
+  porDespachar('Por preparar'),
+  enPreparacion('En preparación'),
+  enCamino('Despachados o listos'),
+  entregados('Entregados'),
+  cancelados('Cancelados'),
+  todas('Todas');
+
+  const FiltroOrdenes(this.etiqueta);
+  final String etiqueta;
+
+  bool incluye(EstadoEnvio e) => switch (this) {
+        vigentes => e.vigente,
+        porDespachar => e == EstadoEnvio.porDespachar,
+        enPreparacion => e == EstadoEnvio.enPreparacion,
+        enCamino => e == EstadoEnvio.despachado || e == EstadoEnvio.listoRetiro,
+        entregados => e == EstadoEnvio.entregado,
+        cancelados => e == EstadoEnvio.cancelado,
+        todas => true,
+      };
+}
+
+// Búsqueda por folio, cliente o producto, sin mayúsculas ni tildes.
+bool coincideBusqueda(Orden o, String texto) {
+  final t = _normalizar(texto);
+  if (t.isEmpty) return true;
+  final campos = [
+    o.codigo,
+    o.clienteOrganizacion ?? '',
+    o.clienteNombre ?? '',
+    o.comuna ?? '',
+    for (final e in o.envios)
+      for (final l in e.lineas) l.nombreProducto,
+  ];
+  return campos.any((c) => _normalizar(c).contains(t));
+}
+
+String _normalizar(String s) {
+  const conTilde = 'áéíóúüñ';
+  const sinTilde = 'aeiouun';
+  final b = StringBuffer();
+  for (final ch in s.trim().toLowerCase().split('')) {
+    final i = conTilde.indexOf(ch);
+    b.write(i >= 0 ? sinTilde[i] : ch);
+  }
+  return b.toString();
+}
+
+// Órdenes del distribuidor (KAN-136): sus envíos con filtros por estado y
+// búsqueda, del más antiguo al más nuevo en los vigentes (lo que vence
+// primero arriba) y del más nuevo al más antiguo en el resto, con el botón
+// para avanzar cada uno.
 class OrdenesVigentesPage extends ConsumerStatefulWidget {
   const OrdenesVigentesPage({super.key});
 
@@ -21,7 +75,14 @@ class OrdenesVigentesPage extends ConsumerStatefulWidget {
 }
 
 class _OrdenesVigentesPageState extends ConsumerState<OrdenesVigentesPage> {
-  bool _historial = false;
+  FiltroOrdenes _filtro = FiltroOrdenes.vigentes;
+  final _buscar = TextEditingController();
+
+  @override
+  void dispose() {
+    _buscar.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,27 +95,58 @@ class _OrdenesVigentesPageState extends ConsumerState<OrdenesVigentesPage> {
         data: (todas) {
           // El proveedor ve una orden por cada envío suyo (siempre uno).
           final pagadas = todas.where((o) => !o.pagoPendiente && o.envios.isNotEmpty).toList();
-          final vigentes = pagadas.where((o) => o.envios.single.estado.vigente).toList()
-            ..sort((a, b) => a.creadaEn.compareTo(b.creadaEn));
-          final historial = pagadas.where((o) => !o.envios.single.estado.vigente).toList();
-          final lista = _historial ? historial : vigentes;
+          final buscadas = pagadas.where((o) => coincideBusqueda(o, _buscar.text)).toList();
+          int contar(FiltroOrdenes f) => buscadas.where((o) => f.incluye(o.envios.single.estado)).length;
+          final vigentes = buscadas.where((o) => o.envios.single.estado.vigente).toList();
+          final lista = buscadas.where((o) => _filtro.incluye(o.envios.single.estado)).toList()
+            ..sort((a, b) => _filtro == FiltroOrdenes.vigentes ||
+                    _filtro == FiltroOrdenes.porDespachar ||
+                    _filtro == FiltroOrdenes.enPreparacion
+                ? a.creadaEn.compareTo(b.creadaEn)
+                : b.creadaEn.compareTo(a.creadaEn));
 
           return RefreshIndicator(
             onRefresh: () => ref.refresh(ordenesProvider.future),
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: [
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(value: false, label: Text('Vigentes (${vigentes.length})')),
-                    ButtonSegment(value: true, label: Text('Historial (${historial.length})')),
-                  ],
-                  selected: {_historial},
-                  onSelectionChanged: (s) => setState(() => _historial = s.first),
+                TextField(
+                  key: const Key('ordenes-buscar'),
+                  controller: _buscar,
+                  onChanged: (_) => setState(() {}),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Busca folio, cliente o producto',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _buscar.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Borrar búsqueda',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () => setState(_buscar.clear),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final f in FiltroOrdenes.values) ...[
+                        ChoiceChip(
+                          key: Key('filtro-${f.name}'),
+                          label: Text('${f.etiqueta} (${contar(f)})'),
+                          selected: _filtro == f,
+                          showCheckmark: false,
+                          onSelected: (_) => setState(() => _filtro = f),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
-                if (!_historial && vigentes.isNotEmpty) ...[
+                if (_filtro == FiltroOrdenes.vigentes && vigentes.isNotEmpty) ...[
                   _ResumenEstados(vigentes: vigentes),
                   const SizedBox(height: 12),
                 ],
@@ -62,8 +154,14 @@ class _OrdenesVigentesPageState extends ConsumerState<OrdenesVigentesPage> {
                   Padding(
                     padding: const EdgeInsets.only(top: 48),
                     child: VacioView(
-                      titulo: _historial ? 'Sin envíos entregados todavía' : 'No tienes envíos pendientes',
-                      mensaje: _historial ? null : 'Cuando un cliente pague una orden con tus productos, aparece acá.',
+                      titulo: _buscar.text.isNotEmpty
+                          ? 'Ninguna orden calza con la búsqueda'
+                          : _filtro == FiltroOrdenes.vigentes
+                              ? 'No tienes envíos pendientes'
+                              : 'Sin órdenes en "${_filtro.etiqueta}"',
+                      mensaje: _filtro == FiltroOrdenes.vigentes && _buscar.text.isEmpty
+                          ? 'Cuando un cliente pague una orden con tus productos, aparece acá.'
+                          : null,
                     ),
                   ),
                 for (final o in lista) ...[
@@ -145,8 +243,8 @@ class _TarjetaOrden extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Text(orden.codigo, style: textTheme.titleMedium),
-                  const Spacer(),
+                  Expanded(child: Text(orden.codigo, style: textTheme.titleMedium)),
+                  const SizedBox(width: 8),
                   EstadoChip.envio(envio.estado),
                 ],
               ),

@@ -35,28 +35,40 @@
 @if (errorAccion()) {
   <p class="mensaje" role="alert">{{ errorAccion() }}</p>
 }
+@if (aviso()) {
+  <p class="aviso-ok" role="status">
+    <span>{{ aviso() }}</span>
+    <button type="button" class="btn btn-secondary" (click)="aviso.set(null)" aria-label="Cerrar el aviso">Cerrar</button>
+  </p>
+}
 
 @if (panel(); as p) {
-  <section class="panel" aria-labelledby="t-panel">
+  <section #panelRef class="panel" aria-labelledby="t-panel">
     <h3 id="t-panel">{{ p === "crear" ? "Nuevo usuario" : "Editar usuario" }}</h3>
     @if (errorForm()) { <p class="mensaje" role="alert">{{ errorForm() }}</p> }
     <div class="grid">
       <div class="field">
         <label for="u-nombre">Nombre</label>
-        <input id="u-nombre" class="input" maxlength="120" [value]="fNombre()" (input)="fNombre.set($any($event.target).value)" />
+        <input id="u-nombre" class="input" maxlength="120" autocomplete="off" [value]="fNombre()" (input)="fNombre.set($any($event.target).value)"
+          (blur)="tocar('nombre')" [attr.aria-invalid]="!!errorCampo('nombre')" [attr.aria-describedby]="errorCampo('nombre') ? 'u-nombre-error' : null" />
+        @if (errorCampo("nombre"); as e) { <span id="u-nombre-error" class="ayuda">{{ e }}</span> }
       </div>
       <div class="field">
         <label for="u-email">Email</label>
-        <input id="u-email" class="input" type="email" maxlength="160" [disabled]="p !== 'crear'" [value]="fEmail()" (input)="fEmail.set($any($event.target).value)" />
+        <input id="u-email" class="input" type="email" maxlength="160" autocomplete="off" [disabled]="p !== 'crear'" [value]="fEmail()" (input)="fEmail.set($any($event.target).value)"
+          (blur)="tocar('email')" [attr.aria-invalid]="!!errorCampo('email')" [attr.aria-describedby]="errorCampo('email') ? 'u-email-error' : null" />
+        @if (errorCampo("email"); as e) { <span id="u-email-error" class="ayuda">{{ e }}</span> }
       </div>
       <div class="field">
         <label for="u-rol">Rol</label>
-        <select id="u-rol" class="input" [disabled]="p !== 'crear' && esPropio(p)" (change)="fRol.set($any($event.target).value)">
+        <select id="u-rol" class="input" [disabled]="p !== 'crear' && esPropio(p)" (change)="fRol.set($any($event.target).value)"
+          (blur)="tocar('rolId')" [attr.aria-invalid]="!!errorCampo('rolId')" [attr.aria-describedby]="errorCampo('rolId') ? 'u-rol-error' : null">
           <option value="" [selected]="fRol() === ''">Selecciona…</option>
           @for (r of opciones().roles; track r.id) {
             <option [value]="r.id" [selected]="fRol() === '' + r.id">{{ r.nombre }}</option>
           }
         </select>
+        @if (errorCampo("rolId"); as e) { <span id="u-rol-error" class="ayuda">{{ e }}</span> }
       </div>
       <div class="field">
         <label for="u-org">Organización</label>
@@ -68,16 +80,31 @@
           [deshabilitado]="p !== 'crear' && esPropio(p)"
           (elegida)="onOrganizacionForm($event)"
         />
+        @if (errorCampo("organizacionId"); as e) { <span class="ayuda" role="alert">{{ e }}</span> }
       </div>
       @if (p === "crear") {
         <div class="field">
           <label for="u-rut">RUT (opcional)</label>
-          <input id="u-rut" class="input" maxlength="12" [value]="fRut()" (input)="fRut.set($any($event.target).value)" />
+          <input id="u-rut" class="input" maxlength="12" autocomplete="off" placeholder="12.345.678-5" [value]="fRut()"
+            (input)="fRut.set($any($event.target).value)" (blur)="alSalirRut()"
+            [attr.aria-invalid]="!!errorCampo('rut')" [attr.aria-describedby]="errorCampo('rut') ? 'u-rut-error' : 'u-rut-ayuda'" />
+          @if (errorCampo("rut"); as e) {
+            <span id="u-rut-error" class="ayuda">{{ e }}</span>
+          } @else {
+            <span id="u-rut-ayuda" class="pista">Con dígito verificador; los puntos y el guion se agregan solos.</span>
+          }
         </div>
       }
       <div class="field">
         <label for="u-tel">Teléfono (opcional)</label>
-        <input id="u-tel" class="input" maxlength="24" [value]="fTelefono()" (input)="fTelefono.set($any($event.target).value)" />
+        <input id="u-tel" class="input" type="tel" inputmode="tel" maxlength="24" autocomplete="off" [placeholder]="telefonoEjemplo" [value]="fTelefono()"
+          (input)="fTelefono.set($any($event.target).value)" (blur)="alSalirTelefono()"
+          [attr.aria-invalid]="!!errorCampo('telefono')" [attr.aria-describedby]="errorCampo('telefono') ? 'u-tel-error' : 'u-tel-ayuda'" />
+        @if (errorCampo("telefono"); as e) {
+          <span id="u-tel-error" class="ayuda">{{ e }}</span>
+        } @else {
+          <span id="u-tel-ayuda" class="pista">Celular o fijo chileno, con o sin +56.</span>
+        }
       </div>
       <div class="field">
         <label for="u-mfa">Segundo factor (2FA)</label>
@@ -101,7 +128,7 @@
         <label><input type="radio" name="modo" [checked]="fModo() === 'clave_temporal'" (change)="fModo.set('clave_temporal')" /> Mostrar la clave temporal una sola vez</label>
       </fieldset>
     } @else {
-      <p class="estado">Si el usuario tiene 2FA “Activo”, no podrá ingresar hasta que el segundo factor esté implementado.</p>
+      <p class="estado">El correo no se cambia. Con el segundo factor activo u obligatorio, al ingresar al panel se le pide además un código que llega a su correo.</p>
     }
     <div class="botones">
       <button type="button" class="btn btn-primary" [disabled]="guardando()" (click)="guardar()">

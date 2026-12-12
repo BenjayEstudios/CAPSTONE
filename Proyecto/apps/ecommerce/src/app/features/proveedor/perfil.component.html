@@ -94,11 +94,22 @@
 
               <fieldset>
                 <legend>Cuenta de liquidación</legend>
-                <div class="grilla">
-                  <label class="field"><span>Banco</span><input class="input" name="banco" maxlength="60" [(ngModel)]="f.banco" /></label>
-                  <label class="field"><span>Número de cuenta</span><input class="input" name="cuenta" maxlength="40" inputmode="numeric" [(ngModel)]="f.cuentaBancaria" /></label>
+                <p class="ayuda" id="ayuda-cuenta">Cotizapp usa estos datos para depositar tus liquidaciones (la semanal de cada martes y los depósitos anticipados que pidas). La cuenta debe estar a nombre de la empresa.</p>
+                <div class="grilla tres">
+                  <label class="field"><span>Banco</span>
+                    <select class="input" name="banco" aria-describedby="ayuda-cuenta" [(ngModel)]="f.banco">
+                      <option value="">Elige tu banco</option>
+                      @for (b of bancos(); track b) { <option [value]="b">{{ b }}</option> }
+                    </select>
+                  </label>
+                  <label class="field"><span>Tipo de cuenta</span>
+                    <select class="input" name="tipoCuenta" aria-describedby="ayuda-cuenta" [(ngModel)]="f.tipoCuentaBancaria">
+                      <option value="">Elige el tipo</option>
+                      @for (t of tiposCuenta; track t.valor) { <option [value]="t.valor">{{ t.etiqueta }}</option> }
+                    </select>
+                  </label>
+                  <label class="field"><span>Número de cuenta</span><input class="input" name="cuenta" maxlength="40" inputmode="numeric" aria-describedby="ayuda-cuenta" [(ngModel)]="f.cuentaBancaria" /></label>
                 </div>
-                <p class="ayuda">Cotizapp deposita aquí tus liquidaciones de cada martes.</p>
               </fieldset>
 
               @if (intentado() && problemas().length) {

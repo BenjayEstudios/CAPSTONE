@@ -1,5 +1,21 @@
+// 2026-12-12: "inicio_actividades" reemplaza a "carpeta_tributaria". Los tipos,
+// nombres de documentos y tipos de cuenta se leen de @cotizapp/domain por ruta
+// (alias "@cotizapp/documentos-proveedor" y "@cotizapp/bancos" de tsconfig.json,
+// el mismo mecanismo que "@cotizapp/reglas-cuenta"): ya no son copias.
+import { CATALOGO_DOCUMENTOS_PROVEEDOR, type ProveedorDocumentoTipo } from "@cotizapp/documentos-proveedor";
+import type { TipoCuentaBancaria } from "@cotizapp/bancos";
+
+export { TIPOS_DOCUMENTO_PROVEEDOR } from "@cotizapp/documentos-proveedor";
+export { ETIQUETA_TIPO_CUENTA } from "@cotizapp/bancos";
+export type { TipoCuentaBancaria };
+export type TipoDocumento = ProveedorDocumentoTipo;
 export type EstadoProveedor = "en_revision" | "activa" | "suspendida";
-export type TipoDocumento = "carpeta_tributaria" | "resolucion_sanitaria" | "vigencia";
+
+export const NOMBRE_DOCUMENTO: Readonly<Record<TipoDocumento, string>> = {
+  inicio_actividades: CATALOGO_DOCUMENTOS_PROVEEDOR.inicio_actividades.nombre,
+  resolucion_sanitaria: CATALOGO_DOCUMENTOS_PROVEEDOR.resolucion_sanitaria.nombre,
+  vigencia: CATALOGO_DOCUMENTOS_PROVEEDOR.vigencia.nombre
+};
 export type VigenciaDocumento = "al_dia" | "por_vencer" | "vencido";
 export type RevisionEstado = "pendiente" | "aprobado" | "rechazado";
 
@@ -61,6 +77,8 @@ export interface ProveedorFicha {
   comisionPct: number | null;
   banco: string | null;
   cuentaBancaria: string | null;
+  /** 2026-12-12; opcional con un backend anterior. */
+  tipoCuentaBancaria?: TipoCuentaBancaria | null;
   creadaEn: string;
   documentos: DocumentoProveedor[];
   requisitos: { documentosFaltantes: TipoDocumento[]; puedeAprobar: boolean };

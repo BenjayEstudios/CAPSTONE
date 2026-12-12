@@ -1,48 +1,30 @@
 <div class="contenedor pagina">
-  <aside class="filtros" aria-label="Filtros">
-    <p class="etiqueta">Filtros</p>
+  <aside class="lateral">
+    <app-panel-categorias [seleccionada]="filtros().categoriaId" [mezclar]="true" />
 
-    <fieldset>
-      <legend>Categoría</legend>
-      <label class="opcion">
-        <input type="radio" name="categoria" [checked]="!filtros().categoriaId" (change)="filtrar({ categoria: null })" />
-        Todas
-      </label>
-      @for (c of categorias(); track c.id) {
-        <label class="opcion raiz">
-          <input type="radio" name="categoria" [checked]="filtros().categoriaId === c.id" (change)="filtrar({ categoria: c.id })" />
-          {{ c.nombre }} <span class="n">{{ c.productos }}</span>
-        </label>
-        @for (h of c.hijos; track h.id) {
-          @if (h.productos > 0) {
-            <label class="opcion hija">
-              <input type="radio" name="categoria" [checked]="filtros().categoriaId === h.id" (change)="filtrar({ categoria: h.id })" />
-              {{ h.nombre }} <span class="n">{{ h.productos }}</span>
-            </label>
-          }
-        }
+    <div class="filtros" role="group" aria-label="Filtros">
+      <p class="etiqueta">Filtros</p>
+
+      <fieldset>
+        <legend>Plazo de entrega</legend>
+        <div class="segmento" role="group" aria-label="Plazo de entrega">
+          <button type="button" [class.activo]="!filtros().plazoMaxHoras" [attr.aria-pressed]="!filtros().plazoMaxHoras" (click)="filtrar({ plazo: null })">Cualquiera</button>
+          <button type="button" [class.activo]="filtros().plazoMaxHoras === 24" [attr.aria-pressed]="filtros().plazoMaxHoras === 24" (click)="filtrar({ plazo: 24 })">24 h</button>
+          <button type="button" [class.activo]="filtros().plazoMaxHoras === 48" [attr.aria-pressed]="filtros().plazoMaxHoras === 48" (click)="filtrar({ plazo: 48 })">Hasta 48 h</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Mínimo de compra</legend>
+        <label class="opcion"><input type="radio" name="minimo" [checked]="!filtros().maxMinimoCompra" (change)="filtrar({ minimo: null })" /> Cualquiera</label>
+        <label class="opcion"><input type="radio" name="minimo" [checked]="filtros().maxMinimoCompra === 1" (change)="filtrar({ minimo: 1 })" /> Sin mínimo</label>
+        <label class="opcion"><input type="radio" name="minimo" [checked]="filtros().maxMinimoCompra === 6" (change)="filtrar({ minimo: 6 })" /> Hasta 6 cajas</label>
+      </fieldset>
+
+      @if (hayFiltros()) {
+        <button type="button" class="btn-link" (click)="limpiar()">Quitar filtros</button>
       }
-    </fieldset>
-
-    <fieldset>
-      <legend>Plazo de entrega</legend>
-      <div class="segmento" role="group" aria-label="Plazo de entrega">
-        <button type="button" [class.activo]="!filtros().plazoMaxHoras" [attr.aria-pressed]="!filtros().plazoMaxHoras" (click)="filtrar({ plazo: null })">Cualquiera</button>
-        <button type="button" [class.activo]="filtros().plazoMaxHoras === 24" [attr.aria-pressed]="filtros().plazoMaxHoras === 24" (click)="filtrar({ plazo: 24 })">24 h</button>
-        <button type="button" [class.activo]="filtros().plazoMaxHoras === 48" [attr.aria-pressed]="filtros().plazoMaxHoras === 48" (click)="filtrar({ plazo: 48 })">Hasta 48 h</button>
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Mínimo de compra</legend>
-      <label class="opcion"><input type="radio" name="minimo" [checked]="!filtros().maxMinimoCompra" (change)="filtrar({ minimo: null })" /> Cualquiera</label>
-      <label class="opcion"><input type="radio" name="minimo" [checked]="filtros().maxMinimoCompra === 1" (change)="filtrar({ minimo: 1 })" /> Sin mínimo</label>
-      <label class="opcion"><input type="radio" name="minimo" [checked]="filtros().maxMinimoCompra === 6" (change)="filtrar({ minimo: 6 })" /> Hasta 6 cajas</label>
-    </fieldset>
-
-    @if (hayFiltros()) {
-      <button type="button" class="btn-link" (click)="limpiar()">Quitar filtros</button>
-    }
+    </div>
   </aside>
 
   <section class="resultados" aria-labelledby="titulo-catalogo">
@@ -84,20 +66,7 @@
         } @else if (vista() === "tarjetas") {
           <ul class="tarjetas">
             @for (prod of p.items; track prod.id) {
-              <li class="tarjeta">
-                <a [routerLink]="['/producto', prod.id]" [queryParams]="{ origen: 'catalogo' }" class="imagen" [attr.aria-label]="prod.nombre">
-                  @if (prod.imagenUrl) { <img [src]="prod.imagenUrl" [alt]="prod.nombre" loading="lazy" /> }
-                  @else { <span aria-hidden="true">{{ prod.formato }}</span> }
-                </a>
-                <p class="etiqueta">{{ nombreCategoria(prod.categoriaId) }}</p>
-                <h2><a [routerLink]="['/producto', prod.id]" [queryParams]="{ origen: 'catalogo' }">{{ prod.nombre }}</a></h2>
-                <p class="formato">{{ prod.formato }}@if (prod.marca) { · {{ prod.marca }} }</p>
-                <p class="precio"><span class="desde">Desde</span> {{ clp(prod.precioPorUnidadDesde) }} <span class="desde">c/u</span></p>
-                <p class="detalle">{{ porMedida(prod.precioPorUnidadDesde, prod.contenido, prod.unidad) }} · por caja · entrega desde {{ plazo(prod.plazoMinHoras) }}</p>
-                <a [routerLink]="['/producto', prod.id]" [queryParams]="{ origen: 'catalogo' }" class="btn btn-primary btn-block">
-                  Comparar {{ prod.ofertas }} {{ prod.ofertas === 1 ? "distribuidor" : "distribuidores" }}
-                </a>
-              </li>
+              <li><app-tarjeta-producto [producto]="prod" origen="catalogo" /></li>
             }
           </ul>
         } @else {

@@ -61,8 +61,9 @@ void main() {
 
     await tester.tap(find.text('Busca aceite, harina, queso…'));
     await tester.pumpAndSettle();
-    // 16: los guantes de nitrilo están archivados (KAN-222).
-    expect(find.text('16 productos'), findsOneWidget);
+    // 14: los guantes de nitrilo (KAN-222) y, desde el 12-12, la palta y el
+    // tomate (Frutas y verduras) están archivados.
+    expect(find.text('14 productos'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'queso');
     await tester.pump(const Duration(milliseconds: 400)); // debounce

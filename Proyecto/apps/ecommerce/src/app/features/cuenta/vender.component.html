@@ -1,14 +1,5 @@
 <div class="contenedor pagina">
-  <aside class="panel">
-    <p class="etiqueta">Para distribuidores de alimentos</p>
-    <h1>Vende en Cotizapp</h1>
-    <p class="bajada">Publica tus precios donde los restaurantes y pymes comparan antes de comprar. Ellos pagan una vez; tú recibes tu parte en la liquidación semanal.</p>
-    <ul class="razones">
-      <li><div><strong>1 · Envías la solicitud</strong><span>Datos legales de la empresa, de quien la representa y de contacto.</span></div></li>
-      <li><div><strong>2 · Subes tus documentos</strong><span>Ingresas con tu correo y clave y subes la carpeta tributaria, la resolución sanitaria y el certificado de vigencia. El equipo de Cotizapp los revisa.</span></div></li>
-      <li><div><strong>3 · Publicas tus ofertas</strong><span>Cuando aprobamos tu empresa se abre el panel completo: eliges productos del catálogo y fijas precio, stock y entrega.</span></div></li>
-    </ul>
-  </aside>
+  <app-panel-cuenta variante="distribuidor" />
 
   <section class="tarjeta" aria-labelledby="titulo-vender">
     @if (enviada(); as e) {
@@ -16,7 +7,7 @@
         <p class="etiqueta">Solicitud enviada</p>
         <h2 id="titulo-vender">Recibimos la solicitud de {{ e.empresa }}</h2>
         <p>Quedó <strong>en revisión</strong>. Ya puedes ingresar con <strong>{{ e.email }}</strong> y tu clave para subir los documentos de la empresa; cuando los revisemos y aprobemos tu empresa, tendrás el panel completo para publicar tus ofertas.</p>
-        <p class="sub">Necesitas la carpeta tributaria, la resolución sanitaria y el certificado de vigencia, en PDF, JPG o PNG de hasta 5 MB.</p>
+        <p class="sub">Necesitas el inicio de actividades, la resolución sanitaria y el certificado de vigencia, en PDF, JPG o PNG de hasta 5 MB.</p>
         <div class="acciones-enviada">
           <a routerLink="/ingresar" [queryParams]="{ returnUrl: '/proveedor/documentos' }" class="btn btn-primary">Ingresar y subir documentos</a>
           <a routerLink="/catalogo" class="btn btn-secondary">Ver el catálogo</a>
@@ -41,7 +32,7 @@
           <div class="fila-campos">
             <div class="field">
               <label for="rutEmpresa">RUT de la empresa</label>
-              <input id="rutEmpresa" class="input" formControlName="rutEmpresa" placeholder="76.086.428-5" (blur)="formatear('rutEmpresa')" />
+              <input id="rutEmpresa" class="input" formControlName="rutEmpresa" placeholder="76.086.428-5" (input)="escribirRut('rutEmpresa')" (blur)="formatear('rutEmpresa')" inputmode="text" />
               @if (invalido("rutEmpresa")) { <span class="ayuda error">{{ form.controls.rutEmpresa.value ? "Revisa el RUT de la empresa: el dígito verificador no calza." : "Escribe el RUT de la empresa." }}</span> }
             </div>
             <div class="field">
@@ -57,7 +48,8 @@
             </div>
             <div class="field">
               <label for="telefonoEmpresa">Teléfono de la empresa <span class="ayuda">(opcional)</span></label>
-              <input id="telefonoEmpresa" class="input" type="tel" formControlName="telefonoEmpresa" placeholder="+56 2 2345 6789" />
+              <input id="telefonoEmpresa" class="input" type="tel" formControlName="telefonoEmpresa" placeholder="+56 2 2345 6789" (blur)="formatearTel('telefonoEmpresa')" />
+          @if (invalido("telefonoEmpresa")) { <span class="ayuda error">Revisa el teléfono: usa el formato +56 9 1234 5678.</span> }
             </div>
           </div>
         </fieldset>
@@ -72,12 +64,13 @@
           <div class="fila-campos">
             <div class="field">
               <label for="rut">RUT del representante</label>
-              <input id="rut" class="input" formControlName="rut" placeholder="12.345.678-5" (blur)="formatear('rut')" />
+              <input id="rut" class="input" formControlName="rut" placeholder="12.345.678-5" (input)="escribirRut('rut')" (blur)="formatear('rut')" inputmode="text" />
               @if (invalido("rut")) { <span class="ayuda error">{{ form.controls.rut.value ? "Revisa el RUT: el dígito verificador no calza." : "Escribe el RUT del representante." }}</span> }
             </div>
             <div class="field">
               <label for="telefono">Teléfono <span class="ayuda">(opcional)</span></label>
-              <input id="telefono" class="input" type="tel" formControlName="telefono" autocomplete="tel" placeholder="+56 9 1234 5678" />
+              <input id="telefono" class="input" type="tel" formControlName="telefono" autocomplete="tel" placeholder="+56 9 1234 5678" (blur)="formatearTel('telefono')" />
+          @if (invalido("telefono")) { <span class="ayuda error">Revisa el teléfono: usa el formato +56 9 1234 5678.</span> }
             </div>
           </div>
         </fieldset>
@@ -93,22 +86,27 @@
           <div class="fila-campos">
             <div class="field">
               <label for="clave">Contraseña</label>
-              <input id="clave" class="input" type="password" formControlName="clave" autocomplete="new-password" aria-describedby="ayuda-clave" />
+              <app-campo-clave para="clave">
+                <input id="clave" class="input" type="password" formControlName="clave" autocomplete="new-password" aria-describedby="requisitos-clave" />
+              </app-campo-clave>
               @if (invalido("clave") && form.controls.clave.errors?.["clave"]) {
                 <span class="ayuda error">{{ form.controls.clave.errors?.["clave"] }}</span>
-              } @else {
-                <span id="ayuda-clave" class="ayuda">Al menos 8 caracteres, con letras y números.</span>
               }
             </div>
             <div class="field">
               <label for="confirmar">Repite la contraseña</label>
-              <input id="confirmar" class="input" type="password" formControlName="confirmar" autocomplete="new-password" />
+              <app-campo-clave para="confirmar">
+                <input id="confirmar" class="input" type="password" formControlName="confirmar" autocomplete="new-password" />
+              </app-campo-clave>
               @if (form.controls.confirmar.touched && form.errors?.["clavesDistintas"]) {
                 <span class="ayuda error">Las contraseñas no coinciden.</span>
               }
             </div>
           </div>
+          <app-requisitos-clave [clave]="form.controls.clave.value" idLista="requisitos-clave" />
         </fieldset>
+
+        <p class="legal-form">Al enviar la solicitud aceptas los <a routerLink="/terminos">Términos y condiciones</a> y la <a routerLink="/privacidad">Política de privacidad</a>. Tus datos de inventario y ventas son tuyos.</p>
 
         <button type="submit" class="btn btn-primary btn-block" [disabled]="cargando()">
           @if (cargando()) { <app-cargando tamano="mini" sobreOscuro /> Enviando la solicitud... } @else { Enviar solicitud }

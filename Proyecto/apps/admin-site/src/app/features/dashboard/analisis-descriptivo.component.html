@@ -1,0 +1,268 @@
+<section class="analisis" aria-labelledby="t-analisis">
+  <header class="cabecera">
+    <div>
+      <h3 id="t-analisis">Análisis descriptivo: ¿qué ha sucedido?</h3>
+      @if (datos(); as d) {
+        <p class="sub">
+          {{ rango(d.desde, d.hasta) }} · comparado con {{ d.etiquetaAnterior }} ({{ rango(d.anterior.desde, d.anterior.hasta) }})
+        </p>
+      }
+    </div>
+    <div class="filtros">
+      <div class="periodos" role="group" aria-label="Período del análisis">
+        @for (p of periodos; track p.valor) {
+          <button type="button" class="periodo" [class.activo]="periodo() === p.valor" [attr.aria-pressed]="periodo() === p.valor" (click)="elegirPeriodo(p.valor)">
+            {{ p.etiqueta }}
+          </button>
+        }
+      </div>
+      @if (periodo() === "mes") {
+        <div class="field">
+          <label for="a-mes" class="sr-only">Mes del análisis</label>
+          <app-selector-mes idCampo="a-mes" [max]="mesMax" [valor]="mes()" (cambio)="onMes($event)" />
+        </div>
+      }
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="mensaje" role="alert">
+      {{ error() }} <button type="button" class="btn btn-secondary" (click)="cargar()">Reintentar</button>
+    </p>
+  } @else if (!datos()) {
+    <app-cargando texto="Analizando el período…" />
+  } @else {
+    @let d = datos()!;
+    <div [class.cargando]="cargando()" [attr.aria-busy]="cargando()">
+      <section class="esencial" aria-labelledby="t-esencial">
+        <h4 id="t-esencial">Lo esencial de {{ d.etiqueta }}</h4>
+        <ul>
+          @for (f of d.resumen; track $index) {
+            <li>{{ f }}</li>
+          }
+        </ul>
+      </section>
+
+      <section class="kpis" aria-label="Indicadores del período">
+        @for (t of tarjetas(); track t.id; let i = $index) {
+          <article class="kpi" [class.kpi-destacado]="i === 0">
+            <h5>{{ t.titulo }}</h5>
+            <p class="valor">{{ valorKpi(t) }}</p>
+            <p class="var" [class]="'var ' + claseVar(t.kpi.variacionPct)">
+              {{ variacion(t.kpi.variacionPct) }}
+              <span class="previo">(antes: {{ t.moneda ? clp(t.kpi.anterior) : t.kpi.anterior.toLocaleString("es-CL") }})</span>
+            </p>
+          </article>
+        }
+      </section>
+
+      <section class="panel" aria-labelledby="t-serie">
+        <h4 id="t-serie">Ventas por día</h4>
+        <p class="frase">{{ d.ventas.frase }}</p>
+        <ul class="leyenda" aria-label="Leyenda">
+          <li><span class="clave clave-actual" aria-hidden="true"></span>{{ rango(d.desde, d.hasta) }}</li>
+          <li><span class="clave clave-anterior" aria-hidden="true"></span>Período anterior ({{ rango(d.anterior.desde, d.anterior.hasta) }})</li>
+        </ul>
+        @let g = grafico();
+        <div class="grafico-wrap">
+          <svg
+            class="grafico"
+            [attr.viewBox]="'0 0 ' + g.ancho + ' ' + g.alto"
+            role="img"
+            tabindex="0"
+            aria-labelledby="gs-titulo gs-desc"
+            (keydown)="onTeclaGrafico($event)"
+            (mouseleave)="foco.set(null)"
+            (blur)="foco.set(null)"
+          >
+            <title id="gs-titulo">Ventas por día, {{ d.etiqueta }}, comparadas con {{ d.etiquetaAnterior }}</title>
+            <desc id="gs-desc">Gráfico de líneas con {{ g.puntos.length }} días. Usa las flechas para recorrer los días; la tabla de datos está disponible con el botón Ver tabla.</desc>
+            @for (t of g.ticks; track t.y) {
+              <line [attr.x1]="g.izq" [attr.x2]="g.ancho - g.der" [attr.y1]="t.y" [attr.y2]="t.y" class="grilla" />
+              <text [attr.x]="g.izq - 8" [attr.y]="t.y + 4" text-anchor="end" class="eje">{{ compacto(t.valor) }}</text>
+            }
+            @for (e of g.etiquetasX; track e.fecha) {
+              <text [attr.x]="e.x" [attr.y]="g.base + 20" [attr.text-anchor]="e.ancla" class="eje">{{ dia(e.fecha) }}</text>
+            }
+            <path [attr.d]="g.areaActual" class="area-actual" />
+            <path [attr.d]="g.lineaAnterior" class="linea linea-anterior" />
+            <path [attr.d]="g.lineaActual" class="linea linea-actual" />
+            @if (puntoFoco(); as p) {
+              <line [attr.x1]="p.x" [attr.x2]="p.x" [attr.y1]="g.sup" [attr.y2]="g.base" class="cruz" />
+              @if (p.yAnterior !== null) {
+                <circle [attr.cx]="p.x" [attr.cy]="p.yAnterior" r="4.5" class="marca marca-anterior" />
+              }
+              <circle [attr.cx]="p.x" [attr.cy]="p.yActual" r="4.5" class="marca marca-actual" />
+            }
+            @for (p of g.puntos; track p.fecha; let i = $index) {
+              <rect [attr.x]="p.x - g.paso / 2" [attr.y]="g.sup" [attr.width]="g.paso" [attr.height]="g.base - g.sup" class="zona" (mouseenter)="foco.set(i)" />
+            }
+          </svg>
+          @if (puntoFoco(); as p) {
+            <div class="detalle-flotante" role="status" [style.left.%]="posicionDetalle(p.x)">
+              <strong>{{ dia(p.fecha) }}</strong>
+              <span><span class="clave clave-actual" aria-hidden="true"></span>{{ clp(p.monto) }}</span>
+              @if (p.fechaAnterior) {
+                <span><span class="clave clave-anterior" aria-hidden="true"></span>{{ dia(p.fechaAnterior) }}: {{ clp(p.montoAnterior) }}</span>
+              }
+            </div>
+          }
+        </div>
+        <button type="button" class="btn btn-secondary btn-tabla" [attr.aria-expanded]="verTabla()" aria-controls="tabla-serie" (click)="verTabla.set(!verTabla())">
+          {{ verTabla() ? "Ocultar tabla" : "Ver tabla" }}
+        </button>
+        @if (verTabla()) {
+          <div class="tabla-wrap" id="tabla-serie">
+            <table class="tabla">
+              <caption class="sr-only">Ventas por día del período y del período anterior</caption>
+              <thead>
+                <tr><th scope="col">Día</th><th scope="col" class="num">Ventas</th><th scope="col">Día anterior</th><th scope="col" class="num">Ventas anterior</th></tr>
+              </thead>
+              <tbody>
+                @for (s of d.serie; track s.fecha) {
+                  <tr>
+                    <td>{{ dia(s.fecha) }}</td><td class="num">{{ clp(s.monto) }}</td>
+                    <td>{{ s.fechaAnterior ? dia(s.fechaAnterior) : "—" }}</td><td class="num">{{ s.fechaAnterior ? clp(s.montoAnterior) : "—" }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <div class="rejilla">
+        <section class="panel" aria-labelledby="t-cat">
+          <h4 id="t-cat">Categorías que más vendieron</h4>
+          <p class="frase">{{ d.categorias.frase }}</p>
+          @if (d.categorias.items.length > 0) {
+            <ol class="barras">
+              @for (c of d.categorias.items; track c.categoriaId) {
+                <li [title]="c.nombre + ': ' + clp(c.monto) + ' (' + parte(c.participacion) + '), antes ' + clp(c.anterior)">
+                  <span class="nombre">{{ c.nombre }}</span>
+                  <span class="pista"><span class="relleno" [style.width.%]="ancho(c.monto, maxCategoria())"></span></span>
+                  <span class="cifra">{{ clp(c.monto) }}</span>
+                  <span class="detalle" [class]="'detalle ' + claseVar(c.variacionPct)">{{ parte(c.participacion) }} · {{ variacion(c.variacionPct) }}</span>
+                </li>
+              }
+            </ol>
+          }
+        </section>
+
+        <section class="panel" aria-labelledby="t-prod">
+          <h4 id="t-prod">Productos más vendidos</h4>
+          <p class="frase">{{ d.productos.frase }}</p>
+          @if (d.productos.items.length > 0) {
+            <ol class="barras">
+              @for (p of d.productos.items; track p.productoId) {
+                <li [title]="p.nombre + ': ' + p.cajas + ' cajas, ' + clp(p.monto)">
+                  <a class="nombre" [routerLink]="['/catalogo-maestro', p.productoId]">{{ p.nombre }}</a>
+                  <span class="pista"><span class="relleno" [style.width.%]="ancho(p.monto, maxProducto())"></span></span>
+                  <span class="cifra">{{ clp(p.monto) }}</span>
+                  <span class="detalle">{{ p.cajas.toLocaleString("es-CL") }} {{ p.cajas === 1 ? "caja" : "cajas" }}</span>
+                </li>
+              }
+            </ol>
+          }
+        </section>
+
+        <section class="panel" aria-labelledby="t-prov-a">
+          <h4 id="t-prov-a">Proveedores con más ventas</h4>
+          <p class="frase">{{ d.proveedores.frase }}</p>
+          @if (d.proveedores.items.length > 0) {
+            <ol class="barras">
+              @for (p of d.proveedores.items; track p.proveedorId) {
+                <li [title]="p.nombre + ': ' + clp(p.monto) + ' en ' + p.ordenes + ' órdenes'">
+                  <span class="nombre">{{ p.nombre }}</span>
+                  <span class="pista"><span class="relleno" [style.width.%]="ancho(p.monto, maxProveedor())"></span></span>
+                  <span class="cifra">{{ clp(p.monto) }}</span>
+                  <span class="detalle">{{ parte(p.participacion) }} · {{ p.ordenes }} {{ p.ordenes === 1 ? "orden" : "órdenes" }}</span>
+                </li>
+              }
+            </ol>
+          }
+        </section>
+
+        <section class="panel" aria-labelledby="t-comp">
+          <h4 id="t-comp">Compradores nuevos y recurrentes</h4>
+          <p class="frase">{{ d.compradores.frase }}</p>
+          @if (segmentos().length > 0) {
+            <div
+              class="segmentada"
+              role="img"
+              [attr.aria-label]="d.compradores.nuevos + ' empresas nuevas y ' + d.compradores.recurrentes + ' recurrentes de ' + d.compradores.total"
+            >
+              @for (s of segmentos(); track s.clave) {
+                <span class="segmento" [class]="'segmento ' + s.clave" [style.flex-grow]="s.valor" [title]="s.etiqueta + ': ' + s.valor + ' (' + parte(s.parte) + ')'">
+                  @if (s.parte >= 0.15) {
+                    {{ parte(s.parte) }}
+                  }
+                </span>
+              }
+            </div>
+            <ul class="leyenda">
+              <li><span class="clave clave-nuevos" aria-hidden="true"></span>Nuevos: {{ d.compradores.nuevos }}</li>
+              <li><span class="clave clave-recurrentes" aria-hidden="true"></span>Recurrentes: {{ d.compradores.recurrentes }}</li>
+            </ul>
+          }
+        </section>
+
+        <section class="panel" aria-labelledby="t-busq">
+          <h4 id="t-busq">Búsquedas sin resultado</h4>
+          <p class="frase">{{ d.busquedas.frase }}</p>
+          @if (d.busquedas.total > 0) {
+            <p class="cifra-grande">
+              {{ tasa(d.busquedas.tasaSinResultados) }}
+              @if (puntos(d.busquedas.tasaSinResultados, d.busquedas.tasaAnterior); as pp) {
+                <span class="previo">({{ pp }} vs antes)</span>
+              }
+            </p>
+            @if (d.busquedas.terminos.length > 0) {
+              <ol class="terminos">
+                @for (t of d.busquedas.terminos; track t.termino) {
+                  <li><span>«{{ t.termino }}»</span><span class="cifra">{{ t.veces }}</span></li>
+                }
+              </ol>
+            }
+          }
+        </section>
+
+        <section class="panel" aria-labelledby="t-conv">
+          <h4 id="t-conv">Conversión: de la vista a la compra</h4>
+          <p class="frase">{{ d.conversion.frase }}</p>
+          @if (d.conversion.vistas > 0) {
+            <p class="cifra-grande">
+              {{ tasa(d.conversion.tasa) }}
+              @if (puntos(d.conversion.tasa, d.conversion.tasaAnterior); as pp) {
+                <span class="previo">({{ pp }} vs antes)</span>
+              }
+            </p>
+            <p class="nota">
+              {{ d.conversion.vistas.toLocaleString("es-CL") }} vistas → {{ d.conversion.clicks.toLocaleString("es-CL") }} clics en ofertas →
+              {{ d.conversion.conversiones.toLocaleString("es-CL") }} compras
+            </p>
+          }
+        </section>
+
+        <section class="panel" aria-labelledby="t-comunas">
+          <h4 id="t-comunas">Comunas con más demanda</h4>
+          <p class="frase">{{ d.comunas.frase }}</p>
+          @if (d.comunas.items.length > 0) {
+            <ol class="barras">
+              @for (c of d.comunas.items; track c.comunaId) {
+                <li [title]="c.nombre + ': ' + c.ordenes + ' órdenes, ' + clp(c.monto)">
+                  <span class="nombre">{{ c.nombre }}</span>
+                  <span class="pista"><span class="relleno" [style.width.%]="ancho(c.ordenes, maxComuna())"></span></span>
+                  <span class="cifra">{{ c.ordenes }}</span>
+                  <span class="detalle">{{ parte(c.participacion) }} · {{ clp(c.monto) }}</span>
+                </li>
+              }
+            </ol>
+          }
+        </section>
+      </div>
+
+      <app-tecnologia-ia [uso]="d.listaPreciosIA" />
+    </div>
+  }
+</section>

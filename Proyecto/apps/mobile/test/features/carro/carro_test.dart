@@ -24,15 +24,16 @@ void main() {
     final carro = await repo(elFogon).obtener();
 
     expect(carro.grupos.map((g) => g.nombre), ['Los Andes Food Service', 'FrigoSur', 'Valle Central Mayorista']);
-    // Precio por caja × cajas (KAN-212): 2 × $13.080, 1 × $62.940, 2 × $25.020.
-    expect(carro.grupos.map((g) => g.subtotal), [26160, 62940, 50040]);
+    // Precio por caja × cajas (KAN-212): 2 × $13.080, 1 × $62.940, 2 × $24.900
+    // (lentejas de Valle Central; hasta el 12-12 era el tomate, ya despublicado).
+    expect(carro.grupos.map((g) => g.subtotal), [26160, 62940, 49800]);
     expect(carro.grupos.map((g) => g.plazoHoras), [24, 24, 48]);
-    expect(carro.subtotal, 139140);
+    expect(carro.subtotal, 138900);
     expect(carro.despachos, 4990 + 6990 + 5990);
-    expect(carro.total, 157110);
+    expect(carro.total, 156870);
     // Por unidad: leche (1150-1090) × 12 un × 2 cajas; queso (11290-10490) × 6 un × 1 caja;
-    // el tomate solo lo vende Valle Central.
-    expect(carro.ahorro, 1440 + 4800);
+    // lentejas (2590-2490) × 10 un × 2 cajas (Valle Central es más barato que Los Andes).
+    expect(carro.ahorro, 1440 + 4800 + 2000);
     // GET /carro trae unidades por caja y mínimo (aditivos de KAN-212).
     final leche = carro.lineas.first;
     expect(leche.item.unidadesPorCaja, 12);

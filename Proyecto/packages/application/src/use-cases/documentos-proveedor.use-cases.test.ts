@@ -35,17 +35,37 @@ describe("documentos del proveedor (KAN-110)", () => {
     const { deps } = montar([
       doc(1, "resolucion_sanitaria", "2026-11-15"),
       doc(3, "resolucion_sanitaria", "2026-12-20", "pendiente"),
-      doc(2, "carpeta_tributaria", null, "rechazado")
+      doc(2, "inicio_actividades", null, "rechazado")
     ]);
     const { items } = await misDocumentos(deps)(2);
     expect(items.map((d) => [d.tipo, d.estado, d.actual?.id ?? null, d.anteriores])).toEqual([
-      ["carpeta_tributaria", "al_dia", 2, 0],
+      ["inicio_actividades", "al_dia", 2, 0],
       ["resolucion_sanitaria", "por_vencer", 3, 1],
       ["vigencia", "falta", null, 0]
     ]);
     expect(items[1]!.actual).toMatchObject({ venceEn: "2026-12-20", diasParaVencer: 30, revisionEstado: "pendiente" });
     expect(items[0]!.actual).toMatchObject({ revisionEstado: "rechazado", motivoRechazo: "Ilegible" });
     expect(items.map((d) => d.requiereVencimiento)).toEqual([false, true, true]);
+  });
+
+  it("2026-12-12: inicio de actividades reemplaza a la carpeta; revision por documento, textos de ayuda y resumen", async () => {
+    const { deps } = montar([doc(1, "inicio_actividades", null, "rechazado"), doc(2, "resolucion_sanitaria", "2027-06-30", "aprobado")]);
+    const r = await misDocumentos(deps)(2);
+    expect(r.items.map((d) => [d.tipo, d.nombre, d.revision])).toEqual([
+      ["inicio_actividades", "Inicio de actividades", "rechazado"],
+      ["resolucion_sanitaria", "Resolución sanitaria", "aprobado"],
+      ["vigencia", "Certificado de vigencia", "sin_subir"]
+    ]);
+    expect(r.items[0]!.descripcion).toContain("SII");
+    expect(r.items[0]!.dondeObtener).toContain("sii.cl");
+    expect(r.resumen).toEqual({ aprobados: 1, pendientes: 0, rechazados: 1, sinSubir: 1, completo: false });
+    const todos = await misDocumentos(montar([doc(1, "inicio_actividades", null), doc(2, "resolucion_sanitaria", "2027-06-30"), doc(3, "vigencia", "2027-06-30")]).deps)(2);
+    expect(todos.resumen.completo).toBe(true);
+  });
+
+  it("el tipo viejo carpeta_tributaria ya no se acepta", async () => {
+    const { deps } = montar();
+    await expect(subirDocumento(deps)(4, 2, { tipo: "carpeta_tributaria" }, PDF)).rejects.toMatchObject({ statusCode: 400, code: "VALIDACION" });
   });
 
   it("sube un PDF: nombre del servidor, revision pendiente, vigencia y auditoria", async () => {
@@ -57,10 +77,10 @@ describe("documentos del proveedor (KAN-110)", () => {
     expect(r).toMatchObject({ tipo: "vigencia", nombre: "Certificado de vigencia", revisionEstado: "pendiente", vigencia: "al_dia", diasParaVencer: 51 });
   });
 
-  it("la carpeta tributaria no exige vencimiento; acepta PNG", async () => {
+  it("el inicio de actividades no exige vencimiento; acepta PNG", async () => {
     const { deps, st } = montar();
-    await subirDocumento(deps)(4, 2, { tipo: "carpeta_tributaria" }, PNG);
-    expect(st.guardados).toEqual(["proveedores/2/documentos/carpeta_tributaria-abc.png"]);
+    await subirDocumento(deps)(4, 2, { tipo: "inicio_actividades" }, PNG);
+    expect(st.guardados).toEqual(["proveedores/2/documentos/inicio_actividades-abc.png"]);
   });
 
   it("rechaza: sin vencimiento cuando se exige, ya vencido, vacio, muy grande, otro formato, sin proveedor", async () => {
@@ -68,18 +88,18 @@ describe("documentos del proveedor (KAN-110)", () => {
     await expect(subirDocumento(deps)(4, 2, { tipo: "resolucion_sanitaria" }, PDF)).rejects.toMatchObject({ statusCode: 400, code: "VENCIMIENTO_REQUERIDO" });
     await expect(subirDocumento(deps)(4, 2, { tipo: "vigencia", venceEn: "2026-11-19" }, PDF)).rejects.toMatchObject({ code: "DOCUMENTO_VENCIDO" });
     await expect(subirDocumento(deps)(4, 2, { tipo: "vigencia", venceEn: "2026-11-20" }, PDF)).resolves.toBeDefined();
-    await expect(subirDocumento(deps)(4, 2, { tipo: "carpeta_tributaria" }, new Uint8Array())).rejects.toMatchObject({ code: "ARCHIVO_VACIO" });
-    await expect(subirDocumento({ ...deps, tamanoMaximoBytes: 4 })(4, 2, { tipo: "carpeta_tributaria" }, PDF)).rejects.toMatchObject({ statusCode: 413 });
-    await expect(subirDocumento(deps)(4, 2, { tipo: "carpeta_tributaria" }, new TextEncoder().encode("hola"))).rejects.toMatchObject({ code: "FORMATO_NO_SOPORTADO" });
+    await expect(subirDocumento(deps)(4, 2, { tipo: "inicio_actividades" }, new Uint8Array())).rejects.toMatchObject({ code: "ARCHIVO_VACIO" });
+    await expect(subirDocumento({ ...deps, tamanoMaximoBytes: 4 })(4, 2, { tipo: "inicio_actividades" }, PDF)).rejects.toMatchObject({ statusCode: 413 });
+    await expect(subirDocumento(deps)(4, 2, { tipo: "inicio_actividades" }, new TextEncoder().encode("hola"))).rejects.toMatchObject({ code: "FORMATO_NO_SOPORTADO" });
     await expect(subirDocumento(deps)(4, 2, { tipo: "patente" }, PDF)).rejects.toMatchObject({ statusCode: 400 });
-    await expect(subirDocumento(deps)(4, Number.NaN, { tipo: "carpeta_tributaria" }, PDF)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(subirDocumento(deps)(4, Number.NaN, { tipo: "inicio_actividades" }, PDF)).rejects.toMatchObject({ statusCode: 403 });
     expect(st.guardados).toHaveLength(1); // solo el valido llego al almacen
   });
 
   it("si falla el registro, borra el archivo guardado", async () => {
     const { deps, st } = montar([], true);
-    await expect(subirDocumento(deps)(4, 2, { tipo: "carpeta_tributaria" }, PDF)).rejects.toThrow("db caida");
-    expect(st.eliminados).toEqual(["proveedores/2/documentos/carpeta_tributaria-abc.pdf"]);
+    await expect(subirDocumento(deps)(4, 2, { tipo: "inicio_actividades" }, PDF)).rejects.toThrow("db caida");
+    expect(st.eliminados).toEqual(["proveedores/2/documentos/inicio_actividades-abc.pdf"]);
   });
 
   it("formato por firma binaria", () => {

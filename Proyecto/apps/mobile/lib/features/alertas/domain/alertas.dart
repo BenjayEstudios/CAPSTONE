@@ -15,7 +15,7 @@ class DocumentoProveedor {
     this.revision,
   });
 
-  // carpeta_tributaria | resolucion_sanitaria | vigencia
+  // inicio_actividades | resolucion_sanitaria | vigencia
   final String tipo;
   final DateTime? venceEn;
   final EstadoDocumento estado;
@@ -23,7 +23,10 @@ class DocumentoProveedor {
   // null si falta.
   final RevisionDocumento? revision;
 
+  // inicio_actividades reemplaza a carpeta_tributaria desde el 2026-12-12;
+  // la carpeta queda por si un backend anterior todavía la manda.
   String get nombre => switch (tipo) {
+        'inicio_actividades' => 'Inicio de actividades',
         'carpeta_tributaria' => 'Carpeta tributaria',
         'resolucion_sanitaria' => 'Resolución sanitaria',
         'vigencia' => 'Certificado de vigencia',
@@ -31,7 +34,7 @@ class DocumentoProveedor {
       };
 
   // Para concordar "vencida"/"vencido" y "la"/"el".
-  bool get femenino => tipo != 'vigencia';
+  bool get femenino => tipo == 'resolucion_sanitaria' || tipo == 'carpeta_tributaria';
 }
 
 class StockBajo {
@@ -123,12 +126,20 @@ enum Severidad { critica, advertencia, informativa }
 
 // Un aviso para la lista "Requiere atención".
 class Alerta {
-  const Alerta({required this.severidad, required this.titulo, required this.detalle, this.irAOrdenes = false});
+  const Alerta({
+    required this.severidad,
+    required this.titulo,
+    required this.detalle,
+    this.irAOrdenes = false,
+    this.irADocumentos = false,
+  });
 
   final Severidad severidad;
   final String titulo;
   final String detalle;
   final bool irAOrdenes;
+  // Documento que falta, rechazado, vencido o por vencer: abre Documentos.
+  final bool irADocumentos;
 }
 
 abstract interface class AlertasRepository {

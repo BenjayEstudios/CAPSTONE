@@ -25,7 +25,7 @@ String? redirigir(AsyncValue<Sesion?> sesion, String ubicacion) {
 
   // Un error al restaurar se trata como "sin sesión".
   final actual = sesion.valueOrNull;
-  final publica = ruta == Rutas.login || ruta == Rutas.conexion;
+  final publica = ruta == Rutas.login || ruta == Rutas.conexion || ruta == Rutas.recuperarClave;
 
   if (actual == null) {
     if (publica) return null;

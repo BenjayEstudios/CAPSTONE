@@ -14,7 +14,21 @@
 } @else {
   <div class="layout">
     <nav class="lista" aria-label="Correos del sistema">
-      @for (p of plantillas(); track p.clave) {
+      <div class="filtros-lista">
+        <label class="sr-only" for="f-plantilla">Buscar correo</label>
+        <input id="f-plantilla" class="input" type="search" placeholder="Buscar correo…" [value]="filtroTexto()" (input)="filtroTexto.set($any($event.target).value)" />
+        <label class="sr-only" for="f-plantilla-estado">Estado</label>
+        <select id="f-plantilla-estado" class="input" (change)="filtroEstado.set($any($event.target).value)">
+          <option value="" [selected]="filtroEstado() === ''">Todas</option>
+          <option value="activa" [selected]="filtroEstado() === 'activa'">Activas</option>
+          <option value="inactiva" [selected]="filtroEstado() === 'inactiva'">Inactivas</option>
+          <option value="editada" [selected]="filtroEstado() === 'editada'">Editadas</option>
+        </select>
+      </div>
+      @if (visibles().length === 0) {
+        <p class="sin-resultados" role="status">Ningún correo coincide.</p>
+      }
+      @for (p of visibles(); track p.clave) {
         <button
           type="button"
           class="item"

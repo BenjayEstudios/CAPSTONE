@@ -1,6 +1,61 @@
-import { EstadoLiquidacion } from "../../core/models/liquidaciones.models";
+import {
+  CorridaLiquidacion, EstadoLiquidacion, Liquidacion, OrigenCorrida, TipoLiquidacion
+} from "../../core/models/liquidaciones.models";
 
 export const ETIQUETA_ESTADO: Record<EstadoLiquidacion, string> = { pendiente: "Pendiente", pagada: "Pagada" };
+
+// ---- 2026-12-12: tipo de liquidacion y nominas de pago
+
+export const ETIQUETA_TIPO: Record<TipoLiquidacion, string> = { semanal: "Semanal", anticipada: "Anticipada" };
+
+export const ETIQUETA_ORIGEN: Record<OrigenCorrida, string> = {
+  tarea: "Tarea programada",
+  manual: "Manual",
+  proveedor: "Proveedor"
+};
+
+/** Con un backend anterior no vienen tipo, comisionAnticipo ni corridaId: semanal, 0 y null. */
+export function normalizarLiquidacion<T extends Liquidacion>(l: T): T {
+  return { ...l, tipo: l.tipo ?? "semanal", comisionAnticipo: Number(l.comisionAnticipo ?? 0), corridaId: l.corridaId ?? null };
+}
+
+/** Estado del correo con el Excel de la nomina. */
+export function estadoCorreoNomina(c: Pick<CorridaLiquidacion, "correoEnviadoA" | "correoError">): { texto: string; tono: "ok" | "error" | "neutro" } {
+  if (c.correoError) return { texto: `Error al enviar: ${c.correoError}`, tono: "error" };
+  if (c.correoEnviadoA) return { texto: `Enviado a ${c.correoEnviadoA}`, tono: "ok" };
+  return { texto: "No enviado", tono: "neutro" };
+}
+
+/**
+ * Nombre del archivo desde Content-Disposition (filename*=UTF-8''... o
+ * filename="..."); si no viene o no se puede leer, nomina-pago-<id>.xlsx.
+ */
+export function nombreArchivoNomina(disposicion: string | null | undefined, id: number): string {
+  const porDefecto = `nomina-pago-${id}.xlsx`;
+  if (!disposicion) return porDefecto;
+  const extendido = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(disposicion);
+  if (extendido) {
+    try {
+      return decodeURIComponent(extendido[1]!.trim().replace(/^"|"$/g, "")) || porDefecto;
+    } catch {
+      // cae al filename simple
+    }
+  }
+  const simple = /filename\s*=\s*"?([^";]+)"?/.exec(disposicion);
+  const nombre = simple?.[1]?.trim();
+  // Solo el nombre, sin rutas.
+  return nombre ? nombre.split(/[\\/]/).pop() || porDefecto : porDefecto;
+}
+
+/** Baja un blob como archivo con su nombre. */
+export function descargarArchivo(doc: Document, blob: Blob, nombre: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = doc.createElement("a");
+  a.href = url;
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
 
 const fmtCLP = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
 export function clp(valor: number | null | undefined): string {

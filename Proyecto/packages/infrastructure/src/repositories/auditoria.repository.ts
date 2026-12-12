@@ -48,6 +48,7 @@ export class DrizzleAuditoriaRepository implements AuditoriaRepository {
     if (f.entidad) cond.push(eq(auditoriaLog.entidad, f.entidad));
     if (f.accion) cond.push(eq(auditoriaLog.accion, f.accion));
     if (f.usuarioId) cond.push(eq(auditoriaLog.usuarioId, f.usuarioId));
+    if (f.entidadId) cond.push(eq(auditoriaLog.entidadId, f.entidadId));
     if (f.desde) cond.push(gte(auditoriaLog.creadoEn, f.desde));
     if (f.hastaExclusivo) cond.push(lt(auditoriaLog.creadoEn, f.hastaExclusivo));
     const where = cond.length ? and(...cond) : undefined;

@@ -19,6 +19,7 @@ import {
 import { ErrorAplicacion } from "../errors.js";
 import { validar } from "../validacion.js";
 import { cumpleRequisito } from "./verificar-permisos.use-case.js";
+import { inicioDiaChile, sumarDias } from "./liquidaciones.use-cases.js";
 
 interface Deps {
   ordenRepository: OrdenRepository;
@@ -165,11 +166,23 @@ export function listarVentas(deps: Deps) {
   return async (usuarioId: number, input: unknown) => {
     const alcance = resolverAlcance(await contexto(deps, usuarioId));
     if (alcance.tipo !== "proveedor") throw new ErrorAplicacion(403, "SOLO_PROVEEDORES", "Solo un proveedor tiene ordenes de venta");
-    const f = validar(listarVentasQuerySchema, input);
-    const { items, total, conteo } = await deps.ordenRepository.ventasDeProveedor({ proveedorId: alcance.proveedorId, ...f });
+    const { desde, hasta, cliente, ...f } = validar(listarVentasQuerySchema, input);
+    // Filtros del 2026-12-12: el dia de pago se cuenta en hora de Chile, igual que las liquidaciones.
+    const [{ items, total, conteo }, facetas] = await Promise.all([
+      deps.ordenRepository.ventasDeProveedor({
+        proveedorId: alcance.proveedorId,
+        ...f,
+        clienteId: cliente,
+        desde: desde ? inicioDiaChile(desde) : undefined,
+        hastaExclusivo: hasta ? inicioDiaChile(sumarDias(hasta, 1)) : undefined
+      }),
+      deps.ordenRepository.facetasVentas(alcance.proveedorId)
+    ]);
     return {
       items: items.map((v) => ({ ...v, siguiente: siguienteEstadoEnvio(v.modalidad, v.estado, v.ordenEstado) })),
       conteo,
+      // Aditivo (2026-12-12): opciones de los filtros de cliente y comuna.
+      facetas,
       pagina: f.pagina,
       tamano: f.tamano,
       total,
@@ -276,6 +289,11 @@ export function cambiarEstadoEnvio(deps: Deps) {
     // Para un proveedor, un envio ajeno es indistinguible de uno inexistente.
     if (!envio || (!esAdmin && envio.proveedorId !== ctx.organizacion.id)) {
       throw new ErrorAplicacion(404, "ENVIO_NO_ENCONTRADO", "Envio no encontrado");
+    }
+    // 2026-12-12: el proveedor no cancela su envio a secas (el comprador quedaria sin su dinero): lo hace
+    // anulando sus lineas, que emite la nota de credito y devuelve el pago (docs/decisiones/REEMBOLSOS-Y-ANULACIONES.md).
+    if (!esAdmin && dto.estado === "cancelado") {
+      throw new ErrorAplicacion(409, "USAR_ANULACION", "Para cancelar tu parte del pedido anula sus productos: asi el comprador recibe su reembolso");
     }
 
     let resultado: { estado: OrdenEnvioEstado; ordenEstado: OrdenEstado } | undefined;

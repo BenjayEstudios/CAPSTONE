@@ -9,16 +9,53 @@
       @if (!clientes().length) {
         <p class="vacio">Todavía nadie te ha comprado. Tus clientes aparecen aquí con su primera orden.</p>
       } @else {
+        <form class="fila-filtros" role="search" aria-label="Filtrar clientes" (submit)="$event.preventDefault()">
+          <div class="field ancho-2">
+            <label for="clientes-q">Buscar</label>
+            <input id="clientes-q" class="input" type="search" autocomplete="off" placeholder="Nombre, RUT, correo o teléfono" [value]="f().q ?? ''" (input)="cambiar('q', $any($event.target).value)" />
+          </div>
+          <div class="field">
+            <label for="clientes-tipo">Tipo</label>
+            <select id="clientes-tipo" class="input" (change)="cambiar('tipo', $any($event.target).value)">
+              <option value="">Todos</option>
+              @for (t of tipos; track t) { <option [value]="t" [selected]="f().tipo === t">{{ t }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label for="clientes-comuna">Comuna</label>
+            <select id="clientes-comuna" class="input" (change)="cambiar('comuna', $any($event.target).value)">
+              <option value="">Todas</option>
+              @for (c of comunas(); track c) { <option [value]="c" [selected]="f().comuna === c">{{ c }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label for="clientes-recompra">Recompra</label>
+            <select id="clientes-recompra" class="input" (change)="cambiar('recompra', $any($event.target).value)">
+              <option value="">Todas</option>
+              @for (r of recompras; track r) { <option [value]="r" [selected]="f().recompra === r">{{ r }}</option> }
+            </select>
+          </div>
+          @if (activos()) {
+            <div class="acciones-filtro"><button type="button" class="btn-link" (click)="limpiar()">Limpiar filtros ({{ activos() }})</button></div>
+          }
+        </form>
+        @if (activos()) {
+          <p class="suave conteo-filtro" role="status">{{ filtrados().length }} de {{ clientes().length }} {{ clientes().length < total() ? "cargados" : "clientes" }}@if (clientes().length < total()) { · carga más para buscar en todos }</p>
+        }
+        @if (!filtrados().length) {
+          <p class="vacio">Ningún cliente coincide con estos filtros. <button type="button" class="btn-link" (click)="limpiar()">Limpiar filtros</button></p>
+        } @else {
         <div class="tabla-contenedor">
           <table class="tabla">
             <thead>
               <tr>
                 <th scope="col">Cliente</th><th scope="col">Tipo</th><th scope="col">Comuna</th><th scope="col" class="num">Órdenes</th>
                 <th scope="col" class="num">Comprado</th><th scope="col">Última compra</th><th scope="col">Recompra</th>
+                <th scope="col"><span class="visualmente-oculto">Órdenes del cliente</span></th>
               </tr>
             </thead>
             <tbody>
-              @for (c of clientes(); track c.organizacionId) {
+              @for (c of filtrados(); track c.organizacionId) {
                 <tr>
                   <th scope="row">
                     <span class="nombre">{{ c.nombre }}</span>
@@ -34,11 +71,13 @@
                   <td class="num fuerte">{{ clp(c.monto) }}</td>
                   <td class="suave">{{ c.ultimaCompra ? fecha(c.ultimaCompra) : "—" }}</td>
                   <td><span class="tag" [attr.data-tono]="tono(c.recompra)">{{ c.recompra }}</span></td>
+                  <td class="accion">@if (c.ordenes) { <a class="ver-ordenes" routerLink="/proveedor/ventas" [queryParams]="{ cliente: c.organizacionId }">Ver órdenes<span class="visualmente-oculto"> de {{ c.nombre }}</span></a> }</td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
+        }
         @if (clientes().length < total()) {
           <p class="mas"><button type="button" class="btn btn-secondary" [disabled]="cargandoMas()" (click)="verMas()">@if (cargandoMas()) { <app-cargando tamano="mini" /> Cargando… } @else { Ver más clientes }</button>
             <span class="suave">{{ clientes().length }} de {{ total() }}</span></p>

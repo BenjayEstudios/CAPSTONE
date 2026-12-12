@@ -1,4 +1,4 @@
-import { and, asc, count, countDistinct, desc, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, inArray, isNull, like, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import type {
   AlcanceOrdenes,
@@ -15,6 +15,11 @@ import type {
   EnvioConLineas,
   ContextoCambioEnvio,
   PlanCambioEnvio,
+  ContextoAnulacion,
+  PlanAnulacion,
+  FacetasVentas,
+  ResumenVentasProveedor,
+  ExtrasVentaProveedor,
   RegistroAuditoria,
   ResultadoPagoOrden
 } from "@cotizapp/domain";
@@ -25,6 +30,8 @@ import { auditoriaLog } from "../db/schema/auditoria-log.schema.js";
 import { calificacion } from "../db/schema/calificacion.schema.js";
 import { comuna } from "../db/schema/comuna.schema.js";
 import { direccion } from "../db/schema/direccion.schema.js";
+import { documentoTributario } from "../db/schema/documento-tributario.schema.js";
+import { liquidacion } from "../db/schema/liquidacion.schema.js";
 import { orden } from "../db/schema/orden.schema.js";
 import { ordenEnvio } from "../db/schema/orden-envio.schema.js";
 import { ordenLinea } from "../db/schema/orden-linea.schema.js";
@@ -194,41 +201,70 @@ export class DrizzleOrdenRepository implements OrdenRepository {
   // Ordenes de venta del proveedor (KAN-105). Entra por
   // ix_orden_envio_proveedor_estado; lineas y cajas salen de orden_linea por
   // su FK (orden_envio_id). La comuna es la de la direccion de entrega o la
-  // del punto de retiro, segun la modalidad.
+  // del punto de retiro, segun la modalidad. Filtros del 2026-12-12: fecha de
+  // pago, cliente, comuna, folio y busqueda (folio, cliente o producto); el
+  // conteo por estado respeta todos menos el de estado.
   async ventasDeProveedor(f: FiltrosVentas) {
     const comunaEntrega = alias(comuna, "comuna_entrega");
     const comunaRetiro = alias(comuna, "comuna_retiro");
     const dirEntrega = alias(direccion, "dir_entrega");
     const dirRetiro = alias(direccion, "dir_retiro");
-    const base = and(eq(ordenEnvio.proveedorId, f.proveedorId), ne(orden.estado, "pendiente_pago"));
+    const fecha = sql`COALESCE(${orden.pagadoEn}, ${orden.creadaEn})`;
+    const nombreCliente = sql`COALESCE(${organizacion.nombreFantasia}, ${organizacion.razonSocial})`;
+    const condiciones: SQL[] = [eq(ordenEnvio.proveedorId, f.proveedorId), ne(orden.estado, "pendiente_pago")];
+    // Un Date en sql`` lo formatea mysql2 en hora local; los datetime estan en UTC: se pasa como texto UTC.
+    if (f.desde) condiciones.push(sql`${fecha} >= ${utc(f.desde)}`);
+    if (f.hastaExclusivo) condiciones.push(sql`${fecha} < ${utc(f.hastaExclusivo)}`);
+    if (f.clienteId) condiciones.push(eq(orden.organizacionId, f.clienteId));
+    if (f.comuna) {
+      condiciones.push(
+        sql`(CASE WHEN ${ordenEnvio.modalidad} = 'despacho' THEN ${comunaEntrega.nombre} ELSE ${comunaRetiro.nombre} END) = ${f.comuna}`
+      );
+    }
+    if (f.folio) condiciones.push(like(orden.codigo, `%${escaparLike(f.folio)}%`));
+    if (f.q) {
+      const patron = `%${escaparLike(f.q)}%`;
+      condiciones.push(
+        or(
+          like(orden.codigo, patron),
+          sql`${nombreCliente} LIKE ${patron}`,
+          sql`EXISTS (SELECT 1 FROM orden_linea lq WHERE lq.orden_envio_id = ${ordenEnvio.id} AND lq.nombre_producto LIKE ${patron})`
+        ) as SQL
+      );
+    }
+    const base = and(...condiciones);
     const where = f.estado ? and(base, eq(ordenEnvio.estado, f.estado)) : base;
+    const desde = () =>
+      this.db
+        .select({
+          envioId: ordenEnvio.id,
+          ordenId: orden.id,
+          folio: orden.codigo,
+          clienteId: orden.organizacionId,
+          cliente: sql<string>`${nombreCliente}`,
+          modalidad: ordenEnvio.modalidad,
+          comunaEntrega: comunaEntrega.nombre,
+          comunaRetiro: comunaRetiro.nombre,
+          pagadoEn: orden.pagadoEn,
+          creadaEn: orden.creadaEn,
+          lineas: sql<number>`(SELECT COUNT(*) FROM orden_linea l WHERE l.orden_envio_id = ${ordenEnvio.id} AND l.anulada_en IS NULL)`.mapWith(Number),
+          cajas: sql<number>`(SELECT COALESCE(SUM(l.cantidad), 0) FROM orden_linea l WHERE l.orden_envio_id = ${ordenEnvio.id} AND l.anulada_en IS NULL)`.mapWith(Number),
+          lineasAnuladas: sql<number>`(SELECT COUNT(*) FROM orden_linea l WHERE l.orden_envio_id = ${ordenEnvio.id} AND l.anulada_en IS NOT NULL)`.mapWith(Number),
+          subtotal: ordenEnvio.subtotal,
+          costoDespacho: ordenEnvio.costoDespacho,
+          estado: ordenEnvio.estado,
+          ordenEstado: orden.estado
+        })
+        .from(ordenEnvio)
+        .innerJoin(orden, eq(orden.id, ordenEnvio.ordenId))
+        .innerJoin(organizacion, eq(organizacion.id, orden.organizacionId))
+        .leftJoin(dirEntrega, eq(dirEntrega.id, ordenEnvio.direccionEntregaId))
+        .leftJoin(comunaEntrega, eq(comunaEntrega.id, dirEntrega.comunaId))
+        .leftJoin(puntoRetiro, eq(puntoRetiro.id, ordenEnvio.puntoRetiroId))
+        .leftJoin(dirRetiro, eq(dirRetiro.id, puntoRetiro.direccionId))
+        .leftJoin(comunaRetiro, eq(comunaRetiro.id, dirRetiro.comunaId));
 
-    const filas = await this.db
-      .select({
-        envioId: ordenEnvio.id,
-        ordenId: orden.id,
-        folio: orden.codigo,
-        cliente: sql<string>`COALESCE(${organizacion.nombreFantasia}, ${organizacion.razonSocial})`,
-        modalidad: ordenEnvio.modalidad,
-        comunaEntrega: comunaEntrega.nombre,
-        comunaRetiro: comunaRetiro.nombre,
-        pagadoEn: orden.pagadoEn,
-        creadaEn: orden.creadaEn,
-        lineas: sql<number>`(SELECT COUNT(*) FROM orden_linea l WHERE l.orden_envio_id = ${ordenEnvio.id})`.mapWith(Number),
-        cajas: sql<number>`(SELECT COALESCE(SUM(l.cantidad), 0) FROM orden_linea l WHERE l.orden_envio_id = ${ordenEnvio.id})`.mapWith(Number),
-        subtotal: ordenEnvio.subtotal,
-        costoDespacho: ordenEnvio.costoDespacho,
-        estado: ordenEnvio.estado,
-        ordenEstado: orden.estado
-      })
-      .from(ordenEnvio)
-      .innerJoin(orden, eq(orden.id, ordenEnvio.ordenId))
-      .innerJoin(organizacion, eq(organizacion.id, orden.organizacionId))
-      .leftJoin(dirEntrega, eq(dirEntrega.id, ordenEnvio.direccionEntregaId))
-      .leftJoin(comunaEntrega, eq(comunaEntrega.id, dirEntrega.comunaId))
-      .leftJoin(puntoRetiro, eq(puntoRetiro.id, ordenEnvio.puntoRetiroId))
-      .leftJoin(dirRetiro, eq(dirRetiro.id, puntoRetiro.direccionId))
-      .leftJoin(comunaRetiro, eq(comunaRetiro.id, dirRetiro.comunaId))
+    const filas = await desde()
       .where(where)
       .orderBy(desc(orden.id), desc(ordenEnvio.id))
       .limit(f.tamano)
@@ -238,6 +274,12 @@ export class DrizzleOrdenRepository implements OrdenRepository {
       .select({ estado: ordenEnvio.estado, n: count() })
       .from(ordenEnvio)
       .innerJoin(orden, eq(orden.id, ordenEnvio.ordenId))
+      .innerJoin(organizacion, eq(organizacion.id, orden.organizacionId))
+      .leftJoin(dirEntrega, eq(dirEntrega.id, ordenEnvio.direccionEntregaId))
+      .leftJoin(comunaEntrega, eq(comunaEntrega.id, dirEntrega.comunaId))
+      .leftJoin(puntoRetiro, eq(puntoRetiro.id, ordenEnvio.puntoRetiroId))
+      .leftJoin(dirRetiro, eq(dirRetiro.id, puntoRetiro.direccionId))
+      .leftJoin(comunaRetiro, eq(comunaRetiro.id, dirRetiro.comunaId))
       .where(base)
       .groupBy(ordenEnvio.estado);
     const conteo: Partial<Record<OrdenEnvioEstado, number>> = {};
@@ -248,12 +290,14 @@ export class DrizzleOrdenRepository implements OrdenRepository {
         envioId: v.envioId,
         ordenId: v.ordenId,
         folio: v.folio,
+        clienteId: v.clienteId,
         cliente: v.cliente,
         modalidad: v.modalidad,
         comuna: (v.modalidad === "despacho" ? v.comunaEntrega : v.comunaRetiro) ?? null,
         fecha: v.pagadoEn ?? v.creadaEn,
         lineas: v.lineas,
         cajas: v.cajas,
+        lineasAnuladas: v.lineasAnuladas,
         monto: v.subtotal + (v.costoDespacho ?? 0),
         estado: v.estado,
         ordenEstado: v.ordenEstado
@@ -261,6 +305,138 @@ export class DrizzleOrdenRepository implements OrdenRepository {
     );
     const total = f.estado ? (conteo[f.estado] ?? 0) : Object.values(conteo).reduce((t, n) => t + n, 0);
     return { items, total, conteo };
+  }
+
+  // Opciones de los filtros (2026-12-12): clientes y comunas de las ventas pagadas del proveedor.
+  async facetasVentas(proveedorId: number): Promise<FacetasVentas> {
+    const base = and(eq(ordenEnvio.proveedorId, proveedorId), ne(orden.estado, "pendiente_pago"));
+    const clientes = await this.db
+      .selectDistinct({ id: organizacion.id, nombre: sql<string>`COALESCE(${organizacion.nombreFantasia}, ${organizacion.razonSocial})` })
+      .from(ordenEnvio)
+      .innerJoin(orden, eq(orden.id, ordenEnvio.ordenId))
+      .innerJoin(organizacion, eq(organizacion.id, orden.organizacionId))
+      .where(base)
+      .limit(500);
+    const comunas = await this.db.execute(sql`
+      SELECT DISTINCT c.nombre AS nombre
+      FROM orden_envio e
+      JOIN orden o ON o.id = e.orden_id
+      LEFT JOIN direccion de ON de.id = e.direccion_entrega_id
+      LEFT JOIN punto_retiro pr ON pr.id = e.punto_retiro_id
+      LEFT JOIN direccion dr ON dr.id = pr.direccion_id
+      JOIN comuna c ON c.id = CASE WHEN e.modalidad = 'despacho' THEN de.comuna_id ELSE dr.comuna_id END
+      WHERE e.proveedor_id = ${proveedorId} AND o.estado <> 'pendiente_pago'
+      LIMIT 500`);
+    const filasComunas = (comunas as unknown as [Array<{ nombre: string }>])[0] ?? [];
+    const orden_ = (a: string, b: string) => a.localeCompare(b, "es");
+    return {
+      clientes: clientes.sort((a, b) => orden_(a.nombre, b.nombre)),
+      comunas: filasComunas.map((c) => c.nombre).sort(orden_)
+    };
+  }
+
+  // Badge y aviso de nueva orden (2026-12-12): dos conteos por el indice
+  // (proveedor_id, estado) y la venta pagada mas reciente.
+  async resumenVentas(proveedorId: number): Promise<ResumenVentasProveedor> {
+    const base = and(eq(ordenEnvio.proveedorId, proveedorId), ne(orden.estado, "pendiente_pago"), ne(orden.estado, "reembolsada"));
+    const conteos = await this.db
+      .select({ estado: ordenEnvio.estado, n: count() })
+      .from(ordenEnvio)
+      .innerJoin(orden, eq(orden.id, ordenEnvio.ordenId))
+      .where(and(base, inArray(ordenEnvio.estado, ["por_despachar", "en_preparacion"])))
+      .groupBy(ordenEnvio.estado);
+    const [ultima] = await this.db
+      .select({
+        envioId: ordenEnvio.id,
+        ordenId: orden.id,
+        folio: orden.codigo,
+        cliente: sql<string>`COALESCE(${organizacion.nombreFantasia}, ${organizacion.razonSocial})`,
+        pagadoEn: orden.pagadoEn,
+        creadaEn: orden.creadaEn
+      })
+      .from(ordenEnvio)
+      .innerJoin(orden, eq(orden.id, ordenEnvio.ordenId))
+      .innerJoin(organizacion, eq(organizacion.id, orden.organizacionId))
+      .where(and(eq(ordenEnvio.proveedorId, proveedorId), ne(orden.estado, "pendiente_pago")))
+      .orderBy(desc(ordenEnvio.id))
+      .limit(1);
+    return {
+      porDespachar: conteos.find((c) => c.estado === "por_despachar")?.n ?? 0,
+      enPreparacion: conteos.find((c) => c.estado === "en_preparacion")?.n ?? 0,
+      ultima: ultima
+        ? { envioId: ultima.envioId, ordenId: ultima.ordenId, folio: ultima.folio, cliente: ultima.cliente, fecha: ultima.pagadoEn ?? ultima.creadaEn }
+        : null
+    };
+  }
+
+  // Detalle de una venta (2026-12-12): contacto del comprador, auditoria del
+  // envio, documentos de la orden y liquidacion.
+  async extrasVenta(envioId: number): Promise<ExtrasVentaProveedor> {
+    const [fila] = await this.db
+      .select({
+        ordenId: orden.id,
+        organizacionId: organizacion.id,
+        nombre: sql<string>`COALESCE(${organizacion.nombreFantasia}, ${organizacion.razonSocial})`,
+        razonSocial: organizacion.razonSocial,
+        rut: organizacion.rut,
+        email: organizacion.emailContacto,
+        telefono: organizacion.telefono,
+        contactoNombre: usuario.nombre,
+        contactoEmail: usuario.email,
+        contactoTelefono: usuario.telefono,
+        liquidacionId: ordenEnvio.liquidacionId
+      })
+      .from(ordenEnvio)
+      .innerJoin(orden, eq(orden.id, ordenEnvio.ordenId))
+      .innerJoin(organizacion, eq(organizacion.id, orden.organizacionId))
+      .innerJoin(usuario, eq(usuario.id, orden.usuarioId))
+      .where(eq(ordenEnvio.id, envioId));
+    if (!fila) throw new Error(`Envio ${envioId} no encontrado`);
+    const eventos = await this.db
+      .select({ creadoEn: auditoriaLog.creadoEn, usuarioNombre: usuario.nombre, datosAntes: auditoriaLog.datosAntes, datosDespues: auditoriaLog.datosDespues })
+      .from(auditoriaLog)
+      .leftJoin(usuario, eq(usuario.id, auditoriaLog.usuarioId))
+      .where(and(eq(auditoriaLog.entidad, "orden_envio"), eq(auditoriaLog.entidadId, envioId)))
+      .orderBy(asc(auditoriaLog.id))
+      .limit(200);
+    const documentos = await this.db
+      .select({
+        id: documentoTributario.id,
+        tipoDte: documentoTributario.tipoDte,
+        folio: documentoTributario.folio,
+        total: documentoTributario.total,
+        ordenEnvioId: documentoTributario.ordenEnvioId,
+        emitidoEn: documentoTributario.emitidoEn
+      })
+      .from(documentoTributario)
+      .where(
+        and(
+          eq(documentoTributario.ordenId, fila.ordenId),
+          or(eq(documentoTributario.ordenEnvioId, envioId), and(isNull(documentoTributario.ordenEnvioId), inArray(documentoTributario.tipoDte, [33, 39])))
+        )
+      )
+      .orderBy(asc(documentoTributario.id));
+    const [{ n }] = await this.db.select({ n: count() }).from(ordenEnvio).where(eq(ordenEnvio.ordenId, fila.ordenId));
+    const [liq] = fila.liquidacionId
+      ? await this.db.select({ id: liquidacion.id, estado: liquidacion.estado }).from(liquidacion).where(eq(liquidacion.id, fila.liquidacionId))
+      : [];
+    return {
+      cliente: {
+        organizacionId: fila.organizacionId,
+        nombre: fila.nombre,
+        razonSocial: fila.razonSocial,
+        rut: fila.rut,
+        email: fila.email,
+        telefono: fila.telefono,
+        contactoNombre: fila.contactoNombre,
+        contactoEmail: fila.contactoEmail,
+        contactoTelefono: fila.contactoTelefono
+      },
+      eventos,
+      documentos: documentos.map((d) => ({ ...d, tipoDte: Number(d.tipoDte) })),
+      enviosEnOrden: n,
+      liquidacion: liq ? { id: liq.id, estado: liq.estado } : null
+    };
   }
 
   // Clientes del proveedor (KAN-106): una fila por organizacion compradora
@@ -394,4 +570,41 @@ export class DrizzleOrdenRepository implements OrdenRepository {
       if (plan.auditoria.length) await tx.insert(auditoriaLog).values(plan.auditoria);
     });
   }
+
+  // Anulacion de lineas por el proveedor (2026-12-12). Bloquea envio y orden
+  // como cambiarEstadoEnvio; el plan lo arma el caso de uso.
+  async anularLineas(envioId: number, planificar: (ctx: ContextoAnulacion) => Promise<PlanAnulacion>) {
+    await this.db.transaction(async (tx) => {
+      const [e] = await tx.select().from(ordenEnvio).where(eq(ordenEnvio.id, envioId)).for("update");
+      const [o] = await tx.select().from(orden).where(eq(orden.id, e.ordenId)).for("update");
+      const lineas = await tx.select().from(ordenLinea).where(eq(ordenLinea.ordenEnvioId, envioId)).orderBy(ordenLinea.id).for("update");
+      const hermanos = await tx.select().from(ordenEnvio).where(eq(ordenEnvio.ordenId, o.id));
+      const plan = await planificar({ envio: toEnvio(e), orden: toOrden(o), lineas: lineas.map(toLinea), hermanos: hermanos.map(toEnvio) });
+      const ahora = new Date();
+      await tx
+        .update(ordenLinea)
+        .set({ anuladaEn: ahora, motivoAnulacion: plan.motivo, detalleAnulacion: plan.detalle })
+        .where(and(eq(ordenLinea.ordenEnvioId, envioId), inArray(ordenLinea.id, plan.lineasIds), isNull(ordenLinea.anuladaEn)));
+      await tx
+        .update(ordenEnvio)
+        .set({ subtotal: plan.subtotal, comisionMonto: plan.comisionMonto, estado: plan.estadoEnvio, actualizadoEn: ahora })
+        .where(eq(ordenEnvio.id, envioId));
+      await tx
+        .update(orden)
+        .set({ estado: plan.estadoOrden, comisionTotal: Math.max(0, o.comisionTotal - plan.comisionRestada) })
+        .where(eq(orden.id, o.id));
+      if (plan.auditoria.length) await tx.insert(auditoriaLog).values(plan.auditoria);
+    });
+  }
+
+  async registrarAuditoria(registro: RegistroAuditoria) {
+    await this.db.insert(auditoriaLog).values(registro);
+  }
+}
+
+const utc = (d: Date): string => d.toISOString().slice(0, 19).replace("T", " ");
+
+/** Escapa % y _ para usar el texto tal cual en un LIKE. */
+function escaparLike(texto: string): string {
+  return texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 }

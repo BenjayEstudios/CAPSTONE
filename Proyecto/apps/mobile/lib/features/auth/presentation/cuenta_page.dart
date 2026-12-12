@@ -5,6 +5,7 @@ import '../../../core/format/formatos.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/marca.dart';
+import '../domain/perfil.dart';
 import 'sesion_controller.dart';
 
 // Pestaña "Cuenta", común a los dos perfiles.
@@ -49,6 +50,8 @@ class CuentaPage extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(usuario.nombre,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 2),
                       Text(usuario.email,
@@ -73,6 +76,48 @@ class CuentaPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.badge_outlined, color: AppColors.turquesa),
+                  title: const Text('Mi perfil'),
+                  subtitle: Text(sesion.perfil == Perfil.comprador
+                      ? 'Tus datos y los de tu empresa'
+                      : 'Tus datos de contacto'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(Rutas.perfilDe(sesion.perfil)),
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                ListTile(
+                  leading: const Icon(Icons.lock_reset_rounded, color: AppColors.turquesa),
+                  title: const Text('Cambiar contraseña'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(Rutas.claveDe(sesion.perfil)),
+                ),
+                if (sesion.perfil == Perfil.proveedor) ...[
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.folder_shared_outlined, color: AppColors.turquesa),
+                    title: const Text('Documentos de la empresa'),
+                    subtitle: const Text('Estado de cada documento y motivo si se rechazó'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.go(Rutas.proveedorDocumentos),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.account_balance_outlined, color: AppColors.turquesa),
+                    title: const Text('Liquidaciones'),
+                    subtitle: const Text('Lo que cobras y depósito anticipado'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.go(Rutas.proveedorLiquidaciones),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
           Card(
             clipBehavior: Clip.antiAlias,
             child: Column(

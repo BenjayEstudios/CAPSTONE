@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PASARELAS_PAGO } from "../services/pasarela-pago.js";
+import { MOTIVOS_ANULACION } from "../entities/orden-linea.entity.js";
 
 export const ORDEN_ESTADOS = ["pendiente_pago", "pagada", "en_preparacion", "despachada", "entregada", "reembolsada"] as const;
 export const ORDEN_ENVIO_ESTADOS = ["por_despachar", "en_preparacion", "listo_retiro", "despachado", "entregado", "cancelado"] as const;
@@ -12,13 +13,56 @@ export const listarOrdenesQuerySchema = z.object({
 });
 export type ListarOrdenesQueryDto = z.infer<typeof listarOrdenesQuerySchema>;
 
-// GET /proveedor/ventas (KAN-105): los envios del proveedor, filtrables por estado del envio.
-export const listarVentasQuerySchema = z.object({
-  estado: z.enum(ORDEN_ENVIO_ESTADOS).optional(),
-  pagina: z.coerce.number().int().min(1).default(1),
-  tamano: z.coerce.number().int().min(1).max(100).default(20)
-});
+const fechaYmd = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Usa el formato AAAA-MM-DD")
+  .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), "Fecha invalida");
+/** Texto opcional de un filtro: vacio = sin filtro. */
+const textoFiltro = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => (v ? v : undefined));
+
+// GET /proveedor/ventas (KAN-105): los envios del proveedor, filtrables por
+// estado del envio. Filtros del 2026-12-12 (todos opcionales, se combinan con
+// Y): desde/hasta = dia de pago en hora de Chile (inclusive), cliente = id de
+// la organizacion compradora, comuna = nombre exacto (la de la entrega o la
+// del punto de retiro), folio = parte del folio, q = folio, cliente o
+// producto.
+export const listarVentasQuerySchema = z
+  .object({
+    estado: z.enum(ORDEN_ENVIO_ESTADOS).optional(),
+    desde: fechaYmd.optional(),
+    hasta: fechaYmd.optional(),
+    cliente: z.coerce.number().int().positive().optional(),
+    comuna: textoFiltro(80),
+    folio: textoFiltro(16),
+    q: textoFiltro(80),
+    pagina: z.coerce.number().int().min(1).default(1),
+    tamano: z.coerce.number().int().min(1).max(100).default(20)
+  })
+  .refine((f) => !f.desde || !f.hasta || f.desde <= f.hasta, { message: "hasta: no puede ser anterior a desde", path: ["hasta"] });
 export type ListarVentasQueryDto = z.infer<typeof listarVentasQuerySchema>;
+
+// POST /proveedor/ventas/:id/anular (2026-12-12): el proveedor anula una o
+// mas lineas de su envio antes de despacharlo. "otro" exige el detalle.
+export const anularLineasSchema = z
+  .object({
+    lineas: z.array(z.coerce.number().int().positive()).min(1, "Elige al menos un producto").max(100),
+    motivo: z.enum(MOTIVOS_ANULACION),
+    detalle: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .transform((v) => (v ? v : undefined))
+  })
+  .refine((d) => d.motivo !== "otro" || !!d.detalle, { message: "Cuenta el motivo", path: ["detalle"] });
+export type AnularLineasDto = z.infer<typeof anularLineasSchema>;
 
 // GET /proveedor/clientes (KAN-106).
 export const listarClientesQuerySchema = z.object({

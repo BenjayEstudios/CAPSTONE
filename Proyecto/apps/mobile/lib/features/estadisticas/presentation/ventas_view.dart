@@ -52,72 +52,76 @@ class _VentasViewState extends ConsumerState<VentasView> {
           ],
         ),
         const SizedBox(height: 12),
-        if (comparacion == null)
-          const SizedBox(height: 120, child: CargandoView())
-        else
+        // Primera carga: un solo isotipo para los KPIs y la venta semanal
+        // (antes cada bloque tenía el suyo y se veían dos a la vez). Después,
+        // al cambiar de mes solo recargan los KPIs.
+        if (comparacion == null || primeraCargaPendiente([comparacion, semanal]))
+          const SizedBox(height: 320, child: CargandoView())
+        else ...[
           AsyncValueView(
             value: comparacion,
             onReintentar: () => ref.invalidate(comparacionMensualProvider(mesElegido!)),
             data: (c) => _Kpis(comparacion: c, enCurso: c.corte.month == hoy.month && c.corte.year == hoy.year),
           ),
-        const SizedBox(height: 12),
-        AsyncValueView(
-          value: semanal,
-          onReintentar: () => ref.invalidate(ventas12SemanasProvider),
-          data: (r) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TituloSeccion(
-                        titulo: 'Venta semanal',
-                        subtitulo: 'Últimas 12 semanas · toca una barra para ver el detalle',
-                        accion: TextButton(
-                          onPressed: () => setState(() => _tabla = !_tabla),
-                          child: Text(_tabla ? 'Ver gráfico' : 'Ver tabla'),
+          const SizedBox(height: 12),
+          AsyncValueView(
+            value: semanal,
+            onReintentar: () => ref.invalidate(ventas12SemanasProvider),
+            data: (r) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TituloSeccion(
+                          titulo: 'Venta semanal',
+                          subtitulo: 'Últimas 12 semanas · toca una barra para ver el detalle',
+                          accion: TextButton(
+                            onPressed: () => setState(() => _tabla = !_tabla),
+                            child: Text(_tabla ? 'Ver gráfico' : 'Ver tabla'),
+                          ),
                         ),
-                      ),
-                      if (_tabla) _TablaSemanas(semanas: r.semanas) else _GraficoSemanas(semanas: r.semanas),
-                    ],
+                        if (_tabla) _TablaSemanas(semanas: r.semanas) else _GraficoSemanas(semanas: r.semanas),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              const PorDespacharResumen(),
-              const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const TituloSeccion(titulo: 'Tus productos más vendidos', subtitulo: 'Últimas 12 semanas'),
-                      if (r.productos.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Text('Sin ventas en este período.', style: TextStyle(color: AppColors.textoSuave)),
-                        )
-                      else
-                        BarrasHorizontales(filas: [
-                          for (final p in r.productos.take(5))
-                            (
-                              etiqueta: p.nombre,
-                              valor: p.ventas,
-                              texto: formatearClp(p.ventas),
-                              nota: p.unidades == 1 ? '1 unidad' : '${p.unidades} unidades',
-                            ),
-                        ]),
-                    ],
+                const SizedBox(height: 12),
+                const PorDespacharResumen(),
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const TituloSeccion(titulo: 'Tus productos más vendidos', subtitulo: 'Últimas 12 semanas'),
+                        if (r.productos.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Text('Sin ventas en este período.', style: TextStyle(color: AppColors.textoSuave)),
+                          )
+                        else
+                          BarrasHorizontales(filas: [
+                            for (final p in r.productos.take(5))
+                              (
+                                etiqueta: p.nombre,
+                                valor: p.ventas,
+                                texto: formatearClp(p.ventas),
+                                nota: p.unidades == 1 ? '1 unidad' : '${p.unidades} unidades',
+                              ),
+                          ]),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

@@ -41,6 +41,21 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
         busquedas: 20, busquedasSinResultados: 5
       };
     }
+  },
+  // BI descriptivo (2026-12-12): un periodo con ventas y el anterior vacio.
+  DrizzleAnalisisRepository: class {
+    async totales(r: { desde: Date }) { return r.desde.getUTCMonth() === 9 ? { ordenes: 2, gmv: 300000, comision: 24000 } : { ordenes: 0, gmv: 0, comision: 0 }; }
+    async montoPorDia() { return []; }
+    async ventasPorCategoria() { return [{ categoriaId: 1, nombre: "Lácteos", monto: 300000 }]; }
+    async topProductos() { return []; }
+    async topProveedores() { return []; }
+    async compradores() { return { total: 2, nuevos: 2 }; }
+    async comunas() { return []; }
+    async eventos() { return { vistas: 0, clicks: 0, conversiones: 0, busquedas: 0, sinResultados: 0 }; }
+    async terminosSinResultados() { return []; }
+  },
+  DrizzleUsoListaIARepository: class {
+    async resumen() { return { lecturas: 1, filasLeidas: 6, filasReconocidas: 5, aplicaciones: 1, ofertasCreadas: 2, ofertasActualizadas: 2, proveedores: 1 }; }
   }
 }));
 
@@ -116,5 +131,29 @@ describe("GET /dashboard/kpis (KAN-220)", () => {
   });
   it("mes invalido -> 400", async () => {
     expect((await app.inject({ method: "GET", url: "/dashboard/kpis?mes=x", headers: bearer("1") })).statusCode).toBe(400);
+  });
+});
+
+describe("GET /dashboard/analisis (BI descriptivo)", () => {
+  it("401 sin token y 403 sin ver_todas_ordenes (editor de catalogo)", async () => {
+    expect((await app.inject({ method: "GET", url: "/dashboard/analisis" })).statusCode).toBe(401);
+    expect((await app.inject({ method: "GET", url: "/dashboard/analisis", headers: bearer("2") })).statusCode).toBe(403);
+  });
+  it("mes cerrado: comparacion, frases y la tarjeta de la IA", async () => {
+    const r = await app.inject({ method: "GET", url: "/dashboard/analisis?periodo=mes&mes=2026-10", headers: bearer("1") });
+    expect(r.statusCode).toBe(200);
+    const b = r.json();
+    expect(b).toMatchObject({ periodo: "mes", desde: "2026-10-01", hasta: "2026-10-31", anterior: { desde: "2026-09-01", hasta: "2026-09-30" }, etiqueta: "octubre de 2026" });
+    expect(b.ventas.gmv).toEqual({ valor: 300000, anterior: 0, variacionPct: null });
+    expect(b.ventas.frase).toContain("no hay base de comparación");
+    expect(b.serie).toHaveLength(31);
+    expect(b.listaPreciosIA).toMatchObject({ lecturas: 1, coincidencia: 0.8333, minutosAhorrados: 4 });
+    expect(b.conversion.frase).toContain("no se puede medir");
+  });
+  it("por defecto 30 dias; periodo invalido -> 400", async () => {
+    const r = await app.inject({ method: "GET", url: "/dashboard/analisis", headers: bearer("1") });
+    expect(r.json().periodo).toBe("30d");
+    expect(r.json().serie).toHaveLength(30);
+    expect((await app.inject({ method: "GET", url: "/dashboard/analisis?periodo=1y", headers: bearer("1") })).statusCode).toBe(400);
   });
 });

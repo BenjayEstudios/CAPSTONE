@@ -5,9 +5,10 @@ import { environment } from "../../../environments/environment";
 import { ProveedoresService, construirParams } from "./proveedores.service";
 import { DocumentoProveedor } from "../../core/models/proveedores.models";
 import {
-  accionesPermitidas, faltantesParaAprobar, mensajeErrorArchivo, mensajeErrorProveedor, normalizarComision, textoFaltantes,
-  validarComision, validarMotivo
+  accionesPermitidas, etiquetaTipoCuenta, faltantesParaAprobar, mensajeErrorArchivo, mensajeErrorProveedor, normalizarComision,
+  normalizarFicha, tarjetasDocumentos, textoFaltantes, validarComision, validarMotivo
 } from "./proveedores.util";
+import { ProveedorFicha } from "../../core/models/proveedores.models";
 
 const base = environment.apiUrl;
 
@@ -134,12 +135,12 @@ describe("proveedores.util · que falta para aprobar (KAN-259)", () => {
   });
 
   it("dice por que falta cada documento segun su version vigente", () => {
-    const documentos = [doc("1", "carpeta_tributaria", "aprobado"), doc("2", "vigencia", "rechazado"), doc("5", "vigencia", "pendiente")];
+    const documentos = [doc("1", "inicio_actividades", "aprobado"), doc("2", "vigencia", "rechazado"), doc("5", "vigencia", "pendiente")];
     const faltan = faltantesParaAprobar({ documentos, requisitos: { documentosFaltantes: ["resolucion_sanitaria", "vigencia"], puedeAprobar: false } });
     expect(faltan.map((x) => x.motivo)).toEqual(["sin subir", "pendiente de revisión"]);
-    expect(textoFaltantes(faltan)).toBe("Resolución sanitaria (sin subir), Vigencia (pendiente de revisión)");
+    expect(textoFaltantes(faltan)).toBe("Resolución sanitaria (sin subir), Certificado de vigencia (pendiente de revisión)");
     const rechazado = faltantesParaAprobar({ documentos: [doc("9", "vigencia", "rechazado")], requisitos: { documentosFaltantes: ["vigencia"], puedeAprobar: false } });
-    expect(textoFaltantes(rechazado)).toBe("Vigencia (rechazado)");
+    expect(textoFaltantes(rechazado)).toBe("Certificado de vigencia (rechazado)");
     expect(faltantesParaAprobar({ documentos, requisitos: { documentosFaltantes: [], puedeAprobar: true } })).toEqual([]);
   });
 
@@ -148,5 +149,29 @@ describe("proveedores.util · que falta para aprobar (KAN-259)", () => {
     expect(mensajeErrorArchivo(404, "DOCUMENTO_NO_ENCONTRADO")).toContain("no pertenece a este proveedor");
     expect(mensajeErrorArchivo(403, undefined)).toContain("permiso");
     expect(mensajeErrorArchivo(500, undefined)).toContain("No se pudo abrir");
+  });
+
+  it("2026-12-12: checklist con los tres tipos en orden, versiones anteriores y sin subir", () => {
+    const t = tarjetasDocumentos([doc("2", "vigencia", "rechazado"), doc("5", "vigencia", "pendiente"), doc("1", "inicio_actividades", "aprobado")]);
+    expect(t.map((x) => [x.nombre, x.estado, x.actual?.id ?? null, x.anteriores.map((a) => a.id)])).toEqual([
+      ["Inicio de actividades", "aprobado", "1", []],
+      ["Resolución sanitaria", "sin_subir", null, []],
+      ["Certificado de vigencia", "pendiente", "5", ["2"]]
+    ]);
+  });
+
+  it("2026-12-12: una fila vieja de carpeta tributaria se lee como inicio de actividades", () => {
+    const vieja = { ...doc("1", "inicio_actividades", "aprobado"), tipo: "carpeta_tributaria" } as unknown as DocumentoProveedor;
+    const f = normalizarFicha({ comisionPct: null, documentos: [vieja], requisitos: { documentosFaltantes: ["carpeta_tributaria"], puedeAprobar: false } } as unknown as ProveedorFicha);
+    expect(f.documentos[0]!.tipo).toBe("inicio_actividades");
+    expect(f.requisitos.documentosFaltantes).toEqual(["inicio_actividades"]);
+  });
+
+  it("vencido como motivo y etiqueta del tipo de cuenta", () => {
+    const vencido = { ...doc("3", "resolucion_sanitaria", "aprobado"), vigencia: "vencido" as const };
+    expect(textoFaltantes(faltantesParaAprobar({ documentos: [vencido], requisitos: { documentosFaltantes: ["resolucion_sanitaria"], puedeAprobar: false } })))
+      .toBe("Resolución sanitaria (vencido)");
+    expect(etiquetaTipoCuenta("rut")).toBe("CuentaRUT");
+    expect(etiquetaTipoCuenta(null)).toBe("—");
   });
 });

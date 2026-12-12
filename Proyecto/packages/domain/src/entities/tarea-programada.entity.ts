@@ -77,7 +77,7 @@ export const TAREAS_PREDETERMINADAS: ReadonlyArray<{
   {
     clave: "liquidaciones",
     nombre: "Liquidaciones semanales",
-    descripcion: "Genera las liquidaciones de la semana anterior, de lunes a domingo (KAN-152). No duplica.",
+    descripcion: "Genera las liquidaciones de la semana anterior (lunes a domingo), arma el Excel de nómina de pago para el banco y lo envía a LIQUIDACIONES_CORREO_BANCO. No duplica.",
     expresionCron: "0 6 * * 2"
   },
   {

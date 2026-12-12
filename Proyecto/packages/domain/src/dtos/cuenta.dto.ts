@@ -1,46 +1,14 @@
 import { z } from "zod";
 import type { OrganizacionEstado, OrganizacionTipo } from "../entities/organizacion.entity.js";
 import type { UsuarioSesionDto } from "./auth.dto.js";
+import { claveNuevaSchema, emailSchema, rutSchema, telefonoSchema } from "./validaciones.js";
 
-// ---- RUT chileno ----
-// Acepta "12.345.678-5", "12345678-5" o "123456785" (DV k/K). Devuelve la
-// forma canonica "12345678-5" (sin puntos, DV en mayuscula) o null si el
-// digito verificador no calza (modulo 11).
-export function normalizarRut(valor: string): string | null {
-  const limpio = valor.replace(/[.\s-]/g, "").toUpperCase();
-  if (!/^\d{7,8}[\dK]$/.test(limpio)) return null;
-  const cuerpo = limpio.slice(0, -1);
-  const dv = limpio.slice(-1);
-  let suma = 0;
-  let factor = 2;
-  for (let i = cuerpo.length - 1; i >= 0; i--) {
-    suma += Number(cuerpo[i]) * factor;
-    factor = factor === 7 ? 2 : factor + 1;
-  }
-  const resto = 11 - (suma % 11);
-  const esperado = resto === 11 ? "0" : resto === 10 ? "K" : String(resto);
-  return dv === esperado ? `${cuerpo}-${dv}` : null;
-}
-
-const rutSchema = z.string().trim().max(14).transform((v, ctx) => {
-  const rut = normalizarRut(v);
-  if (!rut) {
-    ctx.addIssue({ code: "custom", message: "RUT invalido" });
-    return z.NEVER;
-  }
-  return rut;
-});
-
-const texto = (max: number) => z.string().trim().min(1).max(max);
-const email = z.string().trim().toLowerCase().email().max(160);
-// Minimo 8 caracteres con al menos una letra y un numero. Tope 72: bcrypt
-// ignora lo que pase de 72 bytes.
-const claveNueva = z
-  .string()
-  .min(8, "La clave debe tener al menos 8 caracteres")
-  .max(72)
-  .regex(/[A-Za-z]/, "La clave debe tener al menos una letra")
-  .regex(/\d/, "La clave debe tener al menos un numero");
+// RUT, telefono, correo y politica de contrasena: dtos/validaciones.ts
+// (reglas en validaciones/reglas-cuenta.ts). normalizarRut se re-exporta
+// desde el indice de domain.
+const texto = (max: number) => z.string().trim().min(1, "Campo obligatorio").max(max);
+const email = emailSchema;
+const claveNueva = claveNuevaSchema;
 
 // ---- POST /auth/login (comprador, proveedor e internos) ----
 export const loginSchema = z.object({
@@ -78,7 +46,7 @@ const empresaSchema = z.object({
   rut: rutSchema,
   nombreFantasia: texto(180).optional(),
   giro: texto(180).optional(),
-  telefono: texto(24).optional()
+  telefono: telefonoSchema.optional()
 });
 
 // Comprador persona (sin "empresa": la organizacion se crea con su nombre y
@@ -88,7 +56,7 @@ export const registroCompradorSchema = z.object({
   email,
   clave: claveNueva,
   rut: rutSchema,
-  telefono: texto(24).optional(),
+  telefono: telefonoSchema.optional(),
   empresa: empresaSchema.optional()
 });
 export type RegistroCompradorDto = z.input<typeof registroCompradorSchema>;
@@ -100,7 +68,7 @@ export const registroProveedorSchema = z.object({
   email,
   clave: claveNueva,
   rut: rutSchema.optional(),
-  telefono: texto(24).optional(),
+  telefono: telefonoSchema.optional(),
   empresa: empresaSchema
 });
 export type RegistroProveedorDto = z.input<typeof registroProveedorSchema>;

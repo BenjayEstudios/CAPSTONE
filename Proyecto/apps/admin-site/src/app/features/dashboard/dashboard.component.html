@@ -1,11 +1,5 @@
 <header class="cabecera">
   <h2>Dashboard</h2>
-  @if (puedeVer()) {
-    <div class="field">
-      <label for="d-mes">Mes</label>
-      <app-selector-mes idCampo="d-mes" [max]="mesMax" [valor]="resumen()?.mes ?? mesMax" (cambio)="onMes($event)" />
-    </div>
-  }
 </header>
 
 @if (vista() === "catalogo") {
@@ -15,13 +9,24 @@
     <h3>Bienvenido{{ nombre() ? ", " + nombre() : "" }}</h3>
     <p>Usa el menú lateral para acceder a los módulos disponibles para tu cuenta.</p>
   </section>
-} @else if (error()) {
+} @else {
+  <!-- BI descriptivo (2026-12-12): periodo propio, independiente del mes del detalle. -->
+  <app-analisis-descriptivo />
+
+  <header class="cabecera cabecera-mes">
+    <h3>Detalle del mes</h3>
+    <div class="field">
+      <label for="d-mes">Mes</label>
+      <app-selector-mes idCampo="d-mes" [max]="mesMax" [valor]="resumen()?.mes ?? mesMax" (cambio)="onMes($event)" />
+    </div>
+  </header>
+  @if (error()) {
   <p class="mensaje" role="alert">
     {{ error() }} <button type="button" class="btn btn-secondary" (click)="cargar()">Reintentar</button>
   </p>
-} @else if (!resumen()) {
+  } @else if (!resumen()) {
   <app-cargando texto="Cargando dashboard…" />
-} @else {
+  } @else {
   @let r = resumen()!;
   <div [class.cargando]="cargando()" [attr.aria-busy]="cargando()">
     <p class="sub">Resumen de {{ etiquetaMes(r.mes) }} · comparado con {{ etiquetaMes(r.mesAnterior) }}</p>
@@ -215,4 +220,5 @@
       <app-salud-catalogo [salud]="r.saludCatalogo" />
     </div>
   </div>
+  }
 }

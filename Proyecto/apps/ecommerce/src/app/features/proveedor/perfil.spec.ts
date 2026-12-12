@@ -5,7 +5,7 @@ import { environment } from "../../../environments/environment";
 import { PerfilProveedor } from "../../core/proveedor/panel-proveedor.service";
 import { SessionState } from "../../core/state/session.state";
 import { proveedorDePrueba } from "../../core/testing/usuario-de-prueba";
-import { cambiosPerfil, formularioDesde, PerfilProveedorComponent, problemasPerfil } from "./perfil.component";
+import { cambiosPerfil, formularioDesde, opcionesBanco, PerfilProveedorComponent, problemasPerfil } from "./perfil.component";
 
 const API = environment.apiUrl;
 const DIR = { calle: "Av. Presidente Eduardo Frei Montalva", numero: "9650", complemento: "Bodega 12", comunaId: 7, comuna: "Quilicura", region: "Metropolitana de Santiago" };
@@ -30,7 +30,7 @@ describe("Perfil de empresa (KAN-108)", () => {
     ctrl.expectOne(`${API}/proveedor/perfil`).flush(perfil);
     ctrl.expectOne(`${API}/comunas`).flush(COMUNAS);
     // Documentos exigidos, para la insignia de verificacion.
-    const docs = ["carpeta_tributaria", "resolucion_sanitaria", "vigencia"].map((tipo) => ({ tipo, venceEn: null, revision: "aprobado", estado: "al_dia", diasParaVencer: null }));
+    const docs = ["inicio_actividades", "resolucion_sanitaria", "vigencia"].map((tipo) => ({ tipo, venceEn: null, revision: "aprobado", estado: "al_dia", diasParaVencer: null }));
     ctrl.match(`${API}/alertas/proveedor`).forEach((r) => r.flush({ documentos: docs, stockBajo: [], porCobrar: {}, enviosPorDespachar: 0, ofertas: {} }));
     await f.whenStable();
     f.detectChanges();
@@ -128,5 +128,27 @@ describe("Perfil de empresa (KAN-108)", () => {
     const sinBodega = formularioDesde({ ...PERFIL, bodega: null, ofreceRetiro: false });
     sinBodega.modalidad = "ambos";
     expect(problemasPerfil(sinBodega, false)).toEqual(["Para ofrecer retiro indica el nombre, la dirección y la comuna de tu bodega."]);
+  });
+
+  it("2026-12-12: banco como lista (conserva uno que no esta), tipo de cuenta y su cambio en el PATCH", async () => {
+    const f = await montar({ ...PERFIL, banco: "Banco Edwards", tipoCuentaBancaria: null });
+    const el = f.nativeElement as HTMLElement;
+    const banco = el.querySelector("select[name='banco']") as HTMLSelectElement;
+    const opciones = Array.from(banco.options).map((o) => o.textContent!.trim());
+    expect(opciones[0]).toBe("Elige tu banco");
+    expect(opciones[1]).toBe("Banco Edwards");
+    expect(opciones).toContain("BancoEstado");
+    expect(opciones).toContain("Coopeuch");
+    const tipos = Array.from((el.querySelector("select[name='tipoCuenta']") as HTMLSelectElement).options).map((o) => o.textContent!.trim());
+    expect(tipos).toEqual(["Elige el tipo", "Cuenta corriente", "Cuenta vista", "Cuenta de ahorro", "CuentaRUT"]);
+    expect(el.textContent).toContain("Cotizapp usa estos datos para depositar tus liquidaciones");
+
+    const form = formularioDesde({ ...PERFIL, tipoCuentaBancaria: null });
+    expect(form.tipoCuentaBancaria).toBe("");
+    form.tipoCuentaBancaria = "vista";
+    form.banco = "BancoEstado";
+    expect(cambiosPerfil({ ...PERFIL, tipoCuentaBancaria: null }, form)).toEqual({ tipoCuentaBancaria: "vista", banco: "BancoEstado" });
+    expect(opcionesBanco("Banco de Chile")[0]).toBe("Banco de Chile");
+    expect(opcionesBanco(null).length).toBe(14);
   });
 });

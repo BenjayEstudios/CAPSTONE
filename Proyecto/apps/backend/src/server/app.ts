@@ -24,7 +24,8 @@ export async function buildApp(env: Env) {
   // Logger: JSON por request en producción, apagado en dev/tests (lib/logger.ts, KAN-163).
   const app = Fastify({ logger: opcionesLoggerFastify(env), trustProxy: env.FASTIFY_TRUST_PROXY });
 
-  await app.register(cors, { origin: env.CORS_ORIGIN });
+  // Content-Disposition expuesto: el admin lee el nombre del Excel de nomina (y de otros archivos) desde otro origen.
+  await app.register(cors, { origin: env.CORS_ORIGIN, exposedHeaders: ["Content-Disposition"] });
   // Cabeceras de seguridad (KAN-224): antes de las rutas y del static de /uploads.
   await registrarCabecerasSeguridad(app, env);
 
@@ -66,7 +67,16 @@ export async function buildApp(env: Env) {
   // segun la configuracion de tarea_programada. Se detiene en preClose, antes
   // de que onClose cierre el pool.
   const logTareas = (m: string, e?: unknown) => logger.warn(m, e instanceof Error ? { error: e.message } : e === undefined ? undefined : { error: String(e) });
-  const ejecutoresTareas = crearEjecutoresTareas({ db, pool, emisorWebhook: app.emisorWebhook, log: logTareas });
+  const ejecutoresTareas = crearEjecutoresTareas({
+    db,
+    pool,
+    emisorWebhook: app.emisorWebhook,
+    log: logTareas,
+    servicioCorreo: app.servicioCorreo,
+    correoBanco: env.LIQUIDACIONES_CORREO_BANCO ?? [],
+    urlAdmin: env.ADMIN_SITE_URL
+  });
+  app.decorate("correoBancoLiquidaciones", env.LIQUIDACIONES_CORREO_BANCO ?? []);
   app.decorate("ejecutoresTareas", ejecutoresTareas);
   const planificador = env.SCHEDULER_ENABLED
     ? crearPlanificador({

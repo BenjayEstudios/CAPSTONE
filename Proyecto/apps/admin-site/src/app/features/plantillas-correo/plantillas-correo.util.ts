@@ -90,3 +90,23 @@ export function mensajeErrorPlantillas(err: unknown): string {
   if (code && MENSAJES[code]) return MENSAJES[code];
   return msg ?? "Ocurrió un error inesperado. Inténtalo nuevamente.";
 }
+
+// Filtro de la lista de correos (2026-12-12).
+export type FiltroEstadoPlantilla = "" | "activa" | "inactiva" | "editada";
+
+const sinTildes = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export function filtrarPlantillas<T extends { nombre: string; descripcion: string; clave: string; activa: boolean; modificada: boolean }>(
+  lista: readonly T[],
+  texto: string,
+  estado: FiltroEstadoPlantilla
+): T[] {
+  const q = sinTildes(texto.trim());
+  return lista.filter((p) => {
+    if (q && !sinTildes(`${p.nombre} ${p.descripcion} ${p.clave}`).includes(q)) return false;
+    if (estado === "activa") return p.activa;
+    if (estado === "inactiva") return !p.activa;
+    if (estado === "editada") return p.modificada;
+    return true;
+  });
+}

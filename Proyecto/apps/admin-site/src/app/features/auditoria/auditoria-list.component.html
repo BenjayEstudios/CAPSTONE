@@ -8,9 +8,14 @@
     <select id="f-entidad" class="input" (change)="onFiltro('entidad', $any($event.target).value)">
       <option value="" [selected]="entidad() === ''">Todas</option>
       @for (e of opciones().entidades; track e) {
-        <option [value]="e" [selected]="entidad() === e">{{ e }}</option>
+        <option [value]="e" [selected]="entidad() === e">{{ etiquetaEntidad(e) }}</option>
       }
     </select>
+  </div>
+  <div class="field corto">
+    <label for="f-entidad-id">ID del registro</label>
+    <input id="f-entidad-id" class="input" type="text" inputmode="numeric" placeholder="Ej.: 14" [value]="entidadId()"
+      (change)="onFiltro('entidadId', $any($event.target).value)" />
   </div>
   <div class="field">
     <label for="f-accion">Acción</label>
@@ -65,7 +70,7 @@
                 <td>{{ r.creadoEn | date: "dd-MM-yyyy HH:mm:ss" }}</td>
                 <td>{{ r.usuario?.nombre ?? "Sistema" }}</td>
                 <td><span class="badge" [class]="'badge ' + r.accion">{{ etiquetas[r.accion] }}</span></td>
-                <td>{{ r.entidad }}</td>
+                <td>{{ etiquetaEntidad(r.entidad) }}</td>
                 <td class="num">{{ r.entidadId }}</td>
                 <td>{{ r.operacion ?? "—" }}</td>
               </tr>
@@ -100,7 +105,7 @@
           <dt>Fecha</dt><dd>{{ d.creadoEn | date: "dd-MM-yyyy HH:mm:ss" }}</dd>
           <dt>Usuario</dt><dd>{{ d.usuario?.nombre ?? "Sistema" }}</dd>
           <dt>Acción</dt><dd>{{ etiquetas[d.accion] }}</dd>
-          <dt>Entidad</dt><dd>{{ d.entidad }} #{{ d.entidadId }}</dd>
+          <dt>Entidad</dt><dd>{{ etiquetaEntidad(d.entidad) }} #{{ d.entidadId }}</dd>
           @if (d.operacion) { <dt>Operación</dt><dd>{{ d.operacion }}</dd> }
         </dl>
 

@@ -10,6 +10,9 @@ artifact trae por defecto. **No presentarlos como decididos.** Si el equipo
 cambia un valor, se cambia en `SUP` de `proyeccion_modelo.py` y se regeneran
 el CSV y el gráfico.
 
+**El flujo de caja a 60 meses**, con los costos agregados después, el
+impuesto y los créditos, está en [FLUJO-DE-CAJA.md](FLUJO-DE-CAJA.md) (12-12).
+
 ## Resultado
 
 ![Resultado acumulado en 36 meses](proyeccion-de-ganancias.png)

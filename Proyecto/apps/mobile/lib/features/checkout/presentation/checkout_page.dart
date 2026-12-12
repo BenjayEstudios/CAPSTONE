@@ -214,14 +214,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     hintText: '76.111.222-5',
                   ),
                   keyboardType: TextInputType.visiblePassword,
-                  onEditingComplete: () {
-                    if (rutValido(_rut.text)) _rut.text = formatearRut(_rut.text);
-                    FocusScope.of(context).nextFocus();
-                  },
+                  // Puntos y guion mientras se escribe; valida el DV (módulo 11).
+                  inputFormatters: const [RutInputFormatter()],
+                  autocorrect: false,
                   validator: (v) {
                     final vacio = v == null || v.trim().isEmpty;
                     if (vacio) return _empresa ? 'La factura necesita el RUT de la empresa' : null;
-                    return rutValido(v) ? null : 'RUT no válido';
+                    return validarRut(v);
                   },
                 ),
                 const SizedBox(height: 12),

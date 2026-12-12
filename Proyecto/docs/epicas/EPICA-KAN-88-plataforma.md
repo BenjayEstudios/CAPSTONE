@@ -122,8 +122,8 @@ ramas parten de `main` después del merge del PR #36 y entran por PR.
 |---|---|---|---|
 | KAN-238 | Regresión manual en QA con `DEMO-12-12-CHECKLIST-QA.md` después del deploy | Benjamín | Antes del 12-12 |
 | KAN-239 | Protección de `main` y `dev` con los checks Node y E2E obligatorios, sin exigir revisiones (Benjamín es el administrador del repo) | Benjamín | Después del deploy del PR #36 |
-| KAN-240 | Medir la cobertura de pruebas en CI, sin bloquear al principio | Benjamín | Ahora |
-| KAN-241 | Búsquedas sin resultado en el panel del proveedor (analítica del plan Premium) | Benjamín | Ahora |
+| KAN-240 | Medir la cobertura de pruebas en CI, sin bloquear al principio. ✅ Finalizado el 11-12 ([entrada](../cambios/2026-12-11-cobertura-de-pruebas-en-ci.md)) | Benjamín | Ahora |
+| KAN-241 | Búsquedas sin resultado en el panel del proveedor (analítica del plan Premium). ✅ Finalizado el 11-12 ([entrada](../cambios/2026-12-11-busquedas-sin-resultado-para-el-proveedor.md)) | Benjamín | Ahora |
 | KAN-226 | Vencer las órdenes impagas y devolver su stock (ver abajo; necesita migración, así que no entra en el deploy del 12-12) | Sebastián | Ahora |
 | KAN-242 | Health-check de disponibilidad que pruebe MySQL y Redis | Sebastián | Ahora |
 | KAN-243 | Plan del proveedor y control de acceso por plan. **Decidido el 11-12:** Básico, Premium ($29.990) y Empresa ($59.990 + IVA); falta el plan en la organización, `requirePlan`, el tope mensual de IA del Básico (con migración), el cobro con la liquidación y el aviso del fin de la gracia ([PLANES-DEL-PROVEEDOR.md](../negocio/PLANES-DEL-PROVEEDOR.md#qué-falta-para-implementarlo)) | Sebastián | Ahora |

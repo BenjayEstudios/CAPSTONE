@@ -71,3 +71,8 @@
 .prueba > label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 .prueba-fila { display: flex; gap: 8px; }
 .prueba-fila .input { flex: 1; }
+/* Filtros de la lista (2026-12-12). */
+.filtros-lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.filtros-lista .input { width: 100%; }
+.sin-resultados { margin: 4px 0 10px; font-size: 14px; color: var(--color-text-soft); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

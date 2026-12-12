@@ -16,6 +16,7 @@ import {
   misPuntosRetiro,
   regionesParaCobertura,
   demandaProveedor,
+  busquedasSinResultadoProveedor,
   listarClientes,
   listarVentas,
   miCobertura,
@@ -75,6 +76,20 @@ export const demandaRoute: RouteOptions = {
   preHandler: [requireAuth, requirePermiso("publicar_precio_stock")],
   handler: async (request) =>
     demandaProveedor({ analiticaRepository: new DrizzleAnaliticaRepository(request.server.db) })(request.query, Number(request.auth?.organizacionId))
+};
+
+// Busquedas sin resultado de mis comunas y relacionadas con lo que vendo
+// (KAN-241): ?desde&hasta, por defecto los ultimos 30 dias. Mismo permiso que
+// /proveedor/demanda.
+export const busquedasSinResultadoRoute: RouteOptions = {
+  method: "GET",
+  url: "/proveedor/demanda/busquedas-sin-resultado",
+  preHandler: [requireAuth, requirePermiso("publicar_precio_stock")],
+  handler: async (request) =>
+    busquedasSinResultadoProveedor({ analiticaRepository: new DrizzleAnaliticaRepository(request.server.db) })(
+      request.query,
+      Number(request.auth?.organizacionId)
+    )
 };
 
 // Perfil de empresa (KAN-108). La organizacion sale del token. KAN-259: el
@@ -213,6 +228,7 @@ export const panelProveedorRoutes: RouteOptions[] = [
   misVentasRoute,
   misClientesRoute,
   demandaRoute,
+  busquedasSinResultadoRoute,
   miPerfilRoute,
   actualizarPerfilRoute,
   regionesCoberturaRoute,

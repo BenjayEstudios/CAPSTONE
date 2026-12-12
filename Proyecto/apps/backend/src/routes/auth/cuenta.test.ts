@@ -11,6 +11,7 @@ const CLAVE = "Cotizapp.2026";
 const HASH_CLAVE = "$2b$04$4TPlaVbXbSd9fLZwpb0gPO1txXDd.Xpyd.kRDXaAh3jhRSRwgQyU2";
 let app: FastifyInstance;
 const enviados: Array<{ para: string; texto: string }> = [];
+const auditorias: Array<{ datosDespues: unknown }> = [];
 
 type Fila = {
   usuario: { id: number; organizacionId: number; nombre: string; email: string; hashClave: string; estado: string; mfaEstado: string };
@@ -40,9 +41,13 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
       filas.push(nueva);
       return { ok: true, usuarioId: id, organizacionId: id * 10 };
     }
-    async actualizarClave(id: number, hash: string) {
+    async actualizarClave(id: number, hash: string, auditoria?: { datosDespues: unknown }) {
       const f = filas.find((x) => x.usuario.id === id);
       if (f) f.usuario.hashClave = hash;
+      if (auditoria) auditorias.push(auditoria);
+    }
+    async registrarAuditoria(a: { datosDespues: unknown }) {
+      auditorias.push(a);
     }
   }
 }));
@@ -87,7 +92,7 @@ describe("POST /auth/login", () => {
 
 describe("registro", () => {
   it("comprador: 201 con sesion; repetido 409", async () => {
-    const body = { nombre: "Ana", email: "ana@test.cl", clave: "Clave1234", rut: "11.111.111-1" };
+    const body = { nombre: "Ana", email: "ana@test.cl", clave: "Clave#Segura2026", rut: "11.111.111-1" };
     const res = await post("/auth/registro/comprador", body);
     expect(res.statusCode).toBe(201);
     expect(jwt.verify(res.json().token, SECRET)).toMatchObject({ rol: "comprador" });
@@ -97,18 +102,30 @@ describe("registro", () => {
   });
   it("proveedor: 201 en revision sin token; ya puede ingresar con acceso restringido (KAN-259)", async () => {
     const res = await post("/auth/registro/proveedor", {
-      nombre: "Pedro", email: "ventas@andes.cl", clave: "Clave1234",
+      nombre: "Pedro", email: "ventas@andes.cl", clave: "Clave#Segura2026",
       empresa: { razonSocial: "Los Andes Ltda", rut: "76086428-5" }
     });
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({ estado: "en_revision" });
     expect(res.json().token).toBeUndefined();
-    const login = await post("/auth/login", { email: "ventas@andes.cl", clave: "Clave1234" });
+    const login = await post("/auth/login", { email: "ventas@andes.cl", clave: "Clave#Segura2026" });
     expect(login.statusCode).toBe(200);
     expect(login.json().usuario.organizacion.estado).toBe("en_revision");
   });
+  it("clave que no cumple la politica (12, mayuscula, minuscula, numero, simbolo) -> 400 con el detalle", async () => {
+    const res = await post("/auth/registro/comprador", { nombre: "A", email: "debil@t.cl", clave: "Clave1234", rut: "11.111.111-1" });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toContain("al menos 12 caracteres");
+    expect(res.json().error.message).toContain("símbolo");
+  });
+  it("telefono invalido -> 400; valido se acepta en cualquier formato chileno", async () => {
+    const malo = await post("/auth/registro/comprador", { nombre: "A", email: "tel@t.cl", clave: "Clave#Segura2026", rut: "11.111.111-1", telefono: "123" });
+    expect([malo.statusCode, malo.json().error.message]).toEqual([400, "telefono: Teléfono inválido: usa el formato +56 9 1234 5678"]);
+    const ok = await post("/auth/registro/comprador", { nombre: "A", email: "tel@t.cl", clave: "Clave#Segura2026", rut: "11.111.111-1", telefono: "9 1234 5678" });
+    expect(ok.statusCode).toBe(201);
+  });
   it("RUT invalido -> 400 VALIDACION", async () => {
-    const res = await post("/auth/registro/comprador", { nombre: "A", email: "a@t.cl", clave: "Clave1234", rut: "1-2" });
+    const res = await post("/auth/registro/comprador", { nombre: "A", email: "a@t.cl", clave: "Clave#Segura2026", rut: "1-2" });
     expect(res.statusCode).toBe(400);
   });
 });
@@ -124,10 +141,25 @@ describe("recuperacion de clave", () => {
     expect(url).not.toBeNull();
     const token = decodeURIComponent(url![1]);
 
-    expect((await post("/auth/restablecer", { token, clave: "NuevaClave9" })).statusCode).toBe(200);
-    expect((await post("/auth/login", { email: "compras@elfogon.test", clave: "NuevaClave9" })).statusCode).toBe(200);
-    const otraVez = await post("/auth/restablecer", { token, clave: "OtraClave99" });
+    expect((await post("/auth/restablecer", { token, clave: "Nueva#Clave2026" })).statusCode).toBe(200);
+    expect((await post("/auth/login", { email: "compras@elfogon.test", clave: "Nueva#Clave2026" })).statusCode).toBe(200);
+    const otraVez = await post("/auth/restablecer", { token, clave: "Otra#Clave2026x" });
     expect(otraVez.statusCode).toBe(400);
     expect(otraVez.json().error.code).toBe("ENLACE_INVALIDO");
+    expect(auditorias.map((a) => a.datosDespues)).toEqual([{ operacion: "solicitar_recuperacion_clave" }, { operacion: "restablecer_clave" }]);
+  });
+
+  it("clave nueva debil -> 400 VALIDACION", async () => {
+    const res = await post("/auth/restablecer", { token: "x".repeat(20), clave: "corta" });
+    expect([res.statusCode, res.json().error.code]).toEqual([400, "VALIDACION"]);
+  });
+
+  it("rate limit por correo: la 4a solicitud al mismo correo en 15 min -> 429 (aunque no exista)", async () => {
+    const codigos: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      const res = await app.inject({ method: "POST", url: "/auth/recuperar", payload: { email: "Limite@X.cl" }, remoteAddress: `10.0.0.${i + 1}` });
+      codigos.push(res.statusCode);
+    }
+    expect(codigos).toEqual([202, 202, 202, 429]);
   });
 });
