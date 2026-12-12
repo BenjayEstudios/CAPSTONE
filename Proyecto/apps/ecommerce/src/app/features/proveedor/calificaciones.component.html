@@ -3,7 +3,7 @@
   <p class="bajada">Lo que tus compradores dijeron de ti tras cada entrega. El promedio es el que ven junto a tu precio en el comparador.</p>
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando tus calificaciones…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando tus calificaciones…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus calificaciones. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       @if (datos(); as d) {
@@ -23,11 +23,11 @@
               <caption class="visualmente-oculto">Cuántas calificaciones recibiste con cada puntaje</caption>
               <thead class="visualmente-oculto"><tr><th scope="col">Puntaje</th><th scope="col">Proporción</th><th scope="col">Calificaciones</th></tr></thead>
               <tbody>
-                @for (f of distribucion(); track f.puntaje) {
-                  <tr>
-                    <th scope="row">{{ f.puntaje }} <span aria-hidden="true">★</span><span class="visualmente-oculto">{{ f.puntaje === "1" ? "estrella" : "estrellas" }}</span></th>
-                    <td class="barra-celda"><span class="barra" aria-hidden="true"><span [style.width.%]="f.pct"></span></span><span class="visualmente-oculto">{{ f.pct }} %</span></td>
-                    <td class="num">{{ f.cantidad }}</td>
+                @for (fila of distribucion(); track fila.puntaje) {
+                  <tr [class.elegida]="f().puntaje === fila.puntaje">
+                    <th scope="row"><button type="button" class="puntaje" title="Ver solo estas calificaciones" [attr.aria-pressed]="f().puntaje === fila.puntaje" (click)="filtrarPuntaje(fila.puntaje)">{{ fila.puntaje }} <span aria-hidden="true">★</span><span class="visualmente-oculto">{{ fila.puntaje === "1" ? "estrella" : "estrellas" }}</span></button></th>
+                    <td class="barra-celda"><span class="barra" aria-hidden="true"><span [style.width.%]="fila.pct"></span></span><span class="visualmente-oculto">{{ fila.pct }} %</span></td>
+                    <td class="num">{{ fila.cantidad }}</td>
                   </tr>
                 }
               </tbody>
@@ -35,16 +35,34 @@
           </div>
 
           <h3 class="subtitulo">Comentarios y puntajes</h3>
+          <div class="fila-filtros" role="group" aria-label="Filtrar calificaciones">
+            <div class="field">
+              <label for="calif-puntaje">Puntaje</label>
+              <select id="calif-puntaje" class="input" (change)="filtrarPuntaje($any($event.target).value || null)">
+                <option value="" [selected]="!f().puntaje">Todos</option>
+                @for (p of ["5", "4", "3", "2", "1"]; track p) { <option [value]="p" [selected]="f().puntaje === p">{{ p }} {{ p === "1" ? "estrella" : "estrellas" }}</option> }
+              </select>
+            </div>
+            <label class="check-filtro"><input type="checkbox" [checked]="!!f().comentario" (change)="soloConComentario($any($event.target).checked)" /> Solo con comentario</label>
+            <div class="acciones-filtro">
+              @if (filtrando()) {
+                <span class="suave" role="status">{{ visibles().length }} de {{ items().length }} cargadas</span>
+                <button type="button" class="btn-link" (click)="limpiar()">Limpiar filtros</button>
+              }
+            </div>
+          </div>
           <ul class="lista">
-            @for (c of items(); track c.id) {
+            @for (c of visibles(); track c.id) {
               <li>
                 <div class="cabeza">
                   <span class="estrellas" role="img" [attr.aria-label]="c.puntaje + ' de 5 estrellas'">{{ estrellas(c.puntaje) }}</span>
                   <span class="cliente">{{ c.cliente }}</span>
-                  <span class="suave">{{ c.ordenCodigo }} · <time [attr.datetime]="c.creadaEn">{{ fecha(c.creadaEn) }}</time></span>
+                  <span class="suave"><a [routerLink]="['/proveedor/ventas', c.ordenEnvioId]">{{ c.ordenCodigo }}</a> · <time [attr.datetime]="c.creadaEn">{{ fecha(c.creadaEn) }}</time></span>
                 </div>
                 @if (c.comentario) { <p class="comentario">{{ c.comentario }}</p> } @else { <p class="comentario sin">Sin comentario.</p> }
               </li>
+            } @empty {
+              <li class="sin-resultados">Ninguna de las calificaciones cargadas coincide. <button type="button" class="btn-link" (click)="limpiar()">Limpiar filtros</button></li>
             }
           </ul>
           @if (items().length < d.total) {

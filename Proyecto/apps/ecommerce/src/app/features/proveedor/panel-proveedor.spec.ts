@@ -29,6 +29,8 @@ describe("Marco del panel del proveedor (KAN-101, KAN-259)", () => {
   const pestanas = (el: HTMLElement) => Array.from(el.querySelectorAll(".pestanas a")).map((a) => texto(a));
 
   afterEach(() => {
+    // 2026-12-12: con la empresa activa, el badge de Ordenes consulta el resumen de ventas.
+    ctrl.match(`${API}/proveedor/ventas/resumen`);
     ctrl.verify();
     localStorage.clear();
   });
@@ -50,10 +52,13 @@ describe("Marco del panel del proveedor (KAN-101, KAN-259)", () => {
     const f = montar("activa");
     const el = f.nativeElement as HTMLElement;
     ctrl.expectOne(`${API}/alertas/proveedor`).flush({ documentos: [], stockBajo: [], porCobrar: {}, enviosPorDespachar: 0, ofertas: {} });
+    ctrl.expectOne(`${API}/proveedor/ventas/resumen`).flush({ porDespachar: 3, enPreparacion: 1, pendientes: 4, ultima: null });
     await f.whenStable();
     f.detectChanges();
     expect(el.querySelector("[data-testid='banner-revision']")).toBeNull();
     expect(pestanas(el).length).toBe(PESTANAS_PROVEEDOR.length);
+    // Badge de Ordenes con las ordenes por preparar (2026-12-12).
+    expect(el.querySelector(".pestanas .badge-numero")!.getAttribute("aria-label")).toBe("3 órdenes por preparar");
     expect(texto(el)).toContain("Asignarme un producto");
   });
 

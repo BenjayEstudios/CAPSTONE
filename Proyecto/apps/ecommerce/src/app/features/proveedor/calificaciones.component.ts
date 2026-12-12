@@ -1,4 +1,9 @@
 import { Component, computed, inject, signal } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { map } from "rxjs";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
+import { escribirFiltros, leerFiltros } from "../../shared/filtros/filtros-url";
 import { CalificacionesProveedorService, CalificacionesRecibidas, CalificacionRecibida, Puntaje } from "../../core/proveedor/calificaciones-proveedor.service";
 
 const TAMANO = 20;
@@ -41,14 +46,26 @@ export function filasDistribucion(resumen: CalificacionesRecibidas["resumen"]): 
 // proveedor tras cada entrega (KAN-99). Resumen con el promedio, la cantidad,
 // la distribucion de 1 a 5 y el % de entregas a tiempo; abajo la lista de la
 // mas nueva a la mas antigua con "Ver más". En la app es el boton "Reseñas".
+// 2026-12-12: filtros por puntaje y "solo con comentario" en la URL (sobre las
+// cargadas; un clic en la distribucion filtra ese puntaje) y cada folio abre
+// el detalle de esa orden de venta.
 @Component({
   selector: "app-calificaciones-proveedor",
   standalone: true,
+  imports: [CargandoComponent, RouterLink],
   templateUrl: "./calificaciones.component.html",
   styleUrl: "./calificaciones.component.css"
 })
 export class CalificacionesProveedorComponent {
   private readonly servicio = inject(CalificacionesProveedorService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  readonly f = toSignal(this.route.queryParamMap.pipe(map((p) => leerFiltros(p, ["puntaje", "comentario"] as const))), { requireSync: true });
+  readonly visibles = computed(() => {
+    const { puntaje, comentario } = this.f();
+    return this.items().filter((c) => (!puntaje || String(c.puntaje) === puntaje) && (!comentario || !!c.comentario?.trim()));
+  });
+  readonly filtrando = computed(() => !!this.f().puntaje || !!this.f().comentario);
 
   readonly datos = signal<CalificacionesRecibidas | null>(null);
   readonly items = signal<CalificacionRecibida[]>([]);
@@ -69,6 +86,18 @@ export class CalificacionesProveedorComponent {
 
   constructor() {
     void this.cargar();
+  }
+
+  filtrarPuntaje(puntaje: string | null): void {
+    void escribirFiltros(this.router, this.route, { puntaje: this.f().puntaje === puntaje ? null : puntaje });
+  }
+
+  soloConComentario(si: boolean): void {
+    void escribirFiltros(this.router, this.route, { comentario: si ? "1" : null });
+  }
+
+  limpiar(): void {
+    void escribirFiltros(this.router, this.route, { puntaje: null, comentario: null });
   }
 
   async cargar(): Promise<void> {

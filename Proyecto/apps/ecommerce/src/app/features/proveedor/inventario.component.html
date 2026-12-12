@@ -126,6 +126,30 @@
       @if (!stock().length) {
         <p class="vacio">Tu inventario está vacío. Escanea un producto y registra una entrada o un conteo para empezar.</p>
       } @else {
+        <form class="fila-filtros" role="search" aria-label="Filtrar inventario" (submit)="$event.preventDefault()">
+          <div class="field ancho-2">
+            <label for="inv-q">Buscar en tu inventario</label>
+            <input id="inv-q" class="input" type="search" autocomplete="off" placeholder="Nombre, SKU o EAN" [value]="f().q ?? ''" (input)="cambiarFiltro('q', $any($event.target).value)" />
+          </div>
+          <div class="field">
+            <label for="inv-cupo">Comparación</label>
+            <select id="inv-cupo" class="input" (change)="cambiarFiltro('cupo', $any($event.target).value)">
+              <option value="">Todas</option>
+              @for (o of opcionesCupo; track o.valor) { <option [value]="o.valor" [selected]="f().cupo === o.valor">{{ o.texto }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label for="inv-tipo">Movimientos</label>
+            <select id="inv-tipo" class="input" (change)="cambiarFiltro('tipo', $any($event.target).value)">
+              <option value="">Todos</option>
+              @for (t of todosLosTipos; track t) { <option [value]="t" [selected]="f().tipo === t">{{ etiqueta[t] }}</option> }
+            </select>
+          </div>
+          <div class="acciones-filtro">
+            <span class="suave" role="status">{{ stockVisible().length }} de {{ stock().length }}</span>
+            @if (activos()) { <button type="button" class="btn-link" (click)="limpiarFiltros()">Limpiar filtros</button> }
+          </div>
+        </form>
         <div class="tabla-contenedor">
           <table class="tabla stock">
             <thead>
@@ -135,7 +159,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (s of stock(); track s.producto.id) {
+              @for (s of stockVisible(); track s.producto.id) {
                 <tr>
                   <th scope="row">
                     <span class="nombre">{{ s.producto.nombre }}</span>
@@ -161,6 +185,8 @@
                     }
                   </td>
                 </tr>
+              } @empty {
+                <tr><td colspan="6" class="suave">Ningún producto coincide con los filtros.</td></tr>
               }
             </tbody>
           </table>
@@ -178,7 +204,7 @@
               <tr><th scope="col">Fecha</th><th scope="col">Producto</th><th scope="col">Movimiento</th><th scope="col" class="num">Cajas</th><th scope="col" class="num">Quedaron</th><th scope="col">Detalle</th></tr>
             </thead>
             <tbody>
-              @for (m of movimientos(); track m.id) {
+              @for (m of movimientosVisibles(); track m.id) {
                 <tr>
                   <td class="suave">{{ fecha(m.creadoEn) }}</td>
                   <th scope="row">{{ m.producto }}</th>
@@ -187,6 +213,8 @@
                   <td class="num">{{ m.cajasResultantes }}</td>
                   <td class="suave">{{ m.usuario ?? "Cotizapp" }}@if (m.nota) { · {{ m.nota }} }</td>
                 </tr>
+              } @empty {
+                <tr><td colspan="6" class="suave">No hay movimientos de ese tipo entre los últimos.</td></tr>
               }
             </tbody>
           </table>

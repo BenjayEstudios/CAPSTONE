@@ -25,6 +25,14 @@ usuario, rol, categoria, producto, oferta, carro, orden, orden_linea,
 orden_envio, documento_tributario, liquidacion, etc.) — todavía no
 trasladado a código.
 
+Órdenes del proveedor (2026-12-12): `OrdenLinea` suma la anulación
+(`anuladaEn`, `motivoAnulacion`, `detalleAnulacion`; motivos en
+`MOTIVOS_ANULACION` con su texto en `TEXTO_MOTIVO_ANULACION`),
+`orden.dto.ts` los filtros de `listarVentasQuerySchema` y
+`anularLineasSchema`, y `OrdenRepository` los puertos `facetasVentas`,
+`resumenVentas`, `extrasVenta`, `anularLineas` y `registrarAuditoria`. El
+catálogo de correos suma `estado_pedido` y `productos_anulados`.
+
 ## Pruebas
 
 `pnpm test` (vitest) y `pnpm test:coverage`, las mismas pruebas con cobertura

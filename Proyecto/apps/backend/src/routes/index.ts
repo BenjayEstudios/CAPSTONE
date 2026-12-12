@@ -28,6 +28,7 @@ import { integracionRoutes } from "./integracion/index.js";
 import { inventarioRoutes } from "./inventario/index.js";
 import { plantillaCorreoRoutes } from "./plantillas-correo/index.js";
 import { tareaProgramadaRoutes } from "./tareas-programadas/index.js";
+import { ventasProveedorRoutes } from "./ventas-proveedor/index.js";
 
 // Cada módulo de negocio (auth, catalogo, pedidos, pagos) expone su propio
 // arreglo de RouteOptions (ej. src/routes/catalogo/index.ts) y se agrega
@@ -37,7 +38,7 @@ import { tareaProgramadaRoutes } from "./tareas-programadas/index.js";
 // siguiendo el mismo patrón.
 // Exportado para routes/proveedor-en-revision.test.ts (KAN-259), que recorre
 // todas las rutas.
-export const routes: RouteOptions[] = [healthCheckRoute, ...categoriaRoutes, ...authRoutes, ...productoRoutes, ...catalogoRoutes, ...ofertaRoutes, ...proveedorRoutes, ...rolRoutes, ...usuarioRoutes, ...auditoriaRoutes, ...moderacionRoutes, ...eventoRoutes, ...carroRoutes, ...ordenRoutes, ...documentoTributarioRoutes, ...reembolsoRoutes, ...estadisticasRoutes, ...liquidacionRoutes, ...dashboardRoutes, ...pagoRoutes, ...comunaRoutes, ...alertaRoutes, ...calificacionRoutes, ...panelProveedorRoutes, ...despachoRoutes, ...integracionRoutes, ...inventarioRoutes, ...plantillaCorreoRoutes, ...tareaProgramadaRoutes];
+export const routes: RouteOptions[] = [healthCheckRoute, ...categoriaRoutes, ...authRoutes, ...productoRoutes, ...catalogoRoutes, ...ofertaRoutes, ...proveedorRoutes, ...rolRoutes, ...usuarioRoutes, ...auditoriaRoutes, ...moderacionRoutes, ...eventoRoutes, ...carroRoutes, ...ordenRoutes, ...documentoTributarioRoutes, ...reembolsoRoutes, ...estadisticasRoutes, ...liquidacionRoutes, ...dashboardRoutes, ...pagoRoutes, ...comunaRoutes, ...alertaRoutes, ...calificacionRoutes, ...panelProveedorRoutes, ...despachoRoutes, ...integracionRoutes, ...inventarioRoutes, ...plantillaCorreoRoutes, ...tareaProgramadaRoutes, ...ventasProveedorRoutes];
 
 export async function registerRoutes(app: FastifyInstance) {
   routes.forEach((route) => app.route(route));

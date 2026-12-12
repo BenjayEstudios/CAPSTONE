@@ -84,6 +84,12 @@ export const routes: Routes = [
         title: "Órdenes de venta · Cotizapp para distribuidores"
       },
       {
+        // Detalle de una orden de venta (2026-12-12): que preparar, cliente, entrega, montos, documentos e historial.
+        path: "ventas/:envioId",
+        loadComponent: () => import("./features/proveedor/detalle-venta.component").then((m) => m.DetalleVentaComponent),
+        title: "Detalle de la orden · Cotizapp para distribuidores"
+      },
+      {
         path: "clientes",
         loadComponent: () => import("./features/proveedor/clientes.component").then((m) => m.ClientesProveedorComponent),
         title: "Tus clientes · Cotizapp para distribuidores"

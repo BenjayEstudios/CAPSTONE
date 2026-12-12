@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from "@angular/common/http";
-import { Component, computed, inject, signal } from "@angular/core";
+import { Component, computed, effect, inject, signal, untracked } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormsModule } from "@angular/forms";
-import { RouterLink } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import {
   CambioOferta,
   CambiosOferta,
@@ -16,6 +17,21 @@ import { formatearClp, formatearEntero, plazo } from "../../shared/formato";
 import { ImportarOfertasComponent } from "./importar-ofertas.component";
 import { CargarListaIAComponent } from "./cargar-lista-ia.component";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
+import { escribirFiltros, leerFiltros, normalizar } from "../../shared/filtros/filtros-url";
+
+/** Filtro de stock de Mis productos (2026-12-12). */
+export type FiltroStock = "bajo" | "sin" | "con";
+const ESTADOS_OFERTA: EstadoOferta[] = ["publicada", "pausada", "borrador"];
+const FILTROS_STOCK: FiltroStock[] = ["bajo", "sin", "con"];
+
+/** La oferta cumple el filtro de stock: sin stock (0), stock bajo (1 a STOCK_BAJO) o con stock (mas de 0). */
+export function cumpleStock(o: Pick<OfertaProveedor, "cajasDisponibles">, f: FiltroStock | null): boolean {
+  const c = o.cajasDisponibles;
+  if (!f) return true;
+  if (f === "sin") return c === 0;
+  if (f === "bajo") return c !== null && c > 0 && c <= STOCK_BAJO;
+  return c === null || c > 0;
+}
 
 /** Ofertas publicadas con este numero de cajas o menos se marcan como stock bajo (igual que el panel). */
 export const STOCK_BAJO = 20;
@@ -97,6 +113,11 @@ export class MisProductosComponent {
   readonly estado = signal<"cargando" | "ok" | "error">("cargando");
   readonly filtro = signal<EstadoOferta | null>(null);
   readonly q = signal("");
+  /** 2026-12-12: stock (bajo, sin, con) y entrega; con estado y busqueda viven en la URL. */
+  readonly stock = signal<FiltroStock | null>(null);
+  readonly entrega = signal<OfertaProveedor["modalidadEntrega"] | null>(null);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   // Edicion (una oferta a la vez).
   readonly editando = signal<number | null>(null);
@@ -117,6 +138,7 @@ export class MisProductosComponent {
   readonly clp = formatearClp;
   readonly entero = formatearEntero;
   readonly plazo = plazo;
+  readonly stockBajo = STOCK_BAJO;
   readonly estadoVisible = estadoVisible;
   readonly textoCambio = textoCambio;
   readonly textoPosicion = textoPosicion;
@@ -133,10 +155,14 @@ export class MisProductosComponent {
 
   readonly visibles = computed(() => {
     const f = this.filtro();
-    const q = this.q().trim().toLowerCase();
+    const q = normalizar(this.q());
+    const stock = this.stock();
+    const entrega = this.entrega();
     return this.ofertas()
       .filter((o) => !f || o.estado === f)
-      .filter((o) => !q || o.producto.nombre.toLowerCase().includes(q) || o.producto.sku.toLowerCase().includes(q))
+      .filter((o) => cumpleStock(o, stock))
+      .filter((o) => !entrega || o.modalidadEntrega === entrega || (entrega !== "ambos" && o.modalidadEntrega === "ambos"))
+      .filter((o) => !q || normalizar(o.producto.nombre).includes(q) || normalizar(o.producto.sku).includes(q))
       .sort((a, b) => a.producto.nombre.localeCompare(b.producto.nombre, "es"));
   });
   /** Total que informa la API; si no se alcanzo a cargar todo, se avisa "N de M". */
@@ -148,8 +174,28 @@ export class MisProductosComponent {
     return t;
   });
 
+  readonly filtrosExtra = computed(() => (this.q().trim() ? 1 : 0) + (this.stock() ? 1 : 0) + (this.entrega() ? 1 : 0));
+
   constructor() {
+    // Filtros <-> URL (2026-12-12): la URL manda al entrar o con Atras/Adelante; cada cambio se escribe.
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const v = leerFiltros(params, ["estado", "q", "stock", "entrega"] as const);
+      this.filtro.set(v.estado && (ESTADOS_OFERTA as string[]).includes(v.estado) ? (v.estado as EstadoOferta) : null);
+      this.q.set(v.q ?? "");
+      this.stock.set(v.stock && (FILTROS_STOCK as string[]).includes(v.stock) ? (v.stock as FiltroStock) : null);
+      this.entrega.set(v.entrega === "despacho" || v.entrega === "retiro" || v.entrega === "ambos" ? v.entrega : null);
+    });
+    effect(() => {
+      const valores = { estado: this.filtro(), q: this.q(), stock: this.stock(), entrega: this.entrega() };
+      untracked(() => void escribirFiltros(this.router, this.route, valores));
+    });
     void this.cargar();
+  }
+
+  limpiarFiltros(): void {
+    this.q.set("");
+    this.stock.set(null);
+    this.entrega.set(null);
   }
 
   async cargar(): Promise<void> {

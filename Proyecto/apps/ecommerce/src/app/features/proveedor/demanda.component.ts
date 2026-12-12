@@ -1,9 +1,11 @@
-import { Component, computed, inject, signal } from "@angular/core";
+import { Component, computed, effect, inject, signal, untracked } from "@angular/core";
+import { ActivatedRoute, Router } from "@angular/router";
 import { BusquedasSinResultadoProveedor, DemandaProveedor, PanelProveedorService } from "../../core/proveedor/panel-proveedor.service";
 import { formatearEntero } from "../../shared/formato";
 import { RELOJ } from "../../core/reloj";
 import { diaChile } from "../../shared/hora-chile";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
+import { escribirFiltros, leerFiltros, normalizar } from "../../shared/filtros/filtros-url";
 
 const DIA_MS = 86_400_000;
 const CORTA = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -35,7 +37,8 @@ export function anchoBarra(valor: number, maximo: number): string {
 // conversion y cajas vendidas), productos restantes (stock sobre el del
 // inicio del mes) y clientes potenciales por comuna (vieron y le compraron a
 // otro proveedor), marcando si el proveedor despacha ahi. Ultimos 30 dias,
-// con la opcion de mirar 90.
+// con la opcion de mirar 90. 2026-12-12: el periodo, la busqueda de producto
+// y el filtro de cobertura viven en la URL (?dias=&q=&cobertura=).
 @Component({
   selector: "app-demanda-proveedor",
   standalone: true,
@@ -46,6 +49,11 @@ export function anchoBarra(valor: number, maximo: number): string {
 export class DemandaProveedorComponent {
   private readonly panel = inject(PanelProveedorService);
   private readonly hoy = inject(RELOJ);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  /** Filtro por nombre de producto (tablas de la izquierda) y por cobertura (clientes potenciales). */
+  readonly q = signal("");
+  readonly cobertura = signal<"cubre" | "sin" | null>(null);
 
   readonly ventanas = [30, 90];
   readonly dias = signal(30);
@@ -63,12 +71,32 @@ export class DemandaProveedorComponent {
   readonly corta = (iso: string) => CORTA.format(new Date(`${iso}T00:00:00Z`)).replace(".", "");
 
   readonly maxPotenciales = computed(() => Math.max(0, ...(this.datos()?.potenciales.map((p) => p.clientes) ?? [])));
+  readonly productosVisibles = computed(() => {
+    const q = normalizar(this.q());
+    return (this.datos()?.productos ?? []).filter((p) => !q || normalizar(`${p.producto} ${p.formato ?? ""}`).includes(q));
+  });
+  readonly restantesVisibles = computed(() => {
+    const q = normalizar(this.q());
+    return (this.datos()?.restantes ?? []).filter((r) => !q || normalizar(r.producto).includes(q));
+  });
+  readonly potencialesVisibles = computed(() => {
+    const c = this.cobertura();
+    return (this.datos()?.potenciales ?? []).filter((g) => !c || (c === "cubre" ? g.cubre : !g.cubre));
+  });
   readonly sinActividad = computed(() => {
     const d = this.datos();
     return !!d && d.productos.every((p) => p.vistas === 0 && p.clicks === 0 && p.cajasVendidas === 0);
   });
 
   constructor() {
+    const v = leerFiltros(this.route.snapshot.queryParamMap, ["dias", "q", "cobertura"] as const);
+    if (v.dias && this.ventanas.includes(Number(v.dias))) this.dias.set(Number(v.dias));
+    this.q.set(v.q ?? "");
+    this.cobertura.set(v.cobertura === "cubre" || v.cobertura === "sin" ? v.cobertura : null);
+    effect(() => {
+      const valores = { dias: this.dias() === 30 ? null : this.dias(), q: this.q(), cobertura: this.cobertura() };
+      untracked(() => void escribirFiltros(this.router, this.route, valores));
+    });
     void this.cargar();
   }
 
@@ -76,6 +104,11 @@ export class DemandaProveedorComponent {
     if (this.dias() === dias) return;
     this.dias.set(dias);
     void this.cargar();
+  }
+
+  limpiarFiltros(): void {
+    this.q.set("");
+    this.cobertura.set(null);
   }
 
   async cargar(): Promise<void> {

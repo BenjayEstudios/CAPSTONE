@@ -10,7 +10,9 @@ import {
 } from "@cotizapp/domain";
 import {
   plantillaConfirmacionCompra,
+  plantillaEstadoPedido,
   plantillaInvitacionUsuario,
+  plantillaProductosAnulados,
   plantillaNuevaOrdenProveedor,
   plantillaRecuperacionContrasena
 } from "./correos.js";
@@ -141,7 +143,17 @@ describe("render de plantillas", () => {
         detalle: { folio: "CM-1", comprador: "El Fogon", envio, comisionPct: "5.00", comision: 50, neto: 950 }
       }),
       plantillaRecuperacionContrasena({ para: "a@x.cl", nombre: "Ana", urlRecuperacion: "https://x.cl/r?t=1", minutosVigencia: 30 }),
-      plantillaInvitacionUsuario({ para: "u@x.cl", nombre: "Pedro", claveTemporal: "Cl4ve!", urlPanel: "https://admin.x.cl" })
+      plantillaInvitacionUsuario({ para: "u@x.cl", nombre: "Pedro", claveTemporal: "Cl4ve!", urlPanel: "https://admin.x.cl" }),
+      plantillaEstadoPedido({ para: "a@x.cl", nombre: "Ana", folio: "CM-1", urlPedido: "https://x.cl/pedidos/1", detalle: { estado: "despachado", envio, codigoSeguimiento: "STK-1" } }),
+      plantillaEstadoPedido({ para: "a@x.cl", nombre: "Ana", folio: "CM-1", detalle: { estado: "entregado", envio } }),
+      plantillaProductosAnulados({
+        para: "a@x.cl",
+        nombre: "Ana",
+        folio: "CM-1",
+        motivo: "sin stock",
+        urlPedido: "https://x.cl/pedidos/1",
+        detalle: { proveedor: "Los Andes", lineas: envio.lineas, despachoDevuelto: 990, total: 1990 }
+      })
     ];
     expect([...new Set(correos.map((c) => c.plantilla?.clave))].sort()).toEqual(CATALOGO_PLANTILLAS_CORREO.map((p) => p.clave).sort());
     for (const c of correos) {

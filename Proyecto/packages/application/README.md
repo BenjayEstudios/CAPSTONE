@@ -79,6 +79,28 @@ comprueba el test).
 
 Detalle en `docs/desarrollo/CORREO-DISENO.md`.
 
+## Órdenes de venta del proveedor (2026-12-12)
+
+`use-cases/ventas-proveedor.use-cases.ts`:
+
+- `resumenVentasProveedor` (badge y aviso de nueva orden) y
+  `detalleVentaProveedor` (detalle de un envío con contacto, documentos,
+  historial traducido de `auditoria_log` por `eventoHistorial` y
+  calificación).
+- `anularLineasVenta`: anula líneas en una transacción del repositorio,
+  después reembolsa con `crearReembolso` (nota de crédito ligada al envío por
+  `OpcionesReembolso.ordenEnvioId`) y avisa al comprador. Cada paso
+  posterior es independiente y nunca deshace el anterior
+  (`docs/decisiones/REEMBOLSOS-Y-ANULACIONES.md`).
+- `notificarEstadoEnvio` (nunca lanza; audita `correo_estado_envio`) y
+  `cambiarEstadoEnvioConAviso`, que compone `cambiarEstadoEnvioConCourier` +
+  el correo para el `PATCH` de estado.
+
+`listarVentas` (en `ordenes.use-cases.ts`) suma los filtros de fecha (día de
+Chile con `inicioDiaChile`), cliente, comuna, folio y búsqueda, y las
+`facetas`. `cambiarEstadoEnvio` rechaza `cancelado` de un proveedor con 409
+`USAR_ANULACION`.
+
 ## Primitivas inyectadas
 
 `application` no importa `node:crypto` ni JWT: las primitivas llegan en

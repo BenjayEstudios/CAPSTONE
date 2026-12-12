@@ -1,17 +1,19 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { AuthService } from "../../core/auth/auth.service";
+import { AvisosVentasService, textoBadgeVentas } from "../../core/proveedor/avisos-ventas.service";
 import { PanelProveedorService } from "../../core/proveedor/panel-proveedor.service";
 import { SessionState } from "../../core/state/session.state";
 import { Verificacion, verificacionCuenta } from "./verificacion";
 
 /** Pestañas del panel. Cada historia del proveedor (KAN-102 a 111) agrega la suya. */
 /** plan: funcion de un plan pagado en vista previa (sin cobro ni gating todavia). */
-export const PESTANAS_PROVEEDOR: Array<{ ruta: string; etiqueta: string; exacta?: boolean; plan?: string }> = [
+/** badge "ventas": muestra cuantas ordenes hay por preparar (2026-12-12). */
+export const PESTANAS_PROVEEDOR: Array<{ ruta: string; etiqueta: string; exacta?: boolean; plan?: string; badge?: "ventas" }> = [
   { ruta: "/proveedor", etiqueta: "Panel", exacta: true },
   { ruta: "/proveedor/productos", etiqueta: "Mis productos" },
   { ruta: "/proveedor/inventario", etiqueta: "Inventario", plan: "Empresa" },
-  { ruta: "/proveedor/ventas", etiqueta: "Órdenes" },
+  { ruta: "/proveedor/ventas", etiqueta: "Órdenes", badge: "ventas" },
   { ruta: "/proveedor/clientes", etiqueta: "Clientes" },
   { ruta: "/proveedor/calificaciones", etiqueta: "Calificaciones" },
   { ruta: "/proveedor/demanda", etiqueta: "Demanda" },
@@ -69,7 +71,7 @@ export const PESTANAS_PROVEEDOR_EN_REVISION: typeof PESTANAS_PROVEEDOR = [
       }
       <nav class="pestanas" aria-label="Panel de proveedor">
         @for (p of pestanas(); track p.ruta) {
-          <a [routerLink]="p.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!p.exacta }" ariaCurrentWhenActive="page">{{ p.etiqueta }}@if (p.plan) { <span class="plan" [title]="'Plan ' + p.plan + ' · vista previa'">{{ p.plan }}</span> }</a>
+          <a [routerLink]="p.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!p.exacta }" ariaCurrentWhenActive="page">{{ p.etiqueta }}@if (p.badge === "ventas" && avisos.porPreparar()) { <span class="badge-numero" [attr.aria-label]="textoBadge(avisos.porPreparar())">{{ avisos.porPreparar() }}</span> }@if (p.plan) { <span class="plan" [title]="'Plan ' + p.plan + ' · vista previa'">{{ p.plan }}</span> }</a>
         }
       </nav>
       <router-outlet />
@@ -105,6 +107,9 @@ export const PESTANAS_PROVEEDOR_EN_REVISION: typeof PESTANAS_PROVEEDOR = [
 })
 export class PanelProveedorComponent {
   readonly session = inject(SessionState);
+  /** Badge de Ordenes (2026-12-12). */
+  readonly avisos = inject(AvisosVentasService);
+  readonly textoBadge = textoBadgeVentas;
   private readonly panel = inject(PanelProveedorService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);

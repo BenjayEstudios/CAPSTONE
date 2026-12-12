@@ -5,13 +5,11 @@ import { CATALOGO_PLANTILLAS_CORREO, LARGO_MAXIMO_ASUNTO, LARGO_MAXIMO_CUERPO } 
 const usadas = (texto: string) => [...texto.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)].map((m) => m[1] as string);
 
 describe("CATALOGO_PLANTILLAS_CORREO", () => {
-  it("claves unicas y las cuatro de siempre, en el mismo orden", () => {
-    expect(CATALOGO_PLANTILLAS_CORREO.map((p) => p.clave)).toEqual([
-      "confirmacion_compra",
-      "nueva_orden_proveedor",
-      "recuperacion_clave",
-      "invitacion_usuario"
-    ]);
+  it("claves unicas: las cuatro de siempre, en el mismo orden, y las del 12-12 de estado y anulacion", () => {
+    const claves = CATALOGO_PLANTILLAS_CORREO.map((p) => p.clave);
+    expect(new Set(claves).size).toBe(claves.length);
+    expect(claves.slice(0, 4)).toEqual(["confirmacion_compra", "nueva_orden_proveedor", "recuperacion_clave", "invitacion_usuario"]);
+    expect(claves).toEqual(expect.arrayContaining(["estado_pedido", "productos_anulados"]));
   });
 
   it("toda variable usada esta declarada y toda variable declarada tiene descripcion y ejemplo", () => {

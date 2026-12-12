@@ -18,7 +18,7 @@ globales) vive en `apps/admin-site`, no acá.
 | `checkout` | Checkout único, pago (Webpay o PayPal) y su resultado | KAN-95, KAN-233 |
 | `pedidos` | Mis pedidos, detalle con seguimiento del courier y calificar el envío | KAN-96, KAN-98, KAN-99, KAN-215 |
 | `cuenta` | Ingresar, registro, recuperar y restablecer clave, y "Vender en Cotizapp" | KAN-97, KAN-100 |
-| `proveedor` | Panel del distribuidor: dashboard, productos, inventario, órdenes con su detalle, clientes, calificaciones, demanda, perfil, cobertura, documentos, liquidaciones, integraciones e importaciones | KAN-101 a 111, KAN-227, KAN-228, KAN-230, KAN-236, KAN-245, KAN-246 |
+| `proveedor` | Panel del distribuidor: dashboard, productos, inventario, órdenes con su detalle (página `/proveedor/ventas/:envioId`, anulación de productos con reembolso), badge y aviso de nueva orden, filtros en la URL, clientes, calificaciones, demanda, perfil, cobertura, documentos, liquidaciones, integraciones e importaciones | KAN-101 a 111, KAN-227, KAN-228, KAN-230, KAN-236, KAN-245, KAN-246, revisión del 2026-12-12 |
 | `legal` | Política de privacidad y Términos (borrador para la demo) y la página 404 de la ruta comodín | KAN-247 |
 | `status` | `/estado`: verifica que el front llega al backend | — |
 

@@ -226,6 +226,17 @@ function setupOrdenes(ordenExtra: Partial<Orden> = {}, envios = [envio(1, 2, "po
         }));
       return { items, total: items.length, conteo: { [items[0]?.estado ?? "por_despachar"]: items.length } };
     },
+    facetasVentas: async () => ({ clientes: [{ id: 4, nombre: "OrgCli" }], comunas: ["Santiago"] }),
+    resumenVentas: async () => ({ porDespachar: 0, enPreparacion: 0, ultima: null }),
+    extrasVenta: async () => {
+      throw new Error("no usado");
+    },
+    anularLineas: async () => {
+      throw new Error("no usado");
+    },
+    registrarAuditoria: async (r) => {
+      st.auditoria.push(r);
+    },
     cambiarEstadoEnvio: async (id, planificar) => {
       const e = st.envios.find((x) => x.id === id)!;
       const plan: PlanCambioEnvio = await planificar({ envio: e, orden: st.orden, hermanos: st.envios, entregadosProveedor: async () => st.entregados });
@@ -337,6 +348,30 @@ describe("ordenes de venta del proveedor (KAN-105)", () => {
     expect(r.items.map((v) => v.envioId)).toEqual([1]);
     expect(r.items[0]).toMatchObject({ monto: 6000, siguiente: "en_preparacion" });
     expect(r).toMatchObject({ total: 1, totalPaginas: 1, conteo: { por_despachar: 1 } });
+  });
+  it("filtros del 12-12: fechas en hora de Chile (hasta inclusive), cliente, comuna, folio y busqueda; trae las facetas", async () => {
+    const { deps, st } = setupOrdenes({ estado: "pagada" });
+    const r = await listarVentas(deps)(3, { desde: "2026-12-01", hasta: "2026-12-11", cliente: "4", comuna: "Ñuñoa", folio: " CM-9 ", q: "aceite" });
+    expect(st.filtrosVentas[0]).toMatchObject({
+      proveedorId: 2,
+      clienteId: 4,
+      comuna: "Ñuñoa",
+      folio: "CM-9",
+      q: "aceite",
+      // 2026-12-01 00:00 en Chile (verano, UTC-3) y 2026-12-12 00:00 (exclusivo).
+      desde: new Date("2026-12-01T03:00:00Z"),
+      hastaExclusivo: new Date("2026-12-12T03:00:00Z")
+    });
+    expect(r.facetas).toEqual({ clientes: [{ id: 4, nombre: "OrgCli" }], comunas: ["Santiago"] });
+    // Vacios = sin filtro; hasta antes que desde = 400.
+    await listarVentas(deps)(3, { comuna: "", folio: "  ", q: "" });
+    expect(st.filtrosVentas[1]).toMatchObject({ comuna: undefined, folio: undefined, q: undefined });
+    expect(await falla(listarVentas(deps)(3, { desde: "2026-12-10", hasta: "2026-12-01" }))).toMatchObject({ statusCode: 400 });
+    expect(await falla(listarVentas(deps)(3, { desde: "10-12-2026" }))).toMatchObject({ statusCode: 400 });
+  });
+  it("el proveedor no cancela su envio a secas: debe anular sus productos (409 USAR_ANULACION); el admin si puede", async () => {
+    const { deps } = setupOrdenes();
+    expect(await falla(cambiarEstadoEnvio(deps)(3, 1, { estado: "cancelado" }))).toMatchObject({ statusCode: 409, code: "USAR_ANULACION" });
   });
   it("un cliente o un admin no tienen ordenes de venta; un estado desconocido -> 400", async () => {
     const { deps } = setupOrdenes();

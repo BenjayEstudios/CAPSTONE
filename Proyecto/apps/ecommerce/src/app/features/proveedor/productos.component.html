@@ -17,6 +17,31 @@
     </div>
   </div>
 
+  <div class="fila-filtros" role="group" aria-label="Más filtros">
+    <div class="field">
+      <label for="productos-stock">Stock</label>
+      <select id="productos-stock" class="input" (change)="stock.set($any($event.target).value || null)">
+        <option value="" [selected]="!stock()">Todos</option>
+        <option value="bajo" [selected]="stock() === 'bajo'">Stock bajo (hasta {{ stockBajo }} cajas)</option>
+        <option value="sin" [selected]="stock() === 'sin'">Sin stock</option>
+        <option value="con" [selected]="stock() === 'con'">Con stock</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="productos-entrega">Entrega</label>
+      <select id="productos-entrega" class="input" (change)="entrega.set($any($event.target).value || null)">
+        <option value="" [selected]="!entrega()">Todas</option>
+        <option value="despacho" [selected]="entrega() === 'despacho'">Con despacho</option>
+        <option value="retiro" [selected]="entrega() === 'retiro'">Con retiro</option>
+        <option value="ambos" [selected]="entrega() === 'ambos'">Despacho y retiro</option>
+      </select>
+    </div>
+    <div class="acciones-filtro">
+      <span class="suave" role="status">{{ visibles().length }} de {{ ofertas().length }}</span>
+      @if (filtrosExtra()) { <button type="button" class="btn-link" (click)="limpiarFiltros()">Limpiar filtros</button> }
+    </div>
+  </div>
+
   @if (importando()) {
     <app-importar-ofertas (aplicado)="cargar()" (cerrar)="importando.set(false)" />
   }

@@ -1,3 +1,4 @@
+import { provideRouter } from "@angular/router";
 import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
@@ -32,7 +33,7 @@ describe("Demanda y cobertura (KAN-107)", () => {
   async function montar(datos = DATOS) {
     TestBed.configureTestingModule({
       imports: [DemandaProveedorComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: RELOJ, useValue: () => HOY }]
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: RELOJ, useValue: () => HOY }]
     });
     ctrl = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(DemandaProveedorComponent);

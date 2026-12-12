@@ -8,6 +8,10 @@ propias de una sola épica viven en el archivo de esa épica, en
   con la épica/ticket en que aplica y qué bloquea.
 - [DECISIONES-CERRADAS.md](DECISIONES-CERRADAS.md) — lo ya resuelto, con el
   motivo. Sirve para no re-litigar lo mismo en conversaciones futuras.
+- [REEMBOLSOS-Y-ANULACIONES.md](REEMBOLSOS-Y-ANULACIONES.md) — cómo se
+  devuelve dinero, la anulación de productos por el proveedor (motivos,
+  reembolso parcial, liquidación) y el correo al comprador por cambio de
+  estado (2026-12-12).
 
 Cuando una decisión abierta se resuelve, se mueve a cerradas **con su motivo**,
 no solo con el resultado.

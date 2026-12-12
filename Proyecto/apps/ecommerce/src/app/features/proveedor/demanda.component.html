@@ -17,6 +17,23 @@
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar la demanda. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       @if (datos(); as d) {
+        <form class="fila-filtros" role="search" aria-label="Filtrar demanda" (submit)="$event.preventDefault()">
+          <div class="field ancho-2">
+            <label for="demanda-q">Producto</label>
+            <input id="demanda-q" class="input" type="search" autocomplete="off" placeholder="Filtra vistos y restantes por nombre" [value]="q()" (input)="q.set($any($event.target).value)" />
+          </div>
+          <div class="field">
+            <label for="demanda-cobertura">Clientes potenciales</label>
+            <select id="demanda-cobertura" class="input" (change)="cobertura.set($any($event.target).value || null)">
+              <option value="" [selected]="!cobertura()">Todas las comunas</option>
+              <option value="cubre" [selected]="cobertura() === 'cubre'">Donde despachas</option>
+              <option value="sin" [selected]="cobertura() === 'sin'">Sin cobertura</option>
+            </select>
+          </div>
+          @if (q() || cobertura()) {
+            <div class="acciones-filtro"><button type="button" class="btn-link" (click)="limpiarFiltros()">Limpiar filtros</button></div>
+          }
+        </form>
         <div class="columnas">
           <div class="izquierda">
             <h3>Más vistos y más clickeados</h3>
@@ -31,7 +48,7 @@
                     <tr><th scope="col">Producto</th><th scope="col" class="num">Vistas</th><th scope="col" class="num">Clicks</th><th scope="col" class="num">Conversión</th><th scope="col" class="num">Cajas vendidas</th></tr>
                   </thead>
                   <tbody>
-                    @for (p of d.productos; track p.ofertaId) {
+                    @for (p of productosVisibles(); track p.ofertaId) {
                       <tr>
                         <th scope="row"><span class="nombre">{{ p.producto }}</span>@if (p.formato) { <small>{{ p.formato }}</small> }</th>
                         <td class="num">{{ entero(p.vistas) }}</td>
@@ -39,6 +56,8 @@
                         <td class="num" [class.alta]="(p.conversion ?? 0) >= 22">{{ porcentaje(p.conversion) }}</td>
                         <td class="num suave">{{ entero(p.cajasVendidas) }}</td>
                       </tr>
+                    } @empty {
+                      <tr><td colspan="5" class="suave">Ningún producto coincide con «{{ q() }}».</td></tr>
                     }
                   </tbody>
                 </table>
@@ -51,7 +70,7 @@
               <p class="vacio">No tienes ofertas publicadas.</p>
             }
             <ul class="barras">
-              @for (r of d.restantes; track r.ofertaId) {
+              @for (r of restantesVisibles(); track r.ofertaId) {
                 <li [class.bajo]="r.porcentaje !== null && r.porcentaje < 20">
                   <div class="fila">
                     <span class="nombre">{{ r.producto }}</span>
@@ -71,7 +90,7 @@
               <p class="vacio">Nadie vio tus productos y le compró a otro en este período.</p>
             }
             <ul class="barras">
-              @for (g of d.potenciales; track g.comunaId) {
+              @for (g of potencialesVisibles(); track g.comunaId) {
                 <li [class.sin-cobertura]="!g.cubre">
                   <div class="fila">
                     <span class="nombre">{{ g.comuna }}<small>{{ g.region }}</small></span>
@@ -86,7 +105,7 @@
             <h3 class="separado" id="titulo-busquedas">Lo que buscan y no encuentran</h3>
             <p class="nota">Búsquedas sin resultado de compradores de las comunas que cubres, relacionadas por nombre con las categorías que vendes. Son productos que podrías ofrecer.</p>
             @switch (estadoBusquedas()) {
-              @case ("cargando") { <p class="cargando">Cargando las búsquedas…</p> }
+              @case ("cargando") { <app-cargando tamano="mini" texto="Cargando las búsquedas…" /> }
               @case ("error") { <p class="mensaje error busquedas-error" role="alert">No pudimos cargar las búsquedas. <button type="button" class="btn-link" (click)="cargarBusquedas()">Reintentar</button></p> }
               @default {
                 @if (busquedas(); as b) {

@@ -29,7 +29,7 @@
 
     <div class="acciones">
       @if (session.esProveedor()) {
-        <a routerLink="/proveedor" class="btn btn-secondary carro">Mi panel</a>
+        <a routerLink="/proveedor" class="btn btn-secondary carro mi-panel">Mi panel@if (avisos.porPreparar()) { <span class="badge-numero" [attr.aria-label]="textoBadge(avisos.porPreparar())">{{ avisos.porPreparar() }}</span> }</a>
       } @else {
         <a routerLink="/carro" class="btn btn-secondary carro" aria-label="Ver carro">
         <span>Ver carro · <strong>{{ carro.productos() }}</strong> · {{ clp(carro.total()) }}</span>
@@ -69,6 +69,8 @@
 <main class="principal" id="contenido" tabindex="-1">
   <router-outlet />
 </main>
+
+<app-aviso-nueva-venta />
 
 <footer class="pie">
   <div class="contenedor pie-fila">

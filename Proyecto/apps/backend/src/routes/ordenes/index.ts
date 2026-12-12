@@ -1,6 +1,6 @@
 import type { FastifyRequest, RouteOptions } from "fastify";
 import { idParamSchema } from "@cotizapp/domain";
-import { calificarEnvio, cambiarEstadoEnvioConCourier, listarOrdenes, obtenerOrden, seguimientoEnvio } from "@cotizapp/application";
+import { calificarEnvio, cambiarEstadoEnvioConAviso, listarOrdenes, obtenerOrden, seguimientoEnvio } from "@cotizapp/application";
 import { DrizzleCalificacionRepository, DrizzleDespachoRepository, DrizzleOrdenRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
 import { logger } from "../../lib/logger.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
@@ -37,12 +37,20 @@ const depsCourier = (request: FastifyRequest) => ({
   log: (mensaje: string, error?: unknown) => logger.error(mensaje, { error: error instanceof Error ? error.message : String(error) })
 });
 
+// 2026-12-12: despues del cambio, correo al comprador con el estado actual
+// (plantilla estado_pedido). Si falla, el cambio queda igual y se audita;
+// la respuesta suma `correoComprador`.
 export const patchEstadoEnvioRoute: RouteOptions = {
   method: "PATCH",
   url: "/ordenes/envios/:id/estado",
   preHandler,
   handler: async (request) =>
-    cambiarEstadoEnvioConCourier({ ...depsCourier(request), crearAlDespachar: request.server.courierCrearAlDespachar })(
+    cambiarEstadoEnvioConAviso({
+      ...depsCourier(request),
+      crearAlDespachar: request.server.courierCrearAlDespachar,
+      servicioCorreo: request.server.servicioCorreo,
+      urlPedidos: request.server.ecommerceUrl ? `${request.server.ecommerceUrl.replace(/\/$/, "")}/pedidos` : undefined
+    })(
       uid(request),
       idParamSchema.parse(request.params).id,
       request.body

@@ -5,11 +5,17 @@ import {
   bloqueBotonPedido,
   bloqueBotonRecuperacion,
   bloqueDatosAcceso,
+  bloqueDetalleAnulacion,
   bloqueDetalleCompra,
   bloqueDetalleVenta,
+  bloqueEstadoEnvio,
   clp,
+  mensajeEstadoEnvio,
+  TEXTO_ESTADO_ENVIO_CORREO,
+  type AnulacionCorreo,
   type DetalleCompraCorreo,
-  type DetalleVentaCorreo
+  type DetalleVentaCorreo,
+  type EstadoEnvioDetalleCorreo
 } from "./correo-bloques.js";
 
 // Correos transaccionales (espanol). Funciones puras: devuelven el
@@ -145,10 +151,83 @@ export function plantillaRecuperacionContrasena(d: { para: string; nombre: strin
   };
 }
 
+/** Cambio de estado de la parte de un distribuidor (2026-12-12). */
+export function plantillaEstadoPedido(d: {
+  para: string;
+  nombre: string;
+  folio: string;
+  urlPedido?: string;
+  detalle: EstadoEnvioDetalleCorreo;
+}): CorreoSaliente {
+  const proveedor = d.detalle.envio.proveedor;
+  const estado = TEXTO_ESTADO_ENVIO_CORREO[d.detalle.estado];
+  const mensaje = mensajeEstadoEnvio(d.detalle.estado, d.detalle.envio.modalidad);
+  const bloques = { estado_envio: bloqueEstadoEnvio(d.detalle), boton_pedido: bloqueBotonPedido(d.urlPedido) };
+  return {
+    para: d.para,
+    asunto: `Tu pedido ${d.folio}: ${estado}`,
+    texto:
+      parrafos(
+        `Hola ${d.nombre},`,
+        `${proveedor} actualizó su parte de tu pedido ${d.folio}: ahora está ${estado}.`,
+        mensaje,
+        bloques.estado_envio.texto,
+        bloques.boton_pedido.texto,
+        "Si compraste a varios distribuidores, cada uno avanza por separado y te avisamos de cada cambio."
+      ) + FIRMA,
+    plantilla: {
+      clave: "estado_pedido",
+      variables: { nombre: d.nombre, folio: d.folio, proveedor, estado, mensaje_estado: mensaje, url_pedido: d.urlPedido ?? "" },
+      bloques
+    }
+  };
+}
+
+/** Productos anulados por un distribuidor, con el monto que se devuelve (2026-12-12). */
+export function plantillaProductosAnulados(d: {
+  para: string;
+  nombre: string;
+  folio: string;
+  /** "sin stock", "otro: se vencio el lote"... */
+  motivo: string;
+  urlPedido?: string;
+  detalle: AnulacionCorreo;
+}): CorreoSaliente {
+  const monto = clp(d.detalle.total);
+  const bloques = { detalle_anulacion: bloqueDetalleAnulacion(d.detalle), boton_pedido: bloqueBotonPedido(d.urlPedido) };
+  return {
+    para: d.para,
+    asunto: `Cambios en tu pedido ${d.folio}`,
+    texto:
+      parrafos(
+        `Hola ${d.nombre},`,
+        `${d.detalle.proveedor} no podrá entregar algunos productos de tu pedido ${d.folio}. Motivo: ${d.motivo}.`,
+        bloques.detalle_anulacion.texto,
+        `Te devolvemos ${monto} al mismo medio con que pagaste. Según tu banco, puede tardar algunos días hábiles en verse.`,
+        bloques.boton_pedido.texto
+      ) + FIRMA,
+    plantilla: {
+      clave: "productos_anulados",
+      variables: {
+        nombre: d.nombre,
+        folio: d.folio,
+        proveedor: d.detalle.proveedor,
+        motivo_anulacion: d.motivo,
+        monto_reembolso: monto,
+        url_pedido: d.urlPedido ?? ""
+      },
+      bloques
+    }
+  };
+}
+
 export const enviarNuevaOrdenProveedor = (c: ServicioCorreo, d: Parameters<typeof plantillaNuevaOrdenProveedor>[0]) =>
   c.enviar(plantillaNuevaOrdenProveedor(d));
 export const enviarConfirmacionCompra = (c: ServicioCorreo, d: Parameters<typeof plantillaConfirmacionCompra>[0]) =>
   c.enviar(plantillaConfirmacionCompra(d));
+export const enviarEstadoPedido = (c: ServicioCorreo, d: Parameters<typeof plantillaEstadoPedido>[0]) => c.enviar(plantillaEstadoPedido(d));
+export const enviarProductosAnulados = (c: ServicioCorreo, d: Parameters<typeof plantillaProductosAnulados>[0]) =>
+  c.enviar(plantillaProductosAnulados(d));
 export const enviarRecuperacionContrasena = (c: ServicioCorreo, d: Parameters<typeof plantillaRecuperacionContrasena>[0]) =>
   c.enviar(plantillaRecuperacionContrasena(d));
 

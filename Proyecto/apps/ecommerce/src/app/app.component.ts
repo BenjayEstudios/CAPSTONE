@@ -3,6 +3,8 @@ import { FormsModule } from "@angular/forms";
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { AuthService } from "./core/auth/auth.service";
 import { CatalogoService } from "./core/catalogo/catalogo.service";
+import { AvisosVentasService, textoBadgeVentas } from "./core/proveedor/avisos-ventas.service";
+import { AvisoNuevaVentaComponent } from "./features/proveedor/aviso-nueva-venta.component";
 import { CarroState } from "./core/state/carro.state";
 import { SessionState } from "./core/state/session.state";
 import { fechaLarga, formatearClp, formatearEntero } from "./shared/formato";
@@ -13,13 +15,16 @@ import { fechaLarga, formatearClp, formatearEntero } from "./shared/formato";
 @Component({
   selector: "app-root",
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, AvisoNuevaVentaComponent],
   templateUrl: "./app.component.html",
   styleUrl: "./app.component.css"
 })
 export class AppComponent implements OnInit {
   readonly session = inject(SessionState);
   readonly carro = inject(CarroState);
+  /** Badge de "Mi panel" y aviso de nueva orden del proveedor (2026-12-12). */
+  readonly avisos = inject(AvisosVentasService);
+  readonly textoBadge = textoBadgeVentas;
   private readonly catalogo = inject(CatalogoService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);

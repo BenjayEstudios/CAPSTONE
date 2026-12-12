@@ -1,5 +1,8 @@
 import { HttpErrorResponse } from "@angular/common/http";
-import { AfterViewInit, Component, ElementRef, HostListener, inject, signal, viewChild } from "@angular/core";
+import { AfterViewInit, Component, computed, ElementRef, HostListener, inject, signal, viewChild } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, Router } from "@angular/router";
+import { map } from "rxjs";
 import {
   InventarioService,
   MovimientoInventario,
@@ -9,6 +12,28 @@ import {
 } from "../../core/proveedor/inventario.service";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
 import { OfertaProveedor, OfertasProveedorService } from "../../core/proveedor/ofertas-proveedor.service";
+import { escribirFiltros, filtrosActivos, leerFiltros, normalizar } from "../../shared/filtros/filtros-url";
+
+/** Filtros del inventario en la URL (2026-12-12): busqueda y cupo para el stock, tipo para los movimientos. */
+export const CLAVES_FILTRO_INVENTARIO = ["q", "cupo", "tipo"] as const;
+export type FiltroCupo = "igualado" | "sobre" | "bajo" | "sin_oferta" | "sin_cifra";
+
+/** Categoria del cupo de una fila (la misma cuenta que estadoCupo). */
+export function categoriaCupo(s: StockInventario): FiltroCupo {
+  if (!s.oferta) return "sin_oferta";
+  if (s.oferta.cajasDisponibles === null) return "sin_cifra";
+  if (s.diferencia === null || s.diferencia === 0) return "igualado";
+  return s.diferencia > 0 ? "sobre" : "bajo";
+}
+
+export function filtrarStock(lista: StockInventario[], f: { q: string | null; cupo: string | null }): StockInventario[] {
+  const q = normalizar(f.q);
+  return lista.filter(
+    (s) =>
+      (!f.cupo || categoriaCupo(s) === f.cupo) &&
+      (!q || normalizar([s.producto.nombre, s.producto.sku, s.producto.ean, s.producto.formato].filter(Boolean).join(" ")).includes(q))
+  );
+}
 
 export const ETIQUETA_TIPO: Record<TipoMovimiento, string> = {
   entrada: "Entrada",
@@ -89,6 +114,33 @@ export class InventarioProveedorComponent implements AfterViewInit {
   private readonly ofertas = inject(OfertasProveedorService);
   private readonly campoCodigo = viewChild<ElementRef<HTMLInputElement>>("campoCodigo");
   private readonly campoNombre = viewChild<ElementRef<HTMLInputElement>>("campoNombre");
+
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  /** Filtros de la URL (2026-12-12). */
+  readonly f = toSignal(this.route.queryParamMap.pipe(map((p) => leerFiltros(p, CLAVES_FILTRO_INVENTARIO))), { requireSync: true });
+  readonly activos = computed(() => filtrosActivos(this.f()));
+  readonly stockVisible = computed(() => filtrarStock(this.stock(), this.f()));
+  readonly movimientosVisibles = computed(() => {
+    const t = this.f().tipo;
+    return t ? this.movimientos().filter((m) => m.tipo === t) : this.movimientos();
+  });
+  readonly opcionesCupo: Array<{ valor: FiltroCupo; texto: string }> = [
+    { valor: "sobre", texto: "Cupo sobre el stock" },
+    { valor: "bajo", texto: "Cupo bajo el stock" },
+    { valor: "igualado", texto: "Igualado" },
+    { valor: "sin_cifra", texto: "Cupo sin cifra" },
+    { valor: "sin_oferta", texto: "Sin oferta" }
+  ];
+  readonly todosLosTipos = Object.keys(ETIQUETA_TIPO) as TipoMovimiento[];
+
+  cambiarFiltro(clave: (typeof CLAVES_FILTRO_INVENTARIO)[number], valor: string): void {
+    void escribirFiltros(this.router, this.route, { [clave]: valor });
+  }
+
+  limpiarFiltros(): void {
+    void escribirFiltros(this.router, this.route, { q: null, cupo: null, tipo: null });
+  }
 
   readonly tipos = TIPOS_MANUALES;
   readonly atajos = ATAJOS;

@@ -1,14 +1,56 @@
 <section class="ventas" aria-labelledby="titulo-ventas">
   <h2 id="titulo-ventas">Órdenes de venta <small>{{ resumen() }}</small></h2>
-  <p class="bajada">Cada fila es tu parte de una orden: tus líneas, tus cajas y tu monto. Avanza el estado a medida que preparas, despachas y entregas; el comprador lo ve en su pedido.</p>
+  <p class="bajada">Cada fila es tu parte de una orden: tus líneas, tus cajas y tu monto. Ábrela para ver qué preparar, a quién entregar y cuánto recibes. Avanza el estado a medida que preparas, despachas y entregas: el comprador recibe un correo con cada cambio.</p>
 
   <div class="filtros" role="group" aria-label="Filtrar por estado">
-    @for (f of filtros(); track f.etiqueta) {
-      <button type="button" class="chip" [class.activo]="filtro() === f.estado" [attr.aria-pressed]="filtro() === f.estado" (click)="filtrar(f.estado)">
-        {{ f.etiqueta }} <span class="n">{{ f.n }}</span>
+    @for (op of filtros(); track op.etiqueta) {
+      <button type="button" class="chip" [class.activo]="filtro() === op.estado" [attr.aria-pressed]="filtro() === op.estado" (click)="filtrar(op.estado)">
+        {{ op.etiqueta }} <span class="n">{{ op.n }}</span>
       </button>
     }
   </div>
+
+  <form class="fila-filtros" role="search" aria-label="Filtrar órdenes" (submit)="$event.preventDefault()">
+    <div class="field ancho-2">
+      <label for="ventas-q">Buscar</label>
+      <input id="ventas-q" class="input" type="search" autocomplete="off" placeholder="Folio, cliente o producto" [value]="f().q ?? ''" (input)="cambiar('q', $any($event.target).value)" />
+    </div>
+    <div class="field">
+      <label for="ventas-folio">Folio</label>
+      <input id="ventas-folio" class="input" type="search" autocomplete="off" placeholder="CM-91043" [value]="f().folio ?? ''" (input)="cambiar('folio', $any($event.target).value)" />
+    </div>
+    <div class="field">
+      <label for="ventas-cliente">Cliente</label>
+      <select id="ventas-cliente" class="input" [value]="f().cliente ?? ''" (change)="cambiar('cliente', $any($event.target).value)">
+        <option value="">Todos</option>
+        @for (c of facetas().clientes; track c.id) {
+          <option [value]="c.id" [selected]="f().cliente === c.id">{{ c.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="ventas-comuna">Comuna</label>
+      <select id="ventas-comuna" class="input" [value]="f().comuna ?? ''" (change)="cambiar('comuna', $any($event.target).value)">
+        <option value="">Todas</option>
+        @for (c of facetas().comunas; track c) {
+          <option [value]="c" [selected]="f().comuna === c">{{ c }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="ventas-desde">Desde</label>
+      <input id="ventas-desde" class="input" type="date" [value]="f().desde ?? ''" [max]="f().hasta ?? ''" (change)="cambiar('desde', $any($event.target).value)" />
+    </div>
+    <div class="field">
+      <label for="ventas-hasta">Hasta</label>
+      <input id="ventas-hasta" class="input" type="date" [value]="f().hasta ?? ''" [min]="f().desde ?? ''" (change)="cambiar('hasta', $any($event.target).value)" />
+    </div>
+    @if (otrosFiltros()) {
+      <div class="acciones-filtro">
+        <button type="button" class="btn-link" (click)="limpiar()">Limpiar filtros ({{ otrosFiltros() }})</button>
+      </div>
+    }
+  </form>
 
   @if (aviso(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
 
@@ -17,10 +59,17 @@
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tus órdenes. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       @if (!ventas().length) {
-        <p class="vacio">{{ filtro() ? "No tienes órdenes en este estado." : "Todavía no tienes órdenes de venta. Aparecen aquí cuando un comprador paga una orden con tus productos." }}</p>
+        <p class="vacio">
+          @if (filtro() || otrosFiltros()) {
+            No hay órdenes con estos filtros. @if (otrosFiltros()) { <button type="button" class="btn-link" (click)="limpiar()">Limpiar filtros</button> }
+          } @else {
+            Todavía no tienes órdenes de venta. Aparecen aquí cuando un comprador paga una orden con tus productos.
+          }
+        </p>
       } @else {
         <div class="tabla-contenedor">
           <table class="tabla">
+            <caption class="visualmente-oculto">Órdenes de venta. Abre el folio para ver el detalle completo.</caption>
             <thead>
               <tr>
                 <th scope="col">Folio</th><th scope="col">Cliente</th><th scope="col">Comuna</th><th scope="col">Fecha</th>
@@ -30,29 +79,26 @@
             </thead>
             <tbody>
               @for (v of ventas(); track v.envioId) {
-                <tr>
-                  <th scope="row" class="folio">{{ v.folio }}</th>
+                <tr class="fila-clic" (click)="abrir(v, $event)">
+                  <th scope="row" class="folio"><a [routerLink]="['/proveedor/ventas', v.envioId]">{{ v.folio }}<span class="visualmente-oculto">, ver detalle</span></a></th>
                   <td>{{ v.cliente }}</td>
                   <td class="suave">{{ v.comuna ?? "—" }}<small>{{ v.modalidad === "retiro" ? "Retiro en bodega" : "Despacho" }}</small></td>
                   <td class="suave">{{ fecha(v.fecha) }}</td>
-                  <td class="num">{{ v.lineas }}</td>
+                  <td class="num">{{ v.lineas }}@if (v.lineasAnuladas) { <small>{{ v.lineasAnuladas }} anulada{{ v.lineasAnuladas === 1 ? "" : "s" }}</small> }</td>
                   <td class="num">{{ entero(v.cajas) }}</td>
                   <td class="num fuerte">{{ clp(v.monto) }}</td>
                   <td><span class="tag" [attr.data-tono]="estados[v.estado].tono">{{ estados[v.estado].texto }}</span></td>
                   <td class="accion">
-                    <button type="button" class="btn-link ver-detalle" [attr.aria-expanded]="abiertos().has(v.envioId)" [attr.aria-controls]="'detalle-' + v.envioId"
-                      (click)="alternarDetalle(v.envioId)">{{ abiertos().has(v.envioId) ? "Ocultar detalle" : "Ver detalle" }}<span class="visualmente-oculto"> de {{ v.folio }}</span></button>
                     @if (v.siguiente; as s) {
                       <button type="button" class="btn" [class.btn-primary]="v.estado === 'por_despachar'" [class.btn-secondary]="v.estado !== 'por_despachar'"
-                        [disabled]="moviendo() !== null" (click)="avanzar(v)">@if (moviendo() === v.envioId) { <app-cargando tamano="mini" [sobreOscuro]="v.estado === 'por_despachar'" /> Guardando… } @else { {{ textoAccion(s) }} }</button>
+                        [disabled]="moviendo() !== null" (click)="avanzar(v)">@if (moviendo() === v.envioId) { <app-cargando tamano="mini" [sobreOscuro]="v.estado === 'por_despachar'" /> Guardando… } @else { {{ textoAccion(s) }}<span class="visualmente-oculto"> {{ v.folio }}</span> }</button>
+                    } @else {
+                      <a class="btn-link ver" [routerLink]="['/proveedor/ventas', v.envioId]">Ver<span class="visualmente-oculto"> {{ v.folio }}</span></a>
                     }
                   </td>
                 </tr>
                 @if (error()?.envioId === v.envioId) {
                   <tr class="fila-error"><td colspan="9"><p class="mensaje error" role="alert">{{ error()!.texto }}</p></td></tr>
-                }
-                @if (abiertos().has(v.envioId)) {
-                  <tr class="fila-detalle" [id]="'detalle-' + v.envioId"><td colspan="9"><app-detalle-venta [venta]="v" /></td></tr>
                 }
               }
             </tbody>

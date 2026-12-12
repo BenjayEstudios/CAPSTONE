@@ -49,6 +49,8 @@ llevan `bloque: true`.
 | `nueva_orden_proveedor` | `nombre_proveedor`, `folio`, `url_orden`, `comprador`, `entrega` y `monto_a_recibir` (nuevas) | `detalle_orden`: folio, cajas a preparar, lo que recibe, líneas, recuadro de entrega con el cliente y desglose: productos + despacho − comisión = recibes. `boton_orden`: «Ver la orden en mi panel» |
 | `recuperacion_clave` | `nombre`, `url_recuperacion`, `vigencia` (nueva, «30 minutos») | `boton_recuperacion`: «Crear contraseña nueva», más el enlace para copiar |
 | `invitacion_usuario` | `nombre`, `email`, `clave_temporal`, `url_panel` | `datos_acceso`: usuario y clave temporal destacada (monoespaciada, fondo arena). `boton_panel`: «Ingresar al panel» |
+| `estado_pedido` (2026-12-12) | `nombre`, `folio`, `proveedor`, `estado`, `mensaje_estado`, `url_pedido` | `estado_envio`: avance en tres pasos (en preparación, despachado o listo para retiro, entregado) con el actual en turquesa, código del courier si lo hay y la tarjeta del distribuidor con sus productos vigentes. `boton_pedido`: «Ver mi pedido» |
+| `productos_anulados` (2026-12-12) | `nombre`, `folio`, `proveedor`, `motivo_anulacion`, `monto_reembolso`, `url_pedido` | `detalle_anulacion`: productos anulados, despacho devuelto si se anuló todo y «Total a devolver». `boton_pedido`: «Ver mi pedido» |
 
 Todos los datos salen de lo que la orden ya tiene:
 

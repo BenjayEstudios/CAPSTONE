@@ -181,6 +181,13 @@ definida, el MySQL local del `docker-compose.yml`. Si el host no es local
 - `DrizzlePlantillaCorreoRepository` (KAN-234): plantillas de correo por
   clave; `guardar` hace upsert y escribe `auditoria_log` en la misma
   transacción.
+- `DrizzleOrdenRepository`: además del listado y el cambio de estado, desde
+  el 2026-12-12 los filtros de `ventasDeProveedor` (fechas pasadas como texto
+  UTC, `LIKE` con `%` y `_` escapados), `facetasVentas`, `resumenVentas`,
+  `extrasVenta` (contacto, auditoría del envío, documentos y liquidación) y
+  `anularLineas` (bloquea envío, orden y líneas `FOR UPDATE`; persiste líneas,
+  subtotal, comisión, estados y auditoría en una transacción). Columnas de
+  anulación en `orden_linea` (migración local `0009_anulacion_lineas.sql`).
 - `DrizzleAnaliticaRepository` (KAN-143): ventas por semana y por producto
   y embudo vista → click → conversión del panel proveedor; KPIs y búsquedas
   sin resultados del panel admin. Planes de ejecución revisados con EXPLAIN
