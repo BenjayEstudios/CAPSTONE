@@ -1,16 +1,11 @@
 import {
-  comisionAnticipo,
   generarLiquidacionesSchema,
   listarCorridasQuerySchema,
   listarLiquidacionesQuerySchema,
   pagarLiquidacionSchema,
-  solicitarAnticipoSchema,
-  tramoComisionAnticipo,
-  TRAMOS_COMISION_ANTICIPO,
   type CalculoLiquidacion,
   type CorridaLiquidacion,
   type GeneradorNominaPago,
-  type Liquidacion,
   type LiquidacionRepository,
   type LiquidacionTipo,
   type OrigenCorrida,
@@ -159,7 +154,7 @@ export function pagarLiquidacion(deps: Deps) {
 }
 
 /** Organizacion proveedora del usuario (permiso ver_ordenes_propias); si no, 401/403. */
-async function proveedorDelUsuario(deps: { usuarioRepository: UsuarioRepository }, usuarioId: number): Promise<number> {
+export async function proveedorDelUsuario(deps: { usuarioRepository: UsuarioRepository }, usuarioId: number): Promise<number> {
   const ctx = await deps.usuarioRepository.buscarPorId(usuarioId);
   if (!ctx || ctx.usuario.estado !== "activo") throw new ErrorAplicacion(401, "UNAUTHORIZED", "Sesion invalida");
   if (ctx.organizacion.tipo !== "proveedor" || !cumpleRequisito(ctx.rol.permisos, { codigo: "ver_ordenes_propias" })) {
@@ -341,124 +336,5 @@ export function listarCorridas(deps: Pick<DepsCorridas, "liquidacionRepository">
   };
 }
 
-// ---------------------------------------------------------------------------
-// Liquidacion anticipada (2026-12-12). Regla de la comision: comisionAnticipo
-// en domain (TRAMOS_COMISION_ANTICIPO). Ver docs/decisiones/LIQUIDACION-ANTICIPADA.md.
-
-export type MotivoAnticipoNoDisponible = "SIN_PENDIENTES" | "ANTICIPO_ABIERTO" | "MONTO_INSUFICIENTE";
-
-const MENSAJES_ANTICIPO: Record<MotivoAnticipoNoDisponible, string> = {
-  SIN_PENDIENTES: "No tienes entregas pendientes de liquidar: no hay nada que adelantar.",
-  ANTICIPO_ABIERTO: "Ya tienes un depósito anticipado en curso. Puedes pedir otro cuando Cotizapp lo marque como pagado.",
-  MONTO_INSUFICIENTE: "Tu acumulado pendiente no alcanza a cubrir la comisión del depósito anticipado."
-};
-
-/**
- * Candado de la tarea "liquidaciones" (el mismo de la tarea programada): corre
- * `fn` solo si nadie mas esta liquidando. La implementa el backend con
- * ejecutarTarea, asi la solicitud queda tambien en el historial de la tarea.
- */
-export type CandadoLiquidaciones = <T>(fn: () => Promise<T>, resumen: (valor: T) => string) => Promise<{ ocupada: true } | { ocupada: false; valor: T }>;
-
-export interface DepsAnticipo extends DepsCorridas {
-  usuarioRepository: UsuarioRepository;
-  candado: CandadoLiquidaciones;
-}
-
-async function estadoAnticipo(deps: Pick<DepsCorridas, "liquidacionRepository" | "ahora">, proveedorId: number) {
-  const ahora = (deps.ahora ?? (() => new Date()))();
-  const [abierta, envios] = await Promise.all([
-    deps.liquidacionRepository.anticipoAbierto(proveedorId),
-    deps.liquidacionRepository.enviosPendientes(proveedorId)
-  ]);
-  const c = calcularLiquidacion(envios);
-  const fee = comisionAnticipo(c.montoNeto);
-  const desde = envios.length ? fechaChile(new Date(Math.min(...envios.map((e) => e.actualizadoEn.getTime())))) : null;
-  const hasta = envios.length ? fechaChile(ahora) : null;
-  let motivo: MotivoAnticipoNoDisponible | null = null;
-  if (abierta) motivo = "ANTICIPO_ABIERTO";
-  else if (!envios.length || c.montoNeto <= 0) motivo = "SIN_PENDIENTES";
-  else if (c.montoNeto <= fee) motivo = "MONTO_INSUFICIENTE";
-  return {
-    disponible: motivo === null,
-    motivo,
-    mensaje: motivo ? MENSAJES_ANTICIPO[motivo] : null,
-    acumulado: { envios: envios.length, montoBruto: c.montoBruto, comision: c.comision, montoNeto: c.montoNeto, desde, hasta },
-    comisionAnticipo: c.montoNeto > 0 ? fee : 0,
-    netoARecibir: Math.max(0, c.montoNeto - fee),
-    tramo: c.montoNeto > 0 ? tramoComisionAnticipo(c.montoNeto).descripcion : null,
-    tramos: TRAMOS_COMISION_ANTICIPO.map((t) => t.descripcion),
-    solicitudAbierta: abierta
-  };
-}
-
-/** GET /liquidaciones/anticipada: lo que recibiria si pide el deposito ahora. No escribe. */
-export function vistaPreviaAnticipo(deps: Pick<DepsAnticipo, "liquidacionRepository" | "usuarioRepository" | "ahora">) {
-  return async (usuarioId: number) => estadoAnticipo(deps, await proveedorDelUsuario(deps, usuarioId));
-}
-
-/**
- * POST /liquidaciones/anticipada: liquida YA todas las entregas sin liquidar
- * del proveedor (la misma transaccion que la tarea semanal,
- * liquidarProveedor), con la comision de anticipo descontada, bajo el candado
- * de la tarea de liquidaciones; despues registra su corrida, arma el Excel y
- * avisa por correo a LIQUIDACIONES_CORREO_BANCO.
- * 409: SIN_PENDIENTES | ANTICIPO_ABIERTO | MONTO_INSUFICIENTE | ACUMULADO_CAMBIO | LIQUIDACION_EN_CURSO.
- */
-export function solicitarAnticipo(deps: DepsAnticipo) {
-  return async (usuarioId: number, input: unknown): Promise<{ liquidacion: Liquidacion; corridaId: number | null }> => {
-    const { netoConfirmado } = validar(solicitarAnticipoSchema, input ?? {});
-    const proveedorId = await proveedorDelUsuario(deps, usuarioId);
-    const previa = await estadoAnticipo(deps, proveedorId);
-    if (previa.motivo) throw new ErrorAplicacion(409, previa.motivo, MENSAJES_ANTICIPO[previa.motivo]);
-    const cambio = () => new ErrorAplicacion(409, "ACUMULADO_CAMBIO", "Tu acumulado cambió desde que lo revisaste. Revisa el nuevo monto y confirma otra vez.");
-    if (previa.netoARecibir !== netoConfirmado) throw cambio();
-
-    const r = await deps.candado(
-      async () => {
-        // Dentro del candado se vuelve a mirar: otra pestaña pudo pedirlo recien.
-        if (await deps.liquidacionRepository.anticipoAbierto(proveedorId)) {
-          throw new ErrorAplicacion(409, "ANTICIPO_ABIERTO", MENSAJES_ANTICIPO.ANTICIPO_ABIERTO);
-        }
-        const rango = rangoDe(previa.acumulado.desde as string, previa.acumulado.hasta as string);
-        const l = await deps.liquidacionRepository.liquidarProveedor(
-          proveedorId,
-          rango,
-          (envios) => {
-            const c = calcularLiquidacion(envios);
-            const fee = comisionAnticipo(c.montoNeto);
-            if (c.montoNeto <= fee) throw new ErrorAplicacion(409, "MONTO_INSUFICIENTE", MENSAJES_ANTICIPO.MONTO_INSUFICIENTE);
-            // Se calcula sobre lo bloqueado en la transaccion: si no calza con lo confirmado, se revierte todo.
-            if (c.montoNeto - fee !== netoConfirmado) throw cambio();
-            return { ...c, comisionAnticipo: fee, montoNeto: c.montoNeto - fee };
-          },
-          usuarioId,
-          { tipo: "anticipada" }
-        );
-        if (!l) throw new ErrorAplicacion(409, "SIN_PENDIENTES", MENSAJES_ANTICIPO.SIN_PENDIENTES);
-        return l;
-      },
-      (l) => `Depósito anticipado del proveedor ${proveedorId}: liquidación #${l.id}, neto ${clp(l.montoNeto)}, comisión de anticipo ${clp(l.comisionAnticipo)}`
-    );
-    if (r.ocupada) {
-      throw new ErrorAplicacion(409, "LIQUIDACION_EN_CURSO", "Estamos procesando las liquidaciones en este momento. Inténtalo de nuevo en unos minutos.");
-    }
-    const liquidacion = r.valor;
-    let corridaId: number | null = null;
-    try {
-      const { corrida } = await registrarCorrida(deps)({
-        tipo: "anticipada",
-        origen: "proveedor",
-        periodoDesde: liquidacion.periodoDesde,
-        periodoHasta: liquidacion.periodoHasta,
-        creadaPor: usuarioId,
-        liquidacionIds: [liquidacion.id]
-      });
-      corridaId = corrida.id;
-    } catch (err) {
-      // La liquidacion ya quedo: el admin la ve igual (sin Excel propio).
-      deps.log?.(`No se pudo registrar la corrida del deposito anticipado ${liquidacion.id}`, err);
-    }
-    return { liquidacion: { ...liquidacion, corridaId }, corridaId };
-  };
-}
+// La liquidacion anticipada (solicitud del proveedor y aprobacion del admin)
+// vive en anticipos.use-cases.ts (2026-12-12).

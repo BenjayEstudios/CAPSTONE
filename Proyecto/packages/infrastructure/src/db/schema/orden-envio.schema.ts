@@ -5,6 +5,7 @@ import { organizacion } from "./organizacion.schema.js";
 import { puntoRetiro } from "./punto-retiro.schema.js";
 import { direccion } from "./direccion.schema.js";
 import { liquidacion } from "./liquidacion.schema.js";
+import { liquidacionSolicitud } from "./liquidacion-solicitud.schema.js";
 
 // Traduccion 1:1 de DataBase/dbDiagram.sql -> Table orden_envio. Incluye
 // liquidacion_detalle fusionado (liquidacion_id + montos liquidados).
@@ -43,10 +44,14 @@ export const ordenEnvio = mysqlTable(
     montoBrutoLiquidado: int("monto_bruto_liquidado", { unsigned: true }),
     comisionLiquidada: int("comision_liquidada", { unsigned: true }),
     montoNetoLiquidado: int("monto_neto_liquidado", { unsigned: true }),
+    // 2026-12-12: reservado por una solicitud de deposito anticipado pendiente (no lo toma la
+    // liquidacion semanal ni otra solicitud). Se limpia al rechazarla o cancelarla.
+    solicitudAnticipoId: bigint("solicitud_anticipo_id", { mode: "number" }).references(() => liquidacionSolicitud.id),
     actualizadoEn: datetime("actualizado_en").notNull().default(sql`CURRENT_TIMESTAMP`)
   },
   (t) => [
     index("orden_envio_proveedor_estado_idx").on(t.proveedorId, t.estado),
+    index("orden_envio_solicitud_anticipo_idx").on(t.solicitudAnticipoId),
     check(
       "ck_orden_envio_destino",
       sql`(${t.modalidad} = 'retiro' AND ${t.puntoRetiroId} IS NOT NULL AND ${t.direccionEntregaId} IS NULL)

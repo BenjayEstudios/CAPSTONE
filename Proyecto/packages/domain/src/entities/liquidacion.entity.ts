@@ -64,11 +64,74 @@ export interface FilaNominaPago {
   tipo: LiquidacionTipo;
 }
 
+// ---- Liquidacion anticipada: entregas elegibles (seleccion, 2026-12-12) ----
+
+/**
+ * Una entrega que el proveedor puede adelantar: entregada y sin liquidar.
+ * Lo no entregado no es elegible (puede terminar anulado o reembolsado).
+ * montoBruto = subtotal + despacho; montoNeto = bruto - comision Cotizapp.
+ */
+export interface EnvioElegibleAnticipo {
+  envioId: number;
+  ordenId: number;
+  /** Folio visible de la orden (orden.codigo, ej. CM-90412). */
+  ordenCodigo: string;
+  /** Razon social de la organizacion compradora. */
+  cliente: string;
+  /** Fecha de cierre de la entrega (orden_envio.actualizado_en). */
+  entregadoEn: Date;
+  montoBruto: number;
+  comision: number;
+  montoNeto: number;
+}
+
+/**
+ * Por que un envio pedido no se puede adelantar. NO_ENCONTRADO cubre tambien
+ * el envio de otro proveedor (no se distingue, para no revelar que existe).
+ * RESERVADO: esta en una solicitud de anticipo pendiente de aprobacion.
+ */
+export const MOTIVOS_ENVIO_NO_ELEGIBLE = ["NO_ENCONTRADO", "NO_ENTREGADO", "YA_LIQUIDADO", "RESERVADO"] as const;
+export type MotivoEnvioNoElegible = (typeof MOTIVOS_ENVIO_NO_ELEGIBLE)[number];
+
+// ---- Solicitud de deposito anticipado (aprobacion del admin, 2026-12-12) ----
+
+/**
+ * pendiente: la pidio el proveedor y sus entregas quedan reservadas;
+ * aprobada: el admin la aprobo y se creo la liquidacion anticipada;
+ * rechazada: el admin la rechazo con motivo (entregas liberadas);
+ * cancelada: el proveedor la retiro antes de que se resolviera (entregas liberadas).
+ */
+export const ESTADOS_SOLICITUD_ANTICIPO = ["pendiente", "aprobada", "rechazada", "cancelada"] as const;
+export type EstadoSolicitudAnticipo = (typeof ESTADOS_SOLICITUD_ANTICIPO)[number];
+
+/** Ver DataBase/dbDiagram.sql -> Table liquidacion_solicitud. Montos y envios: foto del momento de la solicitud. */
+export interface SolicitudAnticipo {
+  id: number;
+  proveedorId: number;
+  proveedorNombre: string;
+  estado: EstadoSolicitudAnticipo;
+  cantidadEnvios: number;
+  montoBruto: number;
+  comision: number;
+  comisionAnticipo: number;
+  /** Neto a recibir: montoBruto - comision - comisionAnticipo. */
+  montoNeto: number;
+  envios: EnvioElegibleAnticipo[];
+  solicitadaEn: Date;
+  solicitadaPor: number | null;
+  resueltaEn: Date | null;
+  /** El admin que la aprobo o rechazo, o el usuario del proveedor que la cancelo. */
+  resueltaPor: number | null;
+  motivoRechazo: string | null;
+  liquidacionId: number | null;
+}
+
 // ---- Liquidacion anticipada: comision por tramos (UNICO lugar de la regla) ----
 
 /**
- * Tramos de la comision por deposito anticipado, sobre el neto acumulado
- * pendiente (lo que el proveedor recibiria en la liquidacion semanal).
+ * Tramos de la comision por deposito anticipado, sobre el neto de las
+ * entregas elegidas en la solicitud (lo que el proveedor recibiria por ellas
+ * en la liquidacion semanal). Se calcula por solicitud.
  * Montos en CLP, enteros. Ver docs/decisiones/LIQUIDACION-ANTICIPADA.md.
  * - menos de $300.000: $3.000 fijo
  * - $300.000 a $1.999.999: 1,5% con tope de $10.000

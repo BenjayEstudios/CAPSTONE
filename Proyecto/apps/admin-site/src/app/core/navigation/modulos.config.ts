@@ -9,10 +9,19 @@ export interface ModuloAdmin {
    * Contador de pendientes de GET /admin/pendientes que se muestra al lado
    * del label (2026-12-12), y como se lee en voz alta ("3 casos abiertos").
    */
-  pendiente?: { clave: ClavePendiente; uno: string; varios: string };
+  pendiente?: PendienteModulo;
+  /**
+   * Un segundo contador que se suma al badge del modulo (2026-12-12:
+   * Liquidaciones suma las solicitudes de anticipo por aprobar). El nombre
+   * accesible los dice por separado: "3 liquidaciones por pagar y 2
+   * solicitudes de anticipo".
+   */
+  pendienteExtra?: PendienteModulo;
 }
 
-export type ClavePendiente = "moderacion" | "proveedores" | "ordenes" | "reembolsos" | "liquidaciones";
+export interface PendienteModulo { clave: ClavePendiente; uno: string; varios: string }
+
+export type ClavePendiente = "moderacion" | "proveedores" | "ordenes" | "reembolsos" | "liquidaciones" | "anticipos";
 
 export const MODULOS: readonly ModuloAdmin[] = [
   { path: "dashboard", label: "Dashboard", permiso: null },
@@ -25,7 +34,7 @@ export const MODULOS: readonly ModuloAdmin[] = [
   { path: "usuarios", label: "Usuarios", permiso: "crear_usuario" },
   { path: "roles-permisos", label: "Roles y permisos", permiso: "cambiar_permisos" },
   { path: "plantillas-correo", label: "Plantillas de correo", permiso: "cambiar_permisos" },
-  { path: "liquidaciones", label: "Liquidaciones", permiso: "liquidar_proveedor", pendiente: { clave: "liquidaciones", uno: "liquidación por pagar", varios: "liquidaciones por pagar" } },
+  { path: "liquidaciones", label: "Liquidaciones", permiso: "liquidar_proveedor", pendiente: { clave: "liquidaciones", uno: "liquidación por pagar", varios: "liquidaciones por pagar" }, pendienteExtra: { clave: "anticipos", uno: "solicitud de anticipo", varios: "solicitudes de anticipo" } },
   { path: "auditoria", label: "Auditoría", permiso: "ver_auditoria" },
   { path: "tareas-programadas", label: "Tareas programadas", permiso: "gestionar_tareas" }
 ];

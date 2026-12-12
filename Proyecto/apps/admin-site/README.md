@@ -138,7 +138,41 @@ sucedido?" en el período elegido contra el anterior de igual largo.
 al navegar y cada 60 s (fuera de la zona de Angular; no pide con la pestaña
 oculta). Cada módulo de `MODULOS` puede declarar `pendiente` (clave y cómo se
 lee: "caso abierto"/"casos abiertos"); el shell dibuja el badge y le da al
-enlace el nombre accesible "Moderación, 3 casos abiertos".
+enlace el nombre accesible "Moderación, 3 casos abiertos". Un módulo también
+puede declarar `pendienteExtra`, que se suma al mismo badge y se nombra aparte:
+Liquidaciones suma `anticipos` (solicitudes de depósito anticipado por aprobar)
+a `liquidaciones` ("Liquidaciones, 3 liquidaciones por pagar y 2 solicitudes de
+anticipo").
+
+## Solicitudes de anticipo (2026-12-12, contrato v2)
+
+El depósito anticipado que pide un proveedor ya no se liquida al tiro: queda
+como **solicitud** `pendiente` (sus envíos quedan reservados) hasta que un
+admin la aprueba o la rechaza. Está en `features/liquidaciones/`:
+
+- **Pestañas** (`liquidaciones-pestanas.component.ts`): "Liquidaciones"
+  (`/liquidaciones`) y "Solicitudes de anticipo" (`/liquidaciones/solicitudes`),
+  esta con el contador `anticipos` de `GET /admin/pendientes` (no pide nada
+  propio).
+- **Lista** (`solicitudes-anticipo.component.ts`, `GET /liquidaciones/solicitudes`):
+  filtros en la URL: `estado` (sin parámetro = pendientes; `todas` quita el
+  filtro), `proveedor`, `desde`/`hasta` (fecha de solicitud) y `pagina`. La
+  elegida va en `?solicitud=id` (`GET /liquidaciones/solicitudes/:id`).
+- **Detalle:** envíos (orden y n.º de envío, cliente, fecha de entrega, bruto,
+  comisión y neto), totales (bruto, comisión Cotizapp, comisión de anticipo
+  con el tramo, neto a pagar), motivo de rechazo y enlace a la liquidación si
+  se aprobó.
+- **Aprobar** (solo con `liquidar_proveedor` total): pide confirmación con el
+  neto y envía `netoConfirmado` = ese neto. Ante 409 `ACUMULADO_CAMBIO`
+  muestra "El monto cambió de $X a $Y" con la tabla al solicitar/ahora (de
+  `error.detalle`) y deja **Aprobar con $Y** o **Rechazar**.
+  `LIQUIDACION_EN_CURSO` ofrece **Reintentar**; `SOLICITUD_NO_PENDIENTE`
+  avisa y recarga; `ENVIO_NO_ELEGIBLE` lista los envíos y sugiere rechazar
+  (`mensajeErrorSolicitud` en `liquidaciones.util.ts`).
+- **Rechazar** (solo con total): motivo obligatorio de 5 a 300 caracteres
+  (`validarMotivoRechazo`), que le llega al proveedor por correo.
+- Tras aprobar o rechazar se recargan la lista y el contador del menú
+  (`PendientesService.refrescar()`).
 
 ## Despublicar productos (2026-12-12)
 

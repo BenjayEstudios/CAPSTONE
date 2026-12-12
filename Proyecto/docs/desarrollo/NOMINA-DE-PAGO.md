@@ -6,7 +6,7 @@ corrida:
 
 - la tarea semanal de los martes;
 - "Generar liquidaciones" en el admin;
-- cada depósito anticipado que pide un proveedor.
+- cada depósito anticipado que pide un proveedor, al aprobarlo el admin.
 
 La regla de negocio está en
 [LIQUIDACION-ANTICIPADA.md](../decisiones/LIQUIDACION-ANTICIPADA.md).

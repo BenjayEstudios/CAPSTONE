@@ -263,7 +263,7 @@ export interface Liquidacion {
 /** GET /liquidaciones/anticipada: vista previa del deposito anticipado (no escribe). */
 export interface VistaPreviaAnticipada {
   disponible: boolean;
-  motivo: "SIN_PENDIENTES" | "ANTICIPO_ABIERTO" | "MONTO_INSUFICIENTE" | null;
+  motivo: "SOLICITUD_PENDIENTE" | "SIN_PENDIENTES" | "ANTICIPO_ABIERTO" | "MONTO_INSUFICIENTE" | null;
   mensaje: string | null;
   acumulado: { envios: number; montoBruto: number; comision: number; montoNeto: number; desde: string | null; hasta: string | null };
   comisionAnticipo: number;
@@ -271,6 +271,72 @@ export interface VistaPreviaAnticipada {
   tramo: string | null;
   tramos: string[];
   solicitudAbierta: Liquidacion | null;
+  /**
+   * Seleccion de entregas (2026-12-12, tarde). `elegibles` trae SIEMPRE todas
+   * las entregas que se pueden adelantar (por fecha de entrega); `seleccion`,
+   * los ids con que se calcularon `acumulado`, `comisionAnticipo` y
+   * `netoARecibir`. Opcionales: sin `elegibles` (backend anterior) la pantalla
+   * adelanta todo, sin tabla.
+   */
+  elegibles?: EnvioElegibleAnticipo[];
+  seleccion?: number[];
+  /**
+   * Aprobacion del admin (contrato v2, 2026-12-12): la solicitud esperando
+   * aprobacion (motivo SOLICITUD_PENDIENTE; sus entregas no vienen en
+   * `elegibles`) y las ultimas 5 del proveedor, mas nuevas primero.
+   */
+  solicitudPendiente?: SolicitudAnticipo | null;
+  solicitudes?: SolicitudAnticipo[];
+}
+
+export type EstadoSolicitudAnticipo = "pendiente" | "aprobada" | "rechazada" | "cancelada";
+
+/**
+ * Solicitud de deposito anticipado (contrato v2): el POST del proveedor la
+ * crea `pendiente` y reserva sus entregas; el admin la aprueba (ahi se
+ * liquida) o la rechaza con motivo; el proveedor puede cancelarla.
+ * montoNeto = lo que recibiria (bruto - comision - comisionAnticipo).
+ */
+export interface SolicitudAnticipo {
+  id: number;
+  proveedorId: number;
+  proveedorNombre?: string;
+  estado: EstadoSolicitudAnticipo;
+  cantidadEnvios: number;
+  montoBruto: number;
+  comision: number;
+  comisionAnticipo: number;
+  montoNeto: number;
+  tramo: string | null;
+  envios: Array<Omit<EnvioElegibleAnticipo, "cliente"> & { cliente?: string }>;
+  solicitadaEn: string;
+  resueltaEn: string | null;
+  motivoRechazo: string | null;
+  liquidacionId: number | null;
+}
+
+/** Una entrega entregada y sin liquidar que se puede adelantar. montoNeto = montoBruto - comision (lo que recibiria el martes). */
+export interface EnvioElegibleAnticipo {
+  envioId: number;
+  ordenId: number;
+  ordenCodigo: string;
+  cliente: string;
+  entregadoEn: string;
+  montoBruto: number;
+  comision: number;
+  montoNeto: number;
+}
+
+/**
+ * 201 de POST /liquidaciones/anticipada. Contrato v2: `{ solicitud }` (queda
+ * pendiente de aprobacion, no liquida). Un backend anterior liquidaba al tiro
+ * y devolvia `{ liquidacion, corridaId, envios? }`: se toleran las dos formas.
+ */
+export interface RespuestaAnticipada {
+  solicitud?: SolicitudAnticipo;
+  liquidacion?: Liquidacion;
+  corridaId?: number | null;
+  envios?: number[];
 }
 
 /** GET /liquidaciones/mias/:id: con los envios incluidos. */
@@ -364,14 +430,31 @@ export class PanelProveedorService {
     return firstValueFrom(this.api.get<LiquidacionDetalle>(`/liquidaciones/mias/${id}`));
   }
 
-  /** Vista previa del deposito anticipado (2026-12-12). */
-  anticipada(): Promise<VistaPreviaAnticipada> {
-    return firstValueFrom(this.api.get<VistaPreviaAnticipada>("/liquidaciones/anticipada"));
+  /**
+   * Vista previa del deposito anticipado (2026-12-12). Con `envios` calcula
+   * solo esa seleccion (`?envios=12,15`); sin `envios` (o vacio), todas las
+   * entregas pendientes, como antes. `?envios=` vacio seria un 400: no se manda.
+   * 409 ENVIO_NO_ELEGIBLE si algun id ya no se puede adelantar.
+   */
+  anticipada(envios?: readonly number[]): Promise<VistaPreviaAnticipada> {
+    const q = envios?.length ? `?envios=${envios.join(",")}` : "";
+    return firstValueFrom(this.api.get<VistaPreviaAnticipada>(`/liquidaciones/anticipada${q}`));
   }
 
-  /** Confirma el deposito anticipado con el neto que el proveedor vio (409 ACUMULADO_CAMBIO si cambio). */
-  pedirAnticipada(netoConfirmado: number): Promise<{ liquidacion: Liquidacion; corridaId: number }> {
-    return firstValueFrom(this.api.post<{ liquidacion: Liquidacion; corridaId: number }>("/liquidaciones/anticipada", { netoConfirmado }));
+  /**
+   * Confirma el deposito anticipado con el neto que el proveedor vio y, si
+   * eligio, las entregas a adelantar (sin `envios` = todas). 409:
+   * ENVIO_NO_ELEGIBLE, ACUMULADO_CAMBIO, SIN_PENDIENTES, ANTICIPO_ABIERTO,
+   * MONTO_INSUFICIENTE o LIQUIDACION_EN_CURSO.
+   */
+  solicitarAnticipada(netoConfirmado: number, envios?: readonly number[]): Promise<RespuestaAnticipada> {
+    const body = envios?.length ? { envios: [...envios], netoConfirmado } : { netoConfirmado };
+    return firstValueFrom(this.api.post<RespuestaAnticipada>("/liquidaciones/anticipada", body));
+  }
+
+  /** Cancela una solicitud pendiente (libera sus entregas). 409 SOLICITUD_NO_PENDIENTE, 404 SOLICITUD_NO_ENCONTRADA. */
+  cancelarSolicitudAnticipo(id: number): Promise<{ solicitud: SolicitudAnticipo }> {
+    return firstValueFrom(this.api.post<{ solicitud: SolicitudAnticipo }>(`/liquidaciones/anticipada/solicitudes/${id}/cancelar`, {}));
   }
 
   perfil(): Promise<PerfilProveedor> {

@@ -4,7 +4,8 @@ import { DrizzlePendientesRepository, DrizzleUsuarioRepository } from "@cotizapp
 import { requireAuth, requireSesion } from "../../plugins/auth.js";
 
 // GET /admin/pendientes (2026-12-12): los numeros del menu lateral del admin
-// (moderacion, proveedores, ordenes, reembolsos, liquidaciones). Solo vienen
+// (moderacion, proveedores, ordenes, reembolsos, liquidaciones y, desde el
+// 2026-12-12, anticipos: solicitudes de deposito anticipado). Solo vienen
 // las claves de los modulos que el usuario puede ver segun su matriz de
 // permisos; el equipo interno es el unico que recibe algo (otros: 403).
 // El admin-site lo pide al entrar, al navegar y cada 60 s.

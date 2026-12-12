@@ -13,6 +13,8 @@ describe("CATALOGO_PLANTILLAS_CORREO", () => {
       "invitacion_usuario",
       "revision_documento_proveedor",
       "nomina_liquidaciones",
+      "solicitud_anticipo_admin",
+      "anticipo_resuelto",
       "estado_pedido",
       "productos_anulados"
     ]);

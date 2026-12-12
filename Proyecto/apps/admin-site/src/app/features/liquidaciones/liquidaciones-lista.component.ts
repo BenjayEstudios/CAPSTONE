@@ -15,6 +15,7 @@ import {
 } from "./liquidaciones.util";
 import { CampoFechaComponent } from "../../shared/ui/campo-fecha.component";
 import { CargandoComponent } from "../../shared/ui/cargando.component";
+import { LiquidacionesPestanasComponent } from "./liquidaciones-pestanas.component";
 
 const TAMANO = 20;
 const TAMANO_CORRIDAS = 10;
@@ -22,7 +23,7 @@ const TAMANO_CORRIDAS = 10;
 @Component({
   selector: "app-liquidaciones-lista",
   standalone: true,
-  imports: [CargandoComponent, DatePipe, CampoFechaComponent],
+  imports: [CargandoComponent, DatePipe, CampoFechaComponent, LiquidacionesPestanasComponent],
   templateUrl: "./liquidaciones-lista.component.html",
   styleUrl: "./liquidaciones-lista.component.css"
 })

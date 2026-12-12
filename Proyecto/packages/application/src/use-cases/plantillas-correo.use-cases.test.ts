@@ -13,6 +13,8 @@ import {
   plantillaEstadoPedido,
   plantillaInvitacionUsuario,
   plantillaNominaLiquidaciones,
+  plantillaSolicitudAnticipoAdmin,
+  plantillaAnticipoResuelto,
   plantillaRevisionDocumento,
   plantillaProductosAnulados,
   plantillaNuevaOrdenProveedor,
@@ -170,6 +172,11 @@ describe("render de plantillas", () => {
         adjunto: { nombre: "n.xlsx", tipo: "application/octet-stream", contenido: new Uint8Array([1]) },
         urlLiquidaciones: "https://admin.x.cl/liquidaciones"
       }),
+      // Solicitud de deposito anticipado (al admin) y su resolucion (al proveedor), con y sin boton.
+      plantillaSolicitudAnticipoAdmin({ para: "admin@x.cl", solicitud: 4, proveedor: "Los Andes", cantidad: 2, bruto: 141800, comisionAnticipo: 3000, neto: 128254, urlLiquidaciones: "https://admin.x.cl/liquidaciones" }),
+      plantillaSolicitudAnticipoAdmin({ para: "admin@x.cl", solicitud: 5, proveedor: "Los Andes", cantidad: 1, bruto: 1000, comisionAnticipo: 3000, neto: 0 }),
+      plantillaAnticipoResuelto({ para: "p@x.cl", nombreProveedor: "Los Andes", aprobado: true, motivo: null, cantidad: 2, neto: 128254, urlLiquidaciones: "https://x.cl/proveedor/liquidaciones" }),
+      plantillaAnticipoResuelto({ para: "p@x.cl", nombreProveedor: "Los Andes", aprobado: false, motivo: "Reclamo abierto", cantidad: 2, neto: 128254 }),
       plantillaEstadoPedido({ para: "a@x.cl", nombre: "Ana", folio: "CM-1", urlPedido: "https://x.cl/pedidos/1", detalle: { estado: "despachado", envio, codigoSeguimiento: "STK-1" } }),
       plantillaEstadoPedido({ para: "a@x.cl", nombre: "Ana", folio: "CM-1", detalle: { estado: "entregado", envio } }),
       plantillaProductosAnulados({
