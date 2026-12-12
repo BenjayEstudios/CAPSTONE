@@ -244,6 +244,84 @@ export const CATALOGO_PLANTILLAS_CORREO: readonly PlantillaCorreoPorDefecto[] = 
       { nombre: "url_liquidaciones", descripcion: "Enlace a Liquidaciones en el panel de administración", ejemplo: "https://admin.cotizapp.duckdns.org/liquidaciones" },
       { nombre: "boton_liquidaciones", descripcion: "Bloque: botón «Ver liquidaciones»", ejemplo: "(botón Ver liquidaciones)", bloque: true }
     ]
+  },
+  // 2026-12-12: avisos al comprador cuando un proveedor mueve su parte del
+  // pedido (cambio de estado) o anula productos (con el reembolso).
+  {
+    clave: "estado_pedido",
+    nombre: "Cambio de estado del pedido",
+    descripcion: "Al comprador, cada vez que un distribuidor cambia el estado de su parte del pedido (en preparación, despachado, listo para retiro, entregado).",
+    asunto: "Tu pedido {{folio}}: {{estado}}",
+    preheader: "{{proveedor}} actualizó tu pedido: {{estado}}.",
+    motivo: "Recibes este correo porque hiciste una compra en Cotizapp con esta dirección.",
+    cuerpoHtml:
+      "<h1>Tu pedido avanzó</h1>\n" +
+      "<p>Hola {{nombre}}, <strong>{{proveedor}}</strong> actualizó su parte de tu pedido <strong>{{folio}}</strong>: ahora está <strong>{{estado}}</strong>.</p>\n" +
+      "<p>{{mensaje_estado}}</p>\n" +
+      "{{estado_envio}}\n" +
+      "{{boton_pedido}}\n" +
+      "<p>Si compraste a varios distribuidores, cada uno avanza por separado y te avisamos de cada cambio.</p>\n" +
+      FIRMA_HTML,
+    cuerpoTexto:
+      "Hola {{nombre}},\n\n" +
+      "{{proveedor}} actualizó su parte de tu pedido {{folio}}: ahora está {{estado}}.\n\n" +
+      "{{mensaje_estado}}\n\n" +
+      "{{estado_envio}}\n\n" +
+      "{{boton_pedido}}\n\n" +
+      "Si compraste a varios distribuidores, cada uno avanza por separado y te avisamos de cada cambio." +
+      FIRMA_TEXTO,
+    variables: [
+      { nombre: "nombre", descripcion: "Nombre del comprador", ejemplo: "Camila Rojas" },
+      { nombre: "folio", descripcion: "Folio de la orden", ejemplo: "CM-10042" },
+      { nombre: "proveedor", descripcion: "Distribuidor que cambió el estado", ejemplo: "Distribuidora Los Andes" },
+      { nombre: "estado", descripcion: "Estado actual de su parte, en minúsculas", ejemplo: "despachado" },
+      { nombre: "mensaje_estado", descripcion: "Qué significa el estado para el comprador", ejemplo: "Tus productos van en camino a la dirección de entrega." },
+      { nombre: "url_pedido", descripcion: "Enlace al detalle del pedido en Mis pedidos", ejemplo: "https://cotizapp.duckdns.org/pedidos/42" },
+      {
+        nombre: "estado_envio",
+        descripcion: "Bloque: avance (preparación, despacho o retiro, entrega), entrega y productos del distribuidor",
+        ejemplo: "(avance del envío con sus productos)",
+        bloque: true
+      },
+      { nombre: "boton_pedido", descripcion: "Bloque: botón «Ver mi pedido»", ejemplo: "(botón Ver mi pedido)", bloque: true }
+    ]
+  },
+  {
+    clave: "productos_anulados",
+    nombre: "Productos anulados del pedido",
+    descripcion: "Al comprador, cuando un distribuidor anula productos de su parte del pedido antes de despacharla (con el reembolso).",
+    asunto: "Cambios en tu pedido {{folio}}",
+    preheader: "{{proveedor}} anuló productos de tu pedido. Te devolvemos {{monto_reembolso}}.",
+    motivo: "Recibes este correo porque hiciste una compra en Cotizapp con esta dirección.",
+    cuerpoHtml:
+      "<h1>Hubo un cambio en tu pedido</h1>\n" +
+      "<p>Hola {{nombre}}, <strong>{{proveedor}}</strong> no podrá entregar algunos productos de tu pedido <strong>{{folio}}</strong>. Motivo: {{motivo_anulacion}}.</p>\n" +
+      "{{detalle_anulacion}}\n" +
+      "<p>Te devolvemos <strong>{{monto_reembolso}}</strong> al mismo medio con que pagaste. Según tu banco, puede tardar algunos días hábiles en verse.</p>\n" +
+      "{{boton_pedido}}\n" +
+      FIRMA_HTML,
+    cuerpoTexto:
+      "Hola {{nombre}},\n\n" +
+      "{{proveedor}} no podrá entregar algunos productos de tu pedido {{folio}}. Motivo: {{motivo_anulacion}}.\n\n" +
+      "{{detalle_anulacion}}\n\n" +
+      "Te devolvemos {{monto_reembolso}} al mismo medio con que pagaste. Según tu banco, puede tardar algunos días hábiles en verse.\n\n" +
+      "{{boton_pedido}}" +
+      FIRMA_TEXTO,
+    variables: [
+      { nombre: "nombre", descripcion: "Nombre del comprador", ejemplo: "Camila Rojas" },
+      { nombre: "folio", descripcion: "Folio de la orden", ejemplo: "CM-10042" },
+      { nombre: "proveedor", descripcion: "Distribuidor que anuló los productos", ejemplo: "Distribuidora Los Andes" },
+      { nombre: "motivo_anulacion", descripcion: "Motivo que eligió el distribuidor (y su detalle)", ejemplo: "sin stock" },
+      { nombre: "monto_reembolso", descripcion: "Monto que se devuelve, con formato CLP", ejemplo: "$12.490" },
+      { nombre: "url_pedido", descripcion: "Enlace al detalle del pedido en Mis pedidos", ejemplo: "https://cotizapp.duckdns.org/pedidos/42" },
+      {
+        nombre: "detalle_anulacion",
+        descripcion: "Bloque: productos anulados, despacho devuelto si corresponde y el total que se devuelve",
+        ejemplo: "(tabla con los productos anulados)",
+        bloque: true
+      },
+      { nombre: "boton_pedido", descripcion: "Bloque: botón «Ver mi pedido»", ejemplo: "(botón Ver mi pedido)", bloque: true }
+    ]
   }
 ];
 

@@ -82,6 +82,15 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
     async potencialesPorComuna() {
       return [{ comunaId: 20, comuna: "Ñuñoa", region: "RM", clientes: 2, cubre: true }];
     }
+    async terminosSinResultadosEnCobertura() {
+      return [
+        { termino: "leche sin lactosa", veces: 5, comunas: ["Ñuñoa"] },
+        { termino: "levadura", veces: 2, comunas: ["Ñuñoa"] }
+      ];
+    }
+    async vocabularioDeMisCategorias() {
+      return [{ categoria: "Leches y cremas", texto: "Leche entera" }];
+    }
   },
   DrizzleOrdenRepository: class {
     async listar() {
@@ -98,6 +107,9 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
       const v = { envioId: 1, ordenId: 100, folio: "CM-100", cliente: "El Fogón", modalidad: "despacho", comuna: "Santiago", fecha: new Date("2026-11-20T12:00:00Z"), lineas: 2, cajas: 5, monto: 6000, estado: "por_despachar", ordenEstado: "pagada" };
       const items = f.proveedorId === 2 && (!f.estado || f.estado === v.estado) ? [v] : [];
       return { items, total: items.length, conteo: { por_despachar: 1 } };
+    }
+    async facetasVentas() {
+      return { clientes: [{ id: 4, nombre: "El Fogón" }], comunas: ["Santiago"] };
     }
     async buscarEnvio(id: number) {
       return id === 1 ? envioMem : null;
@@ -170,6 +182,10 @@ describe("rutas de ordenes", () => {
     expect(inv.statusCode).toBe(409);
     expect(inv.json().error.code).toBe("TRANSICION_INVALIDA");
     expect((await app.inject({ method: "PATCH", url: "/ordenes/envios/7/estado", headers: bearer("3"), payload: { estado: "cancelado" } })).statusCode).toBe(404);
+    // 2026-12-12: el proveedor cancela anulando sus productos (con reembolso), no por aca.
+    const cancelar = await app.inject({ method: "PATCH", url, headers: bearer("3"), payload: { estado: "cancelado" } });
+    expect(cancelar.statusCode).toBe(409);
+    expect(cancelar.json().error.code).toBe("USAR_ANULACION");
   });
 });
 
@@ -181,6 +197,11 @@ describe("GET /proveedor/ventas (KAN-105)", () => {
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ total: 1, conteo: { por_despachar: 1 }, items: [{ folio: "CM-100", cajas: 5, siguiente: "en_preparacion" }] });
     expect((await app.inject({ method: "GET", url: "/proveedor/ventas?estado=pagada", headers: bearer("3") })).statusCode).toBe(400);
+    // Filtros del 12-12 y facetas.
+    const f = await app.inject({ method: "GET", url: "/proveedor/ventas?desde=2026-11-01&hasta=2026-11-30&cliente=4&comuna=Santiago&q=fog", headers: bearer("3") });
+    expect(f.statusCode).toBe(200);
+    expect(f.json().facetas).toEqual({ clientes: [{ id: 4, nombre: "El Fogón" }], comunas: ["Santiago"] });
+    expect((await app.inject({ method: "GET", url: "/proveedor/ventas?desde=2026-11-30&hasta=2026-11-01", headers: bearer("3") })).statusCode).toBe(400);
   });
 });
 
@@ -207,6 +228,22 @@ describe("GET /proveedor/demanda (KAN-107)", () => {
       potenciales: [{ comuna: "Ñuñoa", clientes: 2, cubre: true }]
     });
     expect((await app.inject({ method: "GET", url: "/proveedor/demanda?desde=2020-01-01", headers: bearer("7") })).statusCode).toBe(400);
+  });
+});
+
+describe("GET /proveedor/demanda/busquedas-sin-resultado (KAN-241)", () => {
+  it("sin token 401; sin permiso de proveedor 403; el proveedor ve lo relacionado con lo que vende", async () => {
+    const url = "/proveedor/demanda/busquedas-sin-resultado";
+    expect((await app.inject({ method: "GET", url })).statusCode).toBe(401);
+    expect((await app.inject({ method: "GET", url, headers: bearer("5") })).statusCode).toBe(403);
+    const r = await app.inject({ method: "GET", url, headers: bearer("7") });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({
+      totalEnCobertura: 7,
+      enMisCategorias: 5,
+      terminos: [{ termino: "leche sin lactosa", veces: 5, categoria: "Leches y cremas", comunas: ["Ñuñoa"], otrasComunas: 0 }]
+    });
+    expect((await app.inject({ method: "GET", url: `${url}?desde=2020-01-01`, headers: bearer("7") })).statusCode).toBe(400);
   });
 });
 

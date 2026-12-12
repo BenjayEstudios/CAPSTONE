@@ -4,6 +4,8 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/rou
 import { AuthService } from "./core/auth/auth.service";
 import { CatalogoService } from "./core/catalogo/catalogo.service";
 import { CarroDrawerState } from "./core/state/carro-drawer.state";
+import { AvisosVentasService, textoBadgeVentas } from "./core/proveedor/avisos-ventas.service";
+import { AvisoNuevaVentaComponent } from "./features/proveedor/aviso-nueva-venta.component";
 import { CarroState } from "./core/state/carro.state";
 import { SessionState } from "./core/state/session.state";
 import { CarroDrawerComponent } from "./features/carro/carro-drawer.component";
@@ -18,7 +20,7 @@ import { IconoComponent } from "./shared/icono/icono.component";
 @Component({
   selector: "app-root",
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, IconoComponent, CarroDrawerComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, IconoComponent, CarroDrawerComponent, AvisoNuevaVentaComponent],
   templateUrl: "./app.component.html",
   styleUrl: "./app.component.css"
 })
@@ -26,6 +28,9 @@ export class AppComponent implements OnInit {
   readonly session = inject(SessionState);
   readonly carro = inject(CarroState);
   readonly drawer = inject(CarroDrawerState);
+  /** Badge de "Mi panel" y aviso de nueva orden del proveedor (2026-12-12). */
+  readonly avisos = inject(AvisosVentasService);
+  readonly textoBadge = textoBadgeVentas;
   private readonly catalogo = inject(CatalogoService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -47,6 +52,17 @@ export class AppComponent implements OnInit {
     return `Abrir el carro: ${n} ${n === 1 ? "producto" : "productos"}, ${formatearClp(this.carro.total())}`;
   });
   busqueda = "";
+
+  /**
+   * "Saltar al contenido" (KAN-249): lleva el foco al <main> sin pasar por el
+   * router (un href="#contenido" solo cambiaria la URL y no movería el foco).
+   */
+  saltarAlContenido(e: Event): void {
+    e.preventDefault();
+    const main = document.getElementById("contenido");
+    main?.focus({ preventScroll: true });
+    main?.scrollIntoView({ block: "start" });
+  }
 
   ngOnInit(): void {
     void this.catalogo.cargarResumen();

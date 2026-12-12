@@ -13,6 +13,9 @@ build/
 *.tsbuildinfo
 pnpm-lock.yaml.bak
 
+# Cobertura de pruebas (KAN-240): `pnpm test:coverage`, en cada app y paquete
+coverage/
+
 # Angular
 apps/ecommerce/.angular/
 apps/ecommerce/dist/

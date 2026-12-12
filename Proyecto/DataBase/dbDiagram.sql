@@ -99,6 +99,13 @@ Enum pago_estado {
   reembolsado
 }
 
+Enum orden_linea_motivo_anulacion {
+  sin_stock
+  producto_danado
+  error_precio
+  otro
+}
+
 Enum orden_envio_modalidad {
   despacho
   retiro
@@ -580,8 +587,15 @@ Table orden_linea {
   precio_unitario "int unsigned" [not null]
   cantidad        "int unsigned" [not null]
   total_linea     "int unsigned" [not null]
+  anulada_en        datetime
+  motivo_anulacion  orden_linea_motivo_anulacion
+  detalle_anulacion varchar(200)
 
   Note: '''
+    anulada_en/motivo_anulacion/detalle_anulacion (2026-12-12): el proveedor
+    anula la línea antes de despachar; se conserva con su cantidad y total,
+    y orden_envio.subtotal deja de contarla (ver
+    docs/decisiones/REEMBOLSOS-Y-ANULACIONES.md).
     Cuelga del ENVÍO, no de la orden. Congela nombre_producto, formato y
     precio_unitario al momento de la compra, para que editar la oferta
     después no altere órdenes ya emitidas. Se mantiene como tabla propia

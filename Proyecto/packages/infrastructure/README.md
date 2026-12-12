@@ -188,6 +188,13 @@ definida, el MySQL local del `docker-compose.yml`. Si el host no es local
   `cajas_disponibles` NULL, o al menos el mínimo de compra); un producto sin
   ninguna no aparece. La ficha trae todas las ofertas publicadas, porque el
   carro las necesita; el ecommerce marca las agotadas.
+- `DrizzleOrdenRepository`: además del listado y el cambio de estado, desde
+  el 2026-12-12 los filtros de `ventasDeProveedor` (fechas pasadas como texto
+  UTC, `LIKE` con `%` y `_` escapados), `facetasVentas`, `resumenVentas`,
+  `extrasVenta` (contacto, auditoría del envío, documentos y liquidación) y
+  `anularLineas` (bloquea envío, orden y líneas `FOR UPDATE`; persiste líneas,
+  subtotal, comisión, estados y auditoría en una transacción). Columnas de
+  anulación en `orden_linea` (migración `0010_anulacion_lineas.sql`; en su rama era `0009` y se renumeró en la integración del 12-12).
 - `DrizzleAnaliticaRepository` (KAN-143): ventas por semana y por producto
   y embudo vista → click → conversión del panel proveedor; KPIs y búsquedas
   sin resultados del panel admin. Planes de ejecución revisados con EXPLAIN
@@ -209,6 +216,10 @@ en MySQL un `BEGIN` confirma la transacción en curso.
 Se niegan a correr contra un host que no sea local. En CI (`CI` definida)
 no hay MySQL: si la base no responde, la suite se salta; en local, falla
 diciendo por qué. `check-types` también revisa `test/` (`test/tsconfig.json`).
+
+`pnpm test:coverage` corre lo mismo midiendo la cobertura (`coverage/`,
+KAN-240). En el CI mide bastante menos que en local, porque las suites con
+base se saltan.
 
 ## Regla de dependencia
 

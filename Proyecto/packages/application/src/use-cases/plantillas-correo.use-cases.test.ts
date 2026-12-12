@@ -10,9 +10,11 @@ import {
 } from "@cotizapp/domain";
 import {
   plantillaConfirmacionCompra,
+  plantillaEstadoPedido,
   plantillaInvitacionUsuario,
   plantillaNominaLiquidaciones,
   plantillaRevisionDocumento,
+  plantillaProductosAnulados,
   plantillaNuevaOrdenProveedor,
   plantillaRecuperacionContrasena
 } from "./correos.js";
@@ -167,6 +169,16 @@ describe("render de plantillas", () => {
         aviso: "Depósito anticipado pedido por Los Andes.",
         adjunto: { nombre: "n.xlsx", tipo: "application/octet-stream", contenido: new Uint8Array([1]) },
         urlLiquidaciones: "https://admin.x.cl/liquidaciones"
+      }),
+      plantillaEstadoPedido({ para: "a@x.cl", nombre: "Ana", folio: "CM-1", urlPedido: "https://x.cl/pedidos/1", detalle: { estado: "despachado", envio, codigoSeguimiento: "STK-1" } }),
+      plantillaEstadoPedido({ para: "a@x.cl", nombre: "Ana", folio: "CM-1", detalle: { estado: "entregado", envio } }),
+      plantillaProductosAnulados({
+        para: "a@x.cl",
+        nombre: "Ana",
+        folio: "CM-1",
+        motivo: "sin stock",
+        urlPedido: "https://x.cl/pedidos/1",
+        detalle: { proveedor: "Los Andes", lineas: envio.lineas, despachoDevuelto: 990, total: 1990 }
       })
     ];
     expect([...new Set(correos.map((c) => c.plantilla?.clave))].sort()).toEqual(CATALOGO_PLANTILLAS_CORREO.map((p) => p.clave).sort());

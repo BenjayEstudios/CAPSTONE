@@ -12,6 +12,8 @@
     "lint": "turbo run lint",
     "check-types": "turbo run check-types",
     "test": "turbo run test",
+    "test:coverage": "turbo run test:coverage",
+    "cobertura:resumen": "node infra/resumen-cobertura.mjs",
     "e2e": "newman run docs/desarrollo/postman/flujo-compra.postman_collection.json --color off"
   },
   "devDependencies": {

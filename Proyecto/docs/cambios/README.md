@@ -20,12 +20,22 @@ qué, y qué archivos toca.
 | 2026-12-12 | [UX de la tienda del comprador: bienvenida y tienda separadas, carro lateral, categorías verticales y sin stock fuera](2026-12-12-ux-tienda-del-comprador.md) | KAN-85 | — |
 | 2026-12-12 | [App mobile: revisión de diseño (una sola carga, barra de estado, 360 dp) y funciones de la revisión: contraseña, RUT, perfil, documentos, depósito anticipado y órdenes del distribuidor](2026-12-12-mobile-revision-de-diseno-y-funciones.md) | KAN-87 | — |
 | 2026-12-12 | [Integración de las ramas de la revisión del 12-12 (KAN-259, KAN-86, KAN-88, KAN-85, KAN-87): conflictos, coherencias cruzadas y migración `0009` única](2026-12-12-integracion-revision-12-12.md) | KAN-85, KAN-86, KAN-87, KAN-88 | KAN-259 |
+| 2026-12-12 | [Órdenes del proveedor: detalle, badge y aviso de nueva orden, filtros, anulación con reembolso y correo por cambio de estado](2026-12-12-ordenes-del-proveedor.md) | KAN-85, KAN-88 | — (revisión del 12-12) |
 | 2026-12-11 | [Correos a varias casillas: `MAIL_REDIRIGIR_A` y "Enviar prueba" con hasta 5 destinatarios](2026-12-11-correos-a-varias-casillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [APK 1.0.0+7 con la pantalla del distribuidor en revisión](2026-12-11-apk-v7-pantalla-de-revision.md) | KAN-87 | KAN-259 |
 | 2026-12-11 | [Isotipo animado en las cargas de la app mobile (1.0.0+6)](2026-12-11-loading-en-la-app.md) | KAN-87 | KAN-260 |
 | 2026-12-11 | [Indicador de carga con el isotipo en el ecommerce y el admin-site](2026-12-11-loading-con-el-isotipo.md) | KAN-88 | KAN-260 |
 | 2026-12-11 | [El proveedor nuevo entra en revisión, sube sus documentos y el admin los abre con permisos](2026-12-11-proveedor-en-revision.md) | KAN-88 | KAN-259 |
 | 2026-12-11 | [Diseño de los correos con la identidad de Cotizapp](2026-12-11-diseno-de-los-correos.md) | KAN-88 | KAN-234 |
+| 2026-12-11 | [Cobertura de pruebas en CI](2026-12-11-cobertura-de-pruebas-en-ci.md) | KAN-88 | KAN-240 |
+| 2026-12-11 | [Búsquedas sin resultado para el proveedor](2026-12-11-busquedas-sin-resultado-para-el-proveedor.md) | KAN-88 | KAN-241 |
+| 2026-12-11 | [Inventario: buscar un producto por nombre si no tiene EAN](2026-12-11-inventario-buscar-por-nombre.md) | KAN-85 | KAN-251 |
+| 2026-12-11 | [Mis productos muestra todas las ofertas cuando pasan de 100](2026-12-11-mis-productos-todas-las-ofertas.md) | KAN-85 | KAN-250 |
+| 2026-12-11 | [Scroll al cambiar de página, "Saltar al contenido" y foco visible](2026-12-11-scroll-saltar-al-contenido-y-foco.md) | KAN-85 | KAN-249 |
+| 2026-12-11 | [Volver a comprar desde el detalle de un pedido](2026-12-11-volver-a-comprar.md) | KAN-85 | KAN-248 |
+| 2026-12-11 | [Páginas de Privacidad, Términos y 404](2026-12-11-privacidad-terminos-y-404.md) | KAN-85 | KAN-247 |
+| 2026-12-11 | [Calificaciones recibidas en el panel del proveedor](2026-12-11-calificaciones-recibidas-del-proveedor.md) | KAN-85 | KAN-246 |
+| 2026-12-11 | [Detalle de cada orden en Órdenes del proveedor](2026-12-11-detalle-de-orden-en-ventas-del-proveedor.md) | KAN-85 | KAN-245 |
 | 2026-12-11 | [Logo nuevo de Cotizapp en la app mobile (1.0.0+5)](2026-12-11-logo-nuevo-en-la-app-mobile.md) | KAN-87 | — |
 | 2026-12-11 | [Logo nuevo de Cotizapp en la web (SVG, favicon e íconos)](2026-12-11-logo-nuevo.md) | KAN-85, KAN-86 | — |
 | 2026-12-11 | [Script para cargar los secretos de QA](2026-12-11-script-cargar-secretos-qa.md) | KAN-88 | KAN-233, KAN-234, KAN-235, KAN-236, KAN-237 |

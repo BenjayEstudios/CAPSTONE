@@ -1,6 +1,7 @@
 import {
   TIPOS_DOCUMENTO_REQUERIDOS,
   type AnaliticaRepository,
+  type VocabularioCategoria,
   type OfertaRepository,
   type ProveedorDocumentoTipo,
   type ProveedorRepository
@@ -182,5 +183,103 @@ export function miCobertura(deps: { proveedorRepository: ProveedorRepository }) 
   return async (proveedorId: number) => {
     exigirProveedor(proveedorId);
     return deps.proveedorRepository.cobertura(proveedorId);
+  };
+}
+
+// --- Busquedas sin resultado para el proveedor (KAN-241) ---
+
+/** Terminos que devuelve la pantalla. */
+export const TOP_BUSQUEDAS_SIN_RESULTADO = 10;
+/** Comunas que se nombran por termino; el resto se cuenta. */
+const COMUNAS_POR_TERMINO = 3;
+/** Terminos en cobertura que se leen antes de filtrar por categoria. */
+const TERMINOS_A_REVISAR = 500;
+/** Palabras que no dicen de que producto se trata. */
+const PALABRAS_VACIAS = new Set([
+  "para", "sin", "con", "extra", "tipo", "marca", "kilo", "kilos", "litro", "litros", "gramos", "unidad", "unidades",
+  "pack", "caja", "cajas", "bolsa", "saco", "grande", "chico", "precio", "oferta", "barato", "entera", "entero"
+]);
+
+/** Minusculas, sin tildes ni signos: "Lácteos y huevos" -> "lacteos y huevos". */
+export function normalizarTexto(s: string): string {
+  return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** La palabra y sus singulares posibles: "leches" -> leches, leche, lech; "pasteles" -> pasteles, pastele, pastel. */
+function formas(p: string): string[] {
+  const f = [p];
+  if (p.length > 4 && p.endsWith("s")) f.push(p.slice(0, -1));
+  if (p.length > 5 && p.endsWith("es")) f.push(p.slice(0, -2));
+  return f;
+}
+
+/** Palabras que identifican el producto: 4 letras o mas, sin numeros ni palabras vacias. */
+export function palabrasClave(texto: string): string[] {
+  return normalizarTexto(texto)
+    .split(" ")
+    .filter((p) => p.length >= 4 && !/\d/.test(p) && !PALABRAS_VACIAS.has(p));
+}
+
+/** Misma palabra en singular o plural, o una empieza con la otra (5 letras o mas: "lact" no basta). */
+function coinciden(a: string, b: string): boolean {
+  const fb = formas(b);
+  if (formas(a).some((x) => fb.includes(x))) return true;
+  return a.length >= 5 && b.length >= 5 && (a.startsWith(b) || b.startsWith(a));
+}
+
+/**
+ * La categoria del proveedor con la que se relaciona un termino sin
+ * resultado, o null. Una busqueda sin resultado no trae categoria (no hubo
+ * producto), asi que se aproxima por texto: alguna palabra clave del termino
+ * coincide con una del nombre de una categoria que vende o de un producto del
+ * catalogo en ella ("leche sin lactosa" -> "Leche entera" -> Leches y cremas).
+ */
+export function categoriaDelTermino(termino: string, vocabulario: ReadonlyArray<{ categoria: string; palabras: string[] }>): string | null {
+  const claves = palabrasClave(termino);
+  if (!claves.length) return null;
+  for (const v of vocabulario) {
+    if (claves.some((c) => v.palabras.some((p) => coinciden(c, p)))) return v.categoria;
+  }
+  return null;
+}
+
+function prepararVocabulario(v: VocabularioCategoria[]) {
+  return v.map((x) => ({ categoria: x.categoria, palabras: palabrasClave(x.texto) })).filter((x) => x.palabras.length);
+}
+
+/**
+ * GET /proveedor/demanda/busquedas-sin-resultado?desde&hasta (KAN-241), por
+ * defecto los ultimos 30 dias: lo que buscaron compradores de las comunas que
+ * cubro y no encontraron, relacionado con las categorias que vendo. Es una
+ * oportunidad: productos que podria ofrecer. totalEnCobertura cuenta todas
+ * las busquedas sin resultado de mis comunas; enMisCategorias, las que ademas
+ * se relacionan con lo que vendo.
+ */
+export function busquedasSinResultadoProveedor(deps: { analiticaRepository: AnaliticaRepository; ahora?: () => Date }) {
+  return async (query: unknown, proveedorId: number) => {
+    exigirProveedor(proveedorId);
+    const { desde, hasta, rango } = resolverRangoChile(query, deps.ahora?.());
+    const r = { desde: rango.desde, hasta: rango.hastaExclusivo };
+    const [enCobertura, vocabulario] = await Promise.all([
+      deps.analiticaRepository.terminosSinResultadosEnCobertura(proveedorId, r, TERMINOS_A_REVISAR),
+      deps.analiticaRepository.vocabularioDeMisCategorias(proveedorId)
+    ]);
+    const vocab = prepararVocabulario(vocabulario);
+    const relacionados = enCobertura
+      .map((t) => ({ ...t, categoria: categoriaDelTermino(t.termino, vocab) }))
+      .filter((t): t is typeof t & { categoria: string } => t.categoria !== null);
+    return {
+      desde,
+      hasta,
+      totalEnCobertura: enCobertura.reduce((s, t) => s + t.veces, 0),
+      enMisCategorias: relacionados.reduce((s, t) => s + t.veces, 0),
+      terminos: relacionados.slice(0, TOP_BUSQUEDAS_SIN_RESULTADO).map((t) => ({
+        termino: t.termino,
+        veces: t.veces,
+        categoria: t.categoria,
+        comunas: t.comunas.slice(0, COMUNAS_POR_TERMINO),
+        otrasComunas: Math.max(0, t.comunas.length - COMUNAS_POR_TERMINO)
+      }))
+    };
   };
 }

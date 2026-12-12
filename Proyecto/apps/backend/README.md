@@ -34,6 +34,7 @@ src/
 cp .env.example .env
 pnpm dev            # tsx watch, puerto 3000 por defecto
 pnpm test
+pnpm test:coverage  # las mismas pruebas, con cobertura en coverage/ (KAN-240)
 pnpm build && pnpm start
 ```
 
@@ -235,6 +236,15 @@ Modulo opcional (plan Empresa en vista previa, sin cobro ni gating). `/inventari
 
 `GET /proveedor/ventas?estado=&pagina=&tamano=` (`ver_ordenes_propias`, solo organizaciones proveedor; otra = `403 SOLO_PROVEEDORES`): los envios del proveedor de la sesion de ordenes ya pagadas (sin `pendiente_pago`), del mas reciente al mas antiguo. Cada fila: `envioId`, `ordenId`, `folio`, `cliente`, `modalidad`, `comuna` (de la direccion de entrega o del punto de retiro), `fecha` (pago), `lineas`, `cajas`, `monto` (subtotal + despacho del envio), `estado`, `ordenEstado` y `siguiente` (proximo estado hacia la entrega, sin cancelar; `null` si termino o la orden se reembolso). Trae `conteo` por estado del envio (sin el filtro) para los filtros. Solo el tramo del proveedor: nunca el total de la orden. El estado se avanza con `PATCH /ordenes/envios/:id/estado`.
 
+2026-12-12 (`routes/ventas-proveedor/`, casos de uso en `application/use-cases/ventas-proveedor.use-cases.ts`; contrato en `docs/desarrollo/API-ORDENES-PROVEEDOR.md`):
+
+- Filtros de `GET /proveedor/ventas`: `desde`/`hasta` (dia de pago en hora de Chile, inclusive), `cliente` (organizacion), `comuna`, `folio`, `q` (folio, cliente o producto). El `conteo` respeta todos menos `estado`; la respuesta suma `facetas` (clientes y comunas), `clienteId` y `lineasAnuladas`; `lineas` y `cajas` cuentan solo las vigentes.
+- `GET /proveedor/ventas/resumen`: `porDespachar`, `enPreparacion`, `pendientes` y `ultima` (la venta pagada mas reciente), para el badge y el aviso de nueva orden.
+- `GET /proveedor/ventas/:id`: detalle del envio (cliente con contacto, entrega, lineas con su anulacion, montos hasta lo que recibe, documentos, historial desde `auditoria_log` y calificacion). Envio ajeno = 404.
+- `POST /proveedor/ventas/:id/anular { lineas, motivo, detalle? }`: anula lineas antes de despachar; reembolsa por `crearReembolso` (nota de credito ligada al envio + pasarela del pago) y avisa al comprador (`productos_anulados`). Logica en `docs/decisiones/REEMBOLSOS-Y-ANULACIONES.md`.
+- `PATCH /ordenes/envios/:id/estado` usa `cambiarEstadoEnvioConAviso`: despues del cambio (y del courier) manda `estado_pedido` al comprador y responde `correoComprador` ("ok" | "error" | "omitido"); un correo fallido no cambia el resultado y queda en `auditoria_log` (`correo_estado_envio`). Un proveedor que pide `cancelado` recibe 409 `USAR_ANULACION`.
+- `GET /documentos-tributarios/:id/pdf`: el proveedor tambien descarga las notas de credito ligadas a su envio.
+
 ## Tus clientes (KAN-106)
 
 `GET /proveedor/clientes?pagina=&tamano=` (`ver_ordenes_propias`, solo proveedores): las organizaciones con al menos una orden pagada o esperando pago (sin pago fallido) en la que el proveedor tenga un envio, de la que mas compro a la que menos. Cada fila: `nombre`, `tipo` (Empresa, Persona o Institución, deducido del RUT y el giro; decision abierta #17), `comuna`, `ordenes` (pagadas), `pendientes` (por pagar), `monto` (envios no cancelados del proveedor en ordenes pagadas), `ultimaCompra` y `recompra` (Por pagar, Primera vez, Semanal, Quincenal, Mensual, Esporádica). `contacto` (`razonSocial`, `rut`, `email`, `telefono`) es `null` hasta la primera orden pagada: el dato no sale del backend.
@@ -248,6 +258,14 @@ Modulo opcional (plan Empresa en vista previa, sin cobro ni gating). `/inventari
 - `potenciales`: por comuna, cuantas organizaciones vieron (con sesion) un producto que el proveedor ofrece y en el rango se lo compraron a otro, ubicadas por la comuna de entrega de esa orden. `cubre` indica si el proveedor despacha ahi segun `proveedor_cobertura`.
 
 Tambien trae `desde`, `hasta` e `inicioMes`. Se arma con `AnaliticaRepository.embudoPorProducto`, `stockDelMes` y `potencialesPorComuna`.
+
+### Busquedas sin resultado (KAN-241)
+
+`GET /proveedor/demanda/busquedas-sin-resultado?desde&hasta` (mismo permiso, organizacion del token y rango que `/proveedor/demanda`; `busquedasSinResultadoProveedor` en application) devuelve lo que buscaron compradores de las comunas que el proveedor cubre y no encontraron, relacionado con lo que vende:
+
+- **Comuna de la busqueda:** la del evento (`comuna_id`) o, si no la trae, la de la direccion de la organizacion del comprador. Se cuenta si el proveedor la cubre por comuna o por region (`proveedor_cobertura`); sin comuna conocida no se cuenta (`AnaliticaRepository.terminosSinResultadosEnCobertura`).
+- **Categoria:** un evento sin resultado no trae categoria, asi que se relaciona por texto (`categoriaDelTermino`). Una palabra clave del termino (4 letras o mas, sin tildes, singular o plural, sin palabras vacias como "sin" o "extra") tiene que coincidir con el nombre de una categoria que vende (las de sus ofertas no borrador y su padre) o de un producto del catalogo en ella (`vocabularioDeMisCategorias`). Ejemplo: "leche sin lactosa" se relaciona con "Leche entera", de Leches y cremas.
+- **Respuesta:** `totalEnCobertura` (todas las sin resultado de sus comunas), `enMisCategorias` (las relacionadas) y `terminos` (top 10: `termino`, `veces`, `categoria`, `comunas` (3) y `otrasComunas`).
 
 ## Perfil de empresa (KAN-108)
 

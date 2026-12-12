@@ -85,3 +85,4 @@ a.nombre:hover { text-decoration: underline; }
   .columnas { grid-template-columns: 1fr; }
   .resumen { position: static; }
 }
+.aviso-compra { margin-bottom: 16px; }

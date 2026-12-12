@@ -71,6 +71,13 @@
       "when": 1797050608577,
       "tag": "0009_docs_y_liquidaciones_anticipadas",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1797053621449,
+      "tag": "0010_anulacion_lineas",
+      "breakpoints": true
     }
   ]
 }

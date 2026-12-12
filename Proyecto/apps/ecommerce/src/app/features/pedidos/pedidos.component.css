@@ -39,3 +39,5 @@ h1 { font-size: clamp(30px, 4vw, 40px); margin: 0 0 6px; }
 .pendiente { border-left: 3px solid var(--color-accent-2); background: var(--color-accent-2-100); padding: 12px 14px; margin-top: 12px; font-size: 14px; }
 .pendiente p { margin: 0 0 10px; }
 .pendiente .mensaje { margin-bottom: 10px; }
+.titulo-pedido .volver-a-comprar { margin-left: auto; align-self: center; }
+.titulo-pedido + .mensaje { margin-top: 10px; }

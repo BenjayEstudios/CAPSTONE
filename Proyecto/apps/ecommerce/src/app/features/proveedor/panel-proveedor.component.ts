@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { AuthService } from "../../core/auth/auth.service";
 import { empresaSuspendida } from "../../core/auth/guards";
+import { AvisosVentasService, textoBadgeVentas } from "../../core/proveedor/avisos-ventas.service";
 import { DocumentoExigido, PanelProveedorService } from "../../core/proveedor/panel-proveedor.service";
 import { SessionState } from "../../core/state/session.state";
 import { DocumentosProveedorState, estadoRevision, revisionDe } from "./documentos.state";
@@ -9,12 +10,14 @@ import { Verificacion, verificacionCuenta } from "./verificacion";
 
 /** Pestañas del panel. Cada historia del proveedor (KAN-102 a 111) agrega la suya. */
 /** plan: funcion de un plan pagado en vista previa (sin cobro ni gating todavia). */
-export const PESTANAS_PROVEEDOR: Array<{ ruta: string; etiqueta: string; exacta?: boolean; plan?: string }> = [
+/** badge "ventas": muestra cuantas ordenes hay por preparar (2026-12-12). */
+export const PESTANAS_PROVEEDOR: Array<{ ruta: string; etiqueta: string; exacta?: boolean; plan?: string; badge?: "ventas" }> = [
   { ruta: "/proveedor", etiqueta: "Panel", exacta: true },
   { ruta: "/proveedor/productos", etiqueta: "Mis productos" },
   { ruta: "/proveedor/inventario", etiqueta: "Inventario", plan: "Empresa" },
-  { ruta: "/proveedor/ventas", etiqueta: "Órdenes" },
+  { ruta: "/proveedor/ventas", etiqueta: "Órdenes", badge: "ventas" },
   { ruta: "/proveedor/clientes", etiqueta: "Clientes" },
+  { ruta: "/proveedor/calificaciones", etiqueta: "Calificaciones" },
   { ruta: "/proveedor/demanda", etiqueta: "Demanda" },
   { ruta: "/proveedor/cobertura", etiqueta: "Cobertura" },
   { ruta: "/proveedor/documentos", etiqueta: "Documentos" },
@@ -113,7 +116,7 @@ export const PESTANAS_PROVEEDOR_EN_REVISION: typeof PESTANAS_PROVEEDOR = [
         }
         <nav class="pestanas" aria-label="Panel de proveedor">
           @for (p of pestanas(); track p.ruta) {
-            <a [routerLink]="p.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!p.exacta }" ariaCurrentWhenActive="page">{{ p.etiqueta }}@if (p.plan) { <span class="plan" [title]="'Plan ' + p.plan + ' · vista previa'">{{ p.plan }}</span> }</a>
+            <a [routerLink]="p.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!p.exacta }" ariaCurrentWhenActive="page">{{ p.etiqueta }}@if (p.badge === "ventas" && avisos.porPreparar()) { <span class="badge-numero" [attr.aria-label]="textoBadge(avisos.porPreparar())">{{ avisos.porPreparar() }}</span> }@if (p.plan) { <span class="plan" [title]="'Plan ' + p.plan + ' · vista previa'">{{ p.plan }}</span> }</a>
           }
         </nav>
         <router-outlet />
@@ -164,8 +167,8 @@ export const PESTANAS_PROVEEDOR_EN_REVISION: typeof PESTANAS_PROVEEDOR = [
     .revision-acciones { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
     .revision-acciones .btn { min-height: 44px; }
     .revision-acciones .aviso-revision { margin: 0; font-size: 14px; font-weight: 600; }
-    .pestanas { display: flex; gap: 22px; border-bottom: 1px solid var(--color-divider); margin: 18px 0 26px; overflow-x: auto; }
-    .pestanas a { padding: 10px 0; color: var(--color-text-soft); text-decoration: none; font-size: 14.5px; border-bottom: 3px solid transparent; white-space: nowrap; }
+    .pestanas { display: flex; gap: 14px; border-bottom: 1px solid var(--color-divider); margin: 18px 0 26px; overflow-x: auto; }
+    .pestanas a { padding: 10px 0; color: var(--color-text-soft); text-decoration: none; font-size: 14px; border-bottom: 3px solid transparent; white-space: nowrap; }
     .pestanas .plan { margin-left: 6px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: var(--color-crema); color: var(--tinta); vertical-align: 1px; }
     .pestanas a.activa { color: var(--color-accent-800); border-bottom-color: var(--color-accent); font-weight: 600; }
     @media (max-width: 760px) {
@@ -177,6 +180,9 @@ export const PESTANAS_PROVEEDOR_EN_REVISION: typeof PESTANAS_PROVEEDOR = [
 })
 export class PanelProveedorComponent {
   readonly session = inject(SessionState);
+  /** Badge de Ordenes (2026-12-12). */
+  readonly avisos = inject(AvisosVentasService);
+  readonly textoBadge = textoBadgeVentas;
   private readonly panel = inject(PanelProveedorService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);

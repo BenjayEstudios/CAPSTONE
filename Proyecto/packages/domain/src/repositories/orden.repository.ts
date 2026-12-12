@@ -1,6 +1,6 @@
 import type { Orden, OrdenEstado, PagoMedio } from "../entities/orden.entity.js";
 import type { OrdenEnvio, OrdenEnvioEstado, OrdenEnvioModalidad } from "../entities/orden-envio.entity.js";
-import type { OrdenLinea } from "../entities/orden-linea.entity.js";
+import type { MotivoAnulacion, OrdenLinea } from "../entities/orden-linea.entity.js";
 import type { RegistroAuditoria } from "./proveedor.repository.js";
 import { PASARELAS_PAGO, type CodigoPasarela } from "../services/pasarela-pago.js";
 
@@ -122,6 +122,8 @@ export interface VentaProveedor {
   envioId: number;
   ordenId: number;
   folio: string;
+  /** Organizacion compradora (filtro "cliente"). */
+  clienteId: number;
   /** Nombre de fantasia de la organizacion compradora (o su razon social). */
   cliente: string;
   modalidad: OrdenEnvioModalidad;
@@ -129,8 +131,12 @@ export interface VentaProveedor {
   comuna: string | null;
   /** Fecha de pago de la orden (o de creacion si no la tiene). */
   fecha: Date;
+  /** Lineas vigentes (sin las anuladas). */
   lineas: number;
+  /** Cajas de las lineas vigentes. */
   cajas: number;
+  /** Lineas anuladas por el proveedor. */
+  lineasAnuladas: number;
   /** Subtotal del envio + su costo de despacho. */
   monto: number;
   estado: OrdenEnvioEstado;
@@ -140,8 +146,92 @@ export interface VentaProveedor {
 export interface FiltrosVentas {
   proveedorId: number;
   estado?: OrdenEnvioEstado;
+  /** Fecha de pago (o creacion) >= desde. */
+  desde?: Date;
+  /** Fecha de pago (o creacion) < hastaExclusivo. */
+  hastaExclusivo?: Date;
+  clienteId?: number;
+  comuna?: string;
+  folio?: string;
+  /** Folio, cliente o nombre de un producto del envio. */
+  q?: string;
   pagina: number;
   tamano: number;
+}
+
+/** Opciones de los filtros de Ordenes de venta: clientes y comunas con ventas del proveedor. */
+export interface FacetasVentas {
+  clientes: Array<{ id: number; nombre: string }>;
+  comunas: string[];
+}
+
+/** Badge y aviso de nueva orden del panel del proveedor (2026-12-12). */
+export interface ResumenVentasProveedor {
+  porDespachar: number;
+  enPreparacion: number;
+  /** La venta pagada mas reciente (el mayor envio), para avisar que llego una nueva. */
+  ultima: { envioId: number; ordenId: number; folio: string; cliente: string; fecha: Date } | null;
+}
+
+/** Fila de auditoria_log de un envio, para el historial del detalle. */
+export interface EventoEnvio {
+  creadoEn: Date;
+  usuarioNombre: string | null;
+  datosAntes: unknown;
+  datosDespues: unknown;
+}
+
+/** Documento tributario de la orden visto desde un envio. */
+export interface DocumentoDeVenta {
+  id: number;
+  tipoDte: number;
+  folio: number;
+  total: number;
+  ordenEnvioId: number | null;
+  emitidoEn: Date;
+}
+
+/** Lo que el detalle de una venta agrega a la orden (2026-12-12). */
+export interface ExtrasVentaProveedor {
+  cliente: {
+    organizacionId: number;
+    nombre: string;
+    razonSocial: string;
+    rut: string;
+    email: string | null;
+    telefono: string | null;
+    /** Usuario que hizo la compra. */
+    contactoNombre: string;
+    contactoEmail: string;
+    contactoTelefono: string | null;
+  };
+  /** Auditoria del envio (cambios de estado, anulaciones, courier, correos), del mas antiguo al mas nuevo. */
+  eventos: EventoEnvio[];
+  /** Documentos de la orden: los del envio y los de la orden completa (boleta o factura). */
+  documentos: DocumentoDeVenta[];
+  /** Cuantos envios tiene la orden (si hay mas de uno, el total de la boleta no es del proveedor). */
+  enviosEnOrden: number;
+  liquidacion: { id: number; estado: string } | null;
+}
+
+export interface ContextoAnulacion {
+  envio: OrdenEnvio;
+  orden: Orden;
+  lineas: OrdenLinea[];
+  hermanos: OrdenEnvio[];
+}
+
+export interface PlanAnulacion {
+  lineasIds: number[];
+  motivo: MotivoAnulacion;
+  detalle: string | null;
+  subtotal: number;
+  comisionMonto: number;
+  /** Diferencia de comision que se resta de orden.comision_total. */
+  comisionRestada: number;
+  estadoEnvio: OrdenEnvioEstado;
+  estadoOrden: OrdenEstado;
+  auditoria: RegistroAuditoria[];
 }
 
 /**
@@ -207,4 +297,18 @@ export interface OrdenRepository {
    * estado del envio, estado de la orden, entregas_a_tiempo_pct del proveedor y auditoria.
    */
   cambiarEstadoEnvio(envioId: number, planificar: (ctx: ContextoCambioEnvio) => Promise<PlanCambioEnvio>): Promise<void>;
+  /** Opciones de los filtros de Ordenes de venta (2026-12-12). */
+  facetasVentas(proveedorId: number): Promise<FacetasVentas>;
+  /** Conteos para el badge y la ultima venta para el aviso (2026-12-12). */
+  resumenVentas(proveedorId: number): Promise<ResumenVentasProveedor>;
+  /** Contacto, historial, documentos y liquidacion de un envio (2026-12-12). */
+  extrasVenta(envioId: number): Promise<ExtrasVentaProveedor>;
+  /**
+   * Transaccion: bloquea el envio y la orden (FOR UPDATE), ejecuta `planificar`
+   * y persiste las lineas anuladas, el subtotal y la comision del envio, su
+   * estado, el estado y la comision total de la orden, y la auditoria.
+   */
+  anularLineas(envioId: number, planificar: (ctx: ContextoAnulacion) => Promise<PlanAnulacion>): Promise<void>;
+  /** Una fila de auditoria_log fuera de una transaccion (correo enviado o fallido). */
+  registrarAuditoria(registro: RegistroAuditoria): Promise<void>;
 }

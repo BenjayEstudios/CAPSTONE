@@ -11,6 +11,10 @@ propias de una sola épica viven en el archivo de esa épica, en
 - [LIQUIDACION-ANTICIPADA.md](LIQUIDACION-ANTICIPADA.md) — pago de los
   martes con Excel de nómina para el banco, depósito anticipado a pedido del
   proveedor y su comisión por tramos (2026-12-12).
+- [REEMBOLSOS-Y-ANULACIONES.md](REEMBOLSOS-Y-ANULACIONES.md) — cómo se
+  devuelve dinero, la anulación de productos por el proveedor (motivos,
+  reembolso parcial, liquidación) y el correo al comprador por cambio de
+  estado (2026-12-12).
 
 Cuando una decisión abierta se resuelve, se mueve a cerradas **con su motivo**,
 no solo con el resultado.
