@@ -87,8 +87,15 @@ editada), editor de asunto, cuerpo HTML y texto alternativo con las
 variables del evento para insertar donde está el cursor, vista previa con
 datos de ejemplo (la arma el backend con el mismo render del envío, con
 debounce, dentro de un `iframe` con `sandbox` vacío), activar o desactivar,
-restaurar el original y "Enviar prueba" a una dirección. Se ve con
-`cambiar_permisos` (el backend exige `total`).
+restaurar el original y "Enviar prueba". Se ve con `cambiar_permisos` (el
+backend exige `total`).
+
+"Enviar prueba" (2026-12-11) parte con el correo del admin conectado y acepta
+hasta 5 correos separados por coma (`leerDestinatarios` en
+`plantillas-correo.util.ts`: sin espacios ni repetidos, avisa un correo mal
+escrito o más de 5 sin llamar al backend) y los manda como lista en `para`.
+Sale un solo correo con todos en «Para»; si el backend tiene
+`MAIL_REDIRIGIR_A`, la prueba va a esas casillas.
 
 Desde el 2026-12-11 la vista previa es el correo completo con el diseño de
 Cotizapp, con selector **Escritorio · 680 px / Móvil · 375 px**. El cuerpo

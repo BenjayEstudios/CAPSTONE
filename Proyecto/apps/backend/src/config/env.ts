@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PASARELAS_PAGO, type CodigoPasarela } from "@cotizapp/domain";
+import { listaCorreosSchema, PASARELAS_PAGO, type CodigoPasarela } from "@cotizapp/domain";
 import { NIVELES_LOG } from "../lib/logger.js";
 
 const envSchema = z.object({
@@ -48,9 +48,11 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .optional()
     .transform((v) => (v === undefined ? undefined : v === "true")),
-  // KAN-234, solo demo/QA: si se define, TODOS los correos van a esta casilla
-  // y el asunto lleva el destinatario original ("[para: x@y.test] ...").
-  MAIL_REDIRIGIR_A: z.string().email("MAIL_REDIRIGIR_A debe ser un correo").optional(),
+  // KAN-234, solo demo/QA: si se define, TODOS los correos van a estas
+  // casillas y el asunto lleva el destinatario original ("[para: x@y.test] ...").
+  // Una o varias (hasta 5) separadas por coma, ej. "a@x.cl, b@y.cl, c@z.cl":
+  // sin espacios ni duplicados; un correo invalido impide arrancar.
+  MAIL_REDIRIGIR_A: listaCorreosSchema({ nombre: "MAIL_REDIRIGIR_A" }).optional(),
   // URL del panel administrativo que se incluye en las invitaciones.
   ADMIN_SITE_URL: z.string().url().default("http://localhost:4300"),
   // URL del ecommerce: base de los enlaces de recuperacion de clave de compradores y proveedores.

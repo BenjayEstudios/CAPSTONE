@@ -21,7 +21,8 @@ export class CorreoConsola implements ServicioCorreo {
     const dir = this.opciones.directorioSalida;
     if (dir) {
       await mkdir(dir, { recursive: true });
-      const seguro = correo.para.replace(/[^a-zA-Z0-9@._-]/g, "_");
+      // Con varios destinatarios ("a@x.cl, b@y.cl") el nombre queda a@x.cl__b@y.cl, acotado.
+      const seguro = correo.para.replace(/[^a-zA-Z0-9@._-]/g, "_").slice(0, 150);
       const archivo = path.join(dir, `${Date.now()}-${seguro}.txt`);
       await writeFile(archivo, `Para: ${correo.para}\nAsunto: ${correo.asunto}\n\n${correo.texto}\n`, "utf8");
       // Con plantilla (KAN-234) el correo trae HTML: se deja al lado para abrirlo en el navegador.

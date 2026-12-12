@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { VariablePlantillaCorreo } from "../entities/plantilla-correo.entity.js";
+import { listaCorreosSchema } from "./lista-correos.dto.js";
 
 // Catalogo de los correos que el sistema envia (KAN-234). Es la fuente de:
 // - el seed de plantilla_correo (una fila por clave);
@@ -209,7 +210,11 @@ export const borradorPlantillaCorreoSchema = z.object({
 });
 export type BorradorPlantillaCorreoDto = z.infer<typeof borradorPlantillaCorreoSchema>;
 
+// `para`: uno o varios destinatarios (hasta MAXIMO_DESTINATARIOS_CORREO),
+// como string separado por coma ("a@x.cl, b@y.cl") o como lista. Un string
+// con un solo correo es el contrato de siempre. Sale normalizado a string[]
+// (sin espacios ni duplicados).
 export const pruebaPlantillaCorreoSchema = borradorPlantillaCorreoSchema.extend({
-  para: z.string().trim().email("Correo invalido").max(160)
+  para: listaCorreosSchema()
 });
 export type PruebaPlantillaCorreoDto = z.infer<typeof pruebaPlantillaCorreoSchema>;
