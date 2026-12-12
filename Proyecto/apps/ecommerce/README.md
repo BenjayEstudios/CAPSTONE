@@ -307,6 +307,8 @@ El dashboard, Demanda y Documentos toman la fecha del token `RELOJ` (`core/reloj
 
 `pnpm test` corre Karma en ChromeHeadless. Sin Chrome instalado sirve Edge: `CHROME_BIN="C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" pnpm test`.
 
+Jasmine corre los `it` en **orden aleatorio**. Por eso un `afterEach` solo puede usar lo que asigna un `beforeEach`, o lo que asignan **todos** los `it` de su `describe`. Cuando el `HttpTestingController` (`ctrl`) se asigna en un `montar()`, las pruebas de funciones puras (textos, cálculos) que no montan el componente van en un `describe` propio, sin ese `afterEach(() => ctrl.verify())`. Así se corrigió una prueba de `documentos.spec.ts` que fallaba en CI cuando la sorteaban primera ([entrada](../../docs/cambios/2026-12-12-test-documentos-intermitente.md)). Para reproducir un orden, se corre con un `--karma-config` propio que fije `client.jasmine.seed`.
+
 ## Dónde va cada cosa
 
 - Tipos/DTOs compartidos con el backend → idealmente reutilizar

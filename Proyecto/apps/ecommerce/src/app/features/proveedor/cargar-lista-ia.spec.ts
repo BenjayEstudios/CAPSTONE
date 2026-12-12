@@ -64,8 +64,7 @@ describe("Cargar lista de precios con IA (KAN-236)", () => {
   const boton = (el: HTMLElement, rotulo: string) =>
     Array.from(el.querySelectorAll("button")).find((b) => texto(b).startsWith(rotulo)) as HTMLButtonElement | undefined;
 
-  // Los tests de textos no montan el componente: sin controlador no hay nada que verificar (el orden es aleatorio).
-  afterEach(() => ctrl?.verify());
+  afterEach(() => ctrl.verify());
 
   async function simular(f: ReturnType<typeof montar>) {
     const el = f.nativeElement as HTMLElement;
@@ -180,7 +179,10 @@ describe("Cargar lista de precios con IA (KAN-236)", () => {
     f.componentInstance.onArchivo(entrada(new File([new Uint8Array(5 * 1024 * 1024 + 1)], "grande.jpg")));
     expect(f.componentInstance.error()).toContain("5 MB");
   });
+});
 
+// Funciones puras: no montan el componente, por eso van fuera del describe cuyo afterEach verifica el HttpTestingController.
+describe("Cargar lista de precios con IA: textos (KAN-236)", () => {
   it("textos y mensajes", () => {
     const fila = SIMULACION.filas[1]!;
     expect(textoExtraido(fila)).toBe("Spaghetti N 5");
