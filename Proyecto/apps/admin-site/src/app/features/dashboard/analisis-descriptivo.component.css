@@ -1,0 +1,119 @@
+/* BI descriptivo. Colores de datos validados con la skill dataviz (ver analisis.util.ts):
+   serie principal #00897b, segunda serie #b7791f, periodo anterior en gris #7b8d97. */
+:host {
+  display: block;
+  --serie-1: #00897b;
+  --serie-2: #b7791f;
+  --serie-anterior: #7b8d97;
+  margin-bottom: 28px;
+}
+.cabecera { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 14px; }
+.cabecera h3 { margin: 0 0 2px; font-size: 22px; }
+.sub { margin: 0; font-size: 14px; color: var(--color-text-soft); }
+.filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.periodos { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--color-surface); border-radius: var(--radius-pill); }
+.periodo {
+  min-height: 44px; min-width: 64px; padding: 8px 16px; border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--color-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.periodo:hover { background: var(--color-primary-100); }
+.periodo.activo { background: var(--tinta); color: #fff; }
+.periodo:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.field .input { min-height: 44px; }
+.cargando { opacity: .6; }
+
+.esencial {
+  border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 16px;
+  background: var(--color-accent-100); border: 1px solid color-mix(in srgb, var(--color-accent-800) 20%, transparent);
+}
+.esencial h4 { margin: 0 0 6px; font-size: 15px; color: var(--color-accent-800); }
+.esencial ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.55; }
+.esencial li + li { margin-top: 4px; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.kpi { position: relative; overflow: hidden; border: 1px solid var(--color-divider); background: var(--color-card); border-radius: var(--radius-lg); padding: 14px 18px; box-shadow: var(--shadow-card); }
+.kpi h5 { margin: 0; font-size: 13px; font-weight: 700; color: var(--color-text-soft); }
+.kpi .valor { margin: 6px 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.kpi-destacado { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+.kpi.kpi-destacado h5, .kpi.kpi-destacado .var, .kpi.kpi-destacado .var .previo { color: var(--color-menta); }
+.var { margin: 0; font-size: 13px; font-weight: 600; }
+.var.sube { color: var(--color-ok-800); }
+.var.baja { color: var(--color-accent-2-800); }
+.previo { font-weight: 400; color: var(--color-text-soft); font-size: 13px; }
+
+.panel { border: 1px solid var(--color-divider); background: var(--color-card); border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow-card); margin-bottom: 16px; min-width: 0; }
+.panel h4 { margin: 0 0 6px; font-size: 16px; }
+.frase { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--color-text); }
+.nota { margin: 4px 0 0; font-size: 13px; color: var(--color-text-soft); }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0 16px; align-items: start; }
+
+/* Leyenda: marca de color al lado de texto en tinta (el texto nunca lleva el color de la serie). */
+.leyenda { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0; margin: 0 0 8px; font-size: 13px; color: var(--color-text-soft); }
+.leyenda li { display: inline-flex; align-items: center; gap: 6px; }
+.clave { display: inline-block; flex: none; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.leyenda .clave { margin-right: 0; }
+.clave-actual { background: var(--serie-1); }
+.clave-anterior { background: var(--serie-anterior); }
+.clave-nuevos, .clave-recurrentes { width: 10px; height: 10px; border-radius: 3px; }
+.clave-nuevos { background: var(--serie-1); }
+.clave-recurrentes { background: var(--serie-2); }
+
+/* Grafico de lineas: 2 px, grilla de 1 px recesiva, lavado al 10 %. */
+.grafico-wrap { position: relative; }
+.grafico { width: 100%; height: auto; max-height: 300px; display: block; touch-action: pan-y; }
+.grafico:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; border-radius: 6px; }
+.grilla { stroke: var(--color-divider); stroke-width: 1; }
+.eje { font-size: 11px; fill: var(--color-text-soft); font-variant-numeric: tabular-nums; }
+.linea { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.linea-actual { stroke: var(--serie-1); }
+.linea-anterior { stroke: var(--serie-anterior); }
+.area-actual { fill: var(--serie-1); opacity: .1; }
+.cruz { stroke: var(--color-text-soft); stroke-width: 1; }
+.marca { stroke: var(--color-card); stroke-width: 2; }
+.marca-actual { fill: var(--serie-1); }
+.marca-anterior { fill: var(--serie-anterior); }
+.zona { fill: transparent; }
+.detalle-flotante {
+  position: absolute; top: 4px; transform: translateX(-50%); pointer-events: none; z-index: 2;
+  display: grid; gap: 2px; min-width: 150px; padding: 8px 12px; font-size: 13px;
+  background: var(--color-card); border: 1px solid var(--color-divider); border-radius: var(--radius-md); box-shadow: var(--shadow-card);
+  font-variant-numeric: tabular-nums;
+}
+.btn-tabla { min-height: 44px; margin-top: 8px; }
+.tabla-wrap { overflow-x: auto; margin-top: 8px; max-height: 320px; }
+.tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tabla th, .tabla td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--color-divider); }
+.tabla th { font-size: 12px; font-weight: 700; color: var(--color-text-soft); position: sticky; top: 0; background: var(--color-card); }
+.tabla .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Barras ordenadas (una sola tonalidad): nombre, barra de 10 px, cifra en la punta y detalle. */
+.barras { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; font-size: 14px; }
+.barras li { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) auto; grid-template-areas: "nombre pista cifra" ". detalle detalle"; align-items: center; gap: 2px 10px; }
+.barras .nombre { grid-area: nombre; overflow-wrap: anywhere; color: inherit; }
+.barras .pista { grid-area: pista; height: 10px; }
+.barras .relleno { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--serie-1); }
+.barras .cifra { grid-area: cifra; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.barras .detalle { grid-area: detalle; font-size: 12px; color: var(--color-text-soft); }
+.barras .detalle.sube { color: var(--color-ok-800); }
+.barras .detalle.baja { color: var(--color-accent-2-800); }
+@media (max-width: 520px) {
+  .barras li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nombre cifra" "pista pista" "detalle detalle"; }
+}
+
+/* Barra segmentada alta (28 px): nuevos / recurrentes, con 2 px de separacion. */
+.segmentada { display: flex; gap: 2px; height: 28px; margin: 4px 0 10px; }
+.segmento { display: flex; align-items: center; padding: 0 8px; min-width: 0; border-radius: 4px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: visible; }
+.segmento.nuevos { background: var(--serie-1); color: #fff; }
+.segmento.recurrentes { background: var(--serie-2); color: #1a1a1a; }
+
+.cifra-grande { margin: 0 0 8px; font-size: 26px; font-weight: 800; }
+.cifra-grande .previo { font-size: 13px; }
+.terminos { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.terminos li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--color-divider); }
+.terminos .cifra { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.mensaje { padding: 10px 12px; font-size: 14px; border: 1px solid color-mix(in srgb, var(--color-accent-2) 35%, transparent); border-radius: var(--radius-md); background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (forced-colors: active) {
+  .relleno, .segmento, .clave { forced-color-adjust: none; border: 1px solid CanvasText; }
+}

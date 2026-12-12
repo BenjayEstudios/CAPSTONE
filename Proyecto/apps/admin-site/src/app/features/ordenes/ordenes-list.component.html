@@ -1,18 +1,60 @@
 <header class="cabecera">
-  <h2>Órdenes</h2>
+  <div>
+    <h2>Órdenes</h2>
+    <p class="bajada">Todas las compras de la plataforma, con su pago, documentos y envíos por proveedor.</p>
+  </div>
 </header>
 
-<div class="filtros">
+<form class="filtros" role="search" aria-label="Filtrar órdenes" (submit)="$event.preventDefault()">
+  <div class="field busqueda">
+    <label for="f-q">Buscar</label>
+    <input id="f-q" class="input" type="search" placeholder="Folio, cliente, empresa o RUT" autocomplete="off"
+      [value]="q()" (input)="onBusqueda($any($event.target).value)" />
+  </div>
   <div class="field">
     <label for="f-estado">Estado</label>
-    <select id="f-estado" class="input" (change)="onEstado($any($event.target).value)">
+    <select id="f-estado" class="input" (change)="onFiltro('estado', $any($event.target).value)">
       <option value="" [selected]="estado() === ''">Todos</option>
       @for (e of estados; track e) {
         <option [value]="e" [selected]="estado() === e">{{ etiquetaOrden[e] }}</option>
       }
     </select>
   </div>
-</div>
+  <div class="field">
+    <label for="f-medio">Medio de pago</label>
+    <select id="f-medio" class="input" (change)="onFiltro('medioPago', $any($event.target).value)">
+      <option value="" [selected]="medioPago() === ''">Todos</option>
+      @for (m of medios; track m) {
+        <option [value]="m" [selected]="medioPago() === m">{{ etiquetaMedio[m] }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-comuna">Comuna</label>
+    <select id="f-comuna" class="input" (change)="onFiltro('comuna', $any($event.target).value)">
+      <option value="" [selected]="comuna() === ''">Todas</option>
+      @for (c of comunas(); track c.id) {
+        <option [value]="c.id" [selected]="comuna() === '' + c.id">{{ c.nombre }} ({{ c.ordenes }})</option>
+      }
+    </select>
+  </div>
+  <div class="field fecha">
+    <label for="f-desde">Desde</label>
+    <app-campo-fecha idCampo="f-desde" [valor]="desde()" [max]="hasta()" (cambio)="onFiltro('desde', $event)" />
+  </div>
+  <div class="field fecha">
+    <label for="f-hasta">Hasta</label>
+    <app-campo-fecha idCampo="f-hasta" [valor]="hasta()" [min]="desde()" (cambio)="onFiltro('hasta', $event)" />
+  </div>
+  <label class="chip-problema" [class.activo]="problema() === '1'"
+    title="Pago fallido sin pagar, o pagadas hace más de 48 h sin despachar (lo que cuenta el menú)">
+    <input type="checkbox" [checked]="problema() === '1'" (change)="onFiltro('problema', $any($event.target).checked ? '1' : '')" />
+    Con problema
+  </label>
+  @if (nFiltros() > 0) {
+    <button type="button" class="btn btn-secondary limpiar" (click)="limpiarFiltros()">Limpiar filtros ({{ nFiltros() }})</button>
+  }
+</form>
 
 <div class="layout" [class.con-detalle]="seleccionadoId() !== null">
   <section class="lista" aria-label="Listado de órdenes">
@@ -23,23 +65,46 @@
     } @else if (cargando() && items().length === 0) {
       <app-cargando texto="Cargando órdenes…" />
     } @else if (items().length === 0) {
-      <p class="estado">No hay órdenes que coincidan con los filtros.</p>
+      <div class="vacio">
+        <p><strong>No hay órdenes que coincidan.</strong></p>
+        @if (nFiltros() > 0) {
+          <p>Prueba con otro rango de fechas o quita algún filtro.</p>
+          <button type="button" class="btn btn-secondary" (click)="limpiarFiltros()">Limpiar filtros</button>
+        } @else {
+          <p>Cuando los clientes compren, sus órdenes aparecerán aquí.</p>
+        }
+      </div>
     } @else {
+      <p class="conteo" aria-live="polite">{{ total() }} {{ total() === 1 ? "orden" : "órdenes" }}@if (nFiltros() > 0) { · filtradas}</p>
       <div class="tabla-wrap" [class.cargando]="cargando()">
         <table class="tabla">
           <thead>
-            <tr><th>Folio</th><th>Cliente</th><th>Comuna</th><th>Fecha</th><th>Medio de pago</th><th>Estado</th><th class="num">Monto</th></tr>
+            <tr>
+              <th scope="col">Folio</th>
+              <th scope="col">Cliente</th>
+              <th scope="col" class="col-comuna">Comuna</th>
+              <th scope="col">Fecha</th>
+              <th scope="col" class="col-medio">Medio de pago</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="num">Total</th>
+            </tr>
           </thead>
           <tbody>
             @for (o of items(); track o.id) {
               <tr [class.activa]="o.id === seleccionadoId()">
-                <td><button type="button" class="link" (click)="seleccionar(o.id)">{{ o.codigo }}</button></td>
-                <td>{{ o.cliente?.nombre || "—" }}@if (o.cliente?.organizacion) { <br /><small>{{ o.cliente?.organizacion }}</small> }</td>
-                <td>{{ o.comuna || "—" }}</td>
-                <td>{{ o.creadaEn | date: "dd-MM-yyyy HH:mm" }}</td>
-                <td>{{ medio(o.medioPago) }}</td>
-                <td><span class="badge" [class]="'badge ' + o.estado">{{ etiquetaOrden[o.estado] }}</span></td>
-                <td class="num">{{ clp(o.total) }}</td>
+                <td>
+                  <button type="button" class="folio" [attr.aria-current]="o.id === seleccionadoId() ? 'true' : null"
+                    [attr.aria-label]="'Ver detalle de la orden ' + o.codigo" (click)="seleccionar(o.id)">{{ o.codigo }}</button>
+                </td>
+                <td class="cliente">
+                  <span class="nombre">{{ o.cliente.nombre || "—" }}</span>
+                  <small>{{ o.cliente.organizacion }}</small>
+                </td>
+                <td class="col-comuna">{{ o.comuna || "—" }}</td>
+                <td class="fecha-celda">{{ o.creadaEn | date: "dd-MM-yyyy" }}<small>{{ o.creadaEn | date: "HH:mm" }}</small></td>
+                <td class="col-medio">{{ medio(o.medioPago) }}</td>
+                <td><app-chip-estado [estado]="o.estado" [texto]="etiquetaOrden[o.estado]" /></td>
+                <td class="num monto">{{ clp(o.total) }}</td>
               </tr>
             }
           </tbody>
@@ -47,7 +112,7 @@
       </div>
 
       <nav class="paginacion" aria-label="Paginación">
-        <span>{{ total() }} órdenes · página {{ pagina() }} de {{ totalPaginas() }}</span>
+        <span>Página {{ pagina() }} de {{ totalPaginas() }}</span>
         <button type="button" class="btn btn-secondary" [disabled]="pagina() <= 1" (click)="irAPagina(pagina() - 1)">Anterior</button>
         <button type="button" class="btn btn-secondary" [disabled]="pagina() >= totalPaginas()" (click)="irAPagina(pagina() + 1)">Siguiente</button>
       </nav>
@@ -55,11 +120,22 @@
   </section>
 
   @if (seleccionadoId() !== null) {
-    <aside class="panel" aria-label="Detalle de la orden">
-      <div class="panel-cab">
-        <h3>{{ detalle()?.codigo || "Orden #" + seleccionadoId() }}</h3>
-        <button type="button" class="btn btn-secondary" (click)="cerrarDetalle()">Cerrar</button>
-      </div>
+    <aside class="panel" aria-labelledby="detalle-orden-titulo">
+      <header class="panel-cab">
+        <div class="titulo">
+          <h3 id="detalle-orden-titulo" tabindex="-1">{{ detalle()?.codigo || "Orden #" + seleccionadoId() }}</h3>
+          @if (detalle(); as d) {
+            <app-chip-estado [estado]="d.estado" [texto]="etiquetaOrden[d.estado]" />
+            <p class="meta">Creada el {{ d.creadaEn | date: "dd-MM-yyyy 'a las' HH:mm" }}</p>
+          }
+        </div>
+        <div class="acciones">
+          @if (detalle() && puedeReembolsar() && (detalle()!.estadoPago === "pagado" || detalle()!.estadoPago === "reembolsado")) {
+            <a class="btn btn-secondary" routerLink="/reembolsos" [queryParams]="{ folio: detalle()!.codigo }">Reembolsos</a>
+          }
+          <button type="button" class="btn btn-secondary" (click)="cerrarDetalle()" aria-label="Cerrar detalle de la orden">Cerrar</button>
+        </div>
+      </header>
 
       @if (errorDetalle()) {
         <p class="mensaje" role="alert">
@@ -69,34 +145,53 @@
         <app-cargando texto="Cargando detalle…" />
       }
       @if (!errorDetalle() && detalle(); as d) {
-        <dl class="datos">
-          <dt>Estado</dt><dd><span class="badge" [class]="'badge ' + d.estado">{{ etiquetaOrden[d.estado] }}</span></dd>
-          <dt>Cliente</dt><dd>{{ d.cliente?.nombre || "—" }} @if (d.cliente?.organizacion) { <small>({{ d.cliente?.organizacion }})</small> }</dd>
-          <dt>Fecha</dt><dd>{{ d.creadaEn | date: "dd-MM-yyyy HH:mm" }}</dd>
-          <dt>Medio de pago</dt><dd>{{ medio(d.medioPago) }}</dd>
-          <dt>Entrega</dt>
-          <dd>
-            @if (d.direccionEntrega; as dir) {
-              {{ dir.calle }} {{ dir.numero }}, {{ dir.comunaNombre }}, {{ dir.regionNombre }}
-            } @else {
-              {{ d.comuna || "—" }}
+        <div class="tarjetas">
+          <section class="tarjeta" aria-labelledby="t-cliente">
+            <h4 id="t-cliente">Cliente</h4>
+            <p class="principal">{{ d.cliente?.nombre || "—" }}</p>
+            <p>{{ d.cliente?.organizacion || "—" }}</p>
+            @if (filaSeleccionada(); as f) {
+              <p class="suave">RUT {{ f.cliente.rut }}</p>
+              <p class="suave corta">{{ f.cliente.email }}</p>
             }
-          </dd>
-        </dl>
+          </section>
+          <section class="tarjeta" aria-labelledby="t-entrega">
+            <h4 id="t-entrega">Entrega</h4>
+            @if (d.direccionEntrega; as dir) {
+              <p class="principal">{{ direccion(dir) }}</p>
+              <p>{{ dir.comunaNombre }}, {{ dir.regionNombre }}</p>
+              @if (dir.referencia) { <p class="suave">{{ dir.referencia }}</p> }
+            } @else {
+              <p class="principal">{{ d.comuna || "Retiro en punto del proveedor" }}</p>
+            }
+          </section>
+          <section class="tarjeta" aria-labelledby="t-pago">
+            <h4 id="t-pago">Pago</h4>
+            <p class="principal">{{ medioConPasarela(d.medioPago, d.pasarela) }}</p>
+            <p><app-chip-estado [estado]="d.estadoPago" [texto]="etiquetaDe(etiquetaPago, d.estadoPago)" /></p>
+            <p class="suave">
+              @if (d.pagadoEn) { Pagado el {{ d.pagadoEn | date: "dd-MM-yyyy HH:mm" }} } @else { Sin fecha de pago }
+            </p>
+            @if (d.requiereFactura !== undefined) { <p class="suave">{{ d.requiereFactura ? "Pide factura" : "Boleta" }}</p> }
+          </section>
+        </div>
 
-        <dl class="resumen" aria-label="Totales de la orden">
-          <dt>Subtotal</dt><dd>{{ clp(d.subtotal) }}</dd>
-          <dt>Despacho</dt><dd>{{ clp(d.costoDespachoTotal) }}</dd>
-          <dt class="fuerte">Total</dt><dd class="fuerte">{{ clp(d.total) }}</dd>
-          <dt>Comisión de la plataforma</dt><dd>{{ clp(d.comisionTotal) }}</dd>
-          <dt class="fuerte">A liquidar a proveedores</dt><dd class="fuerte">{{ clp(d.montoALiquidarTotal) }}</dd>
-        </dl>
+        <section class="montos" aria-labelledby="t-montos">
+          <h4 id="t-montos">Montos</h4>
+          <dl>
+            <div><dt>Subtotal</dt><dd>{{ clp(d.subtotal) }}</dd></div>
+            <div><dt>Despacho</dt><dd>{{ clp(d.costoDespachoTotal) }}</dd></div>
+            <div class="total"><dt>Total pagado</dt><dd>{{ clp(d.total) }}</dd></div>
+            <div class="sep"><dt>Comisión de la plataforma</dt><dd>{{ clp(d.comisionTotal) }}</dd></div>
+            <div class="fuerte"><dt>A liquidar a proveedores</dt><dd>{{ clp(d.montoALiquidarTotal) }}</dd></div>
+          </dl>
+        </section>
 
-        <section class="documentos" aria-label="Documentos tributarios">
-          <h4>
-            <span>Documentos tributarios ({{ documentos().length }})</span>
-            <span class="badge simulado" title="Los DTE son simulados: no hay integración real con el SII">Simulado</span>
-          </h4>
+        <section class="bloque" aria-labelledby="t-docs">
+          <div class="bloque-cab">
+            <h4 id="t-docs">Documentos tributarios <span class="cuenta">{{ documentos().length }}</span></h4>
+            <span class="simulado" title="Los DTE son simulados: no hay integración real con el SII">Simulado</span>
+          </div>
           @if (errorDocs()) {
             <p class="mensaje" role="alert">
               {{ errorDocs() }} <button type="button" class="btn btn-secondary" (click)="reintentarDocumentos()">Reintentar</button>
@@ -106,26 +201,25 @@
           @if (cargandoDocs() && documentos().length === 0) {
             <app-cargando tamano="mini" texto="Cargando documentos…" />
           } @else if (documentos().length === 0 && !errorDocs()) {
-            <p class="estado">
+            <p class="suave">
               @if (puedeEmitir()) { Esta orden aún no tiene documentos emitidos. }
               @else { La orden no está pagada: aún no hay documentos. }
             </p>
           } @else if (documentos().length > 0) {
-            <table class="lineas">
-              <thead><tr><th>Tipo</th><th class="num">Folio</th><th>Emisión</th><th>SII</th><th class="num">Total</th><th>PDF</th></tr></thead>
-              <tbody>
-                @for (doc of documentos(); track doc.id) {
-                  <tr>
-                    <td>{{ doc.tipoNombre }}@if (doc.ordenEnvioId) { <small> · envío {{ doc.ordenEnvioId }}</small> }</td>
-                    <td class="num">{{ doc.folio }}</td>
-                    <td>{{ doc.emitidoEn | date: "dd-MM-yyyy HH:mm" }}</td>
-                    <td><span class="badge" [class]="'badge sii-' + doc.estadoSii">{{ etiquetaSii[doc.estadoSii] }}</span></td>
-                    <td class="num">{{ clp(doc.total) }}</td>
-                    <td><button type="button" class="link" (click)="verPdf(doc)">Ver PDF</button></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+            <ul class="docs">
+              @for (doc of documentos(); track doc.id) {
+                <li>
+                  <div class="doc-info">
+                    <span class="doc-tipo">{{ doc.tipoNombre }} N° {{ doc.folio }}</span>
+                    <small>{{ doc.emitidoEn | date: "dd-MM-yyyy HH:mm" }}@if (doc.ordenEnvioId) { · envío {{ doc.ordenEnvioId }} }</small>
+                  </div>
+                  <app-chip-estado [estado]="doc.estadoSii" [texto]="'SII: ' + etiquetaSii[doc.estadoSii]" />
+                  <span class="num">{{ clp(doc.total) }}</span>
+                  <button type="button" class="btn btn-secondary btn-chico" (click)="verPdf(doc)"
+                    [attr.aria-label]="'Ver PDF de ' + doc.tipoNombre + ' N° ' + doc.folio">PDF</button>
+                </li>
+              }
+            </ul>
           }
           @if (puedeEmitir()) {
             <button type="button" class="btn btn-secondary" [disabled]="emitiendo()" (click)="emitirDocumentos()">
@@ -134,36 +228,45 @@
           }
         </section>
 
-        <h4>Envíos por proveedor ({{ d.envios.length }})</h4>
-        @for (e of d.envios; track e.id) {
-          <section class="envio">
-            <h4>
-              <span>{{ e.proveedorNombre }}</span>
-              <span class="badge" [class]="'badge ' + e.estado">{{ etiquetaEnvio[e.estado] }}</span>
-            </h4>
-            <small>{{ e.modalidad === "retiro" ? "Retiro" : "Despacho" }} · plazo {{ plazo(e.plazoHoras) }}</small>
-            <table class="lineas">
-              <thead><tr><th>Producto</th><th class="num">Cajas</th><th class="num">Precio por caja</th><th class="num">Total</th></tr></thead>
-              <tbody>
-                @for (l of e.lineas ?? []; track l.id) {
-                  <tr>
-                    <td>{{ l.nombreProducto }}@if (l.formato) { <small> · {{ l.formato }}</small> }</td>
-                    <td class="num">{{ l.cantidad }}</td>
-                    <td class="num">{{ clp(l.precioUnitario) }}</td>
-                    <td class="num">{{ clp(l.totalLinea) }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-            <dl class="resumen">
-              <dt>Subtotal</dt><dd>{{ clp(e.subtotal) }}</dd>
-              <dt>Despacho</dt><dd>{{ clp(e.costoDespacho) }}</dd>
-              <dt>Monto del envío</dt><dd>{{ clp(e.montoEnvio) }}</dd>
-              <dt>Comisión ({{ pct(e.comisionPct) }})</dt><dd>{{ clp(e.comisionMonto) }}</dd>
-              <dt class="fuerte">Neto a liquidar</dt><dd class="fuerte">{{ clp(e.montoALiquidar) }}</dd>
-            </dl>
-          </section>
-        }
+        <section class="bloque" aria-labelledby="t-envios">
+          <div class="bloque-cab">
+            <h4 id="t-envios">Envíos por proveedor <span class="cuenta">{{ d.envios.length }}</span></h4>
+          </div>
+          @for (e of d.envios; track e.id) {
+            <article class="envio" [attr.aria-label]="'Envío de ' + e.proveedorNombre">
+              <header class="envio-cab">
+                <div>
+                  <h5>{{ e.proveedorNombre }}</h5>
+                  <small>{{ e.modalidad === "retiro" ? "Retiro" : "Despacho" }} · plazo {{ plazo(e.plazoHoras) }}</small>
+                </div>
+                <app-chip-estado [estado]="e.estado" [texto]="etiquetaEnvio[e.estado]" />
+              </header>
+              <div class="lineas-wrap">
+                <table class="lineas">
+                  <thead><tr><th scope="col">Producto</th><th scope="col" class="num">Cajas</th><th scope="col" class="num">Precio caja</th><th scope="col" class="num">Total</th></tr></thead>
+                  <tbody>
+                    @for (l of e.lineas ?? []; track l.id) {
+                      <tr>
+                        <td>{{ l.nombreProducto }}@if (l.formato) { <small> · {{ l.formato }}</small> }</td>
+                        <td class="num">{{ l.cantidad }}</td>
+                        <td class="num">{{ clp(l.precioUnitario) }}</td>
+                        <td class="num">{{ clp(l.totalLinea) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <dl class="envio-montos">
+                <div><dt>Subtotal</dt><dd>{{ clp(e.subtotal) }}</dd></div>
+                <div><dt>Despacho</dt><dd>{{ clp(e.costoDespacho) }}</dd></div>
+                <div><dt>Comisión ({{ pct(e.comisionPct) }})</dt><dd>−{{ clp(e.comisionMonto) }}</dd></div>
+                <div class="fuerte"><dt>Neto a liquidar</dt><dd>{{ clp(e.montoALiquidar) }}</dd></div>
+              </dl>
+            </article>
+          } @empty {
+            <p class="suave">Esta orden no tiene envíos.</p>
+          }
+        </section>
       }
     </aside>
   }

@@ -57,6 +57,11 @@ export const listarProductosQuerySchema = z.object({
   estado: z.enum(["borrador", "publicado", "archivado"]).optional(),
   categoriaId: z.coerce.number().int().positive().optional(),
   q: z.string().trim().min(1).max(100).optional(),
+  // 2026-12-12: solo fichas sin ninguna imagen ("true"/"false" en la query).
+  sinImagen: z
+    .union([z.boolean(), z.enum(["true", "false"])])
+    .optional()
+    .transform((v) => v === true || v === "true"),
   pagina: z.coerce.number().int().min(1).default(1),
   tamano: z.coerce.number().int().min(1).max(100).default(20)
 });
@@ -110,3 +115,29 @@ export const reemplazarImagenesSchema = z.object({
 });
 
 export type ReemplazarImagenesDto = z.infer<typeof reemplazarImagenesSchema>;
+
+// POST /productos/publicacion (2026-12-12): despublicar o volver a publicar
+// fichas del catalogo maestro, una, varias o las que calzan con una
+// seleccion (sin imagen y/o de una categoria, con sus subcategorias).
+// Despublicar deja la ficha en estado "archivado" (el mismo de KAN-222): sale
+// de la tienda pero se conserva con su historial. El motivo queda en la
+// auditoria de cada ficha.
+export const MAX_PRODUCTOS_PUBLICACION = 2000;
+
+export const cambiarPublicacionProductosSchema = z
+  .object({
+    accion: z.enum(["despublicar", "publicar"]),
+    motivo: z.string().trim().min(3, "Escribe el motivo (minimo 3 caracteres)").max(300),
+    ids: z.array(z.number().int().positive()).min(1).max(500).optional(),
+    seleccion: z
+      .object({
+        sinImagen: z.literal(true).optional(),
+        categoriaId: z.number().int().positive().optional()
+      })
+      .strict()
+      .refine((s) => s.sinImagen !== undefined || s.categoriaId !== undefined, "La seleccion necesita sinImagen o categoriaId")
+      .optional()
+  })
+  .refine((v) => (v.ids === undefined) !== (v.seleccion === undefined), "Envia ids o seleccion (solo uno)");
+
+export type CambiarPublicacionProductosDto = z.infer<typeof cambiarPublicacionProductosSchema>;

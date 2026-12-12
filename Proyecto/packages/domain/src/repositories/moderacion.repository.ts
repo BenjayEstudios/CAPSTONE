@@ -13,6 +13,8 @@ export interface FiltrosCasos {
   estado?: ModeracionEstado;
   /** id de usuario o "sin_asignar". */
   asignadoA?: number | "sin_asignar";
+  /** Texto en el detalle, o numero = id del caso o de la entidad (2026-12-12). */
+  q?: string;
   pagina: number;
   tamano: number;
 }

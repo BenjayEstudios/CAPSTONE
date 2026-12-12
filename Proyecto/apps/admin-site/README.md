@@ -103,6 +103,49 @@ que se edita es HTML parcial: el encabezado, los estilos y el pie los agrega
 el backend. Las variables de bloque (detalle, botones), que arma el sistema,
 llevan la marca **Bloque** (`docs/desarrollo/CORREO-DISENO.md`).
 
+## Análisis descriptivo y tecnología emergente (2026-12-12)
+
+El dashboard de plataforma abre con `AnalisisDescriptivoComponent`
+(`features/dashboard/analisis-descriptivo.component.*`,
+`GET /dashboard/analisis?periodo=7d|30d|90d|mes&mes=`). Responde "¿qué ha
+sucedido?" en el período elegido contra el anterior de igual largo.
+
+- **Bloques:** lo esencial (3 frases), KPIs con variación, ventas por día
+  (líneas actual vs anterior con detalle por mouse o teclado y tabla
+  alternativa), categorías, productos, proveedores, compradores nuevos y
+  recurrentes, búsquedas sin resultado, conversión y comunas.
+- **Frases:** cada bloque trae su frase interpretativa armada en el backend.
+- **Tecnología emergente:** `TecnologiaIaComponent` muestra el uso de la
+  lectura de listas de precios con IA (KAN-236), leído de `auditoria_log`, con
+  el ahorro de tiempo estimado y su supuesto (60 s por oferta).
+- **Colores:** validados con la skill dataviz (`analisis.util.ts`).
+- **Detalle del mes:** el resumen mensual (KAN-113/154/220) sigue debajo.
+
+## Órdenes y Reembolsos (2026-12-12)
+
+- `features/ordenes/` lista con `GET /admin/ordenes` (solo admin; `GET /ordenes`
+  sigue siendo el de comprador y proveedor). Los filtros y la orden abierta
+  viven en la URL; `?problema=1` muestra las "con problema" que cuenta el menú.
+- `features/reembolsos/` lista las notas de crédito con `GET /reembolsos` y abre
+  una orden con `?folio=`; emitir sigue siendo `POST /ordenes/:id/reembolsos`.
+- Los estados se muestran con `<app-chip-estado [estado] [texto]>`; el tono
+  sale de `TONO_ESTADO` en `ordenes.util.ts`.
+
+## Pendientes en el menú (2026-12-12)
+
+`core/navigation/pendientes.service.ts` pide `GET /admin/pendientes` al entrar,
+al navegar y cada 60 s (fuera de la zona de Angular; no pide con la pestaña
+oculta). Cada módulo de `MODULOS` puede declarar `pendiente` (clave y cómo se
+lee: "caso abierto"/"casos abiertos"); el shell dibuja el badge y le da al
+enlace el nombre accesible "Moderación, 3 casos abiertos".
+
+## Despublicar productos (2026-12-12)
+
+Catálogo maestro: Despublicar/Publicar por fila, selección múltiple y acciones
+masivas ("sin imagen", "categoría completa") con motivo obligatorio, vía
+`POST /productos/publicacion`. Despublicado = estado `archivado` (se muestra
+como "Despublicado"; `ETIQUETA_ESTADO` en `catalogo-publicacion.util.ts`).
+
 ## Estado actual
 
 Scaffold mínimo, sin features implementadas. Ver

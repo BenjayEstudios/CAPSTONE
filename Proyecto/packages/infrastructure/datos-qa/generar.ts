@@ -14,7 +14,7 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import bcrypt from "bcryptjs";
-import { CATEGORIAS_ARCHIVADAS, comunaId, estadoProducto, productos as productosSeed, ROL } from "../src/db/seed/catalogo.js";
+import { CATEGORIAS_ARCHIVADAS, comunaId, estadoProducto, motivoArchivo, productos as productosSeed, ROL } from "../src/db/seed/catalogo.js";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const HOY = new Date("2026-11-20T12:00:00Z");
@@ -575,10 +575,16 @@ function generar02() {
     archivadas.push(f);
   }
   const archivados = productos.filter((p) => p.fila.estado === "archivado");
-  const auditoriaArchivo: Fila[] = archivados.map((p, i) => ({
-    id: 1030 + i, usuario_id: USR_SEED.editor, entidad: "producto", entidad_id: p.fila.id, accion: "editar",
+  // IDs: los de "Aseo y desechables" siguen en 1030+ (KAN-222); los de las
+  // categorias archivadas despues (frutas y verduras, 2026-12-12) van desde
+  // 4900, para no pisar filas de auditoria creadas a mano en QA si se vuelve a
+  // aplicar el archivo sobre una base viva.
+  let otroArchivo = 0;
+  let aseoArchivo = 0;
+  const auditoriaArchivo: Fila[] = archivados.map((p) => ({
+    id: p.fila.categoria_id === 7 ? 1030 + aseoArchivo++ : 4900 + otroArchivo++, usuario_id: USR_SEED.editor, entidad: "producto", entidad_id: p.fila.id, accion: "editar",
     datos_antes: { sku: p.fila.sku, estado: "publicado" },
-    datos_despues: { sku: p.fila.sku, estado: "archivado", motivo: "Catálogo solo de alimentos; sus ofertas quedan pausadas" },
+    datos_despues: { sku: p.fila.sku, estado: "archivado", motivo: motivoArchivo(p.fila.categoria_id as number) },
     ip: null, creado_en: new Date(HOY.getTime() - 1 * DIA)
   }));
 

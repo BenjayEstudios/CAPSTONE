@@ -1,6 +1,6 @@
 import { inject, Injectable } from "@angular/core";
 import { ApiClient } from "../../core/api/api.client";
-import { DashboardCatalogo, EstadisticasPlataforma, KpisDashboard, ResumenDashboard } from "../../core/models/dashboard.models";
+import { AnalisisDescriptivo, DashboardCatalogo, EstadisticasPlataforma, KpisDashboard, PeriodoAnalisis, ResumenDashboard } from "../../core/models/dashboard.models";
 
 @Injectable({ providedIn: "root" })
 export class DashboardService {
@@ -25,5 +25,12 @@ export class DashboardService {
     return this.api.get<EstadisticasPlataforma>(
       `/estadisticas/plataforma?desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`
     );
+  }
+
+  /** BI descriptivo: ultimos 7/30/90 dias o un mes calendario, vs el periodo anterior equivalente. */
+  analisis(periodo: PeriodoAnalisis, mes?: string) {
+    const q = new URLSearchParams({ periodo });
+    if (periodo === "mes" && mes) q.set("mes", mes);
+    return this.api.get<AnalisisDescriptivo>(`/dashboard/analisis?${q.toString()}`);
   }
 }

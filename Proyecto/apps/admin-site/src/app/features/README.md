@@ -9,20 +9,20 @@ rol (`permisoGuard` y el menú del shell), no el nombre del rol.
 | Carpeta | Qué hace | Ticket |
 |---|---|---|
 | `login` | Ingreso con segundo paso de 2FA | KAN-112 |
-| `shell` | Layout: menú lateral por permisos, cabecera, cierre de sesión | KAN-167 |
-| `dashboard` | KPIs, monto transado por semana, proveedores y salud del catálogo | KAN-113 |
-| `moderacion` | Cola de casos de moderación | KAN-114 |
+| `shell` | Layout: menú lateral por permisos, cabecera, cierre de sesión. Desde 2026-12-12, badge con los pendientes de cada módulo (`GET /admin/pendientes` vía `core/navigation/pendientes.service.ts`, al entrar, al navegar y cada 60 s) | KAN-167 |
+| `dashboard` | Análisis descriptivo "¿qué ha sucedido?" (7/30/90 días o mes, contra el período anterior, con frases interpretativas y gráficos accesibles), tarjeta de tecnología emergente (lectura de listas con IA), y debajo el detalle del mes: KPIs, monto por semana, tráfico, conversión, proveedores y salud del catálogo | KAN-113, KAN-236 |
+| `moderacion` | Cola de casos de moderación; filtros tipo, estado, asignado y búsqueda en el detalle o por número (`?q=`) | KAN-114 |
 | `proveedores` | Revisión de documentos, aprobación y suspensión. La ficha (reordenada el 2026-12-12) tiene cuatro bloques: **datos de la empresa** con la cuenta de depósito (banco, tipo de cuenta y número); **Documentos requeridos**, un checklist de tres tarjetas (Inicio de actividades, Resolución sanitaria, Certificado de vigencia; el tipo `inicio_actividades` reemplazó a `carpeta_tributaria`) con estado (Aprobado ✓, Rechazado con su motivo, Pendiente de revisión, Sin subir), vencimiento, **Ver / descargar** (blob con el token, `GET /proveedores/:id/documentos/:documentoId/archivo`; un 404 dice "Este documento no tiene archivo (dato de ejemplo)"), Aprobar y Rechazar en la tarjeta (motivo obligatorio, máx. 240) y las versiones anteriores plegadas; tras revisar recarga y avisa "Le avisamos al proveedor por correo"; **Aprobar proveedor**, habilitado solo con los tres aprobados y, si no, "Para aprobar falta: …" con el motivo de cada uno; y **Otras acciones** (Rechazar solicitud, solo en revisión y deja la empresa suspendida; Suspender), aparte como zona de cuidado. Los nombres de documentos y tipos de cuenta son copias locales de `@cotizapp/domain` en `core/models/proveedores.models.ts` (el admin-site no importa el paquete: el build de nginx no lo compila) | KAN-115, KAN-259 |
-| `catalogo` | Listado maestro, ficha de producto e importación masiva | KAN-116, KAN-117 |
-| `categorias` | Árbol de categorías de dos niveles | KAN-118 |
-| `ordenes` | Órdenes de la plataforma y sus envíos | KAN-119 |
-| `reembolsos` | Reembolso total o parcial con nota de crédito | KAN-120 |
-| `usuarios` | Alta, edición y suspensión de usuarios | KAN-121 |
+| `catalogo` | Listado maestro, ficha de producto e importación masiva. Desde 2026-12-12: Despublicar/Publicar por fila, selección múltiple, "Despublicar los que no tienen imagen" y "la categoría completa" (con motivo, `POST /productos/publicacion`) y filtro "Sin imagen" | KAN-116, KAN-117 |
+| `categorias` | Árbol de categorías de dos niveles; búsqueda y filtro por estado en el cliente y "Ver productos" | KAN-118 |
+| `ordenes` | Órdenes de la plataforma con filtros en la URL (búsqueda por folio/cliente/RUT, estado, medio de pago, comuna, fechas y "Con problema"; GET /admin/ordenes) y detalle por secciones: cliente, entrega, pago, montos, documentos tributarios y envíos por proveedor. `app-chip-estado` (chip-estado.component.ts) + `TONO_ESTADO` dan el mismo color a cada estado en todo el panel | KAN-119 |
+| `reembolsos` | Listado de reembolsos emitidos (notas de crédito, GET /reembolsos) con resumen, filtros en la URL (devolución, tipo, fechas, búsqueda) y panel de la orden (?folio=) con saldo, emisión total o parcial con nota de crédito e historial | KAN-120 |
+| `usuarios` | Alta, edición y suspensión de usuarios (con confirmación y aviso de lo hecho; el formulario se lleva a la vista al editar) | KAN-121 |
 | `roles` | Matriz rol × permiso | KAN-122 |
 | `liquidaciones` | Cortes semanales y depósitos anticipados a proveedores. Desde el 2026-12-12 la tabla y el detalle muestran el **tipo** (Semanal o Anticipada, filtro `?tipo=`) y la **comisión de anticipo** (neto = bruto − comisión − comisión anticipo). Debajo, **Nóminas de pago** (`GET /liquidaciones/corridas`): N°, tipo, origen (Tarea programada, Manual, Proveedor), periodo, cantidad, total neto, estado del correo con el Excel y **Descargar Excel** (`GET /liquidaciones/corridas/:id/nomina`, blob con el nombre de `Content-Disposition` o `nomina-pago-<id>.xlsx`). Tras **Generar liquidaciones**, si la respuesta trae `corrida`, ofrece bajar su Excel | KAN-123 |
-| `auditoria` | Registro de auditoría con diff antes/después | KAN-124 |
-| `plantillas-correo` | Asunto y cuerpo de los correos del sistema, variables, vista previa, activar y correo de prueba | KAN-234 |
-| `tareas-programadas` | Horario de los jobs (cron + zona) con vista previa, activar/pausar, ejecutar ahora e historial de ejecuciones. Escribir exige `gestionar_tareas` en total; con parcial es solo lectura | KAN-235 |
+| `auditoria` | Registro de auditoría con diff antes/después; filtros entidad (nombre legible), ID del registro, acción, usuario y fechas | KAN-124 |
+| `plantillas-correo` | Asunto y cuerpo de los correos del sistema, variables, vista previa, activar y correo de prueba; búsqueda y filtro por estado en la lista | KAN-234 |
+| `tareas-programadas` | Horario de los jobs (cron + zona) con vista previa, activar/pausar, ejecutar ahora e historial de ejecuciones (filtrable por tarea y resultado). Escribir exige `gestionar_tareas` en total; con parcial es solo lectura | KAN-235 |
 
 Para agregar una feature nueva: carpeta con su `<feature>.routes.ts`, ruta
 lazy en `app.routes.ts` con el `permisoGuard` que corresponda, y entrada en el

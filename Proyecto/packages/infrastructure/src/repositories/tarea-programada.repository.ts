@@ -164,8 +164,12 @@ export class DrizzleTareaProgramadaRepository implements TareaProgramadaReposito
     });
   }
 
-  async ejecuciones(f: { clave?: ClaveTarea; pagina: number; tamano: number }): Promise<{ items: EjecucionTarea[]; total: number }> {
-    const filtro = f.clave ? eq(tareaProgramada.clave, f.clave) : undefined;
+  async ejecuciones(f: { clave?: ClaveTarea; estado?: "en_curso" | "ok" | "error"; pagina: number; tamano: number }): Promise<{ items: EjecucionTarea[]; total: number }> {
+    const conds = [
+      ...(f.clave ? [eq(tareaProgramada.clave, f.clave)] : []),
+      ...(f.estado ? [eq(tareaEjecucion.estado, f.estado)] : [])
+    ];
+    const filtro = conds.length ? and(...conds) : undefined;
     const filas = await this.db
       .select(columnasEjecucion)
       .from(tareaEjecucion)

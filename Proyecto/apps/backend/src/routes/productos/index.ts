@@ -7,11 +7,13 @@ import { replaceImagenesProductoRoute } from "./replace-images.js";
 import { uploadImagenProductoRoute } from "./upload-image.js";
 import { plantillaImportacionRoute } from "./plantilla-importacion.js";
 import { importProductosRoute } from "./import.js";
+import { publicacionProductosRoute } from "./publicacion.js";
 
 export const productoRoutes: RouteOptions[] = [
   listProductosRoute,
   plantillaImportacionRoute,
   importProductosRoute,
+  publicacionProductosRoute,
   getProductoRoute,
   createProductoRoute,
   updateProductoRoute,

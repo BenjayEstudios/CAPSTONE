@@ -31,6 +31,7 @@ src/
 test/                         # tests de integración (vitest) contra el seed local
 scripts/fotos-off/            # fotos de productos desde Open Food Facts (pnpm fotos:off, KAN-222)
 scripts/generar-schema-init.sh  # regenera DataBase/init/01-schema.sql (migraciones) y 02-seed.sql (db:seed)
+scripts/qa/                     # SQL de datos para bases vivas (QA), idempotentes; los aplica Samuel o el agente infra con su OK
 docs/                         # CONSULTAS_ANALITICA.md (planes con EXPLAIN) + volumen.sql
 drizzle.config.ts            # config de drizzle-kit (schema, migraciones, dialecto mysql)
 migrations/                   # migraciones SQL generadas por drizzle-kit

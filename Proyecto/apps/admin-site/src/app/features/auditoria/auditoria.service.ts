@@ -8,7 +8,7 @@ import {
 /** Omite filtros vacios; siempre envia pagina y tamano. */
 export function construirParams(f: FiltrosAuditoria): HttpParams {
   let p = new HttpParams();
-  for (const k of ["entidad", "accion", "usuarioId", "desde", "hasta"] as const) {
+  for (const k of ["entidad", "entidadId", "accion", "usuarioId", "desde", "hasta"] as const) {
     const v = f[k]?.trim();
     if (v) p = p.set(k, v);
   }

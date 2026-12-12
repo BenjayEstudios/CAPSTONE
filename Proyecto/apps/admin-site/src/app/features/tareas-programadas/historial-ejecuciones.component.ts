@@ -35,6 +35,7 @@ export class HistorialEjecucionesComponent {
   readonly cargando = signal(false);
   readonly error = signal<string | null>(null);
   readonly clave = signal("");
+  readonly estado = signal("");
   readonly pagina = signal(1);
   readonly total = signal(0);
   readonly totalPaginas = signal(0);
@@ -45,6 +46,12 @@ export class HistorialEjecucionesComponent {
 
   onTarea(v: string): void {
     this.clave.set(v);
+    this.pagina.set(1);
+    this.cargar();
+  }
+
+  onEstado(v: string): void {
+    this.estado.set(v);
     this.pagina.set(1);
     this.cargar();
   }
@@ -60,7 +67,7 @@ export class HistorialEjecucionesComponent {
     this.cargando.set(true);
     this.error.set(null);
     this.svc
-      .ejecuciones({ clave: this.clave(), pagina: this.pagina(), tamano: TAMANO })
+      .ejecuciones({ clave: this.clave(), estado: this.estado(), pagina: this.pagina(), tamano: TAMANO })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (r) => {

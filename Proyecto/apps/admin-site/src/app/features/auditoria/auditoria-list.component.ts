@@ -6,7 +6,7 @@ import {
   FiltrosAuditoriaOpciones, RegistroAuditoriaDetalle, RegistroAuditoriaItem
 } from "../../core/models/auditoria.models";
 import { AuditoriaService } from "./auditoria.service";
-import { calcularDiff, ETIQUETA_ACCION, formatearValor } from "./auditoria.util";
+import { calcularDiff, ETIQUETA_ACCION, formatearValor, etiquetaEntidad } from "./auditoria.util";
 import { CampoFechaComponent } from "../../shared/ui/campo-fecha.component";
 import { CargandoComponent } from "../../shared/ui/cargando.component";
 
@@ -40,6 +40,8 @@ export class AuditoriaListComponent {
   readonly entidad = signal("");
   readonly accion = signal("");
   readonly usuarioId = signal("");
+  readonly entidadId = signal("");
+  readonly etiquetaEntidad = etiquetaEntidad;
   readonly desde = signal("");
   readonly hasta = signal("");
 
@@ -65,6 +67,7 @@ export class AuditoriaListComponent {
       this.entidad.set(p.get("entidad") ?? "");
       this.accion.set(p.get("accion") ?? "");
       this.usuarioId.set(p.get("usuarioId") ?? "");
+      this.entidadId.set(p.get("entidadId") ?? "");
       this.desde.set(p.get("desde") ?? "");
       this.hasta.set(p.get("hasta") ?? "");
       this.pagina.set(Math.max(1, Number(p.get("pagina")) || 1));
@@ -72,12 +75,14 @@ export class AuditoriaListComponent {
     });
   }
 
-  onFiltro(clave: "entidad" | "accion" | "usuarioId" | "desde" | "hasta", valor: string): void {
-    this.navegar({ [clave]: valor || null, pagina: null });
+  onFiltro(clave: "entidad" | "entidadId" | "accion" | "usuarioId" | "desde" | "hasta", valor: string): void {
+    // El id del registro es un numero positivo; otra cosa se ignora.
+    if (clave === "entidadId" && valor && !/^\d{1,15}$/.test(valor.trim())) return;
+    this.navegar({ [clave]: valor.trim() || null, pagina: null });
   }
 
   limpiar(): void {
-    this.navegar({ entidad: null, accion: null, usuarioId: null, desde: null, hasta: null, pagina: null });
+    this.navegar({ entidad: null, entidadId: null, accion: null, usuarioId: null, desde: null, hasta: null, pagina: null });
   }
 
   irAPagina(n: number): void {
@@ -135,7 +140,7 @@ export class AuditoriaListComponent {
     this.error.set(null);
     this.svc
       .listar({
-        entidad: this.entidad(), accion: this.accion(), usuarioId: this.usuarioId(),
+        entidad: this.entidad(), entidadId: this.entidadId(), accion: this.accion(), usuarioId: this.usuarioId(),
         desde: this.desde(), hasta: this.hasta(), pagina: this.pagina(), tamano: TAMANO
       })
       .subscribe({

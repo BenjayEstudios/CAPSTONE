@@ -4,6 +4,7 @@ import { calificarEnvio, cambiarEstadoEnvioConCourier, listarOrdenes, obtenerOrd
 import { DrizzleCalificacionRepository, DrizzleDespachoRepository, DrizzleOrdenRepository, DrizzleUsuarioRepository } from "@cotizapp/infrastructure";
 import { logger } from "../../lib/logger.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
+import { listOrdenesAdminRoute } from "./admin-list.js";
 
 const deps = (request: FastifyRequest) => ({
   ordenRepository: new DrizzleOrdenRepository(request.server.db),
@@ -71,4 +72,12 @@ export const calificarEnvioRoute: RouteOptions = {
   }
 };
 
-export const ordenRoutes: RouteOptions[] = [listOrdenesRoute, getOrdenRoute, patchEstadoEnvioRoute, seguimientoEnvioRoute, calificarEnvioRoute];
+export const ordenRoutes: RouteOptions[] = [
+  listOrdenesRoute,
+  getOrdenRoute,
+  patchEstadoEnvioRoute,
+  seguimientoEnvioRoute,
+  calificarEnvioRoute,
+  // Panel de administracion (2026-12-12): listado con filtros.
+  listOrdenesAdminRoute
+];

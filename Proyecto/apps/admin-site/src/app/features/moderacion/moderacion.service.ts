@@ -8,6 +8,8 @@ export function construirParams(f: FiltrosCasos): HttpParams {
   if (f.tipo) p = p.set("tipo", f.tipo);
   if (f.estado) p = p.set("estado", f.estado);
   if (f.asignadoA !== undefined && f.asignadoA !== "") p = p.set("asignadoA", String(f.asignadoA));
+  const q = f.q?.trim();
+  if (q) p = p.set("q", q);
   return p.set("pagina", String(f.pagina ?? 1)).set("tamano", String(f.tamano ?? 20));
 }
 

@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import type { FiltrosCatalogo } from "@cotizapp/domain";
 import { DrizzleCatalogoRepository, terminoFulltext } from "../src/repositories/catalogo.repository.js";
+import { DrizzleProductoRepository } from "../src/repositories/producto.repository.js";
 import { consultar } from "../src/db/client.js";
 import { describeDb } from "./db.js";
 
@@ -24,19 +25,15 @@ describeDb("DrizzleCatalogoRepository", (db) => {
 
   it("lista solo productos con ofertas visibles: deja fuera borradores, pausadas y proveedores en revision", async () => {
     const { items, total } = await repo().listar(filtros());
-    // 17 fichas en el seed, menos los guantes de nitrilo (ASE-0001), archivados (KAN-222).
-    expect(total).toBe(16);
-    // Precios por caja (KAN-212). Palta: Valle Central (publicada, caja de 10 a 47.900) y Las Palmas
-    // (borrador y en revision, 74.900): solo cuenta la primera.
-    expect(items.find((i) => i.nombre === "Palta Hass calibre 18")).toMatchObject({
-      ofertas: 1, precioDesde: 47900, precioHasta: 47900, precioPorUnidadDesde: 4790, precioPorUnidadHasta: 4790
-    });
+    // 17 fichas en el seed, menos los guantes de nitrilo (ASE-0001, KAN-222) y la palta y el tomate
+    // (Frutas y verduras, 2026-12-12), archivados.
+    expect(total).toBe(14);
+    expect(items.map((i) => i.nombre)).not.toContain("Palta Hass calibre 18");
+    expect(items.map((i) => i.nombre)).not.toContain("Tomate larga vida");
     // Bebida cola: la oferta pausada de Valle Central (19.140) no cuenta, solo la publicada.
     const cola = items.find((i) => i.nombre === "Bebida cola")!;
     expect(cola.ofertas).toBe(1);
     expect([cola.precioDesde, cola.precioHasta]).not.toContain(19140);
-    const tomate = items.find((i) => i.nombre === "Tomate larga vida")!;
-    expect(tomate).toMatchObject({ ofertas: 1, precioDesde: 25020, precioHasta: 25020, precioPorUnidadDesde: 1390 }); // la de Las Palmas no cuenta
     // Aceite: la caja de Valle Central (3 bidones, 38.670) es la mas barata, pero por unidad gana Los Andes (4 bidones, 49.960).
     const aceite = items.find((i) => i.sku === "ACE-0001")!;
     expect(aceite).toEqual({
@@ -102,7 +99,7 @@ describeDb("DrizzleCatalogoRepository", (db) => {
 
   it("pagina y cuenta el total sin la pagina", async () => {
     const p2 = await repo().listar(filtros({ pagina: 2, porPagina: 5 }));
-    expect(p2.total).toBe(16);
+    expect(p2.total).toBe(14);
     expect(p2.items).toHaveLength(5);
   });
 
@@ -117,6 +114,47 @@ describeDb("DrizzleCatalogoRepository", (db) => {
     // Archivado y no borrado: la orden historica que lo compro sigue apuntando a el.
     const [linea] = await consultar<{ n: number }>(db(), sql`SELECT COUNT(*) AS n FROM orden_linea WHERE producto_id = 17`);
     expect(Number(linea!.n)).toBeGreaterThan(0);
+  });
+
+  it("2026-12-12: Frutas y verduras despublicada: categoria oculta, fichas fuera de la tienda, historial intacto", async () => {
+    const [cat] = await consultar<{ estado: string }>(db(), sql`SELECT estado FROM categoria WHERE id = 4`);
+    expect(cat!.estado).toBe("oculta");
+    expect(await nombres({ q: "palta" })).toEqual([]);
+    expect(await nombres({ q: "tomate" })).toEqual([]);
+    expect(await repo().obtenerFicha(14, RM)).toBeNull();
+    expect((await repo().resumen()).productosPorCategoria.find((c) => c.categoriaId === 4)).toBeUndefined();
+    const [audit] = await consultar<{ n: number }>(
+      db(),
+      sql`SELECT COUNT(*) AS n FROM auditoria_log WHERE entidad = 'producto' AND entidad_id IN (14, 15) AND accion = 'editar'`
+    );
+    expect(Number(audit!.n)).toBe(2);
+  });
+
+  it("2026-12-12: despublicar y volver a publicar por el repositorio cambia lo que ve la tienda", async () => {
+    const productos = new DrizzleProductoRepository(db());
+    const auditoria = (id: number) => ({ usuarioId: null, entidad: "producto", entidadId: id, accion: "editar" as const, datosAntes: null, datosDespues: { motivo: "test" } });
+    expect(await productos.cambiarEstado([1], ["publicado"], "archivado", auditoria)).toEqual([1]);
+    expect(await nombres({ q: "belmont" })).toEqual([]);
+    expect(await repo().obtenerFicha(1, RM)).toBeNull();
+    // Idempotente: lo que ya no esta en "publicado" no se vuelve a tocar ni auditar.
+    expect(await productos.cambiarEstado([1], ["publicado"], "archivado", auditoria)).toEqual([]);
+    expect(await productos.cambiarEstado([1], ["archivado", "borrador"], "publicado", auditoria)).toEqual([1]);
+    expect(await nombres({ q: "belmont" })).toEqual(["Aceite vegetal maravilla"]);
+    const [n] = await consultar<{ n: number }>(db(), sql`SELECT COUNT(*) AS n FROM auditoria_log WHERE entidad_id = 1 AND JSON_EXTRACT(datos_despues, '$.motivo') = 'test'`);
+    expect(Number(n!.n)).toBe(2);
+  });
+
+  it("2026-12-12: filtro sin imagen y seleccion por categoria del catalogo maestro", async () => {
+    const productos = new DrizzleProductoRepository(db());
+    await db().execute(sql`UPDATE producto SET imagenes = JSON_ARRAY(JSON_OBJECT('url', 'https://cdn.test/a.jpg', 'es_principal', true, 'orden', 0)) WHERE id = 2`);
+    const sin = await productos.listar({ sinImagen: true, pagina: 1, tamano: 100 });
+    expect(sin.items.map((p) => p.id)).not.toContain(2);
+    expect(sin.items.every((p) => p.nImagenes === 0)).toBe(true);
+    const todas = await productos.listar({ pagina: 1, tamano: 100 });
+    expect(sin.total).toBe(todas.total - 1);
+    const sel = await productos.fichasPorSeleccion({ estado: "archivado", categoriaIds: [4] }, 100);
+    expect(sel.map((f) => f.id).sort()).toEqual([14, 15]);
+    expect((await productos.fichasPorSeleccion({ estado: "publicado", sinImagen: true }, 100)).map((f) => f.id)).not.toContain(2);
   });
 
   it("una categoria oculta saca sus productos del listado y de la ficha", async () => {

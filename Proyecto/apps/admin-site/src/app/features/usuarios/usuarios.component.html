@@ -35,9 +35,15 @@
 @if (errorAccion()) {
   <p class="mensaje" role="alert">{{ errorAccion() }}</p>
 }
+@if (aviso()) {
+  <p class="aviso-ok" role="status">
+    <span>{{ aviso() }}</span>
+    <button type="button" class="btn btn-secondary" (click)="aviso.set(null)" aria-label="Cerrar el aviso">Cerrar</button>
+  </p>
+}
 
 @if (panel(); as p) {
-  <section class="panel" aria-labelledby="t-panel">
+  <section #panelRef class="panel" aria-labelledby="t-panel">
     <h3 id="t-panel">{{ p === "crear" ? "Nuevo usuario" : "Editar usuario" }}</h3>
     @if (errorForm()) { <p class="mensaje" role="alert">{{ errorForm() }}</p> }
     <div class="grid">
@@ -101,7 +107,7 @@
         <label><input type="radio" name="modo" [checked]="fModo() === 'clave_temporal'" (change)="fModo.set('clave_temporal')" /> Mostrar la clave temporal una sola vez</label>
       </fieldset>
     } @else {
-      <p class="estado">Si el usuario tiene 2FA “Activo”, no podrá ingresar hasta que el segundo factor esté implementado.</p>
+      <p class="estado">El correo no se cambia. Con el segundo factor activo u obligatorio, al ingresar al panel se le pide además un código que llega a su correo.</p>
     }
     <div class="botones">
       <button type="button" class="btn btn-primary" [disabled]="guardando()" (click)="guardar()">
