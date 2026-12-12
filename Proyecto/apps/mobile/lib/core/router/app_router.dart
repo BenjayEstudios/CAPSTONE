@@ -24,6 +24,8 @@ import '../../features/cuenta/presentation/recuperar_clave_page.dart';
 import '../../features/documentos/presentation/documentos_page.dart';
 import '../../features/liquidaciones/presentation/liquidaciones_page.dart';
 import '../../features/estadisticas/presentation/resumen_proveedor_page.dart';
+import '../../features/ofertas/domain/lista_ia.dart';
+import '../../features/ofertas/presentation/cargar_lista_ia_page.dart';
 import '../../features/ofertas/presentation/mis_ofertas_page.dart';
 import '../../features/ordenes/domain/orden.dart';
 import '../../features/ordenes/presentation/cliente/mis_pedidos_page.dart';
@@ -204,7 +206,16 @@ final _shellProveedor = StatefulShellRoute.indexedStack(
       ),
     ]),
     StatefulShellBranch(routes: [
-      GoRoute(path: Rutas.proveedorOfertas, builder: (context, state) => const MisOfertasPage()),
+      GoRoute(
+        path: Rutas.proveedorOfertas,
+        builder: (context, state) => const MisOfertasPage(),
+        routes: [
+          GoRoute(
+            path: 'lista-ia',
+            builder: (context, state) => CargarListaIAPage(inicial: state.extra as EntradaListaIA?),
+          ),
+        ],
+      ),
     ]),
     StatefulShellBranch(routes: [
       GoRoute(

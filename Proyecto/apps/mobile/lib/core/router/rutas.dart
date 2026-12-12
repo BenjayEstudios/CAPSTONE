@@ -23,6 +23,9 @@ abstract final class Rutas {
   static const proveedor = '/proveedor';
   static const proveedorOrdenes = '/proveedor/ordenes';
   static const proveedorOfertas = '/proveedor/ofertas';
+  // Cargar la lista de precios con IA (KAN-236; en la app desde el
+  // 2026-12-12). La foto, el PDF o el modo texto viajan como extra.
+  static const proveedorListaIA = '/proveedor/ofertas/lista-ia';
   // Reseñas cuelga del Resumen (KAN-229 le dio su pestaña a Ofertas).
   static const proveedorCalificaciones = '/proveedor/calificaciones';
   static const proveedorAlertas = '/proveedor/alertas';

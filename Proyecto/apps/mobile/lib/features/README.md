@@ -51,7 +51,7 @@ La app sirve a los dos perfiles del marketplace (epic KAN-87):
 | `estadisticas` — ventas, visitas y conversión (pestaña Resumen) | proveedor | KAN-133/134 | ✅ `/estadisticas/proveedor`, `/estadisticas/proveedor/ventas` |
 | `calificaciones` — reseñas recibidas | proveedor | KAN-135 | ✅ `/calificaciones/recibidas` |
 | `alertas` — requiere atención y por cobrar | proveedor | KAN-137 | ✅ `/alertas/proveedor` |
-| `ofertas` — mis ofertas: pausar, reanudar, publicar un borrador, cupo y precio por caja (pestaña Ofertas) | proveedor | KAN-229 | ✅ `GET /ofertas`, `PATCH /ofertas/:id` |
+| `ofertas` — mis ofertas: pausar, reanudar, publicar un borrador, cupo y precio por caja (pestaña Ofertas); Cargar lista con IA (foto, galería, PDF o texto) | proveedor | KAN-229, KAN-236 | ✅ `GET /ofertas`, `PATCH /ofertas/:id`, `POST /ofertas/importar-ia?simular=` |
 | `cuenta` — recuperar contraseña, Mi perfil y cambiar contraseña | ambos | revisión 12-12 | ✅ `POST /auth/recuperar`; 🆕 `GET/PATCH /cuenta/perfil`, `POST /cuenta/contrasena` |
 | `documentos` — estado de cada documento de la empresa (también en la pantalla en revisión) | proveedor | revisión 12-12 | ✅ `GET /proveedor/documentos` (+ `revision` y `resumen` 🆕) |
 | `liquidaciones` — liquidaciones y depósito anticipado de las entregas que elige el distribuidor, con comisión por tramos | proveedor | revisión 12-12 | ✅ `GET /liquidaciones/mias`; 🆕 `GET /liquidaciones/anticipada[?envios=]`, `POST /liquidaciones/anticipada` `{envios, netoConfirmado}` (crea la solicitud), `POST /liquidaciones/anticipada/solicitudes/:id/cancelar` |
@@ -63,6 +63,19 @@ invalida las alertas. El fake (`core/fake/fake_ofertas.dart`) cambia las
 ofertas vivas de `FakeBackend`, así que una oferta pausada desaparece del
 catálogo del comprador y un precio nuevo dispara `PRECIO_CAMBIO` en su carro.
 No registra analítica: los eventos de `core/analitica` son solo del comprador.
+
+Cargar lista con IA (`ofertas`, 2026-12-12): `CargaListaIAController`
+(`presentation/lista_ia_providers.dart`, Notifier family con la lista
+elegida) lleva las fases eligiendo → leyendo → revisando → aplicando →
+aplicada, como `cargar-lista-ia` de la web; al aplicar invalida Mis ofertas
+y las alertas. La cámara, la galería y el PDF están detrás del puerto
+`SelectorArchivoListaIA` (`domain/lista_ia.dart`), implementado con
+image_picker y file_picker en `data/selector_archivo_dispositivo.dart`; los
+tests lo reemplazan. El fake (`core/fake/fake_lista_ia.dart`) imita
+`IA_EXTRACTOR=falso`: la foto o el PDF "leen" una lista de ejemplo con
+productos del seed de la app y el texto se lee de verdad, sin IA; asocia y
+simula con las reglas de `importar-ofertas-ia` y aplica sobre las ofertas
+vivas de `FakeBackend`.
 
 Revisión del 12-12 (🆕 = contrato del agente backend del 2026-12-12; ver
 `API_CONTRACT.md`): las features nuevas siguen el mismo patrón, con el

@@ -2,6 +2,15 @@
     <!-- La app consume apps/backend por HTTP; sin este permiso el build de
          release no tiene red (debug y profile lo agregan solos). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Cargar lista con IA (2026-12-12): la foto se saca con la app de
+         cámara del sistema (image_picker, ACTION_IMAGE_CAPTURE) y la galería
+         y el PDF se eligen con los selectores del sistema, así que NO se
+         declara android.permission.CAMERA ni permisos de almacenamiento: si
+         CAMERA estuviera declarado sin pedirlo en tiempo de ejecución,
+         Android rechazaría abrir la cámara con SecurityException. La cámara
+         no es obligatoria: sin ella la app se instala igual (galería, PDF o
+         texto). -->
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:label="Cotizapp"
         android:name="${applicationName}"
@@ -53,6 +62,11 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- image_picker: ver si hay una app de cámara (Android 11+ oculta
+             las demás apps sin esta declaración). Cargar lista con IA. -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE"/>
         </intent>
         <!-- url_launcher: abrir la pasarela de pago en el navegador (KAN-131). -->
         <intent>
