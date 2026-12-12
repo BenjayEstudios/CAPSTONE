@@ -4,6 +4,8 @@ export interface FiltrosAuditoria {
   entidad?: string;
   accion?: AccionAuditoria;
   usuarioId?: number;
+  /** Id del registro auditado (2026-12-12). */
+  entidadId?: number;
   /** Inclusivo. */
   desde?: Date;
   /** Exclusivo (medianoche del dia siguiente a `hasta`). */

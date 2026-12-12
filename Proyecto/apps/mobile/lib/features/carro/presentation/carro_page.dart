@@ -31,7 +31,9 @@ class CarroPage extends ConsumerWidget {
         skipLoadingOnReload: true,
         loading: () => const CargandoView(),
         error: (e, _) => ErrorView(error: e, onReintentar: () => ref.invalidate(carroProvider)),
-        data: (c) => c.estaVacio ? const _CarroVacio() : _Contenido(carro: c, guardando: carro.isLoading),
+        data: (c) => c.estaVacio
+            ? const _CarroVacio()
+            : _Contenido(carro: c, guardando: carro.isLoading, mostrarBarra: carro.isReloading),
       ),
       bottomNavigationBar: switch (carro.valueOrNull) {
         final c? when !c.estaVacio => _BarraTotal(carro: c, guardando: carro.isLoading),
@@ -71,10 +73,14 @@ class _CarroVacio extends StatelessWidget {
 }
 
 class _Contenido extends ConsumerWidget {
-  const _Contenido({required this.carro, required this.guardando});
+  const _Contenido({required this.carro, required this.guardando, required this.mostrarBarra});
 
   final CarroDetallado carro;
+  // Deshabilita los controles mientras hay un request en curso.
   final bool guardando;
+  // Barra fina solo al guardar un cambio; al tirar para refrescar ya se ve
+  // el RefreshIndicator.
+  final bool mostrarBarra;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -85,7 +91,7 @@ class _Contenido extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          if (guardando) const LinearProgressIndicator(minHeight: 2) else const SizedBox(height: 2),
+          if (mostrarBarra) const LinearProgressIndicator(minHeight: 2) else const SizedBox(height: 2),
           const SizedBox(height: 6),
           Text(
             '${carro.cantidadLineas == 1 ? '1 producto' : '${carro.cantidadLineas} productos'} · '
@@ -247,7 +253,10 @@ class _LineaView extends ConsumerWidget {
                   Text('Ya no está disponible',
                       style: textTheme.bodySmall?.copyWith(color: AppColors.turquesa, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
-                Row(
+                // Wrap: en 360 dp con letra grande el selector y el botón de
+                // quitar no cabían en una fila junto al total.
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     SelectorCantidad(
                       cantidad: item.cantidad,
@@ -262,13 +271,14 @@ class _LineaView extends ConsumerWidget {
                       color: AppColors.textoSuave,
                       onPressed: guardando ? null : () => operarCarro(context, () => notifier.quitar(item.ofertaId)),
                     ),
+                    // El total de la línea va con los controles (antes a la
+                    // derecha de todo, le quitaba ancho a la fila).
+                    Text(formatearClp(item.total), style: textTheme.titleSmall),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Text(formatearClp(item.total), style: textTheme.titleSmall),
         ],
       ),
     );

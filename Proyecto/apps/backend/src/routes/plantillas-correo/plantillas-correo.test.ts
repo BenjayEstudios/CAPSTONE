@@ -115,7 +115,11 @@ describe("rutas de plantillas de correo", () => {
       "confirmacion_compra",
       "nueva_orden_proveedor",
       "recuperacion_clave",
-      "invitacion_usuario"
+      "invitacion_usuario",
+      "revision_documento_proveedor",
+      "nomina_liquidaciones",
+      "estado_pedido",
+      "productos_anulados"
     ]);
     const no = await app.inject({ method: "GET", url: "/plantillas-correo/no_existe", headers: bearer("1") });
     expect(no.statusCode).toBe(404);

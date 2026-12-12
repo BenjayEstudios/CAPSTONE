@@ -65,6 +65,24 @@ que probar que lean igual de bien las fotos.
   todos modos cada fila pasa por las reglas de las ofertas (tope de precio,
   solo ofertas propias) y por la revisión del proveedor antes de aplicarse.
 
+## Uso registrado para el BI (2026-12-12)
+
+Cada lectura o aplicación que termina bien deja una fila en `auditoria_log`
+(`entidad = 'lista_precios_ia'`, `accion = 'crear'`, `entidad_id` = el
+proveedor) con los conteos en `datos_despues`: `leyoIA` (1 si llamó a la IA;
+0 si aplicó filas ya confirmadas), `simulacion`, `filas`, `reconocidas`,
+`noEncontradas`, `creadas`, `actualizadas`, `sinCambios`, `errores`, `modelo`
+y `tipoArchivo`. No guarda el archivo ni su contenido. Si el registro falla,
+la carga responde igual.
+
+El Dashboard del admin lo muestra en la tarjeta **Tecnología emergente:
+lectura de listas de precios con IA** (sección "Análisis descriptivo"): listas
+leídas, filas reconocidas, % de coincidencia con el catálogo, ofertas creadas
+y actualizadas, y el tiempo de digitación ahorrado, estimado con **60 s por
+oferta tipeada a mano**. Las lecturas anteriores al 12-12-2026 no quedaron
+registradas. Para que la tarjeta tenga datos en la demo basta con hacer el
+recorrido de abajo antes de mostrar el Dashboard.
+
 ## Mostrarlo en la demo
 
 Archivos de ejemplo en `/home/smyca/Desktop/PROJECTS/cotizapp-demo/`:

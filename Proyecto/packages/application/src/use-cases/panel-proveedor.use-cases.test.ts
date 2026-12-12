@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { AnaliticaRepository, ComparacionOfertaBase, PendientesProveedor, ProveedorDocumento, ProveedorRepository } from "@cotizapp/domain";
 import {
+  busquedasSinResultadoProveedor,
+  categoriaDelTermino,
+  palabrasClave,
   alertasProveedor,
   conversionClicks,
   demandaProveedor,
@@ -71,13 +74,13 @@ describe("alertasProveedor (KAN-101)", () => {
     const umbrales: number[] = [];
     const r = await alertasProveedor({
       analiticaRepository: { pendientesProveedor: async (_id: number, u: number) => (umbrales.push(u), pendientes) } as unknown as AnaliticaRepository,
-      proveedorRepository: { listarDocumentos: async () => [doc("carpeta_tributaria", "2026-11-17"), doc("resolucion_sanitaria", "2026-12-20")] } as unknown as ProveedorRepository,
+      proveedorRepository: { listarDocumentos: async () => [doc("inicio_actividades", "2026-11-17"), doc("resolucion_sanitaria", "2026-12-20")] } as unknown as ProveedorRepository,
       ofertaRepository,
       ahora
     })(2);
     expect(umbrales).toEqual([20]);
     expect(r.documentos).toEqual([
-      { tipo: "carpeta_tributaria", venceEn: "2026-11-17", revision: "aprobado", estado: "vencido", diasParaVencer: -3 },
+      { tipo: "inicio_actividades", venceEn: "2026-11-17", revision: "aprobado", estado: "vencido", diasParaVencer: -3 },
       { tipo: "resolucion_sanitaria", venceEn: "2026-12-20", revision: "aprobado", estado: "por_vencer", diasParaVencer: 30 },
       { tipo: "vigencia", venceEn: null, revision: null, estado: "falta", diasParaVencer: null }
     ]);
@@ -154,5 +157,53 @@ describe("demandaProveedor (KAN-107)", () => {
     expect(porcentajeRestante(30, 45)).toBe(67);
     expect(porcentajeRestante(60, 40)).toBe(150);
     expect(porcentajeRestante(5, 0)).toBeNull();
+  });
+});
+
+describe("busquedasSinResultadoProveedor (KAN-241)", () => {
+  const vocabulario = [
+    { categoria: "Leches y cremas", texto: "Leches y cremas" },
+    { categoria: "Leches y cremas", texto: "Leche entera" },
+    { categoria: "Harinas", texto: "Harina sin polvos de hornear" },
+    { categoria: "Quesos", texto: "Queso gauda laminado" },
+    { categoria: "Azúcar y endulzantes", texto: "Azúcar granulada" }
+  ];
+  it("relaciona por palabra clave, sin tildes ni plurales; las palabras vacias no cuentan", () => {
+    const v = vocabulario.map((x) => ({ categoria: x.categoria, palabras: palabrasClave(x.texto) }));
+    expect(categoriaDelTermino("leche sin lactosa", v)).toBe("Leches y cremas");
+    expect(categoriaDelTermino("HARINAS integrales", v)).toBe("Harinas");
+    expect(categoriaDelTermino("quesos", v)).toBe("Quesos");
+    expect(categoriaDelTermino("azucar flor", v)).toBe("Azúcar y endulzantes");
+    expect(categoriaDelTermino("levadura", v)).toBeNull();
+    expect(categoriaDelTermino("sin extra 1 kg", v)).toBeNull();
+    expect(palabrasClave("Leche Sin Lactosa 1L")).toEqual(["leche", "lactosa"]);
+  });
+
+  it("ultimos 30 dias; cuenta todo lo de mis comunas y devuelve solo lo relacionado con lo que vendo", async () => {
+    const llamadas: unknown[] = [];
+    const analiticaRepository = {
+      terminosSinResultadosEnCobertura: async (id: number, r: unknown, limite: number) => (llamadas.push([id, r, limite]), [
+        { termino: "leche sin lactosa", veces: 9, comunas: ["Ñuñoa", "Providencia", "Las Condes", "Maipú"] },
+        { termino: "levadura", veces: 7, comunas: ["Ñuñoa"] },
+        { termino: "harina integral", veces: 4, comunas: ["Viña del Mar"] }
+      ]),
+      vocabularioDeMisCategorias: async () => vocabulario
+    } as unknown as AnaliticaRepository;
+    const r = await busquedasSinResultadoProveedor({ analiticaRepository, ahora: () => new Date("2026-11-20T15:00:00Z") })({}, 2);
+    expect(llamadas[0]).toEqual([2, { desde: new Date("2026-10-22T03:00:00Z"), hasta: new Date("2026-11-21T03:00:00Z") }, 500]);
+    expect(r).toEqual({
+      desde: "2026-10-22",
+      hasta: "2026-11-20",
+      totalEnCobertura: 20,
+      enMisCategorias: 13,
+      terminos: [
+        { termino: "leche sin lactosa", veces: 9, categoria: "Leches y cremas", comunas: ["Ñuñoa", "Providencia", "Las Condes"], otrasComunas: 1 },
+        { termino: "harina integral", veces: 4, categoria: "Harinas", comunas: ["Viña del Mar"], otrasComunas: 0 }
+      ]
+    });
+  });
+
+  it("sin organizacion proveedora -> 403", async () => {
+    await expect(busquedasSinResultadoProveedor({ analiticaRepository: {} as AnaliticaRepository })({}, Number.NaN)).rejects.toMatchObject({ statusCode: 403 });
   });
 });

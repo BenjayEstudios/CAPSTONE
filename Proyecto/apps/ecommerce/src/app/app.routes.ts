@@ -8,8 +8,15 @@ export const routes: Routes = [
   {
     path: "",
     pathMatch: "full",
+    // Bienvenida: propuesta de valor, como funciona y para quien (2026-12-12).
     loadComponent: () => import("./features/inicio/inicio.component").then((m) => m.InicioComponent),
     title: "Cotizapp · Compra a distribuidores comparando precios"
+  },
+  {
+    // Home de productos: categorias a la izquierda, carruseles y el catalogo (2026-12-12).
+    path: "tienda",
+    loadComponent: () => import("./features/tienda/tienda.component").then((m) => m.TiendaComponent),
+    title: "Tienda · Cotizapp"
   },
   {
     path: "catalogo",
@@ -53,6 +60,13 @@ export const routes: Routes = [
     title: "Mis pedidos · Cotizapp"
   },
   {
+    // "Mi perfil" (2026-12-12): datos, facturacion, direccion y contrasena.
+    path: "mi-perfil",
+    canActivate: [sesionGuard],
+    loadComponent: () => import("./features/cuenta/mi-perfil.component").then((m) => m.MiPerfilComponent),
+    title: "Mi perfil · Cotizapp"
+  },
+  {
     path: "pedidos/:id",
     canActivate: [sesionGuard],
     loadComponent: () => import("./features/pedidos/pedido.component").then((m) => m.PedidoComponent),
@@ -84,6 +98,12 @@ export const routes: Routes = [
         title: "Órdenes de venta · Cotizapp para distribuidores"
       },
       {
+        // Detalle de una orden de venta (2026-12-12): que preparar, cliente, entrega, montos, documentos e historial.
+        path: "ventas/:envioId",
+        loadComponent: () => import("./features/proveedor/detalle-venta.component").then((m) => m.DetalleVentaComponent),
+        title: "Detalle de la orden · Cotizapp para distribuidores"
+      },
+      {
         path: "clientes",
         loadComponent: () => import("./features/proveedor/clientes.component").then((m) => m.ClientesProveedorComponent),
         title: "Tus clientes · Cotizapp para distribuidores"
@@ -107,6 +127,12 @@ export const routes: Routes = [
         path: "documentos",
         loadComponent: () => import("./features/proveedor/documentos.component").then((m) => m.DocumentosProveedorComponent),
         title: "Documentos · Cotizapp para distribuidores"
+      },
+      {
+        // KAN-246: lo que dijeron los compradores (en la app, "Reseñas").
+        path: "calificaciones",
+        loadComponent: () => import("./features/proveedor/calificaciones.component").then((m) => m.CalificacionesProveedorComponent),
+        title: "Calificaciones · Cotizapp para distribuidores"
       },
       {
         path: "liquidaciones",
@@ -165,5 +191,21 @@ export const routes: Routes = [
     path: "estado",
     loadComponent: () => import("./features/status/status.component").then((m) => m.StatusComponent)
   },
-  { path: "**", redirectTo: "" }
+  {
+    // KAN-247: textos legales, borrador para la demo.
+    path: "privacidad",
+    loadComponent: () => import("./features/legal/privacidad.component").then((m) => m.PrivacidadComponent),
+    title: "Política de privacidad · Cotizapp"
+  },
+  {
+    path: "terminos",
+    loadComponent: () => import("./features/legal/terminos.component").then((m) => m.TerminosComponent),
+    title: "Términos y condiciones · Cotizapp"
+  },
+  {
+    // KAN-247: una URL inexistente muestra la 404 en vez de volver a la portada sin avisar.
+    path: "**",
+    loadComponent: () => import("./features/legal/no-encontrada.component").then((m) => m.NoEncontradaComponent),
+    title: "Página no encontrada · Cotizapp"
+  }
 ];

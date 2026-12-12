@@ -17,7 +17,8 @@ export class CorreoConsola implements ServicioCorreo {
 
   async enviar(correo: CorreoSaliente): Promise<void> {
     const log = this.opciones.log ?? ((m: string) => console.log(m));
-    log(`[correo:consola] para=${correo.para} asunto="${correo.asunto}"`);
+    const adjuntos = correo.adjuntos?.length ? ` adjuntos=${correo.adjuntos.map((a) => a.nombre).join(",")}` : "";
+    log(`[correo:consola] para=${correo.para} asunto="${correo.asunto}"${adjuntos}`);
     const dir = this.opciones.directorioSalida;
     if (dir) {
       await mkdir(dir, { recursive: true });
@@ -27,6 +28,10 @@ export class CorreoConsola implements ServicioCorreo {
       await writeFile(archivo, `Para: ${correo.para}\nAsunto: ${correo.asunto}\n\n${correo.texto}\n`, "utf8");
       // Con plantilla (KAN-234) el correo trae HTML: se deja al lado para abrirlo en el navegador.
       if (correo.html) await writeFile(archivo.replace(/\.txt$/, ".html"), correo.html, "utf8");
+      // Adjuntos (ej. el Excel de la nomina de pago): al lado, con su nombre saneado.
+      for (const a of correo.adjuntos ?? []) {
+        await writeFile(archivo.replace(/\.txt$/, `-${a.nombre.replace(/[^a-zA-Z0-9._-]/g, "_")}`), a.contenido);
+      }
       log(`[correo:consola] cuerpo escrito en ${archivo}`);
     }
   }

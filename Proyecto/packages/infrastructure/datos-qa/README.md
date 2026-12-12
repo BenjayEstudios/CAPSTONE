@@ -14,7 +14,7 @@ cuentas es la del seed (`Cotizapp.2026`).
 | Archivo | Qué carga |
 |---|---|
 | `01-organizaciones-y-usuarios.sql` | 5 proveedores (Huerta del Maipo, Panificadora Los Aromos, Distribuidora Andina, Carnes Austral y Pesquera Caleta Sur, esta última **en revisión** con documentos pendientes) y 5 compradores (casino, hotel, cafetería, minimarket, food truck), con su usuario, dirección, cobertura, puntos de retiro, documentos, auditoría de aprobación y el caso de moderación del alta pendiente |
-| `02-productos-y-ofertas.sql` | 75 productos en las 15 categorías (2 en borrador y los 8 de "Aseo y desechables" archivados, con sus ofertas pausadas: el catálogo de la demo es solo de alimentos, KAN-222), ofertas de 1 a 3 proveedores por producto (también sobre productos del seed), historial de precios, 2 ofertas pausadas y una sobre el tope de referencia con su caso de moderación. El precio de cada oferta es el de **una caja** (precio por unidad x unidades por caja, KAN-212); el tope se compara por unidad |
+| `02-productos-y-ofertas.sql` | 75 productos en las 15 categorías (2 en borrador; los 8 de "Aseo y desechables" (KAN-222) y, desde el 2026-12-12, los 10 de "Frutas y verduras" archivados, con sus ofertas pausadas), ofertas de 1 a 3 proveedores por producto (también sobre productos del seed), historial de precios, 2 ofertas pausadas y una sobre el tope de referencia con su caso de moderación. El precio de cada oferta es el de **una caja** (precio por unidad x unidades por caja, KAN-212); el tope se compara por unidad |
 | `03-ordenes.sql` | 42 órdenes del 21-ago al 18-nov de 2026 con sus envíos, líneas, liquidaciones semanales, guías/facturas/nota de crédito, calificaciones y 2 carros abiertos. Estados: 34 entregadas, despachadas, en preparación, pagada, 2 pendientes de pago (una con pago fallido) y una reembolsada |
 | `04-analitica.sql` | ~4.250 eventos (vistas, clicks con conversión y búsquedas, algunas sin resultados) del 21-ago al 19-nov de 2026 |
 | `generar.ts` | El generador de los cuatro `.sql` |
@@ -59,7 +59,11 @@ Cuentas nuevas, todas con clave `Cotizapp.2026`:
   guantes del seed. Las órdenes, liquidaciones, calificaciones y la analítica
   se generan con el estado que tenían en su fecha (publicadas), así que el
   historial no cambia; los carros abiertos nunca llevan esas ofertas. Una
-  auditoría `editar` por ficha (IDs 1030+) deja el motivo. La categoría misma
+  auditoría `editar` por ficha deja el motivo (IDs 1030+ para Aseo; desde 4900
+  para las categorías archivadas después, como Frutas y verduras el
+  2026-12-12, para no pisar auditoría creada a mano en QA). En una base de QA
+  ya cargada, Frutas y verduras se aplica con
+  `scripts/qa/2026-12-12-despublicar-frutas-y-verduras.sql` (idempotente). La categoría misma
   queda **oculta** desde el seed (datos-qa no crea ni toca categorías), así
   que `GET /categorias` no la devuelve.
 - **Fechas**: en UTC, como guarda Drizzle, y dentro de las particiones de

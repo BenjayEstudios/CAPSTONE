@@ -4,7 +4,7 @@ import { CATALOGO_PLANTILLAS_CORREO } from "@cotizapp/domain";
 import { TAREAS_PREDETERMINADAS, ZONA_HORARIA_POR_DEFECTO } from "@cotizapp/domain";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "../schema/index.js";
-import { categorias, comunaId, comunas, estadoCategoria, estadoProducto, productos, ROL, roles } from "./catalogo.js";
+import { categorias, comunaId, comunas, estadoCategoria, estadoProducto, motivoArchivo, productos, ROL, roles } from "./catalogo.js";
 
 type Db = MySql2Database<typeof schema>;
 
@@ -159,7 +159,8 @@ export async function seed(db: Db) {
     ofreceRetiro: ofreceRetiro ? 1 : 0,
     entregasATiempoPct,
     banco,
-    cuentaBancaria: `00-${String(id).padStart(3, "0")}-48213-0${id}`
+    cuentaBancaria: `00-${String(id).padStart(3, "0")}-48213-0${id}`,
+    tipoCuentaBancaria: "corriente" as const
   });
 
   // Alta de cada organizacion: antes de sus primeras ordenes (septiembre),
@@ -230,12 +231,12 @@ export async function seed(db: Db) {
   ]);
 
   // Los tres documentos que exige la aprobacion (TIPOS_DOCUMENTO_REQUERIDOS):
-  // carpeta tributaria, resolucion sanitaria y certificado de vigencia. Los
+  // inicio de actividades, resolucion sanitaria y certificado de vigencia. Los
   // de un proveedor activo estan revisados y aprobados (asi su "Cuenta
   // verificada" calza con sus documentos); los de Las Palmas, en revision,
   // quedan pendientes para mostrar la aprobacion en la demo.
   const documentosDe = (proveedorId: ProveedorId, venceSanitaria: string, revisado: boolean) =>
-    (["carpeta_tributaria", "resolucion_sanitaria", "vigencia"] as const).map((tipo) => ({
+    (["inicio_actividades", "resolucion_sanitaria", "vigencia"] as const).map((tipo) => ({
       proveedorId,
       tipo,
       url: `https://storage.cotizapp.test/proveedores/${proveedorId}/${tipo}.pdf`,
@@ -262,10 +263,14 @@ export async function seed(db: Db) {
     { ofertaId: ofertaDe(16, ORG.valleCentral).id, cajasAnteriores: 12, cajasNuevas: 0, motivo: "Quiebre de stock, oferta pausada", cambiadoPor: USR.valleCentral, cambiadoEn: new Date("2026-10-18T16:45:00") }
   ]);
 
+  // Integracion 12-12: la tercera linea era el tomate (15) de Valle Central;
+  // Frutas y verduras salio del catalogo, asi que ahora son las lentejas (4)
+  // del mismo proveedor, para que el carro de la demo no traiga una linea no
+  // disponible. La app mobile replica este carro (seed_operacion.dart).
   await db.insert(schema.carro).values({
     usuarioId: USR.elFogon,
     estado: "abierto",
-    items: [ofertaDe(9, ORG.losAndes), ofertaDe(7, ORG.frigoSur), ofertaDe(15, ORG.valleCentral)].map((o, i) => ({
+    items: [ofertaDe(9, ORG.losAndes), ofertaDe(7, ORG.frigoSur), ofertaDe(4, ORG.valleCentral)].map((o, i) => ({
       oferta_id: o.id,
       cantidad: [2, 1, 2][i], // cajas
       precio_visto: o.precioUnitario
@@ -301,7 +306,7 @@ export async function seed(db: Db) {
       datosDespues: { estado: "activa" }
     })),
     { usuarioId: USR.editor, entidad: "producto", entidadId: 1, accion: "crear" as const, datosDespues: { sku: "ACE-0001", estado: "publicado" } },
-    // KAN-222: lo que no es alimento sale del catalogo de la demo.
+    // KAN-222 (y 2026-12-12, frutas y verduras): lo que no es del rubro sale del catalogo de la demo.
     ...productos
       .filter((p) => p.estado === "archivado")
       .map((p) => ({
@@ -310,7 +315,7 @@ export async function seed(db: Db) {
         entidadId: p.id,
         accion: "editar" as const,
         datosAntes: { sku: p.sku, estado: "publicado" },
-        datosDespues: { sku: p.sku, estado: "archivado", motivo: "Catálogo solo de alimentos; sus ofertas quedan pausadas" },
+        datosDespues: { sku: p.sku, estado: "archivado", motivo: motivoArchivo(p.categoriaId) },
         creadoEn: new Date("2026-10-23T12:00:00Z")
       }))
   ]);

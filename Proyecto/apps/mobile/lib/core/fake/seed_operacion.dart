@@ -153,7 +153,7 @@ const seedCondiciones = <int, SeedCondiciones>{
 };
 
 // --- Documentos del proveedor (documentosDe en seed.ts) ---
-// Carpeta tributaria sin vencimiento; resolución sanitaria con fecha.
+// Inicio de actividades sin vencimiento; resolución sanitaria con fecha.
 
 const seedVencimientoSanitaria = {2: '2027-06-30', 3: '2026-11-15', 4: '2027-03-31', 5: '2027-01-31'};
 
@@ -467,4 +467,6 @@ const List<SeedOrdenDef> seedOrdenes = [
 
 // Carro abierto de El Fogón (seed.ts): (productoId, proveedorId, cantidad).
 // Cantidades en cajas (KAN-212).
-const seedCarroElFogon = [(9, 2, 2), (7, 4, 1), (15, 3, 2)];
+// Integración 12-12: la tercera línea era el tomate (Frutas y verduras,
+// despublicada); ahora son las lentejas de Valle Central, igual que seed.ts.
+const seedCarroElFogon = [(9, 2, 2), (7, 4, 1), (4, 3, 2)];

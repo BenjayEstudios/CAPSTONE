@@ -332,12 +332,6 @@ class _TarjetaOferta extends ConsumerWidget {
                   _Dato(icono: Icons.inventory_2_outlined, texto: 'Caja de ${oferta.unidadesPorCaja} un'),
                 if (oferta.cajasMinimas > 1)
                   _Dato(icono: Icons.shopping_bag_outlined, texto: 'Mínimo ${oferta.cajasMinimas} cajas'),
-                _Dato(
-                  icono: oferta.modalidad == ModalidadEntrega.retiro
-                      ? Icons.store_mall_directory_outlined
-                      : Icons.local_shipping_outlined,
-                  texto: oferta.modalidad.etiqueta,
-                ),
                 if (oferta.cajasDisponibles != null)
                   _Dato(
                     icono: Icons.check_circle_outline_rounded,
@@ -345,9 +339,14 @@ class _TarjetaOferta extends ConsumerWidget {
                   ),
               ],
             ),
-            if (_textoDespacho(proveedor) case final despacho?) ...[
-              const SizedBox(height: 8),
-              Text(despacho, style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave)),
+            const SizedBox(height: 10),
+            // Despacho y retiro, cada uno con su costo y si el proveedor lo
+            // ofrece (revisión del 2026-12-12: antes era un chip chico).
+            EntregaOferta(oferta: oferta),
+            if (proveedor.entregasATiempoPct != null && proveedor.entregasATiempoPct! > 0) ...[
+              const SizedBox(height: 6),
+              Text('${proveedor.entregasATiempoPct!.round()}% de sus entregas llegan a tiempo',
+                  style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave)),
             ],
             if (oferta.notasCliente != null) ...[
               const SizedBox(height: 6),
@@ -361,16 +360,6 @@ class _TarjetaOferta extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  String? _textoDespacho(ProveedorOferta p) {
-    final partes = [
-      if (p.costoDespacho != null) 'Despacho ${formatearClp(p.costoDespacho!)}',
-      if (p.despachoGratisDesde != null) 'gratis desde ${formatearClp(p.despachoGratisDesde!)}',
-      if (p.entregasATiempoPct != null && p.entregasATiempoPct! > 0)
-        '${p.entregasATiempoPct!.round()}% entregas a tiempo',
-    ];
-    return partes.isEmpty ? null : partes.join(' · ');
   }
 }
 
@@ -486,6 +475,87 @@ class _Dato extends StatelessWidget {
           Icon(icono, size: 14, color: AppColors.textoSuave),
           const SizedBox(width: 4),
           Flexible(child: Text(texto, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
+        ],
+      ),
+    );
+  }
+}
+
+// Cómo entrega este proveedor: despacho a domicilio (con su costo y desde
+// cuánto es gratis) y retiro en bodega (sin costo), con un check o una cruz
+// según lo ofrezca. Así se ve de un vistazo, sin abrir el checkout.
+class EntregaOferta extends StatelessWidget {
+  const EntregaOferta({super.key, required this.oferta});
+
+  final OfertaProducto oferta;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = oferta.proveedor;
+    final despacho = oferta.modalidad != ModalidadEntrega.retiro;
+    final retiro = oferta.modalidad != ModalidadEntrega.despacho;
+    final detalleDespacho = [
+      if (p.costoDespacho != null) p.costoDespacho == 0 ? 'gratis' : formatearClp(p.costoDespacho!),
+      if (p.despachoGratisDesde != null) 'gratis desde ${formatearClp(p.despachoGratisDesde!)}',
+    ].join(' · ');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(color: AppColors.superficie, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        children: [
+          _FilaEntrega(
+            icono: Icons.local_shipping_outlined,
+            titulo: 'Despacho a domicilio',
+            detalle: despacho ? (detalleDespacho.isEmpty ? null : detalleDespacho) : 'No ofrece',
+            ofrece: despacho,
+          ),
+          const SizedBox(height: 6),
+          _FilaEntrega(
+            icono: Icons.store_mall_directory_outlined,
+            titulo: 'Retiro en bodega',
+            detalle: retiro ? 'sin costo' : 'No ofrece',
+            ofrece: retiro,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilaEntrega extends StatelessWidget {
+  const _FilaEntrega({required this.icono, required this.titulo, required this.ofrece, this.detalle});
+
+  final IconData icono;
+  final String titulo;
+  final String? detalle;
+  final bool ofrece;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = ofrece ? AppColors.petroleo : AppColors.textoSuave;
+    return Semantics(
+      label: '$titulo: ${ofrece ? 'sí' : 'no'}${detalle != null && ofrece ? ', $detalle' : ''}',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Icon(icono, size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                text: titulo,
+                style: TextStyle(fontWeight: FontWeight.w700, color: color),
+                children: [
+                  if (detalle != null)
+                    TextSpan(
+                        text: ' · $detalle', style: const TextStyle(fontWeight: FontWeight.w500, color: AppColors.textoSuave)),
+                ],
+              ),
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+          Icon(ofrece ? Icons.check_circle_rounded : Icons.cancel_outlined,
+              size: 18, color: ofrece ? AppColors.exito : AppColors.textoSuave),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:cotizapp_mobile/features/ofertas/presentation/mis_ofertas_page.d
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/pruebas.dart' show tocarCerrarSesion;
 import '../carro/carro_flujo_test.dart' show entrarComo, irA;
 
 // Tarjeta de una oferta por el nombre del producto (la lista se construye a
@@ -127,8 +128,7 @@ void main() {
     await confirmar(tester, 'Pausar');
 
     await irA(tester, 'Cuenta');
-    await tester.tap(find.text('Cerrar sesión'));
-    await tester.pumpAndSettle();
+    await tocarCerrarSesion(tester);
     await tester.tap(find.text('Comprador'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Abarrotes'));
@@ -193,7 +193,7 @@ void main() {
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
     expect(find.text('Sin cupo (0 cajas)'), findsOneWidget);
-    expect(find.textContaining('Sin cupo: los compradores la ven'), findsOneWidget);
+    expect(find.textContaining('Sin cupo: los compradores no la ven'), findsOneWidget);
   });
 
   testWidgets('Reseñas se abre desde el Resumen y vuelve con Atrás', (tester) async {

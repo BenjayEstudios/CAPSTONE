@@ -53,6 +53,11 @@ const envSchema = z.object({
   // Una o varias (hasta 5) separadas por coma, ej. "a@x.cl, b@y.cl, c@z.cl":
   // sin espacios ni duplicados; un correo invalido impide arrancar.
   MAIL_REDIRIGIR_A: listaCorreosSchema({ nombre: "MAIL_REDIRIGIR_A" }).optional(),
+  // 2026-12-12: casilla(s) que reciben el Excel de nomina de pago de cada
+  // corrida de liquidaciones (la semanal de la tarea programada y cada
+  // deposito anticipado). Una o varias (hasta 5) separadas por coma. Vacia =
+  // no se envia (el Excel igual se descarga en admin-site Liquidaciones).
+  LIQUIDACIONES_CORREO_BANCO: listaCorreosSchema({ nombre: "LIQUIDACIONES_CORREO_BANCO" }).optional(),
   // URL del panel administrativo que se incluye en las invitaciones.
   ADMIN_SITE_URL: z.string().url().default("http://localhost:4300"),
   // URL del ecommerce: base de los enlaces de recuperacion de clave de compradores y proveedores.

@@ -46,6 +46,18 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `GET /calificaciones/recibidas` | ✅ | Calificaciones recibidas (KAN-135, API en KAN-200) |
 | `GET /alertas/proveedor` | ✅ | Alertas (KAN-137, KAN-101) |
 | `GET /ofertas` · `PATCH /ofertas/:id` | ✅ | Mis ofertas: pausar, reanudar, cupo y precio por caja (KAN-229, API de KAN-146) |
+| `POST /auth/recuperar` | ✅ | "¿Olvidaste tu contraseña?" (2026-12-12) |
+| `GET /cuenta/perfil` · `PATCH /cuenta/perfil` | 🆕 | Mi perfil (2026-12-12) |
+| `POST /cuenta/contrasena` | 🆕 | Cambiar contraseña (2026-12-12) |
+| `GET /proveedor/documentos` | ✅ + campos 🆕 | Documentos de la empresa y pantalla en revisión (2026-12-12) |
+| `GET /liquidaciones/anticipada` · `POST /liquidaciones/anticipada` | 🆕 | Depósito anticipado (2026-12-12) |
+| `GET /proveedor/ventas/resumen` | 🆕 | Badge "por preparar" y aviso de orden nueva (2026-12-12) |
+| `GET /proveedor/ventas/:envioId` | 🆕 | Detalle de la orden del distribuidor (2026-12-12) |
+| `POST /proveedor/ventas/:envioId/anular` | 🆕 | Anular productos con motivo (2026-12-12) |
+
+🆕 = definido en los contratos del agente backend del 2026-12-12 (detalle en
+[Endpoints del 2026-12-12](#endpoints-del-2026-12-12)); existe en QA cuando
+se despliegue ese backend. Mientras, la app cae a lo anterior donde puede.
 
 ## Convenciones
 
@@ -676,7 +688,7 @@ Token proveedor. Todo lo que la pestaña Alertas necesita en una llamada:
 ```json
 {
   "documentos": [
-    { "tipo": "carpeta_tributaria", "venceEn": null, "estado": "al_dia", "diasParaVencer": null },
+    { "tipo": "inicio_actividades", "venceEn": null, "estado": "al_dia", "diasParaVencer": null },
     { "tipo": "resolucion_sanitaria", "venceEn": "2026-11-15", "estado": "vencido", "diasParaVencer": -3 }
   ],
   "stockBajo": [{ "ofertaId": 17, "productoId": 9, "producto": "Leche entera", "cajasDisponibles": 20, "cajasIniciales": 39 }],
@@ -795,6 +807,76 @@ cambia. Respuesta `200 { "oferta": <igual que en GET>, "revisionPrecio": null }`
 - `409 PROVEEDOR_NO_ACTIVO` al publicar con la empresa sin aprobar;
   `400 VALIDACION` (`"(raiz): Indica al menos un campo a modificar"`,
   `"cajasDisponibles: Number must be greater than or equal to 0"`).
+
+## Endpoints del 2026-12-12
+
+Lo que la app lee y manda de los contratos "Cuenta y seguridad",
+"Documentos del proveedor y liquidaciones" y "Órdenes de venta del
+proveedor" (revisión de la presentación). Errores con la forma de siempre;
+los `400 VALIDACION` traen `"campo: mensaje; campo: mensaje"` y la app
+muestra un mensaje por línea sin el nombre del campo.
+
+### Cuenta y seguridad
+
+- `POST /auth/recuperar` `{email}` → `202 {ok: true}` siempre; `429
+  RATE_LIMIT`. El enlace del correo abre la web (`/restablecer-clave`).
+- `GET /cuenta/perfil` → `{usuario: {id, nombre, email, rut, telefono},
+  organizacion: {id, tipo, estado, razonSocial, rut, nombreFantasia, giro,
+  telefono, emailContacto, editable}, direccion, direcciones}`.
+- `PATCH /cuenta/perfil` `{nombre, telefono, empresa?: {razonSocial, rut,
+  nombreFantasia, giro, telefono}}` → el perfil completo. `telefono: null`
+  borra (`""` es 400). La app manda `empresa` solo si
+  `organizacion.editable`. Errores: `RUT_EN_USO` (409),
+  `ORGANIZACION_NO_EDITABLE` (403).
+- `POST /cuenta/contrasena` `{claveActual, claveNueva}` → `{ok: true}`; `400
+  CLAVE_ACTUAL_INCORRECTA` (400 y no 401, para no cerrar la sesión),
+  `CLAVE_REPETIDA`, `VALIDACION` (política).
+- Política de contraseña: 12 a 72 caracteres, mayúscula, minúscula, número y
+  símbolo (`core/format/politica_clave.dart`). RUT canónico `12345678-5`;
+  teléfono `+56 9 1234 5678`.
+
+### Documentos y liquidaciones del distribuidor
+
+- `GET /proveedor/documentos` → `items[]` con `tipo`
+  (`inicio_actividades | resolucion_sanitaria | vigencia`), `nombre`,
+  `descripcion`, `dondeObtener`, `requiereVencimiento`, `estado` (vigencia o
+  `falta`), `revision` (`sin_subir | pendiente | aprobado | rechazado`) y
+  `actual: {venceEn, diasParaVencer, revisionEstado, motivoRechazo,
+  revisadoEn}`; `resumen: {aprobados, pendientes, rechazados, sinSubir,
+  completo}`. Sin `revision` ni `resumen` (forma anterior), la app los
+  calcula desde `actual`.
+- `GET /liquidaciones/mias`: cada liquidación suma `tipo` (`semanal |
+  anticipada`) y `comisionAnticipo`.
+- `GET /liquidaciones/anticipada` → `{disponible, motivo, mensaje,
+  acumulado: {envios, montoBruto, comision, montoNeto, desde, hasta},
+  comisionAnticipo, netoARecibir, tramo, tramos, solicitudAbierta}`.
+  `motivo`: `SIN_PENDIENTES | ANTICIPO_ABIERTO | MONTO_INSUFICIENTE`.
+- `POST /liquidaciones/anticipada` `{netoConfirmado}` → `201 {liquidacion,
+  corridaId}`. `409 ACUMULADO_CAMBIO` si cambió lo acumulado: la app recarga
+  la vista previa. Comisión: menos de $300.000 → $3.000; $300.000 a
+  $1.999.999 → 1,5 % con tope de $10.000; $2.000.000 o más → 1 %.
+
+### Órdenes de venta del distribuidor
+
+- `GET /proveedor/ventas/resumen` → `{porDespachar, enPreparacion,
+  pendientes, ultima: {envioId, ordenId, folio, cliente, fecha} | null}`.
+  La app lo relee cada 45 s; si responde 404 (backend anterior), cuenta con
+  `GET /ordenes`.
+- `GET /proveedor/ventas/:envioId` (el `envioId` es `envios[0].id` de
+  `GET /ordenes/:id`) → la app usa `puedeAnular`, `cliente.contacto`,
+  `lineas[].anulada: {motivo, motivoTexto, detalle, en}`, `montos:
+  {productos, anulado, despacho, despachoDevuelto, comision, recibes}`,
+  `historial[]: {fecha, tipo, texto, usuario}` y `calificacion`. Si falla,
+  el detalle se muestra solo con `GET /ordenes/:id`.
+- `POST /proveedor/ventas/:envioId/anular` `{lineas, motivo, detalle?}`
+  (`motivo`: `sin_stock | producto_danado | error_precio | otro`; `otro`
+  exige `detalle`) → `201 {estado, monto, despachoDevuelto, reembolso:
+  {resultado}, correo}`. Errores: `LINEA_INVALIDA`, `LINEA_YA_ANULADA`,
+  `ENVIO_NO_ANULABLE`, `ORDEN_NO_PAGADA`, `ORDEN_REEMBOLSADA`.
+- `PATCH /ordenes/envios/:id/estado`: el proveedor ya no puede pasar a
+  `cancelado` (`409 USAR_ANULACION`); la app nunca lo hizo.
+- Las ofertas con `cajasDisponibles: 0` no se muestran al comprador (la app
+  igual las filtra en la ficha por si un backend anterior las manda).
 
 ## Notas para backend
 

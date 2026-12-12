@@ -80,6 +80,11 @@ export interface CambioOferta {
   cambiadoEn: string;
 }
 
+/** Maximo que acepta GET /ofertas por pagina (oferta.dto.ts). */
+export const TAMANO_PAGINA_OFERTAS = 100;
+/** Tope de paginas al cargar todas: 5.000 ofertas. */
+export const MAX_PAGINAS_OFERTAS = 50;
+
 /** GET /ofertas/comparacion (KAN-104). */
 export interface ComparacionOferta {
   ofertaId: number;
@@ -213,6 +218,27 @@ export class OfertasProveedorService {
     if (f.estado) p.set("estado", f.estado);
     if (f.q?.trim()) p.set("q", f.q.trim());
     return firstValueFrom(this.api.get<{ items: OfertaProveedor[]; total: number }>(`/ofertas?${p}`));
+  }
+
+  /**
+   * Todas mis ofertas (KAN-250): la API entrega como mucho 100 por pagina, asi
+   * que pide las paginas siguientes mientras falten (items < total). Se corta
+   * si una pagina llega vacia o tras MAX_PAGINAS_OFERTAS, para no quedar en un
+   * bucle si el total cambia mientras se carga.
+   */
+  async listarTodas(): Promise<{ items: OfertaProveedor[]; total: number }> {
+    const primera = await this.listar({ pagina: 1, tamano: TAMANO_PAGINA_OFERTAS });
+    const items = [...primera.items];
+    let total = primera.total;
+    for (let pagina = 2; items.length < total && pagina <= MAX_PAGINAS_OFERTAS; pagina++) {
+      const r = await this.listar({ pagina, tamano: TAMANO_PAGINA_OFERTAS });
+      if (!r.items.length) break;
+      items.push(...r.items);
+      total = r.total;
+    }
+    // Una oferta puede repetirse si otra se borro o se creo entre paginas.
+    const unicas = [...new Map(items.map((o) => [o.id, o])).values()];
+    return { items: unicas, total };
   }
 
   /** Editar precio o stock, pausar o reactivar. El backend deja cada cambio de precio o stock en el historial. */

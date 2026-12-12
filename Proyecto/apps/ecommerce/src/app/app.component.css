@@ -25,19 +25,40 @@
 .btn-buscar:hover { background: var(--color-primary-600); }
 
 .acciones { display: flex; align-items: center; gap: 16px; }
-.carro { flex-direction: column; align-items: flex-end; gap: 0; padding: 7px 12px; text-align: right; white-space: nowrap; }
-.carro small { font-family: var(--font-body); font-weight: 400; font-size: 11.5px; color: var(--color-text-soft); }
+.carro { white-space: nowrap; min-height: 44px; }
+/* "Mi panel" del proveedor con el badge de ordenes por preparar (2026-12-12). */
+.carro.mi-panel { display: inline-flex; align-items: center; }
+
+/* Boton del carro (2026-12-12): icono con la cantidad en un badge (oculto en
+   0) y el monto solo si hay productos. Abre el carro lateral. */
+.boton-carro { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 16px 6px 10px; border-radius: var(--radius-pill);
+  border: 1px solid var(--color-divider); background: var(--color-card); color: var(--color-text); font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; white-space: nowrap; --icono: 24px;
+  transition: background-color .15s, border-color .15s, box-shadow .15s; }
+.boton-carro:hover { background: var(--color-primary-100); border-color: color-mix(in srgb, var(--color-primary) 40%, transparent); }
+.boton-carro:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.boton-carro.con-productos { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+.boton-carro.con-productos:hover { background: var(--tinta-clara); }
+.icono-carro { position: relative; display: inline-grid; place-items: center; width: 30px; height: 30px; }
+.badge { position: absolute; top: -7px; right: -9px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--color-menta); color: var(--tinta);
+  font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--tinta); animation: latido .3s ease-out; }
+@keyframes latido { from { transform: scale(.6); } to { transform: scale(1); } }
+.monto { font-family: var(--font-heading); font-variant-numeric: tabular-nums; }
+.texto-carro { font-weight: 600; }
 .cuenta { display: flex; align-items: center; gap: 12px; }
 .saludo { display: flex; flex-direction: column; line-height: 1.2; text-align: right; font-weight: 600; font-size: 14px; }
 .saludo small { font-weight: 400; font-size: 12px; color: var(--color-text-soft); }
 .salir, .pedidos { font-size: 13px; }
 .pedidos { white-space: nowrap; }
 
-/* Barra de categorias: nivel 1 en negrita, nivel 2 normal; en pantallas chicas se desplaza de lado. */
-.categorias { display: flex; gap: 20px; overflow-x: auto; padding-block: 8px 0; border-bottom: 1px solid var(--color-divider); scrollbar-width: thin; }
-.categorias a { white-space: nowrap; font-size: 13.5px; color: var(--color-text-soft); text-decoration: none; padding-bottom: 8px; border-bottom: 2px solid transparent; }
-.categorias a.raiz { color: var(--color-text); font-weight: 700; }
-.categorias a:hover, .categorias a.activo { border-bottom-color: var(--color-primary); color: var(--color-text); }
+/* Barra de secciones: pocas entradas, en una fila que se desliza de lado si no cabe. */
+.secciones-barra { border-bottom: 1px solid var(--color-divider); }
+.secciones { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.secciones::-webkit-scrollbar { display: none; }
+.secciones a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--color-text-soft); text-decoration: none; border-bottom: 3px solid transparent; }
+.secciones a:hover { color: var(--color-text); border-bottom-color: color-mix(in srgb, var(--color-primary) 40%, transparent); }
+.secciones a.activo { color: var(--color-text); border-bottom-color: var(--color-primary); }
+.secciones a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.secciones .vender { margin-left: auto; color: var(--color-primary); }
 
 .principal { flex: 1; }
 /* Pie marino con ondas arriba, como las superficies oscuras del admin-site. */
@@ -57,10 +78,12 @@
   .franja-fin { display: none; }
 }
 @media (max-width: 560px) {
-  .lema, .saludo small, .carro small { display: none; }
+  .lema, .saludo small, .texto-carro { display: none; }
+  .boton-carro { padding: 6px 12px 6px 8px; }
+  .secciones .vender { display: none; }
   .franja-fila > span::after { content: none !important; }
   .franja-fila { gap: 4px 14px; }
-  .carro { padding: 7px 9px; font-size: 13px; }
+  .carro { padding: 7px 12px; font-size: 13px; }
   /* En un telefono no cabe todo en la fila de la marca: queda el carro y
      Salir o Ingresar ("Crear cuenta" sigue a un toque desde Ingresar). */
   .saludo, .cuenta .btn-primary { display: none; }
@@ -71,8 +94,19 @@
   .acciones { gap: 10px; }
   .cuenta .btn-primary { padding: 8px 10px; }
 }
+@media (max-width: 420px) {
+  /* En un telefono chico el boton del carro queda en icono + badge: el monto se ve al abrirlo. */
+  .boton-carro .monto { display: none; }
+  .boton-carro { padding: 6px 10px; }
+}
 @media (max-width: 359px) {
   /* Solo el isotipo (el <source> del <picture>). */
   .logo { width: auto; }
   .logo img { width: auto; height: 40px; }
 }
+
+/* KAN-249: primer elemento con Tab; oculto hasta que recibe el foco. */
+.saltar { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: var(--radius-md); background: var(--color-primary); color: #fff; font-weight: 700; text-decoration: none; box-shadow: var(--shadow-card); transition: top .12s; }
+.saltar:focus, .saltar:focus-visible { top: 12px; outline: 2px solid #fff; outline-offset: -4px; }
+/* El <main> recibe el foco por programa (tabindex="-1"): sin marco. */
+.principal:focus { outline: none; }

@@ -1,5 +1,8 @@
 import { HttpErrorResponse } from "@angular/common/http";
-import { AfterViewInit, Component, ElementRef, HostListener, inject, signal, viewChild } from "@angular/core";
+import { AfterViewInit, Component, computed, ElementRef, HostListener, inject, signal, viewChild } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, Router } from "@angular/router";
+import { map } from "rxjs";
 import {
   InventarioService,
   MovimientoInventario,
@@ -8,6 +11,29 @@ import {
   TipoMovimientoManual
 } from "../../core/proveedor/inventario.service";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
+import { OfertaProveedor, OfertasProveedorService } from "../../core/proveedor/ofertas-proveedor.service";
+import { escribirFiltros, filtrosActivos, leerFiltros, normalizar } from "../../shared/filtros/filtros-url";
+
+/** Filtros del inventario en la URL (2026-12-12): busqueda y cupo para el stock, tipo para los movimientos. */
+export const CLAVES_FILTRO_INVENTARIO = ["q", "cupo", "tipo"] as const;
+export type FiltroCupo = "igualado" | "sobre" | "bajo" | "sin_oferta" | "sin_cifra";
+
+/** Categoria del cupo de una fila (la misma cuenta que estadoCupo). */
+export function categoriaCupo(s: StockInventario): FiltroCupo {
+  if (!s.oferta) return "sin_oferta";
+  if (s.oferta.cajasDisponibles === null) return "sin_cifra";
+  if (s.diferencia === null || s.diferencia === 0) return "igualado";
+  return s.diferencia > 0 ? "sobre" : "bajo";
+}
+
+export function filtrarStock(lista: StockInventario[], f: { q: string | null; cupo: string | null }): StockInventario[] {
+  const q = normalizar(f.q);
+  return lista.filter(
+    (s) =>
+      (!f.cupo || categoriaCupo(s) === f.cupo) &&
+      (!q || normalizar([s.producto.nombre, s.producto.sku, s.producto.ean, s.producto.formato].filter(Boolean).join(" ")).includes(q))
+  );
+}
 
 export const ETIQUETA_TIPO: Record<TipoMovimiento, string> = {
   entrada: "Entrada",
@@ -39,6 +65,27 @@ export function cantidadConSigno(n: number): string {
   return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
 }
 
+/** Resultados de "Buscar por nombre" (KAN-251). */
+export const MAX_RESULTADOS_NOMBRE = 8;
+
+/**
+ * La fila de inventario de un producto elegido por nombre (KAN-251) que
+ * todavia no esta en el inventario: lo mismo que devuelve el lector para un
+ * producto sin stock (cajas null), con el cupo de la oferta propia. La API
+ * revalida el producto al registrar el movimiento.
+ */
+export function filaDesdeOferta(o: OfertaProveedor): StockInventario {
+  return {
+    producto: { id: o.producto.id, sku: o.producto.sku, ean: null, nombre: o.producto.nombre, marca: null, formato: o.producto.formato, unidad: o.producto.unidad, estado: "publicado" },
+    cajas: null,
+    reservadas: 0,
+    cupoLibre: null,
+    actualizadoEn: null,
+    oferta: { id: o.id, estado: o.estado, cajasDisponibles: o.cajasDisponibles, unidadesPorCaja: o.unidadesPorCaja },
+    diferencia: null
+  };
+}
+
 /** Como se compara el cupo de la oferta con el stock libre. */
 export function estadoCupo(s: StockInventario): { texto: string; tono: "aviso" | "ok" | "neutro" } {
   if (!s.oferta) return { texto: "Sin oferta", tono: "neutro" };
@@ -64,7 +111,36 @@ export function estadoCupo(s: StockInventario): { texto: string; tono: "aviso" |
 })
 export class InventarioProveedorComponent implements AfterViewInit {
   private readonly servicio = inject(InventarioService);
+  private readonly ofertas = inject(OfertasProveedorService);
   private readonly campoCodigo = viewChild<ElementRef<HTMLInputElement>>("campoCodigo");
+  private readonly campoNombre = viewChild<ElementRef<HTMLInputElement>>("campoNombre");
+
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  /** Filtros de la URL (2026-12-12). */
+  readonly f = toSignal(this.route.queryParamMap.pipe(map((p) => leerFiltros(p, CLAVES_FILTRO_INVENTARIO))), { requireSync: true });
+  readonly activos = computed(() => filtrosActivos(this.f()));
+  readonly stockVisible = computed(() => filtrarStock(this.stock(), this.f()));
+  readonly movimientosVisibles = computed(() => {
+    const t = this.f().tipo;
+    return t ? this.movimientos().filter((m) => m.tipo === t) : this.movimientos();
+  });
+  readonly opcionesCupo: Array<{ valor: FiltroCupo; texto: string }> = [
+    { valor: "sobre", texto: "Cupo sobre el stock" },
+    { valor: "bajo", texto: "Cupo bajo el stock" },
+    { valor: "igualado", texto: "Igualado" },
+    { valor: "sin_cifra", texto: "Cupo sin cifra" },
+    { valor: "sin_oferta", texto: "Sin oferta" }
+  ];
+  readonly todosLosTipos = Object.keys(ETIQUETA_TIPO) as TipoMovimiento[];
+
+  cambiarFiltro(clave: (typeof CLAVES_FILTRO_INVENTARIO)[number], valor: string): void {
+    void escribirFiltros(this.router, this.route, { [clave]: valor });
+  }
+
+  limpiarFiltros(): void {
+    void escribirFiltros(this.router, this.route, { q: null, cupo: null, tipo: null });
+  }
 
   readonly tipos = TIPOS_MANUALES;
   readonly atajos = ATAJOS;
@@ -91,6 +167,13 @@ export class InventarioProveedorComponent implements AfterViewInit {
   readonly editandoCupo = signal<number | null>(null);
   readonly cupoPropuesto = signal(0);
   readonly igualando = signal(false);
+
+  /** "Buscar por nombre" (KAN-251): para productos sin EAN o si no hay lector. */
+  readonly porNombre = signal(false);
+  readonly consulta = signal("");
+  readonly resultados = signal<OfertaProveedor[] | null>(null);
+  readonly buscandoNombre = signal(false);
+  readonly errorNombre = signal(false);
 
   constructor() {
     void this.cargar();
@@ -157,7 +240,55 @@ export class InventarioProveedorComponent implements AfterViewInit {
     }
   }
 
-  /** Deja un producto listo para registrar (desde el lector o desde la tabla). */
+  alternarBusqueda(): void {
+    const abrir = !this.porNombre();
+    this.porNombre.set(abrir);
+    this.resultados.set(null);
+    this.errorNombre.set(false);
+    if (abrir) setTimeout(() => this.campoNombre()?.nativeElement.focus());
+    else this.enfocar();
+  }
+
+  /** Busca en las ofertas propias por nombre o SKU (GET /ofertas?q=). */
+  async buscarPorNombre(): Promise<void> {
+    const q = this.consulta().trim();
+    if (!q || this.buscandoNombre()) return;
+    // Si el lector escribio en este campo, es un codigo: va al escaneo de siempre.
+    if (/^\d{8,14}$/.test(q)) {
+      this.cerrarBusqueda();
+      this.codigo.set(q);
+      await this.escanear();
+      return;
+    }
+    this.buscandoNombre.set(true);
+    this.errorNombre.set(false);
+    try {
+      const r = await this.ofertas.listar({ q, pagina: 1, tamano: MAX_RESULTADOS_NOMBRE });
+      this.resultados.set(r.items);
+    } catch {
+      this.resultados.set(null);
+      this.errorNombre.set(true);
+    } finally {
+      this.buscandoNombre.set(false);
+    }
+  }
+
+  /** Carga el producto elegido como si se hubiera escaneado. */
+  elegirOferta(o: OfertaProveedor): void {
+    this.aviso.set(null);
+    const fila = this.stock().find((s) => s.producto.id === o.producto.id) ?? filaDesdeOferta(o);
+    this.cerrarBusqueda();
+    this.seleccionar(fila);
+  }
+
+  private cerrarBusqueda(): void {
+    this.porNombre.set(false);
+    this.consulta.set("");
+    this.resultados.set(null);
+    this.errorNombre.set(false);
+  }
+
+  /** Deja un producto listo para registrar (desde el lector, la tabla o la busqueda por nombre). */
   seleccionar(s: StockInventario): void {
     this.noEncontrado.set(null);
     this.actual.set(s);

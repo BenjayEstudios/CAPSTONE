@@ -1,15 +1,16 @@
 import { Component, computed, inject, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { firstValueFrom } from "rxjs";
 import { Categoria } from "./categorias.models";
 import { CategoriasService, mensajeDeError } from "./categorias.service";
-import { calcularCambiosOrden, ordenarHermanos, SLUG_REGEX, slugify } from "./categorias.util";
+import { calcularCambiosOrden, filtrarArbol, ordenarHermanos, SLUG_REGEX, slugify } from "./categorias.util";
 import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 @Component({
   selector: "app-categorias",
   standalone: true,
-  imports: [CargandoComponent, ReactiveFormsModule],
+  imports: [CargandoComponent, ReactiveFormsModule, RouterLink],
   templateUrl: "./categorias.component.html",
   styleUrl: "./categorias.component.css"
 })
@@ -27,6 +28,12 @@ export class CategoriasComponent {
   private slugManual = false;
 
   readonly raices = computed(() => ordenarHermanos(this.arbol()));
+  // Filtros (2026-12-12). Con un filtro activo no se reordena: el orden se
+  // calcula sobre los hermanos visibles.
+  readonly q = signal("");
+  readonly filtroEstado = signal<"" | "activa" | "oculta">("");
+  readonly filtrando = computed(() => !!(this.q().trim() || this.filtroEstado()));
+  readonly visibles = computed(() => filtrarArbol(this.raices(), this.q(), this.filtroEstado()));
   readonly totalSub = computed(() => this.arbol().reduce((n, c) => n + (c.hijos?.length ?? 0), 0));
   // Posibles padres: solo categorias de nivel 1 (y no la propia).
   readonly padresPosibles = computed(() => this.raices().filter((c) => c.id !== this.editando()?.id));
@@ -40,6 +47,11 @@ export class CategoriasComponent {
 
   constructor() {
     void this.cargar();
+  }
+
+  limpiarFiltros(): void {
+    this.q.set("");
+    this.filtroEstado.set("");
   }
 
   hijos(c: Categoria): Categoria[] {

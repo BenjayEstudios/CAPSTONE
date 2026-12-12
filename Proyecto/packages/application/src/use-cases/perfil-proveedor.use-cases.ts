@@ -47,7 +47,8 @@ const CAMPOS_ORGANIZACION = [
   "ofreceDespacho",
   "ofreceRetiro",
   "banco",
-  "cuentaBancaria"
+  "cuentaBancaria",
+  "tipoCuentaBancaria"
 ] as const;
 
 /**

@@ -9,7 +9,7 @@ import { CarroState } from "../../core/state/carro.state";
 import { SessionState } from "../../core/state/session.state";
 import { usuarioDePrueba } from "../../core/testing/usuario-de-prueba";
 import { cajasMinimas, precioPorUnidad, textoMinimo, textoPrecioCaja, unidadesDeCaja } from "../../shared/compra";
-import { ProductoComponent } from "./producto.component";
+import { conStock, ProductoComponent } from "./producto.component";
 
 const API = environment.apiUrl;
 // precio = el de UNA unidad (caja de 1 L); la oferta publica la caja de 12 (KAN-212).
@@ -197,5 +197,49 @@ describe("Ficha de producto (KAN-92, KAN-93)", () => {
     const figura = f.nativeElement.querySelector("figure.imagen") as HTMLElement;
     const atribucion = figura.querySelector(":scope > app-atribucion-imagen .atribucion") as HTMLElement;
     expect(atribucion.textContent!.replace(/\s+/g, " ")).toContain("Foto: Open Food Facts (contribuidor-off) · CC BY-SA 3.0");
+  });
+
+  it("entrega en chips: despacho con costo y plazo (y gratis sobre), retiro gratis o 'No despacha a tu zona'", async () => {
+    const f = await abrir("/producto/9", {
+      ...FICHA,
+      ofertas: [
+        oferta(18, 1090, "Los Andes Food Service"),
+        oferta(19, 1120, "Solo despacho", { modalidadEntrega: "despacho", plazoHoras: 48 }),
+        oferta(20, 1150, "Solo retiro", { modalidadEntrega: "retiro" }),
+        oferta(21, 1290, "Lejos", { modalidadEntrega: "despacho", proveedor: { ...oferta(21, 1, "Lejos").proveedor, costoDespacho: null } })
+      ]
+    });
+    const chips = ([...f.nativeElement.querySelectorAll("tbody tr")] as HTMLElement[]).map((tr) =>
+      Array.from(tr.querySelectorAll(".chip")).map((c) => Array.from(c.querySelectorAll("span, small")).map((t) => t.childNodes[0]!.textContent!.trim()).join(" | "))
+    );
+    expect(chips[0]).toEqual(["Despacho $4.990 · 24 h | Gratis sobre $150.000", "Retiro en tienda · gratis"]);
+    expect(chips[1]).toEqual(["Despacho $4.990 · 48 h | Gratis sobre $150.000"]);
+    expect(chips[2]).toEqual(["Retiro en tienda · gratis | Listo en 24 h"]);
+    expect(chips[3]).toEqual(["No despacha a tu zona"]);
+    expect(f.nativeElement.querySelector("tbody .chip-retiro app-icono")).not.toBeNull();
+  });
+
+  it("sin stock: la oferta va al final, marcada y sin Comprar; no cuenta para el precio mas bajo", async () => {
+    const f = await abrir("/producto/9", {
+      ...FICHA,
+      ofertas: [oferta(18, 1090, "Agotado", { cajasDisponibles: 0 }), oferta(19, 1120, "FrigoSur"), oferta(20, 1150, "Poco", { cajasDisponibles: 1, minimoCompra: 2 })]
+    });
+    const filas = ([...f.nativeElement.querySelectorAll("tbody tr")] as HTMLElement[]).map((r) => r.textContent!.replace(/\s+/g, " "));
+    expect(filas[0]).toContain("FrigoSur");
+    expect(filas[0]).toContain("Comprar");
+    expect(filas[1]).toContain("Agotado");
+    expect(filas[1]).toContain("Sin stock");
+    expect(filas[1]).not.toContain("Comprar");
+    // 1 caja con minimo de 2: tampoco se puede comprar.
+    expect(filas[2]).toContain("Sin stock");
+    expect(f.nativeElement.querySelector(".tinta-desfasada").textContent.trim()).toBe("$13.440");
+    expect(f.nativeElement.textContent.replace(/\s+/g, " ")).toContain("1 distribuidor publica este producto");
+    // comprar() tampoco deja agregar una agotada.
+    const nav = spyOn(TestBed.inject(Router), "navigate").and.resolveTo(true);
+    await f.componentInstance.comprar(f.componentInstance.ficha()!.ofertas[0]!);
+    expect(nav).not.toHaveBeenCalled();
+    expect(f.componentInstance.aviso()).toBeNull();
+    expect(conStock({ cajasDisponibles: null, minimoCompra: 5 })).toBeTrue();
+    expect(conStock({ cajasDisponibles: 0, minimoCompra: null })).toBeFalse();
   });
 });

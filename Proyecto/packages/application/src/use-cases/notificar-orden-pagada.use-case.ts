@@ -31,8 +31,11 @@ function direccionTexto(d: DireccionEntregaInfo | null | undefined): string {
   return `Despacho a ${[calle, d.complemento, d.comunaNombre, d.regionNombre].filter(Boolean).join(", ")}`;
 }
 
-/** Envio de la orden en la forma que usan los bloques del correo. */
-function envioCorreo(e: EnvioConLineas, direccion: DireccionEntregaInfo | null | undefined): EnvioCorreo {
+/**
+ * Envio de la orden en la forma que usan los bloques del correo. Las lineas
+ * anuladas por el proveedor (2026-12-12) no se listan: el subtotal ya no las cuenta.
+ */
+export function envioCorreo(e: EnvioConLineas, direccion: DireccionEntregaInfo | null | undefined): EnvioCorreo {
   if (!Array.isArray(e.lineas) || typeof e.subtotal !== "number") throw new Error("Envio sin detalle");
   const punto = e.puntoRetiro;
   const entrega =
@@ -46,7 +49,7 @@ function envioCorreo(e: EnvioConLineas, direccion: DireccionEntregaInfo | null |
     modalidad: e.modalidad,
     entrega,
     plazoHoras: e.plazoHoras ?? null,
-    lineas: (e.lineas ?? []).map((l) => ({
+    lineas: (e.lineas ?? []).filter((l) => !l.anuladaEn).map((l) => ({
       producto: l.nombreProducto,
       formato: l.formato,
       cajas: l.cantidad,

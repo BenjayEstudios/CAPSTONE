@@ -64,8 +64,9 @@
           </thead>
           <tbody>
             @for (l of e.lineas; track l.ofertaId) {
-              <tr>
-                <th scope="row">{{ l.nombreProducto }}@if (l.formato) { <small>{{ l.formato }}</small> }</th>
+              <tr [class.anulada]="!!l.anuladaEn">
+                <th scope="row"><span class="producto">{{ l.nombreProducto }}</span>@if (l.formato) { <small>{{ l.formato }}</small> }
+                  @if (l.anuladaEn) { <small class="motivo-anulacion">Anulado por el distribuidor: {{ motivoAnulacion(l.motivoAnulacion) }}@if (l.detalleAnulacion) { — {{ l.detalleAnulacion }} }. Te devolvemos su monto.</small> }</th>
                 <td class="num">{{ l.cantidad }}</td>
                 <td class="num">{{ clp(l.precioUnitario) }}</td>
                 <td class="num">{{ clp(l.totalLinea) }}</td>

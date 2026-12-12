@@ -3,7 +3,8 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { CheckoutService } from "../../core/checkout/checkout.service";
 import { Comuna } from "../../core/models/checkout.models";
-import { AlertasProveedor, CambiosPerfil, PanelProveedorService, PerfilProveedor } from "../../core/proveedor/panel-proveedor.service";
+import { BANCOS_CHILE, ETIQUETA_TIPO_CUENTA, TIPOS_CUENTA_BANCARIA } from "../../core/proveedor/catalogos-proveedor";
+import { AlertasProveedor, CambiosPerfil, PanelProveedorService, PerfilProveedor, TipoCuentaBancaria } from "../../core/proveedor/panel-proveedor.service";
 import { SessionState } from "../../core/state/session.state";
 import { verificacionCuenta } from "./verificacion";
 import { formatearRut } from "./clientes.component";
@@ -26,6 +27,8 @@ export interface FormularioPerfil {
   despachoGratisDesde: number | null;
   modalidad: Modalidad;
   banco: string;
+  /** "" = sin elegir. */
+  tipoCuentaBancaria: TipoCuentaBancaria | "";
   cuentaBancaria: string;
 }
 
@@ -49,6 +52,7 @@ export function formularioDesde(p: PerfilProveedor): FormularioPerfil {
     despachoGratisDesde: p.despachoGratisDesde,
     modalidad: p.ofreceDespacho && p.ofreceRetiro ? "ambos" : p.ofreceRetiro ? "retiro" : "despacho",
     banco: t(p.banco),
+    tipoCuentaBancaria: p.tipoCuentaBancaria ?? "",
     cuentaBancaria: t(p.cuentaBancaria)
   };
 }
@@ -62,6 +66,7 @@ export function cambiosPerfil(p: PerfilProveedor, f: FormularioPerfil): CambiosP
   if (f.nombreFantasia.trim() !== o.nombreFantasia) c.nombreFantasia = f.nombreFantasia.trim();
   if (f.emailContacto.trim() !== o.emailContacto) c.emailContacto = f.emailContacto.trim();
   for (const k of ["giro", "telefono", "banco", "cuentaBancaria"] as const) if (f[k].trim() !== o[k]) c[k] = nulo(f[k]);
+  if (f.tipoCuentaBancaria !== o.tipoCuentaBancaria) c.tipoCuentaBancaria = f.tipoCuentaBancaria || null;
   if (f.horaCorte !== o.horaCorte) c.horaCorte = f.horaCorte || null;
   const estandar = numero(f.plazoEstandarHoras);
   if (estandar !== null && estandar !== p.plazoEstandarHoras) c.plazoEstandarHoras = estandar;
@@ -96,6 +101,17 @@ export function problemasPerfil(f: FormularioPerfil, tieneBodega: boolean): stri
   return p;
 }
 
+/**
+ * Bancos del selector (BANCOS_CHILE). Un banco guardado que no esta en la
+ * lista (texto libre de antes) se conserva como primera opcion para no
+ * perderlo al guardar otra cosa.
+ */
+export function opcionesBanco(actual: string | null | undefined): string[] {
+  const nombres = BANCOS_CHILE.map((b) => b.nombre);
+  const a = actual?.trim();
+  return a && !nombres.includes(a) ? [a, ...nombres] : nombres;
+}
+
 const MES = new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric", timeZone: "UTC" });
 
 // /proveedor/perfil (KAN-108): los datos de la ficha publica y de los
@@ -125,6 +141,9 @@ export class PerfilProveedorComponent {
   f: FormularioPerfil | null = null;
 
   readonly rut = formatearRut;
+  readonly tiposCuenta = TIPOS_CUENTA_BANCARIA.map((v) => ({ valor: v, etiqueta: ETIQUETA_TIPO_CUENTA[v] }));
+  /** Bancos del selector, con el guardado aunque no este en la lista. */
+  readonly bancos = computed(() => opcionesBanco(this.perfil()?.banco));
   /** Comunas agrupadas por region, en el orden que trae /comunas (norte a sur). */
   readonly regionesComunas = computed(() => {
     const grupos: Array<{ region: string; comunas: Comuna[] }> = [];
@@ -148,7 +167,8 @@ export class PerfilProveedorComponent {
   readonly cuenta = computed(() => {
     const p = this.perfil();
     if (!p?.banco && !p?.cuentaBancaria) return "Sin cuenta registrada";
-    return [p.banco, p.cuentaBancaria ? `cta. …${p.cuentaBancaria.slice(-4)}` : null].filter(Boolean).join(" · ");
+    const tipo = p.tipoCuentaBancaria ? ETIQUETA_TIPO_CUENTA[p.tipoCuentaBancaria] : null;
+    return [p.banco, tipo, p.cuentaBancaria ? `cta. …${p.cuentaBancaria.slice(-4)}` : null].filter(Boolean).join(" · ");
   });
 
   constructor() {

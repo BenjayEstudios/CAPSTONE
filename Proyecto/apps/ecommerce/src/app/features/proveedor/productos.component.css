@@ -12,7 +12,7 @@ h2 small { font-family: var(--font-body); font-weight: 400; font-size: 13px; col
 .derecha { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .mensaje { margin-bottom: 12px; }
 
-.tabla-contenedor { overflow-x: auto; background: var(--color-card); border: 1px solid var(--color-divider); }
+.tabla-contenedor { position: relative; overflow-x: auto; background: var(--color-card); border: 1px solid var(--color-divider); }
 .tabla { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 980px; }
 .tabla th, .tabla td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--color-divider); vertical-align: middle; }
 .tabla thead th { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-soft); font-weight: 600; }

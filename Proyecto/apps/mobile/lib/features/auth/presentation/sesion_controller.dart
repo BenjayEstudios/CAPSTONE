@@ -48,6 +48,19 @@ class SesionController extends AsyncNotifier<Sesion?> {
     state = const AsyncData(null);
   }
 
+  // "Mi perfil" cambió el nombre: se refleja al tiro en los encabezados. Lo
+  // guardado en el dispositivo se pone al día en el próximo GET /auth/me.
+  void renombrar(String nombre) {
+    final s = state.valueOrNull;
+    if (s == null || s.usuario.nombre == nombre) return;
+    final u = s.usuario;
+    state = AsyncData(Sesion(
+      token: s.token,
+      perfil: s.perfil,
+      usuario: UsuarioSesion(id: u.id, nombre: nombre, email: u.email, rol: u.rol, organizacion: u.organizacion),
+    ));
+  }
+
   // La API respondió 401 a un request con token: el JWT expiró o se
   // revocó. Se descarta la sesión y el router vuelve al login.
   Future<void> expirar() async {

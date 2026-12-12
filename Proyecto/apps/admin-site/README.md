@@ -29,6 +29,7 @@ pnpm install
 pnpm dev     # ng serve, puerto 4300 por defecto, apunta a apps/backend en :8000
 pnpm build
 pnpm test
+pnpm test:coverage   # las mismas pruebas, con cobertura en coverage/ (karma.coverage.conf.js, KAN-240)
 ```
 
 Puerto 4300 (distinto del 4200 de `apps/ecommerce`) para poder correr ambos
@@ -102,6 +103,63 @@ Cotizapp, con selector **Escritorio · 680 px / Móvil · 375 px**. El cuerpo
 que se edita es HTML parcial: el encabezado, los estilos y el pie los agrega
 el backend. Las variables de bloque (detalle, botones), que arma el sistema,
 llevan la marca **Bloque** (`docs/desarrollo/CORREO-DISENO.md`).
+
+## Análisis descriptivo y tecnología emergente (2026-12-12)
+
+El dashboard de plataforma abre con `AnalisisDescriptivoComponent`
+(`features/dashboard/analisis-descriptivo.component.*`,
+`GET /dashboard/analisis?periodo=7d|30d|90d|mes&mes=`). Responde "¿qué ha
+sucedido?" en el período elegido contra el anterior de igual largo.
+
+- **Bloques:** lo esencial (3 frases), KPIs con variación, ventas por día
+  (líneas actual vs anterior con detalle por mouse o teclado y tabla
+  alternativa), categorías, productos, proveedores, compradores nuevos y
+  recurrentes, búsquedas sin resultado, conversión y comunas.
+- **Frases:** cada bloque trae su frase interpretativa armada en el backend.
+- **Tecnología emergente:** `TecnologiaIaComponent` muestra el uso de la
+  lectura de listas de precios con IA (KAN-236), leído de `auditoria_log`, con
+  el ahorro de tiempo estimado y su supuesto (60 s por oferta).
+- **Colores:** validados con la skill dataviz (`analisis.util.ts`).
+- **Detalle del mes:** el resumen mensual (KAN-113/154/220) sigue debajo.
+
+## Órdenes y Reembolsos (2026-12-12)
+
+- `features/ordenes/` lista con `GET /admin/ordenes` (solo admin; `GET /ordenes`
+  sigue siendo el de comprador y proveedor). Los filtros y la orden abierta
+  viven en la URL; `?problema=1` muestra las "con problema" que cuenta el menú.
+- `features/reembolsos/` lista las notas de crédito con `GET /reembolsos` y abre
+  una orden con `?folio=`; emitir sigue siendo `POST /ordenes/:id/reembolsos`.
+- Los estados se muestran con `<app-chip-estado [estado] [texto]>`; el tono
+  sale de `TONO_ESTADO` en `ordenes.util.ts`.
+
+## Pendientes en el menú (2026-12-12)
+
+`core/navigation/pendientes.service.ts` pide `GET /admin/pendientes` al entrar,
+al navegar y cada 60 s (fuera de la zona de Angular; no pide con la pestaña
+oculta). Cada módulo de `MODULOS` puede declarar `pendiente` (clave y cómo se
+lee: "caso abierto"/"casos abiertos"); el shell dibuja el badge y le da al
+enlace el nombre accesible "Moderación, 3 casos abiertos".
+
+## Despublicar productos (2026-12-12)
+
+Catálogo maestro: Despublicar/Publicar por fila, selección múltiple y acciones
+masivas ("sin imagen", "categoría completa") con motivo obligatorio, vía
+`POST /productos/publicacion`. Despublicado = estado `archivado` (se muestra
+como "Despublicado"; `ETIQUETA_ESTADO` en `catalogo-publicacion.util.ts`).
+## Recuperar la contraseña y campos de contraseña (2026-12-12)
+- **Rutas públicas** (sin guard, con o sin sesión), en `features/recuperar-clave/`:
+  - `/recuperar-clave`: pide el correo y llama a `POST /auth/recuperar`. El mensaje es siempre el mismo, exista o no la cuenta. Un 429 (`RATE_LIMIT`) dice cuánto esperar si llega `Retry-After`.
+  - `/restablecer-clave?token=…`: el backend arma este enlace con `ADMIN_SITE_URL`. Pide la contraseña nueva dos veces, con el indicador en vivo de requisitos, y llama a `POST /auth/restablecer`. Si sale bien, vuelve a `/login?motivo=clave-actualizada` con el aviso "Tu contraseña se actualizó…". `ENLACE_INVALIDO` muestra "Pedir un enlace nuevo"; sin token, avisa que el enlace llegó incompleto.
+- **Login:** enlace "¿Olvidaste tu contraseña?". El marco Laguna (hero y tarjeta) es `features/login/pantalla-acceso.component` y el contenido común de la tarjeta está en `features/login/acceso.css`. Lo comparten las tres pantallas.
+- **Interceptor:** `RUTAS_API_PUBLICAS` (login, recuperar, restablecer) van sin token y su 401 no redirige al login.
+- **`shared/ui/campo-clave.component.ts`** (`<app-campo-clave para="id">`): envuelve el `<input type="password">`, que conserva su `formControlName`, y agrega el botón ojito. El botón es `type="button"`, con `aria-label` Mostrar/Ocultar contraseña, `aria-pressed`, `aria-controls`, 44 px y SVG en línea. Va en todos los campos de contraseña; el código 2FA no lo lleva.
+- **`shared/ui/requisitos-clave.component.ts`** (`<app-requisitos-clave [clave]>`): lista cada requisito de `evaluarClave()` con ícono y el texto "cumplido"/"pendiente" para lectores de pantalla, en `aria-live="polite"`.
+- **`shared/validacion/validadores.ts`:** `rutValidator`, `telefonoValidator`, `claveValidator`, `clavesIgualesValidator` y los mensajes `mensajeRut` y `mensajeTelefono`. Las reglas no se duplican: vienen de `packages/domain/src/validaciones/reglas-cuenta.ts`, con el alias `@cotizapp/reglas-cuenta` de `tsconfig.json`.
+- **Usuarios:**
+  - en crear y editar, cada campo muestra su error debajo, al salir del campo o al intentar guardar;
+  - el RUT, solo al crear y opcional, exige el dígito verificador y se formatea al salir (`12.345.678-5`);
+  - el teléfono chileno es opcional, con placeholder `+56 9 1234 5678`;
+  - al backend van normalizados: RUT `12345678-5` y teléfono `+56 9 1234 5678`, o `null` si se borra al editar.
 
 ## Estado actual
 

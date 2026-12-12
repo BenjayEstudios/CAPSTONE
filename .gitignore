@@ -1,0 +1,3 @@
+# Raíz del repo CAPSTONE. Lo del monorepo se ignora en Proyecto/.gitignore.
+# Turborepo deja su caché en .turbo/ también si se corre desde la raíz.
+.turbo/

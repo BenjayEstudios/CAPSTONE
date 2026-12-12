@@ -53,6 +53,7 @@ function usuarios(inicial: UsuarioConContexto[] = []) {
 function cuentas(filas: UsuarioConContexto[]) {
   const creadas: NuevaCuenta[] = [];
   const claves: Array<{ id: number; hash: string }> = [];
+  const auditorias: unknown[] = [];
   const repo: CuentaRepository = {
     crear: async (c) => {
       if (filas.some((f) => f.usuario.email === c.usuario.email)) return { ok: false, conflicto: "email" };
@@ -70,13 +71,17 @@ function cuentas(filas: UsuarioConContexto[]) {
     },
     guardarSecretoMfaPendiente: async () => {},
     activarMfa: async () => {},
-    actualizarClave: async (id, hash) => {
+    registrarAuditoria: async (a) => void auditorias.push(a),
+    perfil: async () => null,
+    actualizarPerfil: async () => ({ ok: true }),
+    actualizarClave: async (id, hash, auditoria) => {
       claves.push({ id, hash });
+      if (auditoria) auditorias.push(auditoria);
       const f = filas.find((x) => x.usuario.id === id);
       if (f) f.usuario.hashClave = hash;
     }
   };
-  return { repo, creadas, claves };
+  return { repo, creadas, claves, auditorias };
 }
 
 describe("normalizarRut", () => {
@@ -152,14 +157,14 @@ describe("registrarComprador", () => {
     const u = usuarios();
     const c = cuentas(u.filas);
     const r = await registrarComprador({ cuentaRepository: c.repo, usuarioRepository: u.repo, firmarToken })({
-      nombre: "Ana Perez", email: "Ana@Test.cl", clave: "Clave1234", rut: "11.111.111-1"
+      nombre: "Ana Perez", email: "Ana@Test.cl", clave: "Clave#Segura2026", rut: "11.111.111-1"
     });
     expect(c.creadas[0]).toMatchObject({
       rolCodigo: "comprador",
       organizacion: { tipo: "cliente", razonSocial: "Ana Perez", rut: "11111111-1", estado: "activa", emailContacto: "ana@test.cl" },
       usuario: { email: "ana@test.cl", rut: "11111111-1", estado: "activo" }
     });
-    expect(await bcrypt.compare("Clave1234", c.creadas[0].usuario.hashClave)).toBe(true);
+    expect(await bcrypt.compare("Clave#Segura2026", c.creadas[0].usuario.hashClave)).toBe(true);
     expect(JSON.parse(r.token)).toEqual({ sub: "101", organizacionId: 51, rol: "comprador" });
     expect(u.accesos).toEqual([101]);
   });
@@ -168,7 +173,7 @@ describe("registrarComprador", () => {
     const u = usuarios();
     const c = cuentas(u.filas);
     await registrarComprador({ cuentaRepository: c.repo, usuarioRepository: u.repo, firmarToken })({
-      nombre: "Ana", email: "ana@fogon.cl", clave: "Clave1234", rut: "11111111-1",
+      nombre: "Ana", email: "ana@fogon.cl", clave: "Clave#Segura2026", rut: "11111111-1",
       empresa: { razonSocial: "Fogon SpA", rut: "76.086.428-5", nombreFantasia: "El Fogon" }
     });
     expect(c.creadas[0].organizacion).toMatchObject({ razonSocial: "Fogon SpA", rut: "76086428-5", nombreFantasia: "El Fogon" });
@@ -178,15 +183,32 @@ describe("registrarComprador", () => {
     const u = usuarios([ctx()]);
     const c = cuentas(u.filas);
     await expect(registrarComprador({ cuentaRepository: c.repo, usuarioRepository: u.repo, firmarToken })({
-      nombre: "X", email: "compras@elfogon.test", clave: "Clave1234", rut: "11111111-1"
+      nombre: "X", email: "compras@elfogon.test", clave: "Clave#Segura2026", rut: "11111111-1"
     })).rejects.toMatchObject({ statusCode: 409, code: "EMAIL_EN_USO" });
   });
 
   it("RUT con DV malo o clave debil -> 400 VALIDACION", async () => {
     const u = usuarios();
     const reg = registrarComprador({ cuentaRepository: cuentas(u.filas).repo, usuarioRepository: u.repo, firmarToken });
-    await expect(reg({ nombre: "X", email: "x@t.cl", clave: "Clave1234", rut: "11111111-2" })).rejects.toMatchObject({ statusCode: 400, code: "VALIDACION" });
+    await expect(reg({ nombre: "X", email: "x@t.cl", clave: "Clave#Segura2026", rut: "11111111-2" })).rejects.toMatchObject({ statusCode: 400, code: "VALIDACION" });
     await expect(reg({ nombre: "X", email: "x@t.cl", clave: "solo-letras", rut: "11111111-1" })).rejects.toMatchObject({ statusCode: 400 });
+    // Politica nueva (12-12): la clave antigua de 8 caracteres con letras y numeros ya no alcanza.
+    await expect(reg({ nombre: "X", email: "x@t.cl", clave: "Clave1234", rut: "11111111-1" })).rejects.toMatchObject({
+      statusCode: 400,
+      message: expect.stringContaining("al menos 12 caracteres")
+    });
+  });
+
+  it("telefono: se guarda como +56 9 1234 5678; uno invalido -> 400", async () => {
+    const u = usuarios();
+    const c = cuentas(u.filas);
+    const reg = registrarComprador({ cuentaRepository: c.repo, usuarioRepository: u.repo, firmarToken });
+    await reg({ nombre: "Ana", email: "ana@t.cl", clave: "Clave#Segura2026", rut: "11111111-1", telefono: "912345678" });
+    expect(c.creadas[0]!.usuario.telefono).toBe("+56 9 1234 5678");
+    await expect(reg({ nombre: "X", email: "x@t.cl", clave: "Clave#Segura2026", rut: "11111111-1", telefono: "1234" })).rejects.toMatchObject({
+      statusCode: 400,
+      message: expect.stringContaining("Teléfono inválido")
+    });
   });
 });
 
@@ -194,7 +216,7 @@ describe("registrarProveedor", () => {
   it("crea organizacion proveedor en_revision sin iniciar sesion, y el mensaje invita a ingresar (KAN-259)", async () => {
     const c = cuentas([]);
     const r = await registrarProveedor({ cuentaRepository: c.repo })({
-      nombre: "Pedro", email: "ventas@andes.cl", clave: "Clave1234",
+      nombre: "Pedro", email: "ventas@andes.cl", clave: "Clave#Segura2026",
       empresa: { razonSocial: "Los Andes Ltda", rut: "76086428-5", giro: "Distribucion" }
     });
     expect(r).toMatchObject({ organizacionId: 51, estado: "en_revision" });
@@ -212,7 +234,7 @@ describe("registrarProveedor", () => {
       }
     } as never;
     await registrarProveedor({ cuentaRepository: cuentas([]).repo, moderacionRepository })({
-      nombre: "Pedro", email: "ventas@andes.cl", clave: "Clave1234",
+      nombre: "Pedro", email: "ventas@andes.cl", clave: "Clave#Segura2026",
       empresa: { razonSocial: "Los Andes Ltda", rut: "76086428-5", giro: "Distribucion" }
     });
     expect(casos[0]!.input).toEqual({
@@ -226,7 +248,7 @@ describe("registrarProveedor", () => {
     const errores: string[] = [];
     const moderacionRepository = { buscarAbierto: async () => { throw new Error("db"); } } as never;
     const r = await registrarProveedor({ cuentaRepository: cuentas([]).repo, moderacionRepository, log: (m) => void errores.push(m) })({
-      nombre: "Pedro", email: "ventas@andes.cl", clave: "Clave1234",
+      nombre: "Pedro", email: "ventas@andes.cl", clave: "Clave#Segura2026",
       empresa: { razonSocial: "Los Andes Ltda", rut: "76086428-5" }
     });
     expect(r.estado).toBe("en_revision");
@@ -235,7 +257,7 @@ describe("registrarProveedor", () => {
 
   it("sin empresa -> 400", async () => {
     await expect(registrarProveedor({ cuentaRepository: cuentas([]).repo })({
-      nombre: "Pedro", email: "v@a.cl", clave: "Clave1234"
+      nombre: "Pedro", email: "v@a.cl", clave: "Clave#Segura2026"
     } as never)).rejects.toMatchObject({ statusCode: 400 });
   });
 });
@@ -262,10 +284,15 @@ describe("recuperacion de clave", () => {
   it("email existente: envia enlace al sitio que corresponde; inexistente: misma respuesta sin correo", async () => {
     const u = usuarios([ctx()]);
     const correo = correoEnMemoria();
-    const solicitar = solicitarRecuperacionClave({ usuarioRepository: u.repo, servicioCorreo: correo.servicio, recuperacion });
+    const c = cuentas(u.filas);
+    const solicitar = solicitarRecuperacionClave({ usuarioRepository: u.repo, servicioCorreo: correo.servicio, recuperacion, cuentaRepository: c.repo });
     expect(await solicitar({ email: "compras@elfogon.test" })).toEqual({ ok: true });
     expect(await solicitar({ email: "nadie@x.test" })).toEqual({ ok: true });
     expect(correo.enviados).toHaveLength(1);
+    // Solo la cuenta que existe deja rastro en auditoria_log.
+    expect(c.auditorias).toEqual([
+      { usuarioId: 8, entidad: "usuario", entidadId: 8, accion: "editar", datosAntes: null, datosDespues: { operacion: "solicitar_recuperacion_clave" } }
+    ]);
     expect(correo.enviados[0].texto).toContain("http://shop/restablecer-clave?token=");
   });
 
@@ -287,16 +314,27 @@ describe("recuperacion de clave", () => {
     const c = cuentas(u.filas);
     const token = recuperacion.firmar({ sub: "8", tipo: "recuperacion", huella: recuperacion.huella(hashClave) });
     const restablecer = restablecerClave({ usuarioRepository: u.repo, cuentaRepository: c.repo, recuperacion });
-    expect(await restablecer({ token, clave: "NuevaClave9" })).toEqual({ ok: true });
-    expect(await bcrypt.compare("NuevaClave9", c.claves[0].hash)).toBe(true);
-    await expect(restablecer({ token, clave: "OtraClave99" })).rejects.toMatchObject({ statusCode: 400, code: "ENLACE_INVALIDO" });
+    expect(await restablecer({ token, clave: "Nueva#Clave2026" })).toEqual({ ok: true });
+    expect(await bcrypt.compare("Nueva#Clave2026", c.claves[0].hash)).toBe(true);
+    expect(c.auditorias).toEqual([expect.objectContaining({ entidad: "usuario", entidadId: 8, datosDespues: { operacion: "restablecer_clave" } })]);
+    await expect(restablecer({ token, clave: "Otra#Clave2026x" })).rejects.toMatchObject({ statusCode: 400, code: "ENLACE_INVALIDO" });
+  });
+
+  it("una clave nueva que no cumple la politica -> 400 VALIDACION (no gasta el enlace)", async () => {
+    const u = usuarios([ctx()]);
+    const c = cuentas(u.filas);
+    const token = recuperacion.firmar({ sub: "8", tipo: "recuperacion", huella: recuperacion.huella(hashClave) });
+    const restablecer = restablecerClave({ usuarioRepository: u.repo, cuentaRepository: c.repo, recuperacion });
+    await expect(restablecer({ token, clave: "NuevaClave9" })).rejects.toMatchObject({ statusCode: 400, code: "VALIDACION" });
+    expect(c.claves).toEqual([]);
+    expect(await restablecer({ token, clave: "Nueva#Clave2026" })).toEqual({ ok: true });
   });
 
   it("token invalido o usuario suspendido -> 400 ENLACE_INVALIDO", async () => {
     const u = usuarios([ctx({ usuario: { estado: "suspendido" } })]);
     const restablecer = restablecerClave({ usuarioRepository: u.repo, cuentaRepository: cuentas(u.filas).repo, recuperacion });
-    await expect(restablecer({ token: "no-es-un-token-valido", clave: "NuevaClave9" })).rejects.toMatchObject({ code: "ENLACE_INVALIDO" });
+    await expect(restablecer({ token: "no-es-un-token-valido", clave: "Nueva#Clave2026" })).rejects.toMatchObject({ code: "ENLACE_INVALIDO" });
     const token = recuperacion.firmar({ sub: "8", tipo: "recuperacion", huella: recuperacion.huella(hashClave) });
-    await expect(restablecer({ token, clave: "NuevaClave9" })).rejects.toMatchObject({ code: "ENLACE_INVALIDO" });
+    await expect(restablecer({ token, clave: "Nueva#Clave2026" })).rejects.toMatchObject({ code: "ENLACE_INVALIDO" });
   });
 });

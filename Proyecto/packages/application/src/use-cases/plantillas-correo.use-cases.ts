@@ -194,6 +194,7 @@ export function conPlantillasCorreo(deps: {
               marca: deps.marca
             });
             final = { para: correo.para, asunto: r.asunto || respaldo.asunto, texto: r.texto, html: r.html };
+            if (respaldo.adjuntos?.length) final.adjuntos = respaldo.adjuntos;
           } catch (err) {
             deps.log?.(`No se pudo armar el correo "${plantilla.clave}"; se envia el texto del codigo`, err);
           }

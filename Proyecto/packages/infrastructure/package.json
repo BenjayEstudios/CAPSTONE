@@ -16,7 +16,8 @@
     "db:particiones": "tsx src/db/particiones/run.ts",
     "datos-qa:generar": "tsx datos-qa/generar.ts",
     "fotos:off": "tsx scripts/fotos-off/run.ts",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "test:coverage": "vitest run --passWithNoTests --coverage.enabled --coverage.provider=v8 --coverage.include=src/** --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=html --coverage.reportOnFailure"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "~1.18.0",
@@ -31,6 +32,7 @@
     "@cotizapp/shared-config": "workspace:*",
     "@types/node": "^22.20.4",
     "@types/nodemailer": "^8.0.2",
+    "@vitest/coverage-v8": "3.2.7",
     "drizzle-kit": "^0.31.0",
     "tsx": "^4.23.13",
     "typescript": "^5.9.2",

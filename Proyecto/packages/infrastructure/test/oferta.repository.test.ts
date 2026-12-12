@@ -68,6 +68,8 @@ describeDb("DrizzleOfertaRepository", (db) => {
   });
 
   it("productos disponibles excluye los ya ofertados por el proveedor y los no publicados", async () => {
+    // El tomate quedo archivado con Frutas y verduras (2026-12-12): se vuelve a publicar solo en este test.
+    await db().execute(sql`UPDATE producto SET estado = 'publicado' WHERE id = ${TOMATE}`);
     const antes = await repo().productosDisponibles(LOS_ANDES, { pagina: 1, tamano: 50 });
     expect(antes.items.map((p) => p.id)).toContain(TOMATE);
     await repo().crear(nueva({ estado: "borrador" }), alta());

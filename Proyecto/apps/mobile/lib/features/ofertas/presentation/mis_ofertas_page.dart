@@ -181,7 +181,7 @@ class _TarjetaOfertaState extends ConsumerState<TarjetaOferta> {
     final aviso = switch (o.estado) {
       EstadoOferta.borrador => 'Borrador: todavía no se muestra a los compradores.',
       EstadoOferta.publicada when o.cajasDisponibles == 0 =>
-        'Sin cupo: los compradores la ven, pero no pueden pedirla. Súbele el cupo o páusala.',
+        'Sin cupo: los compradores no la ven hasta que le subas el cupo.',
       _ => null,
     };
 
@@ -318,10 +318,11 @@ class _Foto extends StatelessWidget {
       child: Container(
         width: 52,
         height: 52,
-        color: AppColors.superficie,
+        color: url == null ? AppColors.superficie : Colors.white,
+        // contain: la foto completa, sin recortes.
         child: url == null
             ? icono
-            : Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => icono),
+            : Image.network(url!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => icono),
       ),
     );
   }

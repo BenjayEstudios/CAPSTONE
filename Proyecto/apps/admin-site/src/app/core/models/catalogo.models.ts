@@ -25,8 +25,28 @@ export interface FiltrosProductos {
   estado?: EstadoProducto | "";
   categoriaId?: string;
   q?: string;
+  /** Solo fichas sin ninguna imagen (2026-12-12). */
+  sinImagen?: boolean;
   pagina?: number;
   tamano?: number;
+}
+
+// POST /productos/publicacion (2026-12-12). Despublicar deja la ficha
+// "archivado": sale de la tienda pero se conserva.
+export type AccionPublicacion = "despublicar" | "publicar";
+
+export interface SolicitudPublicacion {
+  accion: AccionPublicacion;
+  motivo: string;
+  ids?: number[];
+  seleccion?: { sinImagen?: true; categoriaId?: number };
+}
+
+export interface ResultadoPublicacion {
+  accion: AccionPublicacion;
+  solicitados: number;
+  cambiados: number[];
+  omitidos: { id: number; nombre: string | null; motivo: string }[];
 }
 
 export interface CategoriaItem {

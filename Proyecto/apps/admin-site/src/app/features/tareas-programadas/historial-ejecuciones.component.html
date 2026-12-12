@@ -11,6 +11,15 @@
           }
         </select>
       </div>
+      <div class="field">
+        <label for="f-resultado">Resultado</label>
+        <select id="f-resultado" class="input" (change)="onEstado($any($event.target).value)">
+          <option value="" [selected]="estado() === ''">Todos</option>
+          <option value="ok" [selected]="estado() === 'ok'">Correctas</option>
+          <option value="error" [selected]="estado() === 'error'">Con error</option>
+          <option value="en_curso" [selected]="estado() === 'en_curso'">En curso</option>
+        </select>
+      </div>
       <button type="button" class="btn btn-secondary" [disabled]="cargando()" (click)="cargar()">
         @if (cargando()) { <app-cargando tamano="mini" /> Actualizando… } @else { Actualizar }
       </button>

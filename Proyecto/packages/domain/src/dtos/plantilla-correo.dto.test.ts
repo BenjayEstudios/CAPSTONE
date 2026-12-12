@@ -5,12 +5,16 @@ import { CATALOGO_PLANTILLAS_CORREO, LARGO_MAXIMO_ASUNTO, LARGO_MAXIMO_CUERPO } 
 const usadas = (texto: string) => [...texto.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)].map((m) => m[1] as string);
 
 describe("CATALOGO_PLANTILLAS_CORREO", () => {
-  it("claves unicas y las cuatro de siempre, en el mismo orden", () => {
+  it("claves unicas: las cuatro de siempre y las del 2026-12-12 (documentos, nomina, estado y anulacion), en el mismo orden", () => {
     expect(CATALOGO_PLANTILLAS_CORREO.map((p) => p.clave)).toEqual([
       "confirmacion_compra",
       "nueva_orden_proveedor",
       "recuperacion_clave",
-      "invitacion_usuario"
+      "invitacion_usuario",
+      "revision_documento_proveedor",
+      "nomina_liquidaciones",
+      "estado_pedido",
+      "productos_anulados"
     ]);
   });
 

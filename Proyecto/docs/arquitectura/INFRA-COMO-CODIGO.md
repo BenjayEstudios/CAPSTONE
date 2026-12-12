@@ -100,7 +100,7 @@ No hay nada de esto creado: es el paso 0 de [INFRA-OBJETIVO.md](INFRA-OBJETIVO.m
   `respaldar.sh` incluye en el respaldo diario.
 - **Las fotos de producto** las sirve nginx en `/uploads/productos/…`, con
   caché inmutable, `nosniff` y CSP `sandbox`.
-- **Los documentos de los proveedores** (carpeta tributaria, resolución
+- **Los documentos de los proveedores** (inicio de actividades, resolución
   sanitaria, certificado de vigencia) se guardan en el mismo volumen, pero
   nginx devuelve 404 a todo lo que no sea una foto de producto, y
   `/api/uploads/` también da 404. En QA no son públicos. Desde KAN-259

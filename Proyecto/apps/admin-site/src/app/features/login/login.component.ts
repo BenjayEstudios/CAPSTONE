@@ -1,15 +1,23 @@
 import { Component, computed, ElementRef, inject, signal, viewChild } from "@angular/core";
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from "@angular/forms";
-import { ActivatedRoute, Router } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthError, AuthService } from "../../core/auth/auth.service";
-import { BRAND } from "../../core/config/brand";
 import { RUTA_INICIO } from "../../core/navigation/modulos.config";
-import { MarcaComponent } from "../../shared/ui/marca.component";
-import { OndasComponent } from "../../shared/ui/ondas.component";
+import { CampoClaveComponent } from "../../shared/ui/campo-clave.component";
 import { CargandoComponent } from "../../shared/ui/cargando.component";
+import { PantallaAccesoComponent } from "./pantalla-acceso.component";
 
 // Codigos de AuthError tras los cuales hay que volver a empezar (paso 1).
 export const ERRORES_MFA_REINICIAN = ["MFA_INVALIDO", "MFA_DEMASIADOS_INTENTOS"];
+
+/** Aviso del login segun ?motivo= (sesion expirada, contrasena recien restablecida). */
+const AVISOS_LOGIN = new Map<string, string>([
+  ["expirada", "Tu sesión expiró. Ingresa nuevamente para continuar."],
+  ["clave-actualizada", "Tu contraseña se actualizó. Ingresa con la nueva."]
+]);
+export function avisoLogin(motivo: string | null): string | null {
+  return (motivo && AVISOS_LOGIN.get(motivo)) || null;
+}
 
 // Login del panel con 2FA TOTP (KAN-144):
 // 1. correo y clave;
@@ -18,16 +26,15 @@ export const ERRORES_MFA_REINICIAN = ["MFA_INVALIDO", "MFA_DEMASIADOS_INTENTOS"]
 @Component({
   selector: "app-login",
   standalone: true,
-  imports: [CargandoComponent, ReactiveFormsModule, MarcaComponent, OndasComponent],
+  imports: [CampoClaveComponent, CargandoComponent, PantallaAccesoComponent, ReactiveFormsModule, RouterLink],
   templateUrl: "./login.component.html",
-  styleUrl: "./login.component.css"
+  styleUrls: ["./acceso.css", "./login.component.css"]
 })
 export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  readonly brand = BRAND;
   readonly form = inject(FormBuilder).nonNullable.group({
     email: ["", [Validators.required, Validators.email]],
     clave: ["", [Validators.required]]
@@ -45,11 +52,7 @@ export class LoginComponent {
   readonly inputCodigo = viewChild<ElementRef<HTMLInputElement>>("inputCodigo");
   readonly cargando = signal(false);
   readonly error = signal<string | null>(null);
-  readonly aviso = signal<string | null>(
-    this.route.snapshot.queryParamMap.get("motivo") === "expirada"
-      ? "Tu sesión expiró. Ingresa nuevamente para continuar."
-      : null
-  );
+  readonly aviso = signal<string | null>(avisoLogin(this.route.snapshot.queryParamMap.get("motivo")));
 
   async enviar(): Promise<void> {
     if (this.form.invalid || this.cargando()) {

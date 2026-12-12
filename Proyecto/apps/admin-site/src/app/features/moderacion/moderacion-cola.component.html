@@ -3,6 +3,10 @@
 </header>
 
 <div class="filtros">
+  <div class="field grow">
+    <label for="f-q">Buscar en el detalle o por número</label>
+    <input id="f-q" class="input" type="search" placeholder="Ej.: queso, 1019" [value]="q()" (input)="onBusqueda($any($event.target).value)" />
+  </div>
   <div class="field">
     <label for="f-tipo">Tipo</label>
     <select id="f-tipo" class="input" (change)="onTipo($any($event.target).value)">
@@ -29,6 +33,9 @@
       <option value="sin_asignar" [selected]="asignado() === 'sin_asignar'">Sin asignar</option>
     </select>
   </div>
+  @if (hayFiltros()) {
+    <button type="button" class="btn btn-secondary limpiar" (click)="limpiarFiltros()">Limpiar filtros</button>
+  }
 </div>
 
 <div class="layout" [class.con-detalle]="seleccionadoId() !== null">

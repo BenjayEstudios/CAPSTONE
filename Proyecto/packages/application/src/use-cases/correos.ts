@@ -1,15 +1,24 @@
-import type { BloqueCorreo, CorreoSaliente, ServicioCorreo } from "@cotizapp/domain";
+import type { AdjuntoCorreo, BloqueCorreo, CorreoSaliente, ServicioCorreo } from "@cotizapp/domain";
 import {
+  bloqueBotonDocumentos,
+  bloqueBotonLiquidaciones,
   bloqueBotonOrden,
   bloqueBotonPanel,
   bloqueBotonPedido,
   bloqueBotonRecuperacion,
   bloqueDatosAcceso,
+  bloqueDetalleAnulacion,
   bloqueDetalleCompra,
+  bloqueDetalleRevision,
   bloqueDetalleVenta,
+  bloqueEstadoEnvio,
   clp,
+  mensajeEstadoEnvio,
+  TEXTO_ESTADO_ENVIO_CORREO,
+  type AnulacionCorreo,
   type DetalleCompraCorreo,
-  type DetalleVentaCorreo
+  type DetalleVentaCorreo,
+  type EstadoEnvioDetalleCorreo
 } from "./correo-bloques.js";
 
 // Correos transaccionales (espanol). Funciones puras: devuelven el
@@ -145,10 +154,160 @@ export function plantillaRecuperacionContrasena(d: { para: string; nombre: strin
   };
 }
 
+export function plantillaRevisionDocumento(d: {
+  para: string;
+  nombreProveedor: string;
+  documento: string;
+  aprobado: boolean;
+  motivo: string | null;
+  urlDocumentos?: string;
+}): CorreoSaliente {
+  const resultado = d.aprobado ? "aprobado" : "rechazado";
+  const bloques = {
+    detalle_revision: bloqueDetalleRevision({ aprobado: d.aprobado, motivo: d.motivo }),
+    boton_documentos: bloqueBotonDocumentos(d.urlDocumentos)
+  };
+  return {
+    para: d.para,
+    asunto: `Tu ${d.documento}: ${resultado}`,
+    texto:
+      parrafos(
+        `Hola ${d.nombreProveedor},`,
+        `El equipo de Cotizapp revisó tu ${d.documento} y quedó ${resultado}.`,
+        bloques.detalle_revision.texto,
+        bloques.boton_documentos.texto,
+        "En la pestaña Documentos de tu panel ves el estado de cada uno. Cuando los tres estén aprobados, aprobamos tu empresa."
+      ) + FIRMA,
+    plantilla: {
+      clave: "revision_documento_proveedor",
+      variables: {
+        nombre_proveedor: d.nombreProveedor,
+        documento: d.documento,
+        resultado,
+        motivo_rechazo: d.aprobado ? "" : (d.motivo ?? ""),
+        url_documentos: d.urlDocumentos ?? ""
+      },
+      bloques
+    }
+  };
+}
+
+/** Cambio de estado de la parte de un distribuidor (2026-12-12). */
+export function plantillaEstadoPedido(d: {
+  para: string;
+  nombre: string;
+  folio: string;
+  urlPedido?: string;
+  detalle: EstadoEnvioDetalleCorreo;
+}): CorreoSaliente {
+  const proveedor = d.detalle.envio.proveedor;
+  const estado = TEXTO_ESTADO_ENVIO_CORREO[d.detalle.estado];
+  const mensaje = mensajeEstadoEnvio(d.detalle.estado, d.detalle.envio.modalidad);
+  const bloques = { estado_envio: bloqueEstadoEnvio(d.detalle), boton_pedido: bloqueBotonPedido(d.urlPedido) };
+  return {
+    para: d.para,
+    asunto: `Tu pedido ${d.folio}: ${estado}`,
+    texto:
+      parrafos(
+        `Hola ${d.nombre},`,
+        `${proveedor} actualizó su parte de tu pedido ${d.folio}: ahora está ${estado}.`,
+        mensaje,
+        bloques.estado_envio.texto,
+        bloques.boton_pedido.texto,
+        "Si compraste a varios distribuidores, cada uno avanza por separado y te avisamos de cada cambio."
+      ) + FIRMA,
+    plantilla: {
+      clave: "estado_pedido",
+      variables: { nombre: d.nombre, folio: d.folio, proveedor, estado, mensaje_estado: mensaje, url_pedido: d.urlPedido ?? "" },
+      bloques
+    }
+  };
+}
+
+/** Productos anulados por un distribuidor, con el monto que se devuelve (2026-12-12). */
+export function plantillaProductosAnulados(d: {
+  para: string;
+  nombre: string;
+  folio: string;
+  /** "sin stock", "otro: se vencio el lote"... */
+  motivo: string;
+  urlPedido?: string;
+  detalle: AnulacionCorreo;
+}): CorreoSaliente {
+  const monto = clp(d.detalle.total);
+  const bloques = { detalle_anulacion: bloqueDetalleAnulacion(d.detalle), boton_pedido: bloqueBotonPedido(d.urlPedido) };
+  return {
+    para: d.para,
+    asunto: `Cambios en tu pedido ${d.folio}`,
+    texto:
+      parrafos(
+        `Hola ${d.nombre},`,
+        `${d.detalle.proveedor} no podrá entregar algunos productos de tu pedido ${d.folio}. Motivo: ${d.motivo}.`,
+        bloques.detalle_anulacion.texto,
+        `Te devolvemos ${monto} al mismo medio con que pagaste. Según tu banco, puede tardar algunos días hábiles en verse.`,
+        bloques.boton_pedido.texto
+      ) + FIRMA,
+    plantilla: {
+      clave: "productos_anulados",
+      variables: {
+        nombre: d.nombre,
+        folio: d.folio,
+        proveedor: d.detalle.proveedor,
+        motivo_anulacion: d.motivo,
+        monto_reembolso: monto,
+        url_pedido: d.urlPedido ?? ""
+      },
+      bloques
+    }
+  };
+}
+
+/** Nomina de pago de una corrida de liquidaciones, con el Excel adjunto (2026-12-12). */
+export function plantillaNominaLiquidaciones(d: {
+  para: string;
+  corrida: number;
+  tipo: "semanal" | "anticipada";
+  periodo: string;
+  cantidad: number;
+  total: number;
+  aviso: string;
+  adjunto: AdjuntoCorreo;
+  /** Liquidaciones en el admin-site. */
+  urlLiquidaciones?: string;
+}): CorreoSaliente {
+  const bloques = { boton_liquidaciones: bloqueBotonLiquidaciones(d.urlLiquidaciones) };
+  const variables = {
+    corrida: String(d.corrida),
+    tipo: d.tipo,
+    periodo: d.periodo,
+    cantidad: d.cantidad.toLocaleString("es-CL"),
+    total: clp(d.total),
+    aviso: d.aviso,
+    url_liquidaciones: d.urlLiquidaciones ?? ""
+  };
+  return {
+    para: d.para,
+    asunto: `Nómina de pago ${variables.tipo} #${variables.corrida} · ${variables.periodo}`,
+    texto:
+      parrafos(
+        `Nómina de pago ${variables.tipo} #${variables.corrida}`,
+        `Se generaron ${variables.cantidad} liquidaciones del periodo ${variables.periodo} por un total de ${variables.total}. El Excel de la nómina va adjunto, con una fila por proveedor para cargar en el banco.`,
+        d.aviso,
+        bloques.boton_liquidaciones.texto,
+        "Cuando el banco confirme los depósitos, marca cada liquidación como pagada en el panel de administración (Liquidaciones)."
+      ) + FIRMA,
+    adjuntos: [d.adjunto],
+    plantilla: { clave: "nomina_liquidaciones", variables, bloques }
+  };
+}
+
 export const enviarNuevaOrdenProveedor = (c: ServicioCorreo, d: Parameters<typeof plantillaNuevaOrdenProveedor>[0]) =>
   c.enviar(plantillaNuevaOrdenProveedor(d));
 export const enviarConfirmacionCompra = (c: ServicioCorreo, d: Parameters<typeof plantillaConfirmacionCompra>[0]) =>
   c.enviar(plantillaConfirmacionCompra(d));
+export const enviarEstadoPedido = (c: ServicioCorreo, d: Parameters<typeof plantillaEstadoPedido>[0]) => c.enviar(plantillaEstadoPedido(d));
+export const enviarProductosAnulados = (c: ServicioCorreo, d: Parameters<typeof plantillaProductosAnulados>[0]) =>
+  c.enviar(plantillaProductosAnulados(d));
 export const enviarRecuperacionContrasena = (c: ServicioCorreo, d: Parameters<typeof plantillaRecuperacionContrasena>[0]) =>
   c.enviar(plantillaRecuperacionContrasena(d));
 

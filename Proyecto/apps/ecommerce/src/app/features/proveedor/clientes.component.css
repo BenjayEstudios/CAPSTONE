@@ -4,7 +4,7 @@ h2 small { font-family: var(--font-body); font-weight: 400; font-size: 13px; col
 .cargando, .suave { color: var(--color-text-soft); }
 .vacio { padding: 28px 0; color: var(--color-text-soft); }
 
-.tabla-contenedor { overflow-x: auto; background: var(--color-card); border: 1px solid var(--color-divider); }
+.tabla-contenedor { position: relative; overflow-x: auto; background: var(--color-card); border: 1px solid var(--color-divider); }
 .tabla { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 880px; }
 .tabla th, .tabla td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--color-divider); vertical-align: middle; }
 .tabla thead th { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-soft); font-weight: 600; }
@@ -19,3 +19,6 @@ h2 small { font-family: var(--font-body); font-weight: 400; font-size: 13px; col
 .tag[data-tono="frecuente"] { background: var(--color-accent-100); color: var(--color-accent-800); }
 .tag[data-tono="aviso"] { background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
 .mas { display: flex; gap: 12px; align-items: center; margin-top: 14px; font-size: 13px; }
+.conteo-filtro { margin: -6px 0 10px; font-size: 13px; }
+.accion { text-align: right; white-space: nowrap; }
+.ver-ordenes { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 600; }

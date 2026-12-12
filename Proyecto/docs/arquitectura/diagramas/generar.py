@@ -1,5 +1,7 @@
 # Diagramas de infraestructura de Cotizapp, estilo "arquitectura de referencia",
 # con íconos propios en SVG (no usa íconos oficiales de ningún proveedor).
+# Versión 12-12: íconos grandes y etiquetas de 1 a 3 palabras; el detalle va
+# en el guion de la presentación y en docs/arquitectura/INFRA-OBJETIVO.md.
 #   python3 generar.py [carpeta_salida]
 # Escribe infra-actual-qa, infra-objetivo y cicd-flujo en .svg, .png (1920x1080)
 # y @2x.png (3840x2160), estos últimos con Chrome headless.
@@ -8,12 +10,13 @@ import os, sys, subprocess, html
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
 W, H = 1920, 1080
 FONT = "Liberation Sans, Arial, Helvetica, sans-serif"
-DO = "#0069FF"        # servicios de DigitalOcean
-EXT = "#0F766E"       # servicios externos
+DO = "#0B3C5D"        # lo que corre en DigitalOcean (petróleo de la marca)
+EXT = "#13807B"       # servicios externos (turquesa de la marca)
 CI = "#5B6770"        # CI/CD
 INK = "#0E2433"
 MUT = "#4A5F6B"
 TITLE = "#0B3C5D"
+F_DO, F_EXT, F_CI = "#F1F7FA", "#EEF8F6", "#F5F6F7"
 E = html.escape
 
 # ---------------------------------------------------------------- íconos
@@ -50,294 +53,153 @@ G = {
  'logs': '<rect x="18" y="16" width="64" height="68" rx="6" fill="none" stroke="#fff" stroke-width="6"/><path d="M30 34h40M30 50h40M30 66h26" stroke="#fff" stroke-width="6" stroke-linecap="round"/>',
  'bug': '<ellipse cx="50" cy="56" rx="18" ry="24" fill="none" stroke="#fff" stroke-width="6"/><path d="M50 32v48M32 48H18M68 48h14M32 66H18M68 66h14M40 30l-8-10M60 30l8-10" stroke="#fff" stroke-width="6" stroke-linecap="round"/>',
  'key': '<circle cx="34" cy="50" r="14" fill="none" stroke="#fff" stroke-width="6"/><path d="M48 50h36M74 50v12M84 50v10" stroke="#fff" stroke-width="6" stroke-linecap="round"/>',
+ 'user': '<circle cx="50" cy="34" r="16" fill="none" stroke="#fff" stroke-width="6"/><path d="M20 84c0-18 13-28 30-28s30 10 30 28" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>',
+ 'container': '<rect x="16" y="30" width="68" height="44" rx="4" fill="none" stroke="#fff" stroke-width="6"/><path d="M30 30v44M43 30v44M57 30v44M70 30v44" stroke="#fff" stroke-width="4"/>',
+ 'server': '<rect x="18" y="18" width="64" height="26" rx="5" fill="none" stroke="#fff" stroke-width="6"/><rect x="18" y="56" width="64" height="26" rx="5" fill="none" stroke="#fff" stroke-width="6"/><circle cx="66" cy="31" r="4" fill="#fff"/><circle cx="66" cy="69" r="4" fill="#fff"/>',
+ 'backup': '<path d="M24 50a26 26 0 1 0 8-19" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M22 20v16h16" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 36v16l10 7" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>',
+ 'globe': '<circle cx="50" cy="50" r="32" fill="none" stroke="#fff" stroke-width="6"/><ellipse cx="50" cy="50" rx="13" ry="32" fill="none" stroke="#fff" stroke-width="5"/><line x1="18" y1="50" x2="82" y2="50" stroke="#fff" stroke-width="5"/>',
+ 'rollback': '<path d="M70 70a26 26 0 1 0-36 0" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M22 58l12 14 14-10" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
+ 'migrate': '<ellipse cx="40" cy="28" rx="22" ry="8" fill="none" stroke="#fff" stroke-width="5"/><path d="M18 28v40c0 5 10 8 22 8M62 28v18" fill="none" stroke="#fff" stroke-width="5"/><path d="M60 58v24M50 72l10 10 10-10" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
 }
 
-def icon(cx, cy, kind, color, s=76, dashed=False):
+def icon(cx, cy, kind, color, s=96, dashed=False):
     x, y = cx - s / 2, cy - s / 2
-    borde = f' stroke="{color}" stroke-width="3" stroke-dasharray="7 5" fill-opacity="0.55"' if dashed else ''
-    return (f'<g><rect x="{x}" y="{y}" width="{s}" height="{s}" rx="{s * 0.2}" fill="{color}"{borde}/>'
+    borde = f' stroke="{color}" stroke-width="3" stroke-dasharray="7 5" fill-opacity="0.45"' if dashed else ''
+    return (f'<g><rect x="{x}" y="{y}" width="{s}" height="{s}" rx="{s * 0.22}" fill="{color}"{borde}/>'
             f'<g transform="translate({x},{y}) scale({s / 100})">{G[kind]}</g></g>')
 
-def text(x, y, t, size=18, weight='normal', color=INK, anchor='middle'):
+def text(x, y, t, size=22, weight='normal', color=INK, anchor='middle'):
     return f'<text x="{x}" y="{y}" font-family="{FONT}" font-size="{size}" font-weight="{weight}" fill="{color}" text-anchor="{anchor}">{E(t)}</text>'
 
-def node(cx, cy, kind, color, label, details=(), s=76, dashed=False):
-    """Ícono con la etiqueta debajo y líneas de detalle más pequeñas."""
+def node(cx, cy, kind, color, label, sub='', s=96, dashed=False):
+    """Ícono con una etiqueta corta debajo y, si hace falta, una segunda línea."""
     out = icon(cx, cy, kind, color, s, dashed)
-    y = cy + s / 2 + 25
-    out += text(cx, y, label, 19, 'bold')
-    for d in details:
-        y += 20
-        out += text(cx, y, d, 15, color=MUT)
-    return out
-
-def node_side(cx, cy, kind, color, label, details=(), s=56):
-    """Ícono con la etiqueta a la derecha (listas verticales)."""
-    out = icon(cx, cy, kind, color, s)
-    x = cx + s / 2 + 14
-    out += text(x, cy - 4 if details else cy + 6, label, 18, 'bold', anchor='start')
-    for i, d in enumerate(details):
-        out += text(x, cy + 17 + 18 * i, d, 15, color=MUT, anchor='start')
-    return out
-
-def box(x, y, w, h, title, color, dashed=False, fill='none', sub=''):
-    dash = ' stroke-dasharray="9 6"' if dashed else ''
-    out = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="{fill}" stroke="{color}" stroke-width="2.2"{dash}/>'
-    out += text(x + 16, y + 26, title, 17, 'bold', color, 'start')
+    out += text(cx, cy + s / 2 + 36, label, 30, 'bold')
     if sub:
-        out += text(x + w - 16, y + 26, sub, 15, color=MUT, anchor='end')
+        out += text(cx, cy + s / 2 + 64, sub, 23, color=MUT)
     return out
 
-def arrow(pts, color=INK, num=None, at=0.5, dashed=False, both=False, label=None, lpos=None):
+def node_side(cx, cy, kind, color, label, sub='', s=72, dashed=False):
+    out = icon(cx, cy, kind, color, s, dashed)
+    x = cx + s / 2 + 18
+    out += text(x, cy + (-2 if sub else 10), label, 29, 'bold', anchor='start')
+    if sub:
+        out += text(x, cy + 27, sub, 22, color=MUT, anchor='start')
+    return out
+
+def box(x, y, w, h, title, color, dashed=False, fill='none'):
+    dash = ' stroke-dasharray="10 7"' if dashed else ''
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="16" fill="{fill}" stroke="{color}" stroke-width="2.4"{dash}/>'
+            + text(x + 20, y + 36, title, 26, 'bold', color, 'start'))
+
+def arrow(pts, color=INK, dashed=False):
     d = 'M' + ' L'.join(f'{x},{y}' for x, y in pts)
-    dash = ' stroke-dasharray="8 6"' if dashed else ''
-    mid = 'url(#f-' + color[1:] + ')'
-    start = f' marker-start="{mid.replace("#f-", "#fi-")}"' if both else ''
-    out = f'<path d="{d}" fill="none" stroke="{color}" stroke-width="2.6"{dash} marker-end="{mid}"{start}/>'
-    if num is not None:
-        # número sobre el segmento más largo, en la fracción "at"
-        segs = list(zip(pts, pts[1:]))
-        (x1, y1), (x2, y2) = max(segs, key=lambda s: abs(s[1][0] - s[0][0]) + abs(s[1][1] - s[0][1]))
-        nx, ny = x1 + (x2 - x1) * at, y1 + (y2 - y1) * at
-        out += badge(nx, ny, num)
-    if label:
-        lx, ly = lpos
-        out += text(lx, ly, label, 15, color=MUT, anchor='middle')
-    return out
-
-def badge(x, y, n):
-    return (f'<circle cx="{x}" cy="{y}" r="15" fill="{TITLE}" stroke="#fff" stroke-width="2"/>'
-            + text(x, y + 6, str(n), 16, 'bold', '#fff'))
-
-def legend(items, y0, cols=3, col_w=620, x0=40, step=23):
-    out = ''
-    filas = (len(items) + cols - 1) // cols
-    for i, (n, t) in enumerate(items):
-        c, r = divmod(i, filas)
-        x, y = x0 + c * col_w, y0 + r * step
-        if n is None:
-            out += text(x, y, t, 15, color=MUT, anchor='start')
-        else:
-            out += f'<circle cx="{x + 11}" cy="{y - 5}" r="11" fill="{TITLE}"/>' + text(x + 11, y, str(n), 13, 'bold', '#fff')
-            out += text(x + 30, y, t, 16, anchor='start')
-    return out
+    dash = ' stroke-dasharray="9 7"' if dashed else ''
+    return f'<path d="{d}" fill="none" stroke="{color}" stroke-width="3.2"{dash} marker-end="url(#f-{color[1:]})"/>'
 
 def svg(body, title, sub):
     markers = ''.join(
-        f'<marker id="f-{c[1:]}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="{c}"/></marker>'
-        f'<marker id="fi-{c[1:]}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="{c}"/></marker>'
+        f'<marker id="f-{c[1:]}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="{c}"/></marker>'
         for c in (INK, DO, EXT, CI, MUT))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
             f'<defs>{markers}</defs><rect width="{W}" height="{H}" fill="#fff"/>'
-            + text(40, 58, title, 36, 'bold', TITLE, 'start') + text(40, 90, sub, 18, color=MUT, anchor='start')
+            + text(48, 70, title, 48, 'bold', TITLE, 'start') + text(48, 112, sub, 28, color=MUT, anchor='start')
             + body + '</svg>')
+
+def externos(x, y, w, h, items, s=72):
+    out = box(x, y, w, h, 'Servicios externos', EXT, fill=F_EXT)
+    paso = (h - 60) / len(items)
+    for i, (k, t, sub, dashed) in enumerate(items):
+        out += node_side(x + 30 + s / 2, y + 60 + paso * (i + .5), k, EXT, t, sub, s, dashed)
+    return out
+
+def carril_ci(y, pasos, titulo, color=CI, fill=F_CI, x0=40, w=1450):
+    """Fila de íconos unidos por flechas dentro de una caja."""
+    out = box(x0, y, w, 215, titulo, color, fill=fill)
+    xs = [x0 + 110 + i * (w - 220) / (len(pasos) - 1) for i in range(len(pasos))]
+    cy = y + 105
+    for i, (x, (k, t, c)) in enumerate(zip(xs, pasos)):
+        out += node(x, cy, k, c, t, s=80)
+        if i:
+            out += arrow([(xs[i - 1] + 52, cy), (x - 52, cy)], c)
+    return out, xs, cy
 
 # ---------------------------------------------------------------- 1. actual
 def actual():
     b = ''
-    # Usuarios
-    b += box(30, 150, 200, 440, 'Usuarios', INK)
-    b += node(130, 250, 'browser', INK, 'Navegador', ('ecommerce y admin',))
-    b += node(130, 440, 'phone', INK, 'App Android', ('APK firmado',))
-    # DuckDNS
-    b += node(340, 330, 'dns', EXT, 'DuckDNS', ('cotizapp.duckdns.org', 'y admin.'))
-    # DigitalOcean
-    b += box(455, 120, 1035, 640, 'DigitalOcean · NYC1', DO, fill='#F5F9FF')
-    b += box(475, 158, 995, 584, 'Droplet cotizapp-dev', DO, fill='#fff', sub='Ubuntu 24.04 · 1 vCPU · 1 GB · US$6/mes · ufw 22/80/443')
-    b += box(495, 200, 955, 410, 'Docker Compose · infra/docker-compose.prod.yml', MUT, dashed=True)
-    b += node(640, 310, 'gateway', DO, 'nginx 1.30', (':80 → :443 · TLS Let\'s Encrypt', 'sirve ecommerce y admin', 'proxy /api/ y /pagos/'))
-    b += node(950, 310, 'code', DO, 'Backend', ('Fastify · Node 22 · :8000', 'planificador de tareas activo'))
-    b += node(950, 525, 'db', DO, 'MySQL 8.4', ('volumen mysql-data · sin puerto',), s=64)
-    b += node(640, 525, 'lock', DO, 'certbot', ('renueva cada 12 h',), s=64)
-    b += node(1260, 525, 'redis', DO, 'Redis (opcional)', ('KAN-237 · apagado',), s=64, dashed=True)
-    # cron
-    b += box(495, 622, 955, 112, 'Cron del usuario deploy', MUT, dashed=True)
-    b += icon(540, 690, 'clock', CI, 50)
-    for i, t in enumerate(['respaldar.sh · diario 03:30 UTC (base, fotos y certificados; 7 días en el droplet)',
-                           'vigilar.sh · cada 5 min (salud, contenedores, disco, RAM, certificado); sin webhook en QA',
-                           'los jobs (webhooks, liquidaciones, vigencia, particiones) los corre el backend desde el 11-12']):
-        b += text(580, 675 + i * 23, t, 16, anchor='start')
-    # Externos
-    b += box(1510, 120, 380, 640, 'Servicios externos', EXT, fill='#F3FAF9')
-    b += node_side(1560, 215, 'card', EXT, 'Transbank Webpay Plus', ('ambiente de integración',))
-    b += node_side(1560, 345, 'wallet', EXT, 'PayPal', ('implementado · no configurado en QA',))
-    b += node_side(1560, 475, 'mail', EXT, 'Brevo SMTP', ('smtp-relay.brevo.com:2525',))
-    b += node_side(1560, 605, 'spark', EXT, 'API de Anthropic', ('lista de precios con IA', 'se activa al cargar la clave'))
-    # flechas del tráfico
-    b += arrow([(170, 250), (300, 300)], INK, 1, at=0.45)
-    b += arrow([(170, 440), (300, 360)], INK)
-    b += arrow([(380, 310), (600, 310)], INK, 2, at=0.42)
-    b += arrow([(680, 310), (910, 310)], DO, 3)
-    b += arrow([(950, 420), (950, 491)], DO, 4, at=0.45)
-    b += arrow([(990, 300), (1510, 300)], EXT, 5, at=0.62)
-    b += arrow([(640, 491), (640, 446)], DO, 6, at=0.5)
-    b += arrow([(988, 335), (1260, 335), (1260, 491)], DO, dashed=True)
-    # CI/CD
-    b += box(30, 775, 1460, 160, 'CI/CD · GitHub', CI, fill='#F6F7F8')
-    b += node(130, 845, 'branch', CI, 'GitHub', ('push o PR',), s=60)
-    b += node(400, 845, 'play', CI, 'Actions · CI', ('tipos · lint · pruebas · E2E',), s=60)
-    b += node(690, 845, 'play', CI, 'Actions · Deploy dev', ('merge a dev · build por SHA',), s=60)
-    b += node(980, 845, 'registry', CI, 'GHCR', ('backend y nginx :SHA',), s=60)
-    b += node(1300, 845, 'terminal', CI, 'SSH · desplegar.sh', ('pull · migraciones · up · health-check',), s=60)
-    b += arrow([(165, 845), (365, 845)], CI, 7)
-    b += arrow([(435, 845), (655, 845)], CI, 8)
-    b += arrow([(725, 845), (945, 845)], CI)
-    b += arrow([(1015, 845), (1265, 845)], CI)
-    b += arrow([(1300, 812), (1300, 742)], CI, 9)
-    b += legend([
-        (1, 'El usuario resuelve el dominio en DuckDNS'),
-        (2, 'HTTPS al droplet; ufw solo abre 22, 80 y 443'),
-        (3, 'nginx sirve las webs y pasa /api/ y /pagos/ al backend'),
-        (4, 'El backend usa MySQL por la red interna de Docker'),
-        (5, 'Webpay, correo por Brevo e IA (con clave), salientes'),
-        (6, 'certbot renueva el certificado (Let\'s Encrypt)'),
-        (7, 'Cada push a dev-* y cada PR corre el CI completo'),
-        (8, 'Merge a dev: imágenes por SHA publicadas en GHCR'),
-        (9, 'SSH: desplegar.sh baja las imágenes y las levanta'),
-        (None, 'Línea punteada: Redis (KAN-237), apagado por defecto'),
-        (None, 'Costo: ~US$7 al mes (droplet US$6 + IVA)'),
-        (None, 'Estado de QA tras el deploy del 11-12-2026 (53049e9)'),
-    ], 968)
-    return svg(b, 'Cotizapp · Infraestructura actual (QA)', 'Ambiente de QA y desarrollo: un droplet con Docker Compose. Adecuado para validar el producto; no es producción.')
+    b += box(40, 160, 220, 560, 'Usuarios', INK)
+    b += node(150, 300, 'browser', INK, 'Web')
+    b += node(150, 540, 'phone', INK, 'App Android')
+    b += node(375, 420, 'lock', EXT, 'HTTPS', "Let's Encrypt", s=84)
+    b += box(480, 160, 1000, 560, 'DigitalOcean · 1 servidor', DO, fill=F_DO)
+    b += box(510, 215, 940, 300, 'Docker', MUT, dashed=True, fill='#fff')
+    b += node(640, 350, 'gateway', DO, 'nginx', 'webs y proxy')
+    b += node(900, 350, 'code', DO, 'API', 'Fastify')
+    b += node(1160, 350, 'db', DO, 'MySQL', 'red interna')
+    b += node(1370, 350, 'redis', DO, 'Redis', 'opcional', s=80, dashed=True)
+    b += node_side(560, 610, 'backup', DO, 'Respaldo', 'diario', s=70)
+    b += node_side(860, 610, 'pulse', DO, 'Vigilancia', 'cada 5 min', s=70)
+    b += node_side(1160, 610, 'clock', DO, 'Tareas', 'en la API', s=70)
+    b += externos(1530, 160, 350, 560, [('card', 'Webpay', 'pago', False), ('mail', 'Brevo', 'correo', False),
+                                         ('spark', 'Claude', 'IA', False), ('wallet', 'PayPal', 'implementado', True)])
+    b += arrow([(205, 320), (325, 400)], INK) + arrow([(205, 520), (325, 440)], INK)
+    b += arrow([(420, 400), (585, 360)], EXT)
+    b += arrow([(690, 350), (845, 350)], DO) + arrow([(950, 350), (1105, 350)], DO)
+    b += arrow([(950, 320), (1010, 250), (1300, 250), (1335, 305)], DO, dashed=True)
+    b += arrow([(950, 400), (1000, 495), (1530, 495)], EXT)
+    c, xs, cy = carril_ci(780, [('branch', 'GitHub', CI), ('check', 'Pruebas', CI), ('registry', 'Imágenes', CI), ('terminal', 'Deploy', CI)],
+                          'CI/CD · GitHub Actions')
+    b += c
+    b += arrow([(xs[-1], cy - 42), (xs[-1], 728)], CI)
+    return svg(b, 'Infraestructura actual (QA)', 'Un servidor con Docker · ~US$7 al mes · deploy automático')
 
 # ---------------------------------------------------------------- 2. objetivo
 def objetivo():
     b = ''
-    b += box(30, 150, 200, 440, 'Usuarios', INK)
-    b += node(130, 250, 'browser', INK, 'Navegador', ('ecommerce y admin',))
-    b += node(130, 440, 'phone', INK, 'App Android', ('misma API',))
-    b += node(335, 330, 'cloudshield', EXT, 'Cloudflare', ('DNS · WAF · TLS', 'dominio propio'))
-    b += box(440, 120, 1060, 640, 'DigitalOcean · NYC1', DO, fill='#F5F9FF')
-    # Static Sites
-    b += box(460, 395, 250, 215, 'Static Sites', DO, fill='#fff')
-    b += node(585, 480, 'page', DO, 'ecommerce y admin', ('Angular compilado', 'con CDN'))
-    # App Platform
-    b += box(730, 160, 420, 440, 'App Platform', DO, fill='#fff')
-    b += icon(1118, 186, 'key', DO, 30)
-    b += text(1096, 192, 'secretos cifrados', 14, color=MUT, anchor='end')
+    b += box(40, 160, 220, 560, 'Usuarios', INK)
+    b += node(150, 300, 'browser', INK, 'Web')
+    b += node(150, 540, 'phone', INK, 'App Android')
+    b += node(375, 420, 'cloudshield', EXT, 'Cloudflare', 'WAF y TLS', s=84)
+    b += box(480, 160, 1000, 560, 'DigitalOcean', DO, fill=F_DO)
+    b += node(610, 300, 'globe', DO, 'Webs', 'con CDN', s=84)
+    b += node(610, 560, 'bucket', DO, 'Spaces', 'archivos', s=84)
+    b += box(735, 205, 300, 470, 'App Platform', DO, fill='#fff')
     for k in (2, 1):
-        b += f'<rect x="{870 - 38 + 10 * k}" y="{300 - 38 - 10 * k}" width="76" height="76" rx="15" fill="{DO}" opacity="{0.35 if k == 2 else 0.6}"/>'
-    b += node(870, 300, 'code', DO, 'Backend · servicio web', ('imagen Docker de GHCR o DOCR', 'autoscaling: min 2 – max N'))
-    b += node(870, 480, 'gear', DO, 'Worker', ('misma imagen, otro comando',), s=64)
-    # VPC
-    b += box(1170, 160, 310, 440, 'VPC privada', DO, dashed=True, fill='#fff')
-    b += icon(1270, 290, 'db', DO, 64) + icon(1380, 290, 'db', DO, 64, dashed=True)
-    b += arrow([(1302, 290), (1345, 290)], DO, dashed=True)
-    b += text(1325, 349, 'MySQL administrado', 19, 'bold') + text(1325, 369, 'primario + nodo de reserva', 15, color=MUT) + text(1325, 389, 'trusted sources · respaldos', 15, color=MUT)
-    b += node(1325, 480, 'redis', DO, 'Valkey (Redis)', ('colas BullMQ · límite de intentos',), s=64)
-    # Spaces y monitoreo
-    b += node(1080, 660, 'bucket', DO, 'Spaces + CDN', ('imágenes y documentos',), s=60)
-    b += node(585, 660, 'chart', DO, 'DO Monitoring', ('métricas y alertas',), s=60)
-    # Externos
-    b += box(1520, 120, 370, 370, 'Servicios externos', EXT, fill='#F3FAF9')
-    b += node_side(1565, 190, 'card', EXT, 'Transbank Webpay Plus', ('producción',), s=50)
-    b += node_side(1565, 265, 'wallet', EXT, 'PayPal', ('cobra en USD',), s=50)
-    b += node_side(1565, 340, 'mail', EXT, 'Proveedor SMTP', ('dominio propio verificado',), s=50)
-    b += node_side(1565, 415, 'spark', EXT, 'API de Anthropic', ('lista de precios con IA',), s=50)
-    b += box(1520, 510, 370, 250, 'Observabilidad externa', EXT, fill='#F3FAF9')
-    b += node_side(1565, 575, 'pulse', EXT, 'Monitor de disponibilidad', ('Better Stack o Uptime Kuma',), s=50)
-    b += node_side(1565, 645, 'logs', EXT, 'Logs centralizados', ('Grafana Cloud (Loki)',), s=50)
-    b += node_side(1565, 715, 'bug', EXT, 'Sentry', ('errores con su traza',), s=50)
-    # flechas
-    b += arrow([(170, 250), (295, 305)], INK, 1, at=0.45)
-    b += arrow([(170, 440), (295, 355)], INK)
-    b += arrow([(373, 352), (425, 352), (425, 480), (545, 480)], EXT, 2, at=0.5)
-    b += arrow([(373, 300), (830, 300)], EXT, 3, at=0.4)
-    b += arrow([(908, 280), (1238, 280)], DO, 4, at=0.5)
-    b += arrow([(908, 320), (1291, 460)], DO, 5, at=0.55)
-    b += arrow([(1293, 495), (902, 495)], DO, 6, at=0.6)
-    b += arrow([(840, 262), (840, 222), (1520, 222)], EXT, 7, at=0.72)
-    b += arrow([(1080, 600), (1080, 630)], DO, 8, at=0.5)
-    # CI/CD
-    b += box(30, 775, 1470, 160, 'CI/CD · GitHub', CI, fill='#F6F7F8')
-    b += node(130, 845, 'branch', CI, 'GitHub', ('push, PR o tag',), s=60)
-    b += node(390, 845, 'play', CI, 'Actions · CI', ('checks obligatorios · escaneo',), s=60)
-    b += node(650, 845, 'approve', CI, 'Aprobación manual', ('GitHub Environments',), s=60)
-    b += node(870, 845, 'registry', CI, 'GHCR o DOCR', ('imagen por SHA',), s=60)
-    b += arrow([(165, 845), (355, 845)], CI, 9)
-    b += arrow([(425, 845), (615, 845)], CI, 10)
-    b += arrow([(685, 845), (835, 845)], CI)
-    b += arrow([(870, 812), (870, 600)], CI, 11, at=0.82)
-    b += legend([
-        (1, 'Usuarios a Cloudflare: DNS, WAF, TLS y caché'),
-        (2, 'Las webs se sirven como Static Sites con CDN'),
-        (3, '/api/ va al backend, con min 2 – max N instancias'),
-        (4, 'MySQL administrado, solo en la red privada'),
-        (5, 'El backend encola trabajos en Valkey'),
-        (6, 'El worker consume la cola (correos, webhooks)'),
-        (7, 'Pagos, correo e IA por HTTPS salientes'),
-        (8, 'Imágenes y documentos en Spaces, servidos por CDN'),
-        (9, 'Push y PR: CI con checks obligatorios'),
-        (10, 'Producción: tag o release con aprobación manual'),
-        (11, 'App Platform despliega la imagen aprobada'),
-        (None, 'Plan, no implementado. Estimación al 11-12-2026: ~US$70 a US$150 al mes (hoy ~US$7)'),
-    ], 968)
-    return svg(b, 'Cotizapp · Infraestructura objetivo (producción)', 'Plan de docs/arquitectura/INFRA-OBJETIVO.md: nada de esto está creado ni contratado.')
+        b += f'<rect x="{885 - 48 + 11 * k}" y="{320 - 48 - 11 * k}" width="96" height="96" rx="21" fill="{DO}" opacity="{0.3 if k == 2 else 0.55}"/>'
+    b += node(885, 320, 'code', DO, 'API × N', 'autoescala')
+    b += node(885, 540, 'gear', DO, 'Worker', 'colas', s=84)
+    b += box(1070, 205, 380, 470, 'Red privada', DO, dashed=True, fill='#fff')
+    b += node(1260, 320, 'db', DO, 'MySQL', 'administrado')
+    b += node(1260, 540, 'redis', DO, 'Redis', 'administrado', s=84)
+    b += externos(1530, 160, 350, 560, [('card', 'Webpay', 'pago', False), ('mail', 'Correo', 'dominio propio', False),
+                                         ('spark', 'Claude', 'IA', False), ('pulse', 'Monitoreo', 'alertas y errores', False)])
+    b += arrow([(205, 320), (325, 400)], INK) + arrow([(205, 520), (325, 440)], INK)
+    b += arrow([(420, 400), (560, 320)], EXT) + arrow([(420, 445), (700, 445), (832, 352)], EXT)
+    b += arrow([(940, 320), (1205, 320)], DO) + arrow([(940, 345), (1205, 530)], DO)
+    b += arrow([(1205, 555), (935, 555)], DO)
+    b += arrow([(985, 675), (985, 698), (1530, 698)], EXT)
+    c, xs, cy = carril_ci(780, [('branch', 'GitHub', CI), ('check', 'Pruebas', CI), ('approve', 'Aprobación', CI), ('registry', 'Imagen', CI)],
+                          'CI/CD · producción con aprobación manual')
+    b += c
+    b += arrow([(xs[-1], cy - 42), (xs[-1], 728)], CI)
+    return svg(b, 'Infraestructura objetivo (producción)', 'Plan, no creado · ~US$70 a 150 al mes')
 
 # ---------------------------------------------------------------- 3. CI/CD
 def cicd():
     b = ''
-    # Carril CI
-    b += box(30, 125, 1860, 300, 'CI · .github/workflows/ci.yml · en cada push a dev-* y en cada PR a main o a dev', CI, fill='#F6F7F8')
-    b += node(140, 265, 'branch', CI, 'push o PR', ('dev-* · main · dev',))
-    filas = [(190, 'play', 'Job Node', 'check-types · lint · test · build, con Turborepo en todo el monorepo', False),
-             (275, 'db', 'Job E2E', 'MySQL 8.4 + migraciones + seed · backend con pasarela simulada · Newman', False),
-             (360, 'phone', 'Job Flutter', 'flutter analyze · flutter test · solo si cambió apps/mobile', True)]
-    for y, k, t, d, punteado in filas:
-        b += icon(640, y, k, CI, 56, dashed=punteado)
-        b += text(684, y - 4, t, 18, 'bold', anchor='start') + text(684, y + 17, d, 15, color=MUT, anchor='start')
-        b += arrow([(330, y), (606, y)], CI)
-        b += f'<path d="M1300,{y} L1500,{y}" stroke="{CI}" stroke-width="2.6" fill="none"/>'
-    b += f'<path d="M178,265 L330,265 M330,190 L330,360 M1500,190 L1500,360" stroke="{CI}" stroke-width="2.6" fill="none"/>'
-    b += badge(255, 265, 1)
-    b += text(470, 407, 'en paralelo', 15, color=MUT)
-    b += arrow([(1500, 275), (1680, 275)], CI)
-    b += node(1720, 275, 'check', CI, 'CI en verde', ('requisito del equipo', 'para hacer merge'))
-    # Carril CD
-    b += box(30, 445, 1860, 330, 'CD · .github/workflows/deploy-dev.yml · al hacer merge de main a dev', DO, fill='#F5F9FF')
-    b += node(140, 575, 'branch', CI, 'merge a dev', ('PR main → dev',))
-    b += node(400, 575, 'play', CI, 'Build de imágenes', ('backend y nginx', 'tag :SHA y :dev'))
-    b += node(660, 575, 'registry', CI, 'GHCR', ('ghcr.io · por SHA',))
-    b += node(920, 575, 'terminal', DO, 'SSH al droplet', ('llave dedicada', 'known_hosts fijo'))
-    b += arrow([(178, 575), (362, 575)], CI, 2)
-    b += arrow([(438, 575), (622, 575)], CI, 3)
-    b += arrow([(698, 575), (882, 575)], DO, 4)
-    # pasos de desplegar.sh
-    b += box(1040, 485, 830, 270, 'desplegar.sh en el droplet', DO, dashed=True, fill='#fff')
-    pasos = [('pull', 'imágenes del SHA'), ('migraciones', 'contenedor de una vez'), ('up --wait', 'stack nuevo'),
-             ('health-check', 'HTTPS /api'), ('humo', 'retorno de pago 303')]
-    for i, (t, d) in enumerate(pasos):
-        x = 1120 + i * 165
-        b += f'<rect x="{x - 66}" y="545" width="132" height="62" rx="10" fill="{DO}"/>'
-        b += text(x, 582, t, 18, 'bold', '#fff')
-        b += text(x, 632, d, 15, color=MUT)
-        if i < len(pasos) - 1:
-            b += arrow([(x + 66, 576), (x + 99, 576)], DO)
-    b += arrow([(958, 575), (1054, 576)], DO, 5)
-    b += text(1455, 680, 'Si una migración falla, el script se detiene y sigue atendiendo la versión anterior.', 16, anchor='middle')
-    b += text(1455, 706, 'Si falla el health-check o el humo, el deploy queda en rojo.', 16, anchor='middle')
-    b += text(1455, 732, 'Las migraciones solo van hacia adelante y revisan el historial antes de aplicar.', 15, color=MUT, anchor='middle')
-    # Rollback
-    b += box(30, 795, 1860, 150, 'Rollback · workflow_dispatch en deploy-dev.yml', CI, fill='#F6F7F8')
-    b += node(140, 860, 'play', CI, 'Run workflow', ('con el SHA anterior',), s=56)
-    b += node(520, 860, 'registry', CI, 'Imágenes ya en GHCR', ('sin build',), s=56)
-    b += node(920, 860, 'terminal', DO, 'desplegar.sh', ('--sin-migraciones',), s=56)
-    b += node(1320, 860, 'check', DO, 'Misma verificación', ('health-check y humo',), s=56)
-    b += arrow([(170, 860), (490, 860)], CI, 6)
-    b += arrow([(550, 860), (890, 860)], DO)
-    b += arrow([(950, 860), (1290, 860)], DO)
-    b += legend([
-        (1, 'Push o PR dispara tipos, lint, pruebas, build, E2E y Flutter'),
-        (2, 'El merge a dev construye las imágenes de backend y nginx'),
-        (3, 'Se publican en GHCR con el SHA del commit'),
-        (4, 'GitHub Actions entra por SSH al droplet de QA'),
-        (5, 'desplegar.sh: pull, migraciones, up, health-check y humo'),
-        (6, 'Rollback: mismas verificaciones, sin build ni migraciones'),
-        (None, 'Hoy dev despliega a QA, no a producción'),
-        (None, 'main y dev no tienen checks obligatorios en GitHub'),
-        (None, 'Verificado en .github/workflows/ e infra/deploy/ el 11-12-2026'),
-    ], 985)
-    return svg(b, 'Cotizapp · CI/CD hoy', 'Qué corre en cada evento de Git, según los workflows del repositorio.')
+    c, xs, cy = carril_ci(150, [('branch', 'Push o PR', CI), ('code', 'Tipos y lint', CI), ('check', 'Pruebas', CI),
+                                 ('db', 'E2E con MySQL', CI), ('phone', 'Flutter', CI), ('approve', 'CI en verde', EXT)],
+                          'En cada push y PR', x0=40, w=1840)
+    b += c
+    c, xs, cy = carril_ci(410, [('branch', 'Merge a dev', CI), ('registry', 'Imágenes', CI), ('terminal', 'SSH', DO),
+                                 ('migrate', 'Migraciones', DO), ('check', 'Verificación', DO), ('globe', 'QA', EXT)],
+                          'Merge a dev → QA en 2 a 5 minutos', color=DO, fill=F_DO, x0=40, w=1840)
+    b += c
+    c, xs, cy = carril_ci(670, [('rollback', 'SHA anterior', CI), ('terminal', 'Deploy', DO), ('check', 'Verificación', DO)],
+                          'Rollback, sin build ni migraciones', x0=40, w=1100)
+    b += c
+    b += text(1510, 750, 'Si algo falla,', 32, 'bold', TITLE) + text(1510, 792, 'QA sigue con la', 28, color=MUT) + text(1510, 828, 'versión anterior', 28, color=MUT)
+    return svg(b, 'CI/CD hoy', 'GitHub Actions · cada cambio se prueba antes de llegar a QA')
 
 def render(nombre, contenido):
     ruta_svg = os.path.join(OUT, f'{nombre}.svg')

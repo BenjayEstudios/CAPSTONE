@@ -27,12 +27,14 @@ List<Alerta> alertasDe(AlertasProveedor a) {
           severidad: Severidad.critica,
           titulo: 'Falta ${d.femenino ? 'la' : 'el'} ${d.nombre.toLowerCase()}',
           detalle: 'Súbel${d.femenino ? 'a' : 'o'} desde el panel web de Cotizapp para que tu cuenta quede completa.',
+          irADocumentos: true,
         )
       else if (d.revision == RevisionDocumento.rechazado)
         Alerta(
           severidad: Severidad.critica,
           titulo: '${d.nombre} ${d.femenino ? 'rechazada' : 'rechazado'}',
-          detalle: 'Revisa el motivo en el panel web y súbel${d.femenino ? 'a' : 'o'} de nuevo.',
+          detalle: 'Revisa el motivo en Documentos y súbel${d.femenino ? 'a' : 'o'} de nuevo desde el panel web.',
+          irADocumentos: true,
         )
       else if (d.estado == EstadoDocumento.vencido)
         Alerta(
@@ -40,12 +42,14 @@ List<Alerta> alertasDe(AlertasProveedor a) {
           titulo: '${d.nombre} ${d.femenino ? 'vencida' : 'vencido'}',
           detalle: 'Venció el ${formatearFecha(d.venceEn!)}. '
               'Súbel${d.femenino ? 'a' : 'o'} de nuevo para seguir publicando ofertas.',
+          irADocumentos: true,
         )
       else if (d.estado == EstadoDocumento.porVencer)
         Alerta(
           severidad: Severidad.advertencia,
           titulo: '${d.nombre} por vencer',
           detalle: 'Vence el ${formatearFecha(d.venceEn!)} (en ${d.diasParaVencer} días).',
+          irADocumentos: true,
         ),
     for (final p in a.preciosSobreCompetencia)
       Alerta(

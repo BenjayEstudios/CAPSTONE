@@ -1,6 +1,8 @@
 <section aria-labelledby="titulo-liquidaciones">
   <h2 id="titulo-liquidaciones">Liquidaciones</h2>
-  <p class="bajada">Cotizapp liquida cada martes lo que entregaste la semana anterior (lunes a domingo): el monto de tus envíos menos la comisión.</p>
+  <p class="bajada">Cotizapp liquida cada martes lo que entregaste la semana anterior (lunes a domingo): el monto de tus envíos menos la comisión. Si necesitas el dinero antes, puedes pedir un depósito anticipado.</p>
+
+  @if (anticipoPedido(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
 
   @switch (estado()) {
     @case ("cargando") { <app-cargando texto="Cargando tus liquidaciones…" /> }
@@ -20,6 +22,70 @@
         </div>
       }
 
+      <div class="anticipo-accion">
+        <button type="button" class="btn btn-secondary" [attr.aria-expanded]="anticipoAbierto()" aria-controls="panel-anticipo" (click)="anticipoAbierto() ? cerrarAnticipo() : abrirAnticipo()">
+          {{ anticipoAbierto() ? "Cerrar depósito anticipado" : "Pedir depósito anticipado" }}
+        </button>
+      </div>
+
+      @if (anticipoAbierto()) {
+        <section id="panel-anticipo" class="anticipo" aria-labelledby="titulo-anticipo" data-testid="panel-anticipo">
+          <h3 id="titulo-anticipo" tabindex="-1" #tituloAnticipo>Depósito anticipado</h3>
+          <p class="explica">El depósito normal es el martes; si lo pides antes, Cotizapp cobra esta comisión. Adelantamos todo lo que entregaste y aún no se liquida.</p>
+
+          @switch (estadoAnticipo()) {
+            @case ("cargando") { <app-cargando tamano="mini" texto="Calculando tu depósito…" /> }
+            @case ("error") { <p class="mensaje error" role="alert">No pudimos calcular tu depósito anticipado. <button type="button" class="btn-link" (click)="cargarVistaPrevia()">Reintentar</button></p> }
+            @default {
+              @if (avisoAnticipo(); as a) { <p class="mensaje" [class.aviso]="a.tono === 'aviso'" [class.error]="a.tono === 'error'" role="alert" data-testid="aviso-anticipo">{{ a.texto }}</p> }
+              @if (vistaPrevia(); as v) {
+                <div class="anticipo-grid">
+                  <div>
+                    @if (v.disponible) {
+                      <dl class="calculo">
+                        <div>
+                          <dt>Acumulado pendiente (neto)
+                            @if (v.acumulado.desde && v.acumulado.hasta) { <small>{{ v.acumulado.envios }} {{ v.acumulado.envios === 1 ? "envío entregado" : "envíos entregados" }} · {{ periodo(v.acumulado.desde, v.acumulado.hasta) }}</small> }
+                          </dt>
+                          <dd>{{ clp(v.acumulado.montoNeto) }}</dd>
+                        </div>
+                        <div><dt>Comisión de anticipo @if (v.tramo) { <small>Tramo: {{ v.tramo }}</small> }</dt><dd class="resta">−{{ clp(v.comisionAnticipo) }}</dd></div>
+                        <div class="total"><dt>Recibes</dt><dd data-testid="neto-a-recibir">{{ clp(v.netoARecibir) }}</dd></div>
+                      </dl>
+                      <div class="botones">
+                        <button type="button" class="btn btn-primary" [disabled]="confirmando()" (click)="confirmarAnticipo()">
+                          @if (confirmando()) { <app-cargando tamano="mini" sobreOscuro /> Pidiendo… } @else { Confirmar depósito de {{ clp(v.netoARecibir) }} }
+                        </button>
+                        <button type="button" class="btn btn-secondary" [disabled]="confirmando()" (click)="cerrarAnticipo()">Cancelar</button>
+                      </div>
+                    } @else {
+                      <p class="mensaje aviso" data-testid="motivo-anticipo">{{ motivoAnticipo(v) }}</p>
+                      @if (v.solicitudAbierta; as s) {
+                        <div class="abierta">
+                          <p class="etiqueta-chica">Tu depósito anticipado pendiente</p>
+                          <p><strong>{{ clp(s.montoNeto) }}</strong> · {{ periodo(s.periodoDesde, s.periodoHasta) }} · <span class="tag" data-tono="aviso">Por pagar</span></p>
+                          <p class="suave">Comisión de anticipo: {{ clp(s.comisionAnticipo ?? 0) }}</p>
+                        </div>
+                      }
+                    }
+                  </div>
+                  @if (v.tramos.length) {
+                    <table class="tramos">
+                      <caption>Comisión por tramo, sobre el neto acumulado</caption>
+                      <tbody>
+                        @for (t of v.tramos; track t) {
+                          <tr [class.aplicado]="t === v.tramo"><td>{{ t }}</td><td class="marca">@if (t === v.tramo) { Tu tramo }</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  }
+                </div>
+              }
+            }
+          }
+        </section>
+      }
+
       @if (!liquidaciones().length) {
         <p class="vacio">Todavía no tienes liquidaciones. La primera llega el martes siguiente a tu primera entrega.</p>
       } @else {
@@ -34,9 +100,9 @@
             <tbody>
               @for (l of liquidaciones(); track l.id) {
                 <tr [class.abierta]="abierta() === l.id">
-                  <th scope="row">{{ periodo(l.periodoDesde, l.periodoHasta) }}</th>
+                  <th scope="row">{{ periodo(l.periodoDesde, l.periodoHasta) }}@if (esAnticipada(l)) {&ngsp;<span class="tag tipo" data-tono="tipo">Anticipada</span> }</th>
                   <td class="num">{{ clp(l.montoBruto) }}</td>
-                  <td class="num suave">−{{ clp(l.comision) }}</td>
+                  <td class="num suave">−{{ clp(l.comision) }}@if (comisionAnticipo(l)) {&ngsp;<span class="linea-anticipo">−{{ clp(comisionAnticipo(l)) }} anticipo</span> }</td>
                   <td class="num fuerte">{{ clp(l.montoNeto) }}</td>
                   <td><span class="tag" [attr.data-tono]="l.estado === 'pagada' ? 'ok' : 'aviso'">{{ l.estado === "pagada" ? "Pagada" : "Por pagar" }}</span></td>
                   <td class="suave">{{ fechaPago(l.pagadaEn) }}</td>
@@ -60,7 +126,15 @@
                                   <tr><td colspan="5" class="suave">Sin envíos.</td></tr>
                                 }
                               </tbody>
-                              <tfoot><tr><th scope="row" colspan="2">{{ d.envios.length }} {{ d.envios.length === 1 ? "envío" : "envíos" }}</th><td class="num">{{ clp(d.montoBruto) }}</td><td class="num suave">−{{ clp(d.comision) }}</td><td class="num fuerte">{{ clp(d.montoNeto) }}</td></tr></tfoot>
+                              <tfoot>
+                                @if (comisionAnticipo(d)) {
+                                  <tr><th scope="row" colspan="2">{{ d.envios.length }} {{ d.envios.length === 1 ? "envío" : "envíos" }}</th><td class="num">{{ clp(d.montoBruto) }}</td><td class="num suave">−{{ clp(d.comision) }}</td><td class="num">{{ clp(d.montoNeto + comisionAnticipo(d)) }}</td></tr>
+                                  <tr class="anticipo-fila"><th scope="row" colspan="4">Comisión por depósito anticipado</th><td class="num suave">−{{ clp(comisionAnticipo(d)) }}</td></tr>
+                                  <tr><th scope="row" colspan="4">Neto depositado</th><td class="num fuerte">{{ clp(d.montoNeto) }}</td></tr>
+                                } @else {
+                                  <tr><th scope="row" colspan="2">{{ d.envios.length }} {{ d.envios.length === 1 ? "envío" : "envíos" }}</th><td class="num">{{ clp(d.montoBruto) }}</td><td class="num suave">−{{ clp(d.comision) }}</td><td class="num fuerte">{{ clp(d.montoNeto) }}</td></tr>
+                                }
+                              </tfoot>
                             </table>
                           }
                         }

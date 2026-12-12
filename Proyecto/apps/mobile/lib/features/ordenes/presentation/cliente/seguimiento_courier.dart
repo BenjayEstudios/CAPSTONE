@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/cargando.dart';
 import '../../domain/orden.dart';
 import '../../domain/seguimiento.dart';
 import '../seguimiento_providers.dart';
@@ -29,9 +28,22 @@ class SeguimientoCourier extends ConsumerWidget {
     if (!aplica(envio)) return const SizedBox.shrink();
     final textTheme = Theme.of(context).textTheme;
     return ref.watch(seguimientoEnvioProvider(envio.id)).when(
-          loading: () => const Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: CargandoCotizapp.mini(texto: 'Consultando el seguimiento…'),
+          // Texto quieto, sin isotipo: un pedido con varios envíos
+          // despachados mostraba un isotipo girando por cada uno a la vez
+          // (revisión de diseño del 2026-12-12). La carga de la pantalla ya
+          // tuvo el suyo.
+          loading: () => Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(
+              children: [
+                const Icon(Icons.local_shipping_outlined, size: 18, color: AppColors.textoSuave),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Consultando el seguimiento…',
+                      style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave)),
+                ),
+              ],
+            ),
           ),
           error: (_, __) => const SizedBox.shrink(),
           data: (s) => s == null

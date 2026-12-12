@@ -32,12 +32,13 @@
       <div class="fila-campos">
         <div class="field">
           <label for="rut">Tu RUT</label>
-          <input id="rut" class="input" formControlName="rut" placeholder="12.345.678-5" (blur)="formatear('rut')" />
-          @if (invalido("rut")) { <span class="ayuda error">Revisa el RUT: el dígito verificador no calza.</span> }
+          <input id="rut" class="input" formControlName="rut" placeholder="12.345.678-5" (input)="escribirRut('rut')" (blur)="formatear('rut')" inputmode="text" />
+          @if (invalido("rut")) { <span class="ayuda error">{{ form.controls.rut.value ? "Revisa el RUT: el dígito verificador no calza." : "Escribe tu RUT." }}</span> }
         </div>
         <div class="field">
           <label for="telefono">Teléfono <span class="ayuda">(opcional)</span></label>
-          <input id="telefono" class="input" type="tel" formControlName="telefono" autocomplete="tel" placeholder="+56 9 1234 5678" />
+          <input id="telefono" class="input" type="tel" formControlName="telefono" autocomplete="tel" placeholder="+56 9 1234 5678" (blur)="formatearTel('telefono')" />
+          @if (invalido("telefono")) { <span class="ayuda error">Revisa el teléfono: usa el formato +56 9 1234 5678.</span> }
         </div>
       </div>
 
@@ -52,8 +53,8 @@
           <div class="fila-campos">
             <div class="field">
               <label for="rutEmpresa">RUT de la empresa</label>
-              <input id="rutEmpresa" class="input" formControlName="rutEmpresa" placeholder="76.086.428-5" (blur)="formatear('rutEmpresa')" />
-              @if (invalido("rutEmpresa")) { <span class="ayuda error">Revisa el RUT de la empresa.</span> }
+              <input id="rutEmpresa" class="input" formControlName="rutEmpresa" placeholder="76.086.428-5" (input)="escribirRut('rutEmpresa')" (blur)="formatear('rutEmpresa')" inputmode="text" />
+              @if (invalido("rutEmpresa")) { <span class="ayuda error">{{ form.controls.rutEmpresa.value ? "Revisa el RUT de la empresa: el dígito verificador no calza." : "Escribe el RUT de la empresa." }}</span> }
             </div>
             <div class="field">
               <label for="nombreFantasia">Nombre de fantasía <span class="ayuda">(opcional)</span></label>
@@ -72,25 +73,29 @@
         <input id="email" class="input" type="email" formControlName="email" autocomplete="email" />
         @if (invalido("email")) { <span class="ayuda error">Escribe un correo válido.</span> }
       </div>
-
       <div class="fila-campos">
         <div class="field">
           <label for="clave">Contraseña</label>
-          <input id="clave" class="input" type="password" formControlName="clave" autocomplete="new-password" aria-describedby="ayuda-clave" />
+          <app-campo-clave para="clave">
+            <input id="clave" class="input" type="password" formControlName="clave" autocomplete="new-password" aria-describedby="requisitos-clave" />
+          </app-campo-clave>
           @if (invalido("clave") && form.controls.clave.errors?.["clave"]) {
             <span class="ayuda error">{{ form.controls.clave.errors?.["clave"] }}</span>
-          } @else {
-            <span id="ayuda-clave" class="ayuda">Al menos 8 caracteres, con letras y números.</span>
           }
         </div>
         <div class="field">
           <label for="confirmar">Repite la contraseña</label>
-          <input id="confirmar" class="input" type="password" formControlName="confirmar" autocomplete="new-password" />
+          <app-campo-clave para="confirmar">
+            <input id="confirmar" class="input" type="password" formControlName="confirmar" autocomplete="new-password" />
+          </app-campo-clave>
           @if (form.controls.confirmar.touched && form.errors?.["clavesDistintas"]) {
             <span class="ayuda error">Las contraseñas no coinciden.</span>
           }
         </div>
       </div>
+      <app-requisitos-clave [clave]="form.controls.clave.value" idLista="requisitos-clave" />
+
+      <p class="legal-form">Al crear tu cuenta aceptas los <a routerLink="/terminos">Términos y condiciones</a> y la <a routerLink="/privacidad">Política de privacidad</a>.</p>
 
       <button type="submit" class="btn btn-primary btn-block" [disabled]="cargando()">
         @if (cargando()) { <app-cargando tamano="mini" sobreOscuro /> Creando tu cuenta... } @else { Crear cuenta }

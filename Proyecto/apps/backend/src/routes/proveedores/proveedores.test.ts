@@ -27,7 +27,7 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
       return { items: [], total: 0 };
     }
     async listarDocumentos() {
-      return ["carpeta_tributaria", "resolucion_sanitaria", "vigencia"].map((tipo, i) => ({
+      return ["inicio_actividades", "resolucion_sanitaria", "vigencia"].map((tipo, i) => ({
         id: i + 1, proveedorId: 6, tipo, url: "u", venceEn: null, vigencia: "al_dia", revisionEstado: "aprobado",
         motivoRechazo: null, revisadoPor: null, revisadoEn: null
       }));
@@ -35,12 +35,12 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
     // KAN-259: el 3 es de otro proveedor; el 2 tiene una URL del seed (no del almacen).
     async buscarDocumento(id: number) {
       const urls: Record<number, [number, string]> = {
-        1: [6, "http://localhost/uploads/proveedores/6/documentos/carpeta_tributaria-a.pdf"],
+        1: [6, "http://localhost/uploads/proveedores/6/documentos/inicio_actividades-a.pdf"],
         2: [6, "https://storage.cotizapp.test/proveedores/6/resolucion_sanitaria.pdf"],
         3: [7, "http://localhost/uploads/proveedores/7/documentos/vigencia-b.pdf"]
       };
       const u = urls[id];
-      return u ? { id, proveedorId: u[0], tipo: "carpeta_tributaria", url: u[1] } : null;
+      return u ? { id, proveedorId: u[0], tipo: "inicio_actividades", url: u[1] } : null;
     }
     async cambiarEstado(id: number, estado: string) {
       return { ...proveedor6, id, estado };
@@ -118,7 +118,7 @@ describe("rutas de proveedores", () => {
     const r = await app.inject({ method: "GET", url: "/proveedores/6/documentos/1/archivo", headers: bearer("1") });
     expect(r.statusCode).toBe(200);
     expect(r.headers["content-type"]).toBe("image/png");
-    expect(r.headers["content-disposition"]).toBe('inline; filename="carpeta-tributaria-1.png"');
+    expect(r.headers["content-disposition"]).toBe('inline; filename="inicio-actividades-1.png"');
     expect(r.headers["cache-control"]).toBe("no-store");
   });
 

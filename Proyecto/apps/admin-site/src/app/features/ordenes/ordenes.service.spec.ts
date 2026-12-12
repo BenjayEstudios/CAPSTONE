@@ -5,7 +5,8 @@ import { environment } from "../../../environments/environment";
 import { EnvioOrden } from "../../core/models/ordenes.models";
 import { OrdenesService, construirParams } from "./ordenes.service";
 import {
-  formatoClp, formatoPct, formatoPlazo, medioPagoEtiqueta, mensajeErrorDocumentos, mensajeErrorOrdenes, totalesEnvios
+  filtrosActivos, formatoClp, formatoPct, formatoPlazo, medioPagoEtiqueta, mensajeErrorDocumentos, mensajeErrorOrdenes,
+  paramsSinFiltros, textoDireccion, textoMedioPago, tonoEstado, totalesEnvios
 } from "./ordenes.util";
 
 const base = environment.apiUrl;
@@ -24,18 +25,24 @@ describe("OrdenesService", () => {
   });
   afterEach(() => http.verify());
 
-  it("lista con estado, pagina y tamano", () => {
-    svc.listar({ estado: "pagada", pagina: 3 }).subscribe();
-    const req = http.expectOne((r) => r.urlWithParams.startsWith(`${base}/ordenes?`));
+  it("lista desde el endpoint del panel con todos los filtros, pagina y tamano", () => {
+    svc.listar({ estado: "pagada", medioPago: "tarjeta", comunaId: "13101", desde: "2026-11-01", hasta: "2026-11-30", q: " fogón ", pagina: 3 }).subscribe();
+    const req = http.expectOne((r) => r.urlWithParams.startsWith(`${base}/admin/ordenes?`));
     const u = new URL(req.request.urlWithParams, "http://x");
     expect(u.searchParams.get("estado")).toBe("pagada");
+    expect(u.searchParams.get("medioPago")).toBe("tarjeta");
+    expect(u.searchParams.get("comunaId")).toBe("13101");
+    expect(u.searchParams.get("desde")).toBe("2026-11-01");
+    expect(u.searchParams.get("hasta")).toBe("2026-11-30");
+    expect(u.searchParams.get("q")).toBe("fogón");
     expect(u.searchParams.get("pagina")).toBe("3");
     expect(u.searchParams.get("tamano")).toBe("20");
-    req.flush({ items: [], pagina: 3, tamano: 20, total: 0, totalPaginas: 1 });
+    req.flush({ items: [], pagina: 3, tamano: 20, total: 0, totalPaginas: 1, comunas: [] });
   });
 
-  it("omite estado vacio", () => {
-    expect(construirParams({ estado: "" }).has("estado")).toBeFalse();
+  it("omite los filtros vacios", () => {
+    const p = construirParams({ estado: "", medioPago: "", comunaId: "", desde: "", hasta: "", q: "   " });
+    expect(p.keys().sort()).toEqual(["pagina", "tamano"]);
   });
 
   it("lista los documentos de la orden", () => {
@@ -90,6 +97,33 @@ describe("ordenes.util", () => {
     expect(mensajeErrorOrdenes({ status: 403 })).toContain("permiso");
     expect(mensajeErrorOrdenes({ status: 0 })).toContain("conexión");
   });
+  it("cada estado tiene siempre el mismo tono de chip (2026-12-12)", () => {
+    expect(tonoEstado("pendiente_pago")).toBe("espera");
+    expect(tonoEstado("pagada")).toBe("pagado");
+    expect(tonoEstado("pagado")).toBe("pagado");
+    expect(tonoEstado("en_preparacion")).toBe("proceso");
+    expect(tonoEstado("por_despachar")).toBe("proceso");
+    expect(tonoEstado("despachada")).toBe(tonoEstado("despachado"));
+    expect(tonoEstado("entregada")).toBe("exito");
+    expect(tonoEstado("reembolsada")).toBe("cerrado");
+    expect(tonoEstado("cancelado")).toBe("cerrado");
+    expect(tonoEstado("fallido")).toBe("alerta");
+    expect(tonoEstado("devuelto")).toBe("exito");
+    expect(tonoEstado("otro")).toBe("neutro");
+    expect(tonoEstado(null)).toBe("neutro");
+  });
+  it("medio de pago con pasarela, direccion y filtros activos", () => {
+    expect(textoMedioPago("tarjeta", "webpay")).toBe("Tarjeta (Webpay)");
+    expect(textoMedioPago("tarjeta", "simulada")).toBe("Tarjeta (pago de prueba)");
+    expect(textoMedioPago("transferencia", "webpay")).toBe("Transferencia");
+    expect(textoMedioPago(null)).toBe("—");
+    expect(textoDireccion({ calle: "Av. Irarrázaval", numero: "3450", complemento: "local 2" })).toBe("Av. Irarrázaval 3450, local 2");
+    expect(textoDireccion(null)).toBe("—");
+    expect(filtrosActivos({ estado: "pagada", q: "  ", desde: "2026-11-01" })).toBe(2);
+    const limpio = paramsSinFiltros();
+    expect(Object.keys(limpio).sort()).toEqual(["comuna", "desde", "estado", "hasta", "medioPago", "pagina", "problema", "q"]);
+    expect(Object.values(limpio).every((v) => v === null)).toBeTrue();
+  });
   it("mapea errores de documentos", () => {
     expect(mensajeErrorDocumentos({ status: 409, error: { error: { code: "ORDEN_NO_PAGADA" } } })).toContain("no está pagada");
     expect(mensajeErrorDocumentos({ status: 403 })).toContain("nivel total");
@@ -97,3 +131,15 @@ describe("ordenes.util", () => {
     expect(mensajeErrorDocumentos({ status: 0 })).toContain("conexión");
   });
 });
+
+describe("filtro Con problema (2026-12-12)", () => {
+  it("se envia como problema=1 y cuenta como filtro activo", () => {
+    expect(construirParamsProblema()).toBe("1");
+    expect(filtrosActivos({ problema: "1" })).toBe(1);
+  });
+});
+
+import { construirParams as construirParamsOrdenes } from "./ordenes.service";
+function construirParamsProblema(): string | null {
+  return construirParamsOrdenes({ problema: "1" }).get("problema");
+}

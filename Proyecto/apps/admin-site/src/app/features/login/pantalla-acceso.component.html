@@ -1,0 +1,31 @@
+<div class="pagina">
+  <section class="hero" aria-label="Cotizapp Administración">
+    <span class="aro aro-grande" aria-hidden="true"></span>
+    <span class="aro aro-lleno" aria-hidden="true"></span>
+    <span class="aro aro-chico" aria-hidden="true"></span>
+    <div class="hero-contenido">
+      <div class="hero-marca">
+        <app-marca [nombre]="brand.nombre" [claro]="true" [tamano]="40" />
+        <span class="producto">Administración</span>
+      </div>
+      <p class="kicker">COTIZAPP · ADMINISTRACIÓN</p>
+      <h1 class="lema">El mercado entero, en calma y bajo control.</h1>
+      <p class="lema-sub">Catálogo, proveedores, órdenes y liquidaciones desde un mismo panel.</p>
+      <ul class="chips">
+        <li>Catálogo maestro</li>
+        <li>Órdenes</li>
+        <li>Liquidaciones</li>
+      </ul>
+    </div>
+    <span class="sol" aria-hidden="true"></span>
+    <app-ondas class="ondas" [alto]="170" />
+  </section>
+
+  <main class="lado-form">
+    <span class="circulo circulo-a" aria-hidden="true"></span>
+    <span class="circulo circulo-b" aria-hidden="true"></span>
+    <div class="login">
+      <ng-content />
+    </div>
+  </main>
+</div>

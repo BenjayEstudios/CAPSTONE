@@ -511,6 +511,25 @@ droplet: el job tendría que entrar por SSH. La tarea es idempotente y no
 borra datos. Activo en QA desde el 2026-12-10, con particiones hasta
 `p202703`, según verificó Infraestructura. KAN-143, KAN-163.
 
+### Inicio de actividades reemplaza a la carpeta tributaria (2026-12-12)
+
+Los tres documentos que se exigen al proveedor son **Inicio de actividades**
+(SII), **Resolución sanitaria** y **Certificado de vigencia**. Samuel lo pidió
+en la revisión del 12-12: el inicio de actividades es lo que acredita que la
+empresa puede facturar. La carpeta tributaria trae ese dato y más, pero el
+proveedor no sabía qué subir.
+
+- **Datos existentes:** la migración amplía el enum, pasa
+  `carpeta_tributaria` a `inicio_actividades` **conservando la revisión** y
+  quita el valor viejo. Un proveedor activo no pierde su aprobación, porque
+  la carpeta tributaria del SII incluye el inicio de actividades.
+- **Si se prefiere pedirlo de nuevo:** después de migrar, dejar esos
+  documentos en `pendiente` con
+  `UPDATE proveedor_documento SET revision_estado='pendiente', revisado_por=NULL, revisado_en=NULL WHERE tipo='inicio_actividades' AND url LIKE '%carpeta_tributaria%'`.
+  No se aplica en QA sin el OK de Samuel.
+- Nombres, "qué es" y "dónde se obtiene" de cada documento:
+  `CATALOGO_DOCUMENTOS_PROVEEDOR` en domain.
+
 ## Negocio
 
 El modelo de negocio completo (segmento, comisión, plan premium, quién paga

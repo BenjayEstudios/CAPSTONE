@@ -32,7 +32,7 @@ la aprobación. El flujo real ahora es:
    abre el caso de moderación "alta de proveedor".
 2. **Ingresa de inmediato** con su correo y clave a un **panel restringido**:
    un aviso "Cuenta en revisión", los tres documentos que se piden
-   (carpeta tributaria, resolución sanitaria y certificado de vigencia) con
+   (inicio de actividades, resolución sanitaria y certificado de vigencia) con
    su estado (falta, en revisión, aprobado o rechazado con el motivo) y su
    perfil de empresa. Puede subir cada documento (PDF, JPG o PNG de hasta
    5 MB) y abrirlo con **Ver**. Nada más: publicar ofertas, ventas,
@@ -155,7 +155,7 @@ El mayor riesgo es que el proveedor no se lleve bien con la tecnología.
 
 ## Seguridad de sus datos: contrato y privacidad
 
-**Términos y condiciones del proveedor** (por redactar):
+**Términos y condiciones del proveedor** (borrador para la demo en `/terminos` desde el 11-12, KAN-247; falta la revisión legal):
 
 - Sus datos de inventario y ventas **son suyos**. Cotizapp los usa solo para
   operar el marketplace.
@@ -168,8 +168,9 @@ El mayor riesgo es que el proveedor no se lleve bien con la tecnología.
 
 **Política de privacidad para compradores:** sus datos personales caen bajo
 la Ley 21.719, que reemplaza a la 19.628 y debería estar vigente desde
-diciembre de 2026 (verificar la fecha). La falta de esta política ya está
-reconocida en el banco de preguntas (pregunta 20).
+diciembre de 2026 (verificar la fecha). La falta de esta política la
+reconocía el banco de preguntas (pregunta 20); desde el 11-12 hay un
+borrador en `/privacidad` (KAN-247), todavía sin revisión legal.
 
 ## Cómo convencerlo
 

@@ -5,7 +5,15 @@ import { FormControl } from "@angular/forms";
 import { provideRouter, Router } from "@angular/router";
 import { environment } from "../../../environments/environment";
 import { usuarioDePrueba } from "../../core/testing/usuario-de-prueba";
-import { claveValidator, formatearRut, normalizarRut, rutValidator } from "../../shared/validacion/validadores";
+import {
+  claveValidator,
+  formatearRut,
+  formatearRutParcial,
+  normalizarRut,
+  normalizarTelefono,
+  rutValidator,
+  telefonoValidator
+} from "../../shared/validacion/validadores";
 import { RegistroComponent } from "./registro.component";
 import { RestablecerClaveComponent } from "./restablecer-clave.component";
 
@@ -20,10 +28,20 @@ describe("validadores", () => {
     expect(rutValidator(new FormControl(""))).toBeNull();
   });
 
-  it("clave: 8 a 72 caracteres con letras y numeros", () => {
-    expect(claveValidator(new FormControl("corta1"))).toEqual({ clave: "Usa al menos 8 caracteres." });
-    expect(claveValidator(new FormControl("sololetras"))).toEqual({ clave: "Combina letras y números." });
-    expect(claveValidator(new FormControl("Prueba2026"))).toBeNull();
+  it("clave: politica de 12 caracteres, mayuscula, minuscula, numero y simbolo (la de domain)", () => {
+    expect(claveValidator(new FormControl("corta1"))).toEqual({ clave: "La contraseña debe tener al menos 12 caracteres." });
+    expect(claveValidator(new FormControl("sololetrasminus"))).toEqual({ clave: "La contraseña debe tener al menos una letra mayúscula." });
+    expect(claveValidator(new FormControl("Prueba2026xx"))).toEqual({ clave: "La contraseña debe tener al menos un símbolo (por ejemplo ! ? # $ %)." });
+    expect(claveValidator(new FormControl("Prueba#Segura2026"))).toBeNull();
+    expect(claveValidator(new FormControl(""))).toBeNull();
+  });
+
+  it("telefono: chileno opcional, se normaliza a +56 9 1234 5678", () => {
+    expect(telefonoValidator(new FormControl(""))).toBeNull();
+    expect(telefonoValidator(new FormControl("9 1234 5678"))).toBeNull();
+    expect(telefonoValidator(new FormControl("1234"))).toEqual({ telefono: true });
+    expect(normalizarTelefono("+56912345678")).toBe("+56 9 1234 5678");
+    expect(formatearRutParcial("1523456")).toBe("152.345-6");
   });
 });
 
@@ -41,7 +59,7 @@ describe("RegistroComponent", () => {
   afterEach(() => localStorage.clear());
 
   function llenar(c: RegistroComponent) {
-    c.form.patchValue({ nombre: "Marta Rojas", email: "m@t.cl", rut: "15.234.567-4", clave: "Prueba2026", confirmar: "Prueba2026" });
+    c.form.patchValue({ nombre: "Marta Rojas", email: "m@t.cl", rut: "15.234.567-4", clave: "Prueba#Segura2026", confirmar: "Prueba#Segura2026" });
   }
 
   it("persona: envia nombre y RUT normalizado, sin empresa; luego navega", async () => {
@@ -51,7 +69,7 @@ describe("RegistroComponent", () => {
     llenar(c);
     const p = c.enviar();
     const req = ctrl.expectOne(`${environment.apiUrl}/auth/registro/comprador`);
-    expect(req.request.body).toEqual({ nombre: "Marta Rojas", email: "m@t.cl", clave: "Prueba2026", rut: "15234567-4", telefono: undefined, empresa: undefined });
+    expect(req.request.body).toEqual({ nombre: "Marta Rojas", email: "m@t.cl", clave: "Prueba#Segura2026", rut: "15234567-4", telefono: undefined, empresa: undefined });
     req.flush({ token: "t", usuario: usuarioDePrueba() });
     await p;
     expect(nav).toHaveBeenCalledWith("/");
@@ -75,11 +93,24 @@ describe("RegistroComponent", () => {
   it("no envia si las contraseñas no coinciden o el RUT no es valido", async () => {
     const c = TestBed.createComponent(RegistroComponent).componentInstance;
     llenar(c);
-    c.form.patchValue({ confirmar: "Otra2026" });
+    c.form.patchValue({ confirmar: "Otra#Segura2026" });
     await c.enviar();
-    c.form.patchValue({ confirmar: "Prueba2026", rut: "15.234.567-9" });
+    c.form.patchValue({ confirmar: "Prueba#Segura2026", rut: "15.234.567-9" });
+    await c.enviar();
+    expect(c.form.invalid).toBeTrue();
+    ctrl.expectNone(`${environment.apiUrl}/auth/registro/comprador`);
+  });
+
+  it("telefono invalido bloquea el envio; uno valido se manda normalizado", async () => {
+    const c = TestBed.createComponent(RegistroComponent).componentInstance;
+    llenar(c);
+    c.form.patchValue({ telefono: "1234" });
     await c.enviar();
     ctrl.expectNone(`${environment.apiUrl}/auth/registro/comprador`);
+    c.form.patchValue({ telefono: "9 8765 4321" });
+    void c.enviar();
+    const req = ctrl.expectOne(`${environment.apiUrl}/auth/registro/comprador`);
+    expect(req.request.body.telefono).toBe("+56 9 8765 4321");
   });
 });
 

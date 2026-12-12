@@ -1,0 +1,22 @@
+:host { display: block; min-width: 0; }
+.cabeza { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.cabeza h2 { margin: 0; font-size: clamp(20px, 2vw, 25px); }
+.bajada { margin: 2px 0 0; font-size: 14px; color: var(--color-text-soft); }
+.controles { display: flex; align-items: center; gap: 8px; flex: none; }
+.flecha { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--color-divider); background: var(--color-card); color: var(--color-text); cursor: pointer; --icono: 20px; }
+.flecha:hover:not(:disabled) { background: var(--color-primary-100); border-color: color-mix(in srgb, var(--color-primary) 40%, transparent); }
+.flecha:disabled { opacity: .35; cursor: default; }
+.flecha:focus-visible, .pista:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* Ancho de cada elemento: --ancho-item (lo fija quien usa el carrusel). */
+.pista { display: grid; grid-auto-flow: column; grid-auto-columns: var(--ancho-item, minmax(200px, 230px)); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 2px; padding: 4px 2px 14px; scrollbar-width: thin; border-radius: var(--radius-md); }
+.pista > * { scroll-snap-align: start; }
+/* Bordes que se desvanecen cuando hay mas de un lado. */
+.pista.mas-der { mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+.pista.mas-izq { mask-image: linear-gradient(90deg, transparent, #000 48px); }
+.pista.mas-izq.mas-der { mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+
+@media (max-width: 560px) {
+  .flecha { display: none; }
+  .pista { grid-auto-columns: var(--ancho-item-movil, 46%); gap: 10px; }
+}

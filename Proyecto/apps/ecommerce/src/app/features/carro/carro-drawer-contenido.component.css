@@ -1,0 +1,54 @@
+/* Contenido del carro lateral: la lista se desplaza y el pie (totales y
+   botones) queda siempre a la vista. */
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+
+.cuerpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 18px; }
+.cuerpo app-cargando { align-items: flex-start; }
+
+.vacio { align-items: stretch; text-align: center; padding-top: 40px; gap: 10px; }
+.vacio h3 { font-size: 20px; margin: 4px 0 0; }
+.vacio p { margin: 0 0 8px; color: var(--color-text-soft); font-size: 14px; }
+.vacio-icono { align-self: center; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--color-accent-100); color: var(--color-primary); --icono: 34px; }
+.vacio .btn { min-height: 44px; }
+
+.grupo { background: var(--color-card); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); padding: 14px 14px 6px; box-shadow: var(--shadow-card); }
+.cabecera-grupo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cabecera-grupo h3 { margin: 0; font-size: 16px; }
+.subtotal-grupo { font-family: var(--font-heading); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 8px; border-radius: var(--radius-pill); background: var(--color-accent-100); color: var(--color-accent-800); font-size: 12.5px; font-weight: 600; --icono: 15px; }
+.chip-retiro { background: color-mix(in srgb, var(--color-crema) 70%, #fff); color: #6b4a12; }
+
+.lineas { list-style: none; margin: 0; padding: 0; }
+.linea { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--color-divider); }
+.atenuada { opacity: .55; }
+/* La foto entera (contain) sobre fondo blanco, en un cuadrado fijo. */
+.miniatura { position: relative; display: block; width: 64px; aspect-ratio: 1; border-radius: var(--radius-sm); background: #fff; border: 1px solid var(--color-divider); overflow: hidden; }
+.miniatura img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: contain; }
+.producto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nombre { font-family: var(--font-heading); font-weight: 700; font-size: 15px; color: var(--color-text); text-decoration: none; line-height: 1.25; }
+a.nombre:hover { text-decoration: underline; text-underline-offset: 3px; }
+.detalle { font-size: 12.5px; color: var(--color-text-soft); }
+.alerta { font-size: 12.5px; color: var(--color-accent-2-800); font-weight: 600; }
+
+.fila-cantidad { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+.cantidad { display: inline-flex; align-items: center; border: 1px solid var(--color-divider); border-radius: var(--radius-pill); background: #fff; }
+.paso { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; border-radius: 50%; cursor: pointer; color: var(--color-primary); --icono: 18px; }
+.paso:hover:not(:disabled) { background: var(--color-primary-100); }
+.paso:disabled { color: var(--color-text-soft); opacity: .45; cursor: not-allowed; }
+.numero { min-width: 64px; text-align: center; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.subtotal { font-family: var(--font-heading); font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.quitar { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -8px -8px 0 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-soft); cursor: pointer; --icono: 19px; }
+.quitar:hover:not(:disabled) { color: var(--color-accent-2); background: var(--color-accent-2-100); }
+.paso:focus-visible, .quitar:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+.pie { border-top: 1px solid var(--color-divider); background: var(--color-card); padding: 14px 20px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; box-shadow: 0 -8px 24px rgba(11, 61, 92, 0.06); }
+.totales { margin: 0 0 4px; display: grid; gap: 4px; font-size: 14px; }
+.totales div { display: flex; justify-content: space-between; gap: 12px; }
+.totales dd { margin: 0; font-variant-numeric: tabular-nums; }
+.totales .ahorro { color: #14664a; }
+.totales .total { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--color-divider); font-family: var(--font-heading); font-weight: 700; font-size: 18px; }
+.totales .total dd { font-size: 22px; }
+.bloqueos { margin: 0; padding-left: 18px; font-size: 13px; color: var(--color-accent-2-800); }
+.pie .btn { min-height: 44px; }
