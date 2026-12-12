@@ -60,11 +60,11 @@ describe("Privacidad, Términos y 404 (KAN-247)", () => {
     expect(enlaces(el)).toContain(["Política de privacidad", "/privacidad"]);
   });
 
-  it("el pie enlaza Términos y Privacidad", () => {
+  it("el pie enlaza la tienda (portada), Cómo funciona, Términos y Privacidad", () => {
     const f = TestBed.createComponent(AppComponent);
     f.detectChanges();
     const pie = (f.nativeElement as HTMLElement).querySelector("footer")!;
-    expect(enlaces(pie)).toEqual([["Tienda", "/tienda"], ["Catálogo", "/catalogo"], ["Vender en Cotizapp", "/vender"], ["Términos", "/terminos"], ["Privacidad", "/privacidad"]]);
+    expect(enlaces(pie)).toEqual([["Tienda", "/"], ["Catálogo", "/catalogo"], ["Cómo funciona", "/como-funciona"], ["Vender en Cotizapp", "/vender"], ["Términos", "/terminos"], ["Privacidad", "/privacidad"]]);
   });
 
   const formularios: Array<[string, Type<unknown>]> = [["registro", RegistroComponent], ["vender", VenderComponent]];
