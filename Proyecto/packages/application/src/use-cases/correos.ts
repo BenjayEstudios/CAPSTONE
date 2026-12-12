@@ -12,6 +12,7 @@ import {
   bloqueDetalleRevision,
   bloqueDetalleVenta,
   bloqueEstadoEnvio,
+  bloqueResolucionAnticipo,
   clp,
   mensajeEstadoEnvio,
   TEXTO_ESTADO_ENVIO_CORREO,
@@ -298,6 +299,78 @@ export function plantillaNominaLiquidaciones(d: {
       ) + FIRMA,
     adjuntos: [d.adjunto],
     plantilla: { clave: "nomina_liquidaciones", variables, bloques }
+  };
+}
+
+/** Aviso a los admins que aprueban: llego una solicitud de deposito anticipado (2026-12-12). */
+export function plantillaSolicitudAnticipoAdmin(d: {
+  para: string;
+  solicitud: number;
+  proveedor: string;
+  cantidad: number;
+  bruto: number;
+  comisionAnticipo: number;
+  neto: number;
+  urlLiquidaciones?: string;
+}): CorreoSaliente {
+  const bloques = { boton_liquidaciones: bloqueBotonLiquidaciones(d.urlLiquidaciones) };
+  const variables = {
+    solicitud: String(d.solicitud),
+    proveedor: d.proveedor,
+    cantidad: d.cantidad.toLocaleString("es-CL"),
+    bruto: clp(d.bruto),
+    comision_anticipo: clp(d.comisionAnticipo),
+    neto: clp(d.neto),
+    url_liquidaciones: d.urlLiquidaciones ?? ""
+  };
+  return {
+    para: d.para,
+    asunto: `Solicitud de depósito anticipado #${variables.solicitud} de ${variables.proveedor}`,
+    texto:
+      parrafos(
+        `Solicitud de depósito anticipado #${variables.solicitud}`,
+        `${variables.proveedor} pide adelantar ${variables.cantidad} entregas por un bruto de ${variables.bruto}. Con la comisión de anticipo de ${variables.comision_anticipo}, recibiría ${variables.neto}.`,
+        bloques.boton_liquidaciones.texto,
+        "Apruébala o recházala en el panel de administración (Liquidaciones, Solicitudes de anticipo). Mientras esté pendiente, esas entregas no entran en la liquidación del martes."
+      ) + FIRMA,
+    plantilla: { clave: "solicitud_anticipo_admin", variables, bloques }
+  };
+}
+
+/** Al proveedor: su solicitud de deposito anticipado se aprobo o se rechazo (2026-12-12). */
+export function plantillaAnticipoResuelto(d: {
+  para: string;
+  nombreProveedor: string;
+  aprobado: boolean;
+  motivo: string | null;
+  cantidad: number;
+  neto: number;
+  urlLiquidaciones?: string;
+}): CorreoSaliente {
+  const resultado = d.aprobado ? "aprobado" : "rechazado";
+  const bloques = {
+    detalle_resolucion: bloqueResolucionAnticipo({ aprobado: d.aprobado, motivo: d.motivo, neto: d.neto }),
+    boton_liquidaciones: bloqueBotonLiquidaciones(d.urlLiquidaciones)
+  };
+  const variables = {
+    nombre_proveedor: d.nombreProveedor,
+    resultado,
+    cantidad: d.cantidad.toLocaleString("es-CL"),
+    neto: clp(d.neto),
+    motivo_rechazo: d.aprobado ? "" : (d.motivo ?? ""),
+    url_liquidaciones: d.urlLiquidaciones ?? ""
+  };
+  return {
+    para: d.para,
+    asunto: `Tu depósito anticipado: ${resultado}`,
+    texto:
+      parrafos(
+        `Hola ${d.nombreProveedor},`,
+        `Revisamos tu solicitud de depósito anticipado por ${variables.cantidad} entregas (recibirías ${variables.neto}) y quedó ${resultado}.`,
+        bloques.detalle_resolucion.texto,
+        bloques.boton_liquidaciones.texto
+      ) + FIRMA,
+    plantilla: { clave: "anticipo_resuelto", variables, bloques }
   };
 }
 

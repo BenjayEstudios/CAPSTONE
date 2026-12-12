@@ -145,7 +145,8 @@ try {
   }
   if (ofertas.length < 4) throw new Error("Hay pocas ofertas en el catalogo para armar compras variadas.");
   const comunas = (await ok(api("GET", "/comunas"), "comunas")).o as Array<{ id: number; nombre: string; regionCodigo: string }>;
-  const rm = comunas.filter((c) => c.regionCodigo === "RM");
+  // La API devuelve el codigo numerico de la region ("13" = Metropolitana); "RM" queda por compatibilidad.
+  const rm = comunas.filter((c) => c.regionCodigo === "RM" || c.regionCodigo === "13");
   const enProveedor = (pid: number) => ofertas.filter((o) => o.proveedorId === pid);
   const proveedores = [...new Set(ofertas.map((o) => o.proveedorId))];
 
@@ -249,11 +250,11 @@ try {
 
   // Moderacion: dos proveedores nuevos (alta_proveedor) y resolver/descartar algunos casos.
   await ok(
-    api("POST", "/auth/registro/proveedor", { nombre: "Marcela Pino", email: "qa-prov-sur@cotizapp.test", clave: CLAVE, empresa: { razonSocial: "Carnes del Sur SpA", rut: rut(76543210), giro: "Distribucion de carnes" } }),
+    api("POST", "/auth/registro/proveedor", { nombre: "Marcela Pino", email: "qa-prov-sur@cotizapp.test", clave: CLAVE, empresa: { razonSocial: "Carnes del Sur SpA", rut: rut(76543221), giro: "Distribucion de carnes" } }),
     "registro proveedor 1"
   );
   await ok(
-    api("POST", "/auth/registro/proveedor", { nombre: "Luis Araya", email: "qa-prov-verde@cotizapp.test", clave: CLAVE, empresa: { razonSocial: "Verde Fresco Ltda.", rut: rut(76432109), giro: "Frutas y verduras" } }),
+    api("POST", "/auth/registro/proveedor", { nombre: "Luis Araya", email: "qa-prov-verde@cotizapp.test", clave: CLAVE, empresa: { razonSocial: "Verde Fresco Ltda.", rut: rut(76432118), giro: "Frutas y verduras" } }),
     "registro proveedor 2"
   );
   const casos = (await ok(api("GET", "/moderacion/casos?tamano=50", undefined, tAdmin), "casos")).o.items as Array<{ id: number; tipo: string; estado: string }>;

@@ -9,16 +9,12 @@ import type {
   LiquidacionRepository,
   NominaPago,
   OrdenEnvio,
-  ServicioCorreo,
-  UsuarioRepository
+  ServicioCorreo
 } from "@cotizapp/domain";
 import {
   generarArchivoNomina,
   generarLiquidacionesConNomina,
-  listarCorridas,
-  solicitarAnticipo,
-  vistaPreviaAnticipo,
-  type CandadoLiquidaciones
+  listarCorridas
 } from "./liquidaciones.use-cases.js";
 import { armarNominaPago, glosaLiquidacion, rutParaBanco } from "./nomina-pago.js";
 
@@ -34,6 +30,10 @@ const envio = (id: number, proveedorId: number, cierre: string, extra: Partial<O
 
 const ORG = { 2: { rut: "76.123.456-k", razonSocial: "Distribuidora Los Andes Ltda.", banco: "Banco de Chile", tipoCuenta: "corriente" as const, cuenta: "00-001-48213-02", email: "ventas@losandes.test" }, 3: { rut: "77.888.999-1", razonSocial: "Comercial Ñuble SpA", banco: null, tipoCuenta: null, cuenta: null, email: null } };
 
+const noUsado = async (): Promise<never> => {
+  throw new Error("no usado en este test");
+};
+
 function repoMem(envios: OrdenEnvio[]) {
   const liquidaciones: Liquidacion[] = [];
   const corridas: CorridaLiquidacion[] = [];
@@ -43,7 +43,9 @@ function repoMem(envios: OrdenEnvio[]) {
       return [...new Set(envios.filter((e) => pendiente(e) && e.actualizadoEn >= r.desde && e.actualizadoEn < r.hasta).map((e) => e.proveedorId))].sort();
     },
     async liquidarProveedor(proveedorId, r, calcular: (e: OrdenEnvio[]) => CalculoLiquidacion, _actor, opciones = {}) {
-      const sel = envios.filter((e) => e.proveedorId === proveedorId && pendiente(e) && e.actualizadoEn >= r.desde && e.actualizadoEn < r.hasta);
+      const sel = envios.filter(
+        (e) => e.proveedorId === proveedorId && pendiente(e) && e.actualizadoEn >= r.desde && e.actualizadoEn < r.hasta && (!opciones.envioIds || opciones.envioIds.includes(e.id))
+      );
       if (!sel.length) return null;
       const c = calcular(sel);
       const l: Liquidacion = {
@@ -56,8 +58,25 @@ function repoMem(envios: OrdenEnvio[]) {
       return l;
     },
     async enviosPendientes(proveedorId) {
-      return envios.filter((e) => e.proveedorId === proveedorId && pendiente(e));
+      return envios
+        .filter((e) => e.proveedorId === proveedorId && pendiente(e))
+        .sort((a, b) => a.actualizadoEn.getTime() - b.actualizadoEn.getTime() || a.id - b.id)
+        .map((e) => ({ ...e, ordenCodigo: `CM-${e.ordenId}`, cliente: "Almacén Don Pepe" }));
     },
+    async estadoEnvios(proveedorId, ids) {
+      return envios
+        .filter((e) => e.proveedorId === proveedorId && ids.includes(e.id))
+        .map((e) => ({ id: e.id, estado: e.estado, liquidacionId: e.liquidacionId, solicitudAnticipoId: null }));
+    },
+    // Solicitudes de anticipo: se prueban en anticipos.use-cases.test.ts.
+    crearSolicitud: noUsado,
+    aprobarSolicitud: noUsado,
+    cerrarSolicitud: noUsado,
+    buscarSolicitud: noUsado,
+    listarSolicitudes: noUsado,
+    solicitudesDelProveedor: noUsado,
+    contactoProveedor: noUsado,
+    correosAprobadores: noUsado,
     async anticipoAbierto(proveedorId) {
       return liquidaciones.find((l) => l.proveedorId === proveedorId && l.tipo === "anticipada" && l.estado === "pendiente") ?? null;
     },
@@ -106,13 +125,6 @@ function repoMem(envios: OrdenEnvio[]) {
   return { repo, liquidaciones, corridas };
 }
 
-const usuarios = (orgId = 2, tipo: "proveedor" | "cliente" = "proveedor") =>
-  ({
-    async buscarPorId(id: number) {
-      return { usuario: { id, estado: "activo" }, organizacion: { id: orgId, tipo, estado: "activa" }, rol: { permisos: { ver_ordenes_propias: "total" } } };
-    }
-  }) as unknown as UsuarioRepository;
-
 const generador: GeneradorNominaPago & { ultimas: NominaPago[] } = {
   ultimas: [],
   extension: "xlsx",
@@ -134,9 +146,6 @@ function correoMem(fallar = false) {
   return { servicio, enviados };
 }
 
-/** Candado libre (corre fn) u ocupado (otra instancia liquidando). */
-const candadoLibre: CandadoLiquidaciones = async (fn) => ({ ocupada: false, valor: await fn() });
-const candadoOcupado: CandadoLiquidaciones = async () => ({ ocupada: true });
 
 // Martes 2026-12-15, 09:00 en Chile (UTC-3): la semana anterior es 07-12 al 13-12.
 const MARTES = new Date("2026-12-15T12:00:00Z");
@@ -231,72 +240,4 @@ describe("liquidacion semanal con nomina (tarea y Generar del admin)", () => {
   });
 });
 
-describe("liquidacion anticipada", () => {
-  // Los Andes (org 2): 2 entregas sin liquidar de $100.000 con 10% de comision = neto $180.000 -> tramo 1 ($3.000).
-  const base = () => repoMem([envio(1, 2, "2026-12-09T15:00:00Z"), envio(2, 2, "2026-12-14T15:00:00Z"), envio(3, 3, "2026-12-10T15:00:00Z")]);
-  const deps = (repo: LiquidacionRepository, candado: CandadoLiquidaciones = candadoLibre, correo = correoMem()) => ({
-    liquidacionRepository: repo, usuarioRepository: usuarios(), generadorNomina: generador, servicioCorreo: correo.servicio,
-    correoBanco: ["pagos@banco.test"], candado, ahora: () => MARTES
-  });
-
-  it("vista previa: acumulado de todas las entregas sin liquidar, comision del tramo y neto a recibir", async () => {
-    const { repo } = base();
-    expect(await vistaPreviaAnticipo(deps(repo))(5)).toEqual({
-      disponible: true, motivo: null, mensaje: null,
-      acumulado: { envios: 2, montoBruto: 200_000, comision: 20_000, montoNeto: 180_000, desde: "2026-12-09", hasta: "2026-12-15" },
-      comisionAnticipo: 3_000, netoARecibir: 177_000, tramo: "Menos de $300.000: $3.000 fijo",
-      tramos: ["Menos de $300.000: $3.000 fijo", "$300.000 a $1.999.999: 1,5% con tope de $10.000", "$2.000.000 o más: 1% sin tope"],
-      solicitudAbierta: null
-    });
-  });
-
-  it("confirmar: liquida solo a ese proveedor, descuenta la comision, crea su corrida y avisa con el Excel", async () => {
-    const { repo, liquidaciones, corridas } = base();
-    const correo = correoMem();
-    const r = await solicitarAnticipo(deps(repo, candadoLibre, correo))(5, { netoConfirmado: 177_000 });
-    expect(r.liquidacion).toMatchObject({
-      proveedorId: 2, tipo: "anticipada", periodoDesde: "2026-12-09", periodoHasta: "2026-12-15",
-      montoBruto: 200_000, comision: 20_000, comisionAnticipo: 3_000, montoNeto: 177_000, estado: "pendiente", corridaId: 1
-    });
-    expect(r.corridaId).toBe(1);
-    expect(liquidaciones).toHaveLength(1); // el proveedor 3 no se toca
-    expect(corridas[0]).toMatchObject({ tipo: "anticipada", origen: "proveedor", creadaPor: 5, cantidad: 1, montoNeto: 177_000 });
-    expect(correo.enviados[0]!.asunto).toContain("Nómina de pago anticipada #1");
-    expect(correo.enviados[0]!.texto).toContain("Depósito anticipado pedido por Distribuidora Los Andes Ltda.");
-    expect(correo.enviados[0]!.texto).toContain("$3.000");
-    // Una abierta a la vez: la vista previa lo explica y un segundo pedido es 409.
-    const previa = await vistaPreviaAnticipo(deps(repo))(5);
-    expect(previa).toMatchObject({ disponible: false, motivo: "ANTICIPO_ABIERTO", solicitudAbierta: { id: 1 } });
-    expect(await falla(solicitarAnticipo(deps(repo))(5, { netoConfirmado: 0 }))).toMatchObject({ statusCode: 409, code: "ANTICIPO_ABIERTO" });
-  });
-
-  it("409 ACUMULADO_CAMBIO si el neto confirmado no es el de ahora; 409 LIQUIDACION_EN_CURSO si la tarea corre", async () => {
-    const { repo, liquidaciones } = base();
-    expect(await falla(solicitarAnticipo(deps(repo))(5, { netoConfirmado: 180_000 }))).toMatchObject({ statusCode: 409, code: "ACUMULADO_CAMBIO" });
-    expect(await falla(solicitarAnticipo(deps(repo, candadoOcupado))(5, { netoConfirmado: 177_000 }))).toMatchObject({ statusCode: 409, code: "LIQUIDACION_EN_CURSO" });
-    expect(liquidaciones).toHaveLength(0);
-    expect(await falla(solicitarAnticipo(deps(repo))(5, {}))).toMatchObject({ statusCode: 400 });
-  });
-
-  it("sin entregas pendientes: SIN_PENDIENTES; neto que no cubre la comision: MONTO_INSUFICIENTE", async () => {
-    const vacio = repoMem([]).repo;
-    expect(await vistaPreviaAnticipo(deps(vacio))(5)).toMatchObject({ disponible: false, motivo: "SIN_PENDIENTES", comisionAnticipo: 0, netoARecibir: 0, tramo: null });
-    expect(await falla(solicitarAnticipo(deps(vacio))(5, { netoConfirmado: 0 }))).toMatchObject({ statusCode: 409, code: "SIN_PENDIENTES" });
-    const chico = repoMem([envio(1, 2, "2026-12-09T15:00:00Z", { subtotal: 3_000, comisionMonto: 0 })]).repo;
-    expect(await vistaPreviaAnticipo(deps(chico))(5)).toMatchObject({ disponible: false, motivo: "MONTO_INSUFICIENTE", comisionAnticipo: 3_000 });
-  });
-
-  it("un cliente no puede pedirlo (403)", async () => {
-    const { repo } = base();
-    expect(await falla(vistaPreviaAnticipo({ ...deps(repo), usuarioRepository: usuarios(9, "cliente") })(5))).toMatchObject({ statusCode: 403 });
-  });
-
-  it("la tarea semanal siguiente ya no incluye lo adelantado", async () => {
-    const { repo, liquidaciones } = base();
-    await solicitarAnticipo(deps(repo))(5, { netoConfirmado: 177_000 });
-    const r = await generarLiquidacionesConNomina({ liquidacionRepository: repo, generadorNomina: generador, ahora: () => MARTES })({}, null, "tarea");
-    // Solo el proveedor 3 (su entrega del 10-12 cae en la semana 07-12 al 13-12).
-    expect(r.liquidaciones.map((l) => l.proveedorId)).toEqual([3]);
-    expect(liquidaciones).toHaveLength(2);
-  });
-});
+// El deposito anticipado (solicitud, seleccion y aprobacion) se prueba en anticipos.use-cases.test.ts.

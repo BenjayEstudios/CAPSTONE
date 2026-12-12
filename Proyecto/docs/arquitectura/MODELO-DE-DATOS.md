@@ -16,7 +16,7 @@ los tests de repositorios. El resto está partido por tema:
 
 ## Tablas
 
-31 tablas, un archivo por tabla en
+32 tablas, un archivo por tabla en
 `packages/infrastructure/src/db/schema/<tabla>.schema.ts`. Las principales:
 `organizacion`, `usuario`, `rol`, `categoria`, `producto`, `oferta` (precio
 por volumen/cantidad, no unitario), `carro`, `orden`, `orden_linea`,
@@ -27,8 +27,9 @@ de integración de proveedores (`proveedor_api_token`, `proveedor_webhook`,
 `proveedor_webhook_entrega`, KAN-228) y las del inventario del proveedor
 (`inventario_stock`, `inventario_movimiento`, KAN-230), `plantilla_correo`
 (plantillas de correo administrables, KAN-234) y las de tareas programadas
-(`tarea_programada`, `tarea_ejecucion`, KAN-235) y `liquidacion_corrida` (nóminas
-de pago de liquidaciones, 2026-12-12).
+(`tarea_programada`, `tarea_ejecucion`, KAN-235), `liquidacion_corrida` (nóminas
+de pago de liquidaciones, 2026-12-12) y `liquidacion_solicitud` (solicitudes de
+depósito anticipado con aprobación del admin, 2026-12-12).
 
 Patrón: enums inline con `mysqlEnum`, FKs vía
 `.references(() => otraTabla.columna)`. `categoria` es el ejemplo documentado.
@@ -56,6 +57,7 @@ del schema; `db:migrate` lo aplica contra `DATABASE_URL`.
 | `0008_kan235_tareas_programadas.sql` | Tablas `tarea_programada` y `tarea_ejecucion` ([detalle](#tareas-programadas-kan-235)). A mano: inserta las 4 tareas con los horarios del cron y agrega el permiso `gestionar_tareas` a la matriz `rol.permisos` (`total` para `admin_general`, `ninguno` para el resto, solo donde aún no está). Se generó como `0007` en paralelo con KAN-234; al integrarlas el 11-12 quedó como `0008`, regenerada con `db:generate` sobre los schemas de ambas y con el SQL a mano agregado al final tal cual | KAN-235 |
 | `0009_docs_y_liquidaciones_anticipadas.sql` | `proveedor_documento.tipo`: `inicio_actividades` reemplaza a `carpeta_tributaria` (a mano: amplía el enum, pasa las filas conservando su revisión y quita el valor viejo); `organizacion.tipo_cuenta_bancaria`; `liquidacion.tipo`, `comision_anticipo` y `corrida_id`; tabla `liquidacion_corrida` ([detalle](#documentos-del-proveedor-y-nómina-de-pago-2026-12-12)). A mano: nueva descripción de la tarea `liquidaciones` | KAN-259 (revisión 12-12) |
 | `0010_anulacion_lineas.sql` | `orden_linea`: `anulada_en` (datetime), `motivo_anulacion` (enum `sin_stock`, `producto_danado`, `error_precio`, `otro`) y `detalle_anulacion` (varchar 200), todas NULL: el proveedor anula productos de su envío antes de despacharlo. Se generó como `0009_anulacion_lineas` en su rama y en la integración del 12-12 se regeneró como `0010` con `db:generate` sobre el schema integrado (mismo SQL, sin SQL a mano) | KAN-245 (órdenes del proveedor, 12-12) |
+| `0011_anticipo_solicitudes.sql` | Tabla `liquidacion_solicitud` (PK, FKs a `organizacion`, `usuario` y `liquidacion`, índices `(proveedor_id, estado)` y `(estado, solicitada_en)`) y `orden_envio.solicitud_anticipo_id` (FK e índice). Solo lo que genera `db:generate`, sin SQL a mano ([detalle](#solicitudes-de-depósito-anticipado-2026-12-12)) | Revisión 12-12 (anticipo con selección y aprobación) |
 
 Los índices compuestos de analítica
 ([KAN-143](MODELO-INDICES-Y-ANALITICA.md#analítica-de-los-paneles-kan-143)) quedaron fuera
@@ -160,4 +162,23 @@ Operación y API en
   descargarlo con las liquidaciones de la corrida y los datos bancarios
   vigentes. Formato en
   [NOMINA-DE-PAGO.md](../desarrollo/NOMINA-DE-PAGO.md); regla del anticipo en
+  [LIQUIDACION-ANTICIPADA.md](../decisiones/LIQUIDACION-ANTICIPADA.md).
+
+## Solicitudes de depósito anticipado (2026-12-12)
+
+- **`liquidacion_solicitud`**: el proveedor pide adelantar las entregas que
+  elige; queda `pendiente` hasta que el admin la **aprueba** (se crea la
+  liquidación `anticipada` y se guarda en `liquidacion_id`) o la **rechaza**
+  (`motivo_rechazo`). El proveedor puede **cancelarla** mientras está
+  pendiente. Los montos y `envios` (JSON) son la foto del momento de la
+  solicitud; al aprobar se recalcula sobre las mismas entregas.
+- **`orden_envio.solicitud_anticipo_id`**: la reserva. Mientras la solicitud
+  está pendiente, la entrega no entra en la liquidación semanal ni en otra
+  solicitud (`pendientes` y `enviosPendientes` filtran `IS NULL`). Al rechazar
+  o cancelar se pone en NULL; al aprobar queda (la entrega ya tiene
+  `liquidacion_id`). Reservar, liberar o liquidar nunca cambia
+  `actualizado_en`, que es la fecha de entrega.
+- Auditoría en `auditoria_log` con `entidad = 'liquidacion_solicitud'`:
+  `crear` (solicitar), `aprobar`, `editar` (rechazar o cancelar, con el estado
+  en `datos_despues`). Regla completa en
   [LIQUIDACION-ANTICIPADA.md](../decisiones/LIQUIDACION-ANTICIPADA.md).

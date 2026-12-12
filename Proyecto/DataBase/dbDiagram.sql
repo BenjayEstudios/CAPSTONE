@@ -137,6 +137,13 @@ Enum liquidacion_tipo {
   anticipada
 }
 
+Enum liquidacion_solicitud_estado {
+  pendiente
+  aprobada
+  rechazada
+  cancelada
+}
+
 Enum liquidacion_corrida_origen {
   tarea
   manual
@@ -560,10 +567,12 @@ Table orden_envio {
   monto_bruto_liquidado   "int unsigned"
   comision_liquidada      "int unsigned"
   monto_neto_liquidado    "int unsigned"
+  solicitud_anticipo_id   bigint [ref: > liquidacion_solicitud.id, note: 'reservado por una solicitud de deposito anticipado pendiente (2026-12-12); se limpia al rechazarla o cancelarla']
   actualizado_en          datetime [not null, default: `CURRENT_TIMESTAMP`]
 
   indexes {
     (proveedor_id, estado)
+    solicitud_anticipo_id
   }
 
   Note: '''
@@ -698,6 +707,36 @@ Table liquidacion {
     en una tabla aparte: se obtiene con
     orden_envio WHERE liquidacion_id = liquidacion.id.
     monto_neto = monto_bruto - comision - comision_anticipo (lo que se deposita).
+  '''
+}
+
+Table liquidacion_solicitud {
+  id                 bigint [pk, increment]
+  proveedor_id       bigint [not null, ref: > organizacion.id]
+  estado             liquidacion_solicitud_estado [not null, default: 'pendiente']
+  cantidad_envios    "int unsigned" [not null]
+  monto_bruto        "int unsigned" [not null]
+  comision           "int unsigned" [not null]
+  comision_anticipo  "int unsigned" [not null]
+  monto_neto         "int unsigned" [not null, note: 'neto a recibir = monto_bruto - comision - comision_anticipo']
+  envios             json [not null, note: 'foto de las entregas elegidas: envioId, ordenId, ordenCodigo, cliente, entregadoEn y montos']
+  solicitada_por     bigint [ref: > usuario.id]
+  solicitada_en      datetime [not null, default: `CURRENT_TIMESTAMP`]
+  resuelta_por       bigint [ref: > usuario.id, note: 'admin que aprobo o rechazo, o usuario del proveedor que cancelo']
+  resuelta_en        datetime
+  motivo_rechazo     varchar(300)
+  liquidacion_id     bigint [ref: > liquidacion.id, note: 'la liquidacion anticipada creada al aprobar']
+
+  indexes {
+    (proveedor_id, estado)
+    (estado, solicitada_en)
+  }
+
+  Note: '''
+    Solicitud de deposito anticipado (2026-12-12). La crea el proveedor con
+    las entregas elegidas (quedan reservadas en orden_envio.solicitud_anticipo_id)
+    y la aprueba (se liquida) o rechaza el admin; el proveedor puede cancelarla
+    mientras este pendiente. Una pendiente a la vez por proveedor.
   '''
 }
 
@@ -1072,6 +1111,7 @@ TableGroup "5.7 SII y liquidaciones" {
   documento_tributario
   liquidacion
   liquidacion_corrida
+  liquidacion_solicitud
 }
 
 TableGroup "5.8 Analítica" {

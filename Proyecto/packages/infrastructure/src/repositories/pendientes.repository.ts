@@ -38,7 +38,8 @@ export class DrizzlePendientesRepository implements PendientesRepository {
              JOIN auditoria_log a ON a.id = ult.id
              JOIN documento_tributario dt ON dt.id = ult.nc AND dt.tipo_dte = 61
              WHERE COALESCE(JSON_UNQUOTE(JSON_EXTRACT(a.datos_despues, '$.resultado')), '') <> 'ok') AS n`,
-      liquidaciones: sql`SELECT COUNT(*) AS n FROM liquidacion WHERE estado = 'pendiente'`
+      liquidaciones: sql`SELECT COUNT(*) AS n FROM liquidacion WHERE estado = 'pendiente'`,
+      anticipos: sql`SELECT COUNT(*) AS n FROM liquidacion_solicitud WHERE estado = 'pendiente'`
     };
     const valores = await Promise.all(
       modulos.map(async (m) => {

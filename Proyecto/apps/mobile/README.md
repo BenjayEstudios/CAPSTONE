@@ -153,7 +153,13 @@ Casos extra para mostrar validaciones:
     orden por preparar, **Anular productos** (motivo y detalle) y el historial al final.
   - Distribuidor → **Alertas → Liquidaciones y depósito anticipado**: en el seed todo lo entregado ya
     está liquidado, así que primero marcar entregado `CM-10002` (Órdenes); después **Pedir depósito
-    anticipado** muestra la comisión del tramo y lo que llega.
+    anticipado** lista las entregas que se pueden adelantar, todas marcadas: al desmarcar una, el
+    backend recalcula el monto elegido, el tramo, la comisión y lo que llega; lo no elegido se paga
+    el martes, sin comisión. Se confirma en un diálogo con el resumen y queda una **solicitud
+    pendiente de aprobación** (Cotizapp la aprueba o rechaza en el admin-site y avisa por correo),
+    que se puede cancelar desde la tarjeta; debajo, el historial de solicitudes. Con fakes, Valle
+    Central (`pedidos@vallecentral.test`) ya trae dos entregas elegibles (`CM-10009` y `CM-10010`)
+    y la tarjeta de la solicitud trae **Aprobar** y **Rechazar** del admin simulado.
   - Distribuidor → **Cuenta → Documentos de la empresa**: estado de cada documento.
 - Rol interno (`admin@cotizapp.test` / `Cotizapp.2026`): no entra, usa el panel de administración.
 - Botón Atrás de Android en cualquier pestaña: vuelve a la primera pestaña del perfil.

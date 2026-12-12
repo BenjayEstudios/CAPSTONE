@@ -50,7 +50,8 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `GET /cuenta/perfil` · `PATCH /cuenta/perfil` | 🆕 | Mi perfil (2026-12-12) |
 | `POST /cuenta/contrasena` | 🆕 | Cambiar contraseña (2026-12-12) |
 | `GET /proveedor/documentos` | ✅ + campos 🆕 | Documentos de la empresa y pantalla en revisión (2026-12-12) |
-| `GET /liquidaciones/anticipada` · `POST /liquidaciones/anticipada` | 🆕 | Depósito anticipado (2026-12-12) |
+| `GET /liquidaciones/anticipada[?envios=]` · `POST /liquidaciones/anticipada` | 🆕 | Depósito anticipado con selección de entregas; el POST crea una solicitud que aprueba el admin (2026-12-12) |
+| `POST /liquidaciones/anticipada/solicitudes/:id/cancelar` | 🆕 | Cancelar la solicitud de depósito anticipado pendiente (2026-12-12) |
 | `GET /proveedor/ventas/resumen` | 🆕 | Badge "por preparar" y aviso de orden nueva (2026-12-12) |
 | `GET /proveedor/ventas/:envioId` | 🆕 | Detalle de la orden del distribuidor (2026-12-12) |
 | `POST /proveedor/ventas/:envioId/anular` | 🆕 | Anular productos con motivo (2026-12-12) |
@@ -847,14 +848,64 @@ muestra un mensaje por línea sin el nombre del campo.
   calcula desde `actual`.
 - `GET /liquidaciones/mias`: cada liquidación suma `tipo` (`semanal |
   anticipada`) y `comisionAnticipo`.
-- `GET /liquidaciones/anticipada` → `{disponible, motivo, mensaje,
-  acumulado: {envios, montoBruto, comision, montoNeto, desde, hasta},
-  comisionAnticipo, netoARecibir, tramo, tramos, solicitudAbierta}`.
-  `motivo`: `SIN_PENDIENTES | ANTICIPO_ABIERTO | MONTO_INSUFICIENTE`.
-- `POST /liquidaciones/anticipada` `{netoConfirmado}` → `201 {liquidacion,
-  corridaId}`. `409 ACUMULADO_CAMBIO` si cambió lo acumulado: la app recarga
-  la vista previa. Comisión: menos de $300.000 → $3.000; $300.000 a
-  $1.999.999 → 1,5 % con tope de $10.000; $2.000.000 o más → 1 %.
+- `GET /liquidaciones/anticipada[?envios=12,15,18]` → `{disponible, motivo,
+  mensaje, acumulado: {envios, montoBruto, comision, montoNeto, desde,
+  hasta}, comisionAnticipo, netoARecibir, tramo, tramos, solicitudAbierta,
+  elegibles, seleccion}`. `motivo`: `SIN_PENDIENTES | ANTICIPO_ABIERTO |
+  MONTO_INSUFICIENTE`. `envios` (opcional) son ids de envío separados por
+  coma (1 a 500; vacío o mal formado → `400 VALIDACION`); sin él se calcula
+  sobre todas las entregas elegibles.
+  - `acumulado`, `comisionAnticipo`, `netoARecibir` y `tramo` son **de la
+    selección** (`seleccion`, los ids usados en el cálculo).
+  - `elegibles[]` trae siempre todas las entregas que se pueden adelantar
+    (entregadas y sin liquidar), por fecha de entrega: `{envioId, ordenId,
+    ordenCodigo, cliente, entregadoEn, montoBruto, comision, montoNeto}`
+    (`montoNeto` = bruto − comisión Cotizapp, lo que recibiría el martes).
+  - Sin `elegibles` (backend anterior) la app muestra el flujo antiguo: el
+    resumen de todo, sin lista, y el POST sin `envios`.
+  - Aprobación del admin (contrato v2): `solicitudPendiente`
+    (`SolicitudAnticipo | null`) y `solicitudes` (las últimas 5, más nuevas
+    primero, cualquier estado). `elegibles` ya no trae los envíos reservados
+    por una solicitud pendiente. `motivo` suma `SOLICITUD_PENDIENTE`, con
+    prioridad: `SOLICITUD_PENDIENTE > ANTICIPO_ABIERTO > SIN_PENDIENTES >
+    MONTO_INSUFICIENTE`.
+- `SolicitudAnticipo`: `{id, proveedorId, proveedorNombre, estado
+  (pendiente | aprobada | rechazada | cancelada), cantidadEnvios, montoBruto,
+  comision, comisionAnticipo, montoNeto (lo que recibe), tramo, envios[]
+  (misma forma que elegibles, foto al solicitar), solicitadaEn, solicitadaPor,
+  resueltaEn, resueltaPor, motivoRechazo, liquidacionId}`.
+- `POST /liquidaciones/anticipada` `{envios?, netoConfirmado}` → `201
+  {solicitud}` (pendiente): **no liquida**, reserva los envíos elegidos
+  hasta que el admin la aprueba (ahí se liquida) o la rechaza con motivo
+  (los libera). Sin `envios` toma todas las elegibles; `envios: []` → `400
+  VALIDACION`. Lo no elegido queda para la liquidación del martes, sin
+  comisión de anticipo. Con el backend anterior respondía `{liquidacion,
+  corridaId, envios}` y la app lo sigue aceptando (`PedidoAnticipo`).
+- `POST /liquidaciones/anticipada/solicitudes/:id/cancelar` (sin body) →
+  `200 {solicitud}` (cancelada, envíos liberados). `404
+  SOLICITUD_NO_ENCONTRADA`; `409 SOLICITUD_NO_PENDIENTE` si el admin ya la
+  resolvió: la app avisa y recarga el estado.
+- Errores 409 (GET con `?envios=` y POST): `ENVIO_NO_ELEGIBLE` con
+  `error.detalle.envios: [{envioId, motivo}]` (`NO_ENCONTRADO | NO_ENTREGADO
+  | YA_LIQUIDADO | RESERVADO`); en el POST además `SOLICITUD_PENDIENTE`,
+  `SIN_PENDIENTES`, `ANTICIPO_ABIERTO`, `MONTO_INSUFICIENTE` y
+  `ACUMULADO_CAMBIO` (el neto de la selección no es el confirmado). Ante
+  `ENVIO_NO_ELEGIBLE` o `ACUMULADO_CAMBIO` la app avisa y recarga la vista
+  previa, quitando de la selección lo que ya no está.
+- Las rutas del admin (`/liquidaciones/solicitudes...`, aprobar y
+  rechazar) no las usa la app: son del admin-site.
+- Cómo lo usa la app: la hoja de **Pedir depósito anticipado** lista las
+  elegibles con todas marcadas; cada cambio vuelve a pedir el GET con
+  `?envios=` (espera de 350 ms y descarta respuestas viejas), así la
+  comisión y el tramo los calcula siempre el backend. El botón queda
+  deshabilitado sin selección o mientras recalcula, y pide confirmación con
+  el resumen. Al enviar: "Enviamos tu solicitud; Cotizapp la revisa y te
+  avisamos por correo". La tarjeta muestra la solicitud **Pendiente de
+  aprobación** (monto, entregas, fecha) con **Cancelar solicitud** (con
+  confirmación), y debajo el historial corto (Aprobada, Rechazada con su
+  motivo, Cancelada). Comisión (solo la calcula el backend): menos de $300.000 →
+  $3.000; $300.000 a $1.999.999 → 1,5 % con tope de $10.000; $2.000.000 o
+  más → 1 %, sobre la suma neta elegida.
 
 ### Órdenes de venta del distribuidor
 

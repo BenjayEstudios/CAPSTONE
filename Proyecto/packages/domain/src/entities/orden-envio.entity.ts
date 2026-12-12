@@ -25,5 +25,7 @@ export interface OrdenEnvio {
   montoBrutoLiquidado: number | null;
   comisionLiquidada: number | null;
   montoNetoLiquidado: number | null;
+  /** 2026-12-12: reservado por una solicitud de deposito anticipado pendiente (opcional en los tipos para no romper fakes). */
+  solicitudAnticipoId?: number | null;
   actualizadoEn: Date;
 }

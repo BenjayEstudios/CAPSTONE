@@ -361,6 +361,29 @@ export function bloqueDetalleRevision(d: { aprobado: boolean; motivo: string | n
   };
 }
 
+/**
+ * Resolucion de una solicitud de deposito anticipado (2026-12-12): si se
+ * aprobo, cuando llega la plata; si se rechazo, el motivo y que pasa con las
+ * entregas.
+ */
+export function bloqueResolucionAnticipo(d: { aprobado: boolean; motivo: string | null; neto: number }): BloqueCorreo {
+  if (d.aprobado) {
+    const texto = `Cotizapp depositará ${clp(d.neto)} en tu cuenta en los próximos días hábiles. Lo verás como «Por pagar» en tu pestaña Liquidaciones hasta que se pague.`;
+    return { html: recuadroHtml("Solicitud aprobada", p(`font-size:15px;line-height:1.6;color:${C.texto};`, escaparHtml(texto))), texto };
+  }
+  const motivo = d.motivo?.trim() || "Sin motivo indicado";
+  const accion = "Tus entregas vuelven a la liquidación semanal del martes, sin comisión de anticipo. Puedes pedir un anticipo nuevo cuando quieras.";
+  return {
+    html: recuadroHtml(
+      "Motivo del rechazo",
+      p(`font-size:15px;line-height:1.6;font-weight:700;color:${C.petroleo};`, escaparHtml(motivo)) +
+        p(`margin-top:8px;font-size:14px;line-height:1.6;color:${C.textoSuave};`, escaparHtml(accion)),
+      "arena"
+    ),
+    texto: `Motivo del rechazo: ${motivo}\n${accion}`
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Datos de ejemplo (vista previa y correo de prueba del admin). Cuadran con
 // los ejemplos de las variables de texto del catalogo: folio CM-10042, total
@@ -436,7 +459,13 @@ export function bloquesDeEjemplo(clave: string): Record<string, BloqueCorreo> {
         boton_documentos: bloqueBotonDocumentos("https://cotizapp.duckdns.org/proveedor/documentos")
       };
     case "nomina_liquidaciones":
+    case "solicitud_anticipo_admin":
       return { boton_liquidaciones: bloqueBotonLiquidaciones("https://admin.cotizapp.duckdns.org/liquidaciones") };
+    case "anticipo_resuelto":
+      return {
+        detalle_resolucion: bloqueResolucionAnticipo({ aprobado: false, motivo: "Hay un reclamo abierto por la orden CM-10009", neto: 128254 }),
+        boton_liquidaciones: bloqueBotonLiquidaciones("https://cotizapp.duckdns.org/proveedor/liquidaciones")
+      };
     default:
       return {};
   }
