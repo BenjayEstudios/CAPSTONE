@@ -47,7 +47,7 @@ export interface DepsImportarOfertasIA extends DepsImportarOfertas {
   /** null = sin clave de API: responde 503 IA_NO_CONFIGURADA. */
   extractor: ExtractorListaPrecios | null;
   /**
-   * Registro del uso para el BI del admin (tecnologia emergente, 2026-12-12):
+   * Registro del uso para el BI del admin (tarjeta de lectura con IA, 2026-12-12):
    * una fila por solicitud que termina bien. Opcional; si falla, no cambia la
    * respuesta ni la importacion.
    */

@@ -145,7 +145,7 @@ export interface AnalisisDescriptivo {
   listaPreciosIA: UsoListaPreciosIA;
 }
 
-/** Tecnologia emergente: lectura de listas de precios con IA (KAN-236). */
+/** Uso de la lectura de listas de precios con IA (KAN-236). */
 export interface UsoListaPreciosIA {
   lecturas: number;
   lecturasAnterior: number;

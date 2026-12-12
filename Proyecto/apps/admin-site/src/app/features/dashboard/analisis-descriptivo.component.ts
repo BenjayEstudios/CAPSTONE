@@ -15,8 +15,8 @@ import { TecnologiaIaComponent } from "./tecnologia-ia.component";
  * BI descriptivo del dashboard de plataforma (2026-12-12): "¿que ha sucedido?"
  * en los ultimos 7, 30 o 90 dias o en un mes, contra el periodo anterior de
  * igual largo. Cada bloque muestra cifras y la frase que las interpreta (la
- * arma el backend con las mismas cifras). Incluye la tarjeta de tecnologia
- * emergente (lectura de listas de precios con IA).
+ * arma el backend con las mismas cifras). Incluye la tarjeta de lectura de
+ * listas de precios con IA.
  */
 @Component({
   selector: "app-analisis-descriptivo",

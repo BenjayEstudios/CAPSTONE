@@ -104,7 +104,7 @@ que se edita es HTML parcial: el encabezado, los estilos y el pie los agrega
 el backend. Las variables de bloque (detalle, botones), que arma el sistema,
 llevan la marca **Bloque** (`docs/desarrollo/CORREO-DISENO.md`).
 
-## Análisis descriptivo y tecnología emergente (2026-12-12)
+## Análisis descriptivo y lectura de listas con IA (2026-12-12)
 
 El dashboard de plataforma abre con `AnalisisDescriptivoComponent`
 (`features/dashboard/analisis-descriptivo.component.*`,
@@ -116,9 +116,10 @@ sucedido?" en el período elegido contra el anterior de igual largo.
   alternativa), categorías, productos, proveedores, compradores nuevos y
   recurrentes, búsquedas sin resultado, conversión y comunas.
 - **Frases:** cada bloque trae su frase interpretativa armada en el backend.
-- **Tecnología emergente:** `TecnologiaIaComponent` muestra el uso de la
+- **Lectura de listas con IA:** `TecnologiaIaComponent` muestra el uso de la
   lectura de listas de precios con IA (KAN-236), leído de `auditoria_log`, con
-  el ahorro de tiempo estimado y su supuesto (60 s por oferta).
+  el ahorro de tiempo estimado y su supuesto (60 s por oferta). La tarjeta no
+  lleva sello que la anuncie (desde el 12-12): solo su título descriptivo.
 - **Colores:** validados con la skill dataviz (`analisis.util.ts`).
 - **Detalle del mes:** el resumen mensual (KAN-113/154/220) sigue debajo.
 
