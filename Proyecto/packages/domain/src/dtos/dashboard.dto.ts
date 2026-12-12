@@ -80,7 +80,7 @@ export interface AnalisisDescriptivoDto {
     frase: string;
   };
   comunas: { items: Array<{ comunaId: number; nombre: string; ordenes: number; monto: number; participacion: number }>; frase: string };
-  /** Tecnologia emergente: lectura de listas de precios con IA (KAN-236). */
+  /** Uso de la lectura de listas de precios con IA (KAN-236). */
   listaPreciosIA: {
     lecturas: number;
     lecturasAnterior: number;

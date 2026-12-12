@@ -61,7 +61,8 @@ describe("AnalisisDescriptivoComponent (BI descriptivo)", () => {
     expect(texto).toContain("Leche entera");
     expect(texto).toContain("«levadura»");
     expect(texto).toContain("Ñuñoa");
-    expect(texto).toContain("Tecnología emergente");
+    // Sin sello que anuncie la tarjeta (12-12): solo su titulo descriptivo.
+    expect(texto).not.toContain("Tecnología emergente");
     expect(texto).toContain("Lectura de listas de precios con IA");
     expect(texto).toContain("≈ 30 min");
     expect(texto).toContain("60 s por oferta");

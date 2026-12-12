@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-12 | [Sin el sello "Tecnología emergente" en la tarjeta de lectura de listas con IA del Dashboard del admin](2026-12-12-sin-sello-tecnologia-emergente.md) | KAN-86 | KAN-236 |
 | 2026-12-12 | [Guion detallado de la presentación oficial (Word y PDF), con preguntas clave de la comisión](2026-12-12-guion-detallado-de-la-presentacion.md) | KAN-203 | KAN-205 |
 | 2026-12-12 | [Presentación oficial (Canva) actualizada: flujo de caja, cómo opera, nuevo el 12-12, diagramas y cifras al día](2026-12-12-presentacion-oficial-canva.md) | KAN-202, KAN-203 | KAN-205 |
 | 2026-12-12 | [Depósito anticipado: el proveedor elige qué entregas adelantar y el admin aprueba (solicitudes, reserva de entregas, correos; migración `0011`) y dos arreglos de `job:datos-de-prueba`](2026-12-12-anticipo-con-seleccion.md) | KAN-88 | — (revisión 12-12) |
