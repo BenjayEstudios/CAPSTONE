@@ -19,6 +19,7 @@ qué, y qué archivos toca.
 | 2026-12-12 | [Cuenta y seguridad: recuperar contraseña (también admin), política de 12 caracteres, ojito, RUT y teléfono, Mi perfil y aviso del SII](2026-12-12-cuenta-y-seguridad.md) | KAN-85, KAN-86, KAN-88 | — |
 | 2026-12-12 | [UX de la tienda del comprador: bienvenida y tienda separadas, carro lateral, categorías verticales y sin stock fuera](2026-12-12-ux-tienda-del-comprador.md) | KAN-85 | — |
 | 2026-12-12 | [App mobile: revisión de diseño (una sola carga, barra de estado, 360 dp) y funciones de la revisión: contraseña, RUT, perfil, documentos, depósito anticipado y órdenes del distribuidor](2026-12-12-mobile-revision-de-diseno-y-funciones.md) | KAN-87 | — |
+| 2026-12-12 | [Integración de las ramas de la revisión del 12-12 (KAN-259, KAN-86, KAN-88, KAN-85, KAN-87): conflictos, coherencias cruzadas y migración `0009` única](2026-12-12-integracion-revision-12-12.md) | KAN-85, KAN-86, KAN-87, KAN-88 | KAN-259 |
 | 2026-12-11 | [Correos a varias casillas: `MAIL_REDIRIGIR_A` y "Enviar prueba" con hasta 5 destinatarios](2026-12-11-correos-a-varias-casillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [APK 1.0.0+7 con la pantalla del distribuidor en revisión](2026-12-11-apk-v7-pantalla-de-revision.md) | KAN-87 | KAN-259 |
 | 2026-12-11 | [Isotipo animado en las cargas de la app mobile (1.0.0+6)](2026-12-11-loading-en-la-app.md) | KAN-87 | KAN-260 |
