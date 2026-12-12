@@ -53,6 +53,13 @@ export const routes: Routes = [
     title: "Mis pedidos · Cotizapp"
   },
   {
+    // "Mi perfil" (2026-12-12): datos, facturacion, direccion y contrasena.
+    path: "mi-perfil",
+    canActivate: [sesionGuard],
+    loadComponent: () => import("./features/cuenta/mi-perfil.component").then((m) => m.MiPerfilComponent),
+    title: "Mi perfil · Cotizapp"
+  },
+  {
     path: "pedidos/:id",
     canActivate: [sesionGuard],
     loadComponent: () => import("./features/pedidos/pedido.component").then((m) => m.PedidoComponent),

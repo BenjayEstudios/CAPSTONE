@@ -112,7 +112,7 @@ export const CATALOGO_PLANTILLAS_CORREO: readonly PlantillaCorreoPorDefecto[] = 
   {
     clave: "recuperacion_clave",
     nombre: "Recuperación de contraseña",
-    descripcion: "A compradores y proveedores que piden recuperar su clave desde el ecommerce o la app.",
+    descripcion: "A compradores, proveedores y administradores que piden recuperar su contraseña (ecommerce, app o admin-site). El enlace abre el ecommerce o, para cuentas internas, el admin-site.",
     asunto: "Recupera tu contraseña de Cotizapp",
     preheader: "Usa el enlace para crear una contraseña nueva. Vence en {{vigencia}}.",
     motivo: "Recibes este correo porque se pidió recuperar la contraseña de la cuenta de Cotizapp asociada a esta dirección.",

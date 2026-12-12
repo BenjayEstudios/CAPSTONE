@@ -2,6 +2,7 @@ import type { FastifyInstance, RouteOptions } from "fastify";
 import { healthCheckRoute } from "./health-check/index.js";
 import { categoriaRoutes } from "./categorias/index.js";
 import { authRoutes } from "./auth/index.js";
+import { cuentaRoutes } from "./cuenta/index.js";
 import { productoRoutes } from "./productos/index.js";
 import { catalogoRoutes } from "./catalogo/index.js";
 import { ofertaRoutes } from "./ofertas/index.js";
@@ -38,7 +39,7 @@ import { pendientesRoutes } from "./pendientes/index.js";
 // siguiendo el mismo patrón.
 // Exportado para routes/proveedor-en-revision.test.ts (KAN-259), que recorre
 // todas las rutas.
-export const routes: RouteOptions[] = [healthCheckRoute, ...categoriaRoutes, ...authRoutes, ...productoRoutes, ...catalogoRoutes, ...ofertaRoutes, ...proveedorRoutes, ...rolRoutes, ...usuarioRoutes, ...auditoriaRoutes, ...moderacionRoutes, ...eventoRoutes, ...carroRoutes, ...ordenRoutes, ...documentoTributarioRoutes, ...reembolsoRoutes, ...estadisticasRoutes, ...liquidacionRoutes, ...dashboardRoutes, ...pagoRoutes, ...comunaRoutes, ...alertaRoutes, ...calificacionRoutes, ...panelProveedorRoutes, ...despachoRoutes, ...integracionRoutes, ...inventarioRoutes, ...plantillaCorreoRoutes, ...tareaProgramadaRoutes, ...pendientesRoutes];
+export const routes: RouteOptions[] = [healthCheckRoute, ...categoriaRoutes, ...authRoutes, ...cuentaRoutes, ...productoRoutes, ...catalogoRoutes, ...ofertaRoutes, ...proveedorRoutes, ...rolRoutes, ...usuarioRoutes, ...auditoriaRoutes, ...moderacionRoutes, ...eventoRoutes, ...carroRoutes, ...ordenRoutes, ...documentoTributarioRoutes, ...reembolsoRoutes, ...estadisticasRoutes, ...liquidacionRoutes, ...dashboardRoutes, ...pagoRoutes, ...comunaRoutes, ...alertaRoutes, ...calificacionRoutes, ...panelProveedorRoutes, ...despachoRoutes, ...integracionRoutes, ...inventarioRoutes, ...plantillaCorreoRoutes, ...tareaProgramadaRoutes, ...pendientesRoutes];
 
 export async function registerRoutes(app: FastifyInstance) {
   routes.forEach((route) => app.route(route));

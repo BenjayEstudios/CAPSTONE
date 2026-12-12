@@ -5,7 +5,19 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthError, AuthService } from "../../core/auth/auth.service";
 import { destinoSeguro } from "../../core/auth/guards";
 import { RegistroCompradorRequest } from "../../core/models/auth.models";
-import { clavesIgualesValidator, claveValidator, formatearRut, normalizarRut, rutValidator } from "../../shared/validacion/validadores";
+import {
+  clavesIgualesValidator,
+  claveValidator,
+  formatearRut,
+  formatearRutParcial,
+  formatearTelefono,
+  normalizarRut,
+  normalizarTelefono,
+  rutValidator,
+  telefonoValidator
+} from "../../shared/validacion/validadores";
+import { CampoClaveComponent } from "../../shared/campo-clave/campo-clave.component";
+import { RequisitosClaveComponent } from "../../shared/requisitos-clave/requisitos-clave.component";
 import { PanelCuentaComponent } from "./panel-cuenta.component";
 import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
@@ -16,7 +28,7 @@ import { CargandoComponent } from "../../shared/cargando/cargando.component";
 @Component({
   selector: "app-registro",
   standalone: true,
-  imports: [CargandoComponent, ReactiveFormsModule, RouterLink, PanelCuentaComponent],
+  imports: [CampoClaveComponent, CargandoComponent, ReactiveFormsModule, RequisitosClaveComponent, RouterLink, PanelCuentaComponent],
   templateUrl: "./registro.component.html",
   styleUrl: "./cuenta.css"
 })
@@ -32,7 +44,7 @@ export class RegistroComponent {
       nombre: ["", [Validators.required, Validators.maxLength(120)]],
       email: ["", [Validators.required, Validators.email, Validators.maxLength(160)]],
       rut: ["", [Validators.required, rutValidator]],
-      telefono: ["", [Validators.maxLength(24)]],
+      telefono: ["", [telefonoValidator]],
       razonSocial: ["", [Validators.maxLength(180)]],
       rutEmpresa: ["", [rutValidator]],
       nombreFantasia: ["", [Validators.maxLength(180)]],
@@ -63,6 +75,19 @@ export class RegistroComponent {
     c.setValue(formatearRut(c.value));
   }
 
+  /** Mientras escribe: puntos y guion automaticos ("123456785" -> "12.345.678-5"). */
+  escribirRut(control: "rut" | "rutEmpresa"): void {
+    const c = this.form.controls[control];
+    const formateado = formatearRutParcial(c.value);
+    if (formateado !== c.value) c.setValue(formateado, { emitEvent: false });
+  }
+
+  /** Al salir del campo, el telefono queda como +56 9 1234 5678 si es valido. */
+  formatearTel(control: "telefono"): void {
+    const c = this.form.controls[control];
+    c.setValue(formatearTelefono(c.value.trim()));
+  }
+
   invalido(control: keyof typeof this.form.controls): boolean {
     const c = this.form.controls[control];
     return c.touched && c.invalid;
@@ -77,12 +102,13 @@ export class RegistroComponent {
     this.error.set(null);
     const v = this.form.getRawValue();
     const opcional = (s: string) => s.trim() || undefined;
+    const tel = (s: string) => normalizarTelefono(s) ?? undefined;
     const datos: RegistroCompradorRequest = {
       nombre: v.nombre.trim(),
       email: v.email.trim(),
       clave: v.clave,
       rut: normalizarRut(v.rut) as string,
-      telefono: opcional(v.telefono),
+      telefono: tel(v.telefono),
       empresa:
         v.tipo === "empresa"
           ? {

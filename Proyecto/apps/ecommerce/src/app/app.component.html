@@ -42,6 +42,7 @@
         <div class="cuenta">
           <span class="saludo">Hola, {{ session.nombreCorto() }}<small>{{ session.usuario()?.organizacion?.nombre }}</small></span>
           @if (session.esComprador()) { <a routerLink="/pedidos" class="btn-link pedidos">Mis pedidos</a> }
+          @if (!session.enRevision()) { <a routerLink="/mi-perfil" class="btn-link pedidos">Mi perfil</a> }
           <button type="button" class="btn-link salir" (click)="salir()">Salir</button>
         </div>
       } @else {

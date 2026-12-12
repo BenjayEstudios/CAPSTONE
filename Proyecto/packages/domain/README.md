@@ -12,6 +12,12 @@ src/
 ├── dtos/            # DTOs y schemas zod para entrada/salida de casos de uso
 │                       (lista-correos.dto.ts: lista de hasta 5 correos separados
 │                       por coma, la usan MAIL_REDIRIGIR_A y el correo de prueba)
+│                       (validaciones.ts: rutSchema, telefonoSchema, emailSchema y
+│                       claveNuevaSchema; perfil.dto.ts: "Mi perfil" y cambio de clave)
+├── validaciones/     # reglas-cuenta.ts: RUT (modulo 11), telefono chileno y
+│                       politica de contrasena en TS puro, sin imports: el
+│                       ecommerce y el admin-site lo importan por el alias
+│                       "@cotizapp/reglas-cuenta" de su tsconfig
 ├── repositories/     # interfaces de repositorio (puertos), implementadas
 │                       por @cotizapp/infrastructure
 └── services/          # puertos de servicios externos: PasarelaPago, ServicioCorreo,

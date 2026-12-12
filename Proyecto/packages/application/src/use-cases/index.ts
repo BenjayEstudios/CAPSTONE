@@ -10,6 +10,7 @@ export * from "./mfa-admin.use-case.js";
 export * from "./login.use-case.js";
 export * from "./registro.use-cases.js";
 export * from "./recuperacion-clave.use-case.js";
+export * from "./perfil-cuenta.use-cases.js";
 export * from "./obtener-sesion-usuario.use-case.js";
 export * from "./actualizar-categoria.use-case.js";
 export * from "./listar-productos.use-case.js";

@@ -53,7 +53,10 @@ El atenuado de una lista que se recarga (`.atenuado`) se queda. Criterios en `do
 
 ## Cuenta y sesión (KAN-97)
 
-- Rutas: `/ingresar`, `/registro` (persona o empresa), `/recuperar-clave`, `/restablecer-clave?token=` (`features/cuenta/`).
+- Rutas: `/ingresar`, `/registro` (persona o empresa), `/recuperar-clave`, `/restablecer-clave?token=` y `/mi-perfil` (`features/cuenta/`).
+- **Mi perfil** (`/mi-perfil`, `sesionGuard`, enlace "Mi perfil" en la cabecera salvo para el proveedor en revisión): tarjetas independientes para tus datos (nombre y teléfono; correo y RUT de solo lectura), facturación (razón social, RUT, nombre de fantasía, giro y teléfono; de solo lectura para el proveedor, que los edita en `/proveedor/perfil`), dirección de despacho principal (el checkout la propone primero) y cambio de contraseña (pide la actual). `core/cuenta/cuenta.service.ts` llama a `GET/PATCH /cuenta/perfil` y `POST /cuenta/contrasena`.
+- **Validaciones de formato** (`shared/validacion/validadores.ts`): RUT con dígito verificador y puntos y guion automáticos al escribir (`formatearRutParcial`), teléfono chileno (`+56 9 1234 5678` al salir del campo) y la política de contraseña (12+, mayúscula, minúscula, número y símbolo). Las reglas no se copian: vienen de `packages/domain/src/validaciones/reglas-cuenta.ts` por el alias `@cotizapp/reglas-cuenta` de `tsconfig.json` (el mismo archivo que usa el backend).
+- **Contraseñas:** todo campo de contraseña va dentro de `<app-campo-clave para="id">` (`shared/campo-clave`, botón "ojito" accesible con `aria-pressed`) y los de contraseña nueva muestran `<app-requisitos-clave>` (`shared/requisitos-clave`, requisitos cumplidos en vivo). El login no aplica la política.
 - `core/state/session.state.ts` guarda JWT y usuario en `localStorage` (`cotizapp.ecommerce.sesion`).
 - `core/auth/guards.ts`: `sesionGuard` para lo que exige cuenta (checkout, pedidos); el catálogo **no** lo usa. `invitadoGuard` para ingresar/registro.
 - `core/auth/auth.interceptor.ts`: Bearer en cada llamada; 401 fuera de las rutas públicas de `/auth` -> `/ingresar?motivo=expirada`.

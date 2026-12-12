@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { emailSchema, rutSchema, telefonoSchema } from "./validaciones.js";
 
 export const MFA_ESTADOS = ["inactivo", "opcional", "pendiente", "activo"] as const;
 export const USUARIO_ESTADOS = ["invitado", "activo", "suspendido"] as const;
@@ -31,11 +32,12 @@ const texto = (max: number) => z.string().trim().min(1).max(max);
 
 export const crearUsuarioSchema = z.object({
   nombre: texto(120),
-  email: z.string().trim().toLowerCase().email().max(160),
+  email: emailSchema,
   rolId: z.number().int().positive(),
   organizacionId: z.number().int().positive(),
-  rut: texto(12).nullish(),
-  telefono: texto(24).nullish(),
+  // RUT con DV (se guarda "12345678-5") y telefono chileno ("+56 9 1234 5678").
+  rut: rutSchema.nullish(),
+  telefono: telefonoSchema.nullish(),
   modo: z.enum(["invitacion", "clave_temporal"]),
   mfa: z.enum(["opcional", "activo"]).optional()
 });
@@ -46,7 +48,7 @@ export const actualizarUsuarioSchema = z
     nombre: texto(120).optional(),
     rolId: z.number().int().positive().optional(),
     organizacionId: z.number().int().positive().optional(),
-    telefono: texto(24).nullable().optional(),
+    telefono: telefonoSchema.nullable().optional(),
     mfaEstado: z.enum(MFA_ESTADOS).optional()
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: "Indica al menos un campo a modificar" });

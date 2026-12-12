@@ -4,7 +4,7 @@ import { TestBed } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
 import { UsuariosService } from "./usuarios.service";
 import {
-  leerOrden, leerPagina, leerTamano, mensajeErrorUsuario, resumenResultados, siguienteOrdenPorNombre, validarFormulario
+  leerOrden, leerPagina, leerTamano, mensajeErrorUsuario, resumenResultados, siguienteOrdenPorNombre, validarFormulario, erroresFormulario
 } from "./usuarios.util";
 
 const base = environment.apiUrl;
@@ -106,5 +106,19 @@ describe("usuarios.util", () => {
     expect(validarFormulario({ ...ok, email: "mal" }, true)).toContain("email");
     expect(validarFormulario({ ...ok, email: "mal" }, false)).toBeNull();
     expect(validarFormulario({ ...ok, rolId: "" }, true)).toContain("rol");
+  });
+  it("erroresFormulario valida RUT (DV) al crear y teléfono chileno", () => {
+    const ok = { nombre: "A", email: "a@b.cl", rolId: "1", organizacionId: "1" };
+    expect(erroresFormulario({ ...ok, rut: "12.345.678-5", telefono: "912345678" }, true)).toEqual({});
+    expect(erroresFormulario({ ...ok, rut: "12.345.678-9" }, true).rut).toContain("dígito verificador");
+    // Al editar no hay RUT (el backend no lo cambia).
+    expect(erroresFormulario({ ...ok, rut: "12.345.678-9" }, false).rut).toBeUndefined();
+    expect(erroresFormulario({ ...ok, telefono: "12345" }, false).telefono).toContain("+56 9 1234 5678");
+    expect(erroresFormulario({ nombre: "", email: "", rolId: "", organizacionId: "" }, true)).toEqual({
+      nombre: "El nombre es obligatorio.",
+      email: "El email es obligatorio.",
+      rolId: "Selecciona un rol.",
+      organizacionId: "Selecciona una organización."
+    });
   });
 });
