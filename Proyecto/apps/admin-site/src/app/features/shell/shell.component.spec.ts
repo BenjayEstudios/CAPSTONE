@@ -81,4 +81,32 @@ describe("ShellComponent: pendientes en el menu", () => {
     expect(proveedores.getAttribute("aria-label")).toBeNull();
     f.destroy();
   });
+
+  it("Liquidaciones suma las liquidaciones por pagar y las solicitudes de anticipo, y las nombra por separado", async () => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      imports: [ShellComponent],
+      providers: [provideRouter([{ path: "dashboard", children: [] }]), provideHttpClient(), provideHttpClientTesting()]
+    });
+    TestBed.inject(SessionState).iniciar("t", {
+      id: "1", nombre: "Admin", email: "a@x.cl", organizacionId: "1", rol: "admin_general", permisos: { liquidar_proveedor: "total" }
+    });
+    await TestBed.inject(Router).navigateByUrl("/dashboard");
+    const f = TestBed.createComponent(ShellComponent);
+    f.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+    const http = TestBed.inject(HttpTestingController);
+    const reqs = http.match((r) => r.url.endsWith("/admin/pendientes"));
+    reqs[0]!.flush({ liquidaciones: 3, anticipos: 2 });
+    f.detectChanges();
+    const enlace = () => Array.from(f.nativeElement.querySelectorAll(".menu a") as NodeListOf<HTMLElement>).find((a) => a.textContent?.includes("Liquidaciones"))!;
+    expect(enlace().querySelector(".badge-pendientes")!.textContent!.trim()).toBe("5");
+    expect(enlace().getAttribute("aria-label")).toBe("Liquidaciones, 3 liquidaciones por pagar y 2 solicitudes de anticipo");
+
+    f.componentInstance["pendientes"].conteos.set({ liquidaciones: 0, anticipos: 1 });
+    f.detectChanges();
+    expect(enlace().querySelector(".badge-pendientes")!.textContent!.trim()).toBe("1");
+    expect(enlace().getAttribute("aria-label")).toBe("Liquidaciones, 1 solicitud de anticipo");
+    f.destroy();
+  });
 });

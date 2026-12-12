@@ -2,8 +2,9 @@ import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
-import { LiquidacionesService, construirParams } from "./liquidaciones.service";
+import { LiquidacionesService, construirParams, construirParamsSolicitudes } from "./liquidaciones.service";
 import {
+  mensajeErrorSolicitud, validarMotivoRechazo,
   clp, estadoCorreoNomina, fechaCorta, mensajeErrorLiquidaciones, nombreArchivoNomina, normalizarLiquidacion, semanaAnteriorYmd,
   validarFechaPago, validarRango
 } from "./liquidaciones.util";
@@ -119,5 +120,60 @@ describe("liquidaciones.util", () => {
     expect(estadoCorreoNomina({ correoEnviadoA: null, correoError: "SMTP caído" })).toEqual({ texto: "Error al enviar: SMTP caído", tono: "error" });
     const l = normalizarLiquidacion({ id: 1, tipo: "anticipada", comisionAnticipo: 7195, corridaId: 4 } as Liquidacion);
     expect([l.tipo, l.comisionAnticipo, l.corridaId]).toEqual(["anticipada", 7195, 4]);
+  });
+});
+
+// 2026-12-12 (contrato v2): solicitudes de deposito anticipado.
+describe("LiquidacionesService: solicitudes de anticipo", () => {
+  let svc: LiquidacionesService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    svc = TestBed.inject(LiquidacionesService);
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  it("solicitudes: lista con filtros, detalle, aprobar y rechazar", () => {
+    svc.solicitudes({ estado: "pendiente", proveedorId: 2, desde: "2026-12-01", hasta: "", pagina: 2 }).subscribe();
+    const lista = http.expectOne((r) => r.urlWithParams.startsWith(`${base}/liquidaciones/solicitudes?`));
+    const url = new URL(lista.request.urlWithParams, "http://x");
+    expect(url.searchParams.get("estado")).toBe("pendiente");
+    expect(url.searchParams.get("proveedorId")).toBe("2");
+    expect(url.searchParams.get("desde")).toBe("2026-12-01");
+    expect(url.searchParams.has("hasta")).toBeFalse();
+    expect(url.searchParams.get("pagina")).toBe("2");
+    lista.flush({ items: [], pagina: 2, tamano: 20, total: 0, totalPaginas: 0 });
+
+    svc.solicitud(4).subscribe();
+    http.expectOne(`${base}/liquidaciones/solicitudes/4`).flush({});
+    svc.aprobarSolicitud(4, 128254).subscribe();
+    const ap = http.expectOne(`${base}/liquidaciones/solicitudes/4/aprobar`);
+    expect(ap.request.method).toBe("POST");
+    expect(ap.request.body).toEqual({ netoConfirmado: 128254 });
+    ap.flush({});
+    svc.rechazarSolicitud(4, "Faltan guías").subscribe();
+    const re = http.expectOne(`${base}/liquidaciones/solicitudes/4/rechazar`);
+    expect(re.request.body).toEqual({ motivo: "Faltan guías" });
+    re.flush({});
+    expect(construirParamsSolicitudes({ estado: "" }).has("estado")).toBeFalse();
+  });
+
+  it("validarMotivoRechazo: obligatorio, de 5 a 300 caracteres sin contar espacios al borde", () => {
+    expect(validarMotivoRechazo("   ")).toContain("Escribe el motivo");
+    expect(validarMotivoRechazo("  abcd ")).toBe("El motivo debe tener al menos 5 caracteres.");
+    expect(validarMotivoRechazo("abcde")).toBeNull();
+    expect(validarMotivoRechazo("x".repeat(300))).toBeNull();
+    expect(validarMotivoRechazo("x".repeat(301))).toBe("El motivo puede tener hasta 300 caracteres.");
+  });
+
+  it("mensajeErrorSolicitud traduce los 409 de aprobar", () => {
+    const e = (code: string, detalle?: unknown) => ({ status: 409, error: { error: { code, message: "x", detalle } } });
+    expect(mensajeErrorSolicitud(e("LIQUIDACION_EN_CURSO"))).toContain("Reintenta en unos minutos");
+    expect(mensajeErrorSolicitud(e("SOLICITUD_NO_PENDIENTE"))).toContain("ya se resolvió");
+    expect(mensajeErrorSolicitud(e("ENVIO_NO_ELEGIBLE", { envios: [{ envioId: 15, motivo: "YA_LIQUIDADO" }, { envioId: 99 }] })))
+      .toBe("Algunos envíos ya no se pueden liquidar: #15 (ya está liquidado), #99. Rechaza la solicitud para liberar el resto.");
+    expect(mensajeErrorSolicitud({ status: 403 })).toBe("No tienes permiso para esta acción.");
   });
 });

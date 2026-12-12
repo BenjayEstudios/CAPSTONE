@@ -34,7 +34,7 @@ describe("resumenPendientes", () => {
     const r = repo();
     const todos = { aprobar_proveedor: "total", ver_todas_ordenes: "total", emitir_reembolso: "total", liquidar_proveedor: "total" };
     const res = await resumenPendientes({ usuarioRepository: usuarios("interna", todos), pendientesRepository: r })(1);
-    expect(Object.keys(res).sort()).toEqual(["liquidaciones", "moderacion", "ordenes", "proveedores", "reembolsos"]);
+    expect(Object.keys(res).sort()).toEqual(["anticipos", "liquidaciones", "moderacion", "ordenes", "proveedores", "reembolsos"]);
   });
 
   it("sin permisos de esos modulos no consulta nada", async () => {

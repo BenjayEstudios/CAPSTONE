@@ -9,7 +9,7 @@
         cada producto y pagas todo en un solo carro.
       </p>
       <div class="botones">
-        <a routerLink="/tienda" class="btn btn-tienda">Ir a la tienda</a>
+        <a routerLink="/" class="btn btn-tienda">Ir a la tienda</a>
         <button type="button" class="btn btn-claro" (click)="buscarEjemplo()">Prueba buscando «{{ ejemplo }}»</button>
       </div>
     </div>
@@ -69,7 +69,7 @@
         <li><strong>Boleta o factura.</strong> El comprobante llega a tu correo y tus pedidos quedan en un solo lugar.</li>
       </ul>
       <div class="botones">
-        <a routerLink="/tienda" class="btn btn-primary">Ver la tienda</a>
+        <a routerLink="/" class="btn btn-primary">Ver la tienda</a>
         @if (!session.autenticado()) { <a routerLink="/registro" class="btn btn-secondary">Crear cuenta gratis</a> }
       </div>
     </section>
@@ -96,7 +96,7 @@
         <h2 id="titulo-diferencia">Mayor diferencia de precio hoy</h2>
         <p class="bajada-hoy">Lo que cambia elegir bien: precio por unidad del distribuidor más barato y del más caro.</p>
       </div>
-      <a routerLink="/tienda" class="btn btn-secondary">Ver la tienda</a>
+      <a routerLink="/" class="btn btn-secondary">Ver la tienda</a>
     </header>
     @if (diferencias(); as lista) {
       <ol class="diferencias">

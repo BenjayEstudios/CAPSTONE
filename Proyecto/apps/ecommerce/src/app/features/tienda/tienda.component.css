@@ -1,19 +1,13 @@
+/* Portada: franja de bienvenida arriba (todo el ancho) y debajo la tienda. */
+.portada { display: flex; flex-direction: column; gap: 20px; padding-block: 20px 16px; }
+.saludo { margin: 0; font-size: clamp(20px, 1.8vw, 26px); }
+.saludo:focus, h1:focus { outline: none; }
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 /* Panel de categorias fijo a la izquierda; a la derecha carruseles y catalogo. */
-.tienda { display: grid; grid-template-columns: minmax(230px, 270px) minmax(0, 1fr); gap: clamp(20px, 2.5vw, 40px); align-items: start; padding-block: 24px 16px; }
+.tienda { display: grid; grid-template-columns: minmax(230px, 270px) minmax(0, 1fr); gap: clamp(20px, 2.5vw, 40px); align-items: start; }
 .lateral { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-width: thin; border-radius: var(--radius-lg); }
 .principal { min-width: 0; display: flex; flex-direction: column; gap: clamp(28px, 3vw, 40px); }
-
-/* Cinta marina de bienvenida a la tienda, con ondas al pie. */
-.cinta { position: relative; overflow: hidden; isolation: isolate; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap;
-  padding: clamp(20px, 3vw, 32px) clamp(20px, 3vw, 36px) clamp(44px, 5vw, 56px); border-radius: 24px; color: #fff; background: linear-gradient(120deg, var(--tinta) 0%, #0d4a6b 60%, var(--color-primary-600) 100%); }
-.cinta::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 40px; background: var(--ondas-laguna) center bottom / 100% 100% no-repeat; opacity: .8; }
-.cinta .etiqueta { color: var(--color-menta); margin: 0 0 4px; }
-.cinta h1 { color: #fff; font-size: clamp(24px, 2.6vw, 36px); margin: 0 0 8px; }
-.cinta .bajada { margin: 0; max-width: 62ch; color: rgba(255, 255, 255, 0.85); font-size: 15px; }
-.cifras { display: flex; gap: 12px; margin: 0; }
-.cifras div { display: flex; flex-direction: column-reverse; align-items: center; min-width: 110px; padding: 12px 16px; border-radius: var(--radius-lg); background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); }
-.cifras dd { margin: 0; font-family: var(--font-heading); font-weight: 800; font-size: 32px; line-height: 1; }
-.cifras dt { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-menta); margin-top: 4px; }
 
 .ver-todo { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; font-weight: 700; font-size: 14px; color: var(--color-primary); }
 
@@ -40,11 +34,10 @@ app-carrusel.categorias { --ancho-item: minmax(170px, 190px); --ancho-item-movil
 .mas .btn { min-height: 44px; }
 
 @media (max-width: 899px) {
-  .tienda { grid-template-columns: 1fr; padding-top: 16px; }
+  .portada { gap: 16px; padding-top: 16px; }
+  .tienda { grid-template-columns: 1fr; }
   .lateral { position: static; max-height: none; overflow: visible; }
 }
 @media (max-width: 560px) {
   .grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .cifras { width: 100%; }
-  .cifras div { flex: 1; min-width: 0; }
 }

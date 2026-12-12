@@ -7,7 +7,7 @@ import { ResumenCatalogo } from "../../core/models/catalogo.models";
 import { CarroState } from "../../core/state/carro.state";
 import { SessionState } from "../../core/state/session.state";
 import { usuarioDePrueba } from "../../core/testing/usuario-de-prueba";
-import { contador, InicioComponent } from "./inicio.component";
+import { ComoFuncionaComponent, contador } from "./como-funciona.component";
 
 const url = (p: string) => `${environment.apiUrl}${p}`;
 const RESUMEN: ResumenCatalogo = {
@@ -26,13 +26,13 @@ const DIFERENCIAS = {
   total: 1, pagina: 1, porPagina: 5
 };
 
-describe("Bienvenida (KAN-89, separada de la tienda el 2026-12-12)", () => {
+describe("Cómo funciona (la bienvenida de KAN-89, en /como-funciona desde el 2026-12-12)", () => {
   let ctrl: HttpTestingController;
 
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({
-      imports: [InicioComponent],
+      imports: [ComoFuncionaComponent],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
     });
     ctrl = TestBed.inject(HttpTestingController);
@@ -40,7 +40,7 @@ describe("Bienvenida (KAN-89, separada de la tienda el 2026-12-12)", () => {
   afterEach(() => localStorage.clear());
 
   async function cargar() {
-    const f = TestBed.createComponent(InicioComponent);
+    const f = TestBed.createComponent(ComoFuncionaComponent);
     f.detectChanges();
     ctrl.expectOne(url("/catalogo/resumen")).flush(RESUMEN);
     ctrl.expectOne(url("/catalogo/productos?orden=diferencia&porPagina=5")).flush(DIFERENCIAS);
@@ -64,7 +64,9 @@ describe("Bienvenida (KAN-89, separada de la tienda el 2026-12-12)", () => {
     expect(texto).toContain("Para compradores");
     expect(texto).toContain("Para distribuidores");
     const hrefs = [...f.nativeElement.querySelectorAll("a")].map((a: HTMLAnchorElement) => a.getAttribute("href"));
-    expect(hrefs).toContain("/tienda");
+    // "Ir a la tienda" y "Ver la tienda" llevan a la portada, que es la tienda.
+    expect(hrefs).toContain("/");
+    expect(hrefs).not.toContain("/tienda");
     expect(hrefs).toContain("/registro");
     expect(hrefs).toContain("/vender");
   });
@@ -85,7 +87,7 @@ describe("Bienvenida (KAN-89, separada de la tienda el 2026-12-12)", () => {
   });
 
   it("si falla la mayor diferencia ofrece reintentar", async () => {
-    const f = TestBed.createComponent(InicioComponent);
+    const f = TestBed.createComponent(ComoFuncionaComponent);
     f.detectChanges();
     ctrl.expectOne(url("/catalogo/resumen")).flush(RESUMEN);
     ctrl.expectOne(url("/catalogo/productos?orden=diferencia&porPagina=5")).flush({}, { status: 500, statusText: "x" });
