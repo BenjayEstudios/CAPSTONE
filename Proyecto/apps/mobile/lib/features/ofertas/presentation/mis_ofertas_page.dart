@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/estado_views.dart';
 import '../domain/oferta_proveedor.dart';
 import 'acciones_oferta.dart';
+import 'cargar_lista_ia_page.dart';
 import 'editar_oferta_sheet.dart';
 import 'ofertas_providers.dart';
 
@@ -40,7 +41,20 @@ class _MisOfertasPageState extends ConsumerState<MisOfertasPage> {
     // Mantiene vivo el filtro mientras la pantalla exista (también cargando).
     ref.watch(filtroOfertasProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Mis ofertas')),
+      appBar: AppBar(
+        title: const Text('Mis ofertas'),
+        actions: [
+          // Cargar la lista de precios con IA (KAN-236). También está al
+          // principio de la lista; este queda a mano después de bajar.
+          IconButton(
+            key: const Key('ofertas-lista-ia-barra'),
+            tooltip: 'Cargar lista con IA',
+            onPressed: () => abrirCargaListaIA(context, ref),
+            icon: const Icon(Icons.document_scanner_outlined),
+          ),
+        ],
+      ),
+
       body: Column(
         children: [
           Padding(
@@ -104,6 +118,17 @@ class _Lista extends ConsumerWidget {
         key: const Key('ofertas-lista'),
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
+          // Cargar la lista de precios con IA (KAN-236): sacarle una foto a la
+          // lista y publicarla después de revisarla. Va dentro de la lista (no
+          // flotante) para no tapar los botones de la última oferta.
+          FilledButton.tonalIcon(
+            key: const Key('ofertas-lista-ia'),
+            onPressed: () => abrirCargaListaIA(context, ref),
+            icon: const Icon(Icons.document_scanner_outlined),
+            label: const Text('Cargar lista con IA'),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+          ),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             runSpacing: 4,
@@ -134,7 +159,7 @@ class _Lista extends ConsumerWidget {
               child: VacioView(
                 titulo: todas.isEmpty ? 'Todavía no tienes ofertas' : 'Ninguna oferta coincide',
                 mensaje: todas.isEmpty
-                    ? 'Las ofertas se crean desde el panel web de Cotizapp; aquí las pausas y ajustas.'
+                    ? 'Crea tus ofertas con "Cargar lista con IA" o desde el panel web de Cotizapp.'
                     : 'Prueba con otro estado o con otra palabra.',
               ),
             ),

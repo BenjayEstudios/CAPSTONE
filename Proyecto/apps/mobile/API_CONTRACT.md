@@ -46,6 +46,7 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `GET /calificaciones/recibidas` | ✅ | Calificaciones recibidas (KAN-135, API en KAN-200) |
 | `GET /alertas/proveedor` | ✅ | Alertas (KAN-137, KAN-101) |
 | `GET /ofertas` · `PATCH /ofertas/:id` | ✅ | Mis ofertas: pausar, reanudar, cupo y precio por caja (KAN-229, API de KAN-146) |
+| `POST /ofertas/importar-ia?simular=` | ✅ | Cargar lista con IA desde Mis ofertas: foto, galería, PDF o texto (KAN-236, en la app desde el 2026-12-12) |
 | `POST /auth/recuperar` | ✅ | "¿Olvidaste tu contraseña?" (2026-12-12) |
 | `GET /cuenta/perfil` · `PATCH /cuenta/perfil` | 🆕 | Mi perfil (2026-12-12) |
 | `POST /cuenta/contrasena` | 🆕 | Cambiar contraseña (2026-12-12) |
@@ -807,6 +808,56 @@ cambia. Respuesta `200 { "oferta": <igual que en GET>, "revisionPrecio": null }`
 - `409 PROVEEDOR_NO_ACTIVO` al publicar con la empresa sin aprobar;
   `400 VALIDACION` (`"(raiz): Indica al menos un campo a modificar"`,
   `"cajasDisponibles: Number must be greater than or equal to 0"`).
+
+## ✅ `POST /ofertas/importar-ia?simular=true|false` — KAN-236 (en la app desde el 2026-12-12)
+
+"Cargar lista con IA" de Mis ofertas. Ruta del backend:
+`apps/backend/src/routes/ofertas/importar-ia.ts`; tipos en
+`packages/domain/src/dtos/importar-ofertas-ia.dto.ts`. Permiso
+`publicar_precio_stock`; mismo flujo que la web (`cargar-lista-ia`).
+
+- **Leer y simular** (`simular=true`, no guarda nada):
+  - foto o PDF: `multipart/form-data` con el campo **`archivo`** (la app
+    manda `filename` y `contentType`, pero el backend reconoce el tipo por los
+    primeros bytes: JPEG, PNG o `%PDF-`). La foto sale del teléfono achicada
+    (lado mayor 2000 px, JPEG 80 %);
+  - texto pegado: JSON `{ "texto": "..." }` (hasta 60.000 caracteres).
+- **Aplicar** (`simular=false`): JSON `{ "filas": [{ fila, productoId,
+  extraida, confianza }] }` con las filas que el distribuidor dejó marcadas
+  (`extraida` tal como vino en la simulación). No vuelve a llamar a la IA ni
+  cuenta para el límite.
+- Respuesta (las dos): `{ simulacion, totalFilas, resumen: { creadas,
+  actualizadas, sinCambios, errores, noEncontradas }, modelo, filas: [{ fila,
+  sku, ean, producto?, accion: crear|actualizar|sin_cambios|error|no_encontrado,
+  ofertaId?, estado?, cambios?: ["precio $49.960 -> $48.960", ...], aviso?,
+  revisionPrecio?, error?: { codigo, mensaje }, extraida: { nombre, marca,
+  formato, precioCaja, unidadesPorCaja, cajasDisponibles, sku, ean,
+  confianza: alta|media|baja, nota }, productoAsociado: { id, sku, ean, nombre,
+  marca, formato } | null, asociacion: { via, confianza } | null, confianza }] }`.
+  `modelo` es el modelo de IA, `"falso"` con `IA_EXTRACTOR=falso`, `null` al
+  aplicar. Los montos de `extraida` pueden venir decimales: la app los redondea.
+- Errores de toda la carga y lo que muestra la app (`mensajeErrorListaIA`):
+
+  | Status | `code` | Mensaje en la app |
+  |---|---|---|
+  | 503 | `IA_NO_CONFIGURADA` | "La carga con IA no está configurada en este entorno…" (sugiere "Importar desde Excel" en la web) |
+  | 429 | `RATE_LIMIT` | "Llegaste al límite de lecturas con IA por ahora…" (10 lecturas cada 10 min por usuario) |
+  | 413 | `ARCHIVO_DEMASIADO_GRANDE`, `FST_REQ_FILE_TOO_LARGE` (backend o Nginx), `LISTA_DEMASIADO_LARGA` | "El archivo supera el tamaño máximo (5 MB)…" / "El texto supera los 60.000 caracteres…" |
+  | 422 | `LISTA_SIN_FILAS`, `IA_RECHAZO` | Foto ilegible: "No encontramos productos con precio en la lista. Prueba con una foto más nítida…" |
+  | 422 / 502 | `IA_RESPUESTA_INVALIDA`, `IA_NO_DISPONIBLE` | El mensaje del backend |
+  | 400 | `ARCHIVO_INVALIDO`, `ARCHIVO_VACIO` | "Sube una foto (JPG o PNG) o un PDF…" / "La lista está vacía." |
+  | 403 | `PROVEEDOR_EN_REVISION`, `PROVEEDOR_SUSPENDIDO` | "Tu empresa está en revisión…" / "…suspendida…" |
+  | 504 o sin respuesta a tiempo | — | "La lectura tardó demasiado…" |
+
+  La app espera hasta 75 s esta ruta (el resto, 15 s): el backend corta la
+  IA a los 55 s y Nginx a los 60 s. Una foto de más de 5 MB no se sube.
+- Errores de una fila (no cortan la carga): `PRODUCTO_NO_ENCONTRADO`,
+  `PRECIO_SOBRE_TOPE`, `PROVEEDOR_NO_ACTIVO`, `PRODUCTO_REPETIDO_EN_ARCHIVO`,
+  `VALIDACION`, etc., en `filas[].error`.
+
+Verificado el 2026-12-12 contra un backend local con `IA_EXTRACTOR=falso`
+(`test/integracion/lista_ia_api_local_test.dart`): multipart de la foto,
+JSON del texto, aplicar y `ARCHIVO_INVALIDO`.
 
 ## Endpoints del 2026-12-12
 

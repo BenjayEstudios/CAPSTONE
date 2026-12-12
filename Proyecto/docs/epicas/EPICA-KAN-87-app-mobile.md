@@ -32,6 +32,7 @@ tests.
 | KAN-137 | Alertas que requieren atención | [alertas](../cambios/2026-11-18-mobile-alertas-del-distribuidor.md) | ✅ `/alertas/proveedor` |
 | KAN-138 | Build de release para la demo | [release](../cambios/2026-11-18-mobile-build-de-release.md) | — |
 | KAN-229 | Ofertas del proveedor en la app: ver, pausar, reanudar, cupo y precio | [ofertas](../cambios/2026-12-10-ofertas-del-proveedor-en-la-app.md) | ✅ `GET /ofertas`, `PATCH /ofertas/:id` (probado contra un backend local con la rama integrada); `producto.imagenUrl` desde el 2026-12-10 ([entrada](../cambios/2026-12-10-imagen-del-producto-en-mis-ofertas.md)) |
+| KAN-236 (en la app) | Cargar lista con IA desde Mis ofertas: foto, galería, PDF o texto, revisión con confianza y aplicar | [lista con IA](../cambios/2026-12-12-mobile-lista-con-ia.md) | ✅ `POST /ofertas/importar-ia?simular=` (probado contra un backend local con `IA_EXTRACTOR=falso`); falta el APK y probarla en el teléfono |
 
 ## Pendiente
 

@@ -267,7 +267,7 @@ class FakeBackend {
       403 => ForbiddenFailure(message, code: code),
       404 => NotFoundFailure(message, code: code, detalle: detalle),
       400 || 409 || 422 => ValidationFailure(message, code: code, detalle: detalle),
-      _ => ServerFailure(message, code: code),
+      _ => ServerFailure(message, code: code, status: status),
     };
   }
 

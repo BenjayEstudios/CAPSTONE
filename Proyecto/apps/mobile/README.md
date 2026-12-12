@@ -11,7 +11,10 @@ App Flutter de Cotizapp para los dos perfiles del marketplace (epic KAN-87):
   calificaciones recibidas, órdenes (filtros, badge "por preparar", detalle
   con historial y calificación, anular productos con motivo), alertas,
   documentos de la empresa, liquidaciones con depósito anticipado y sus
-  ofertas (pausar, reanudar, cupo y precio por caja, KAN-229).
+  ofertas (pausar, reanudar, cupo y precio por caja, KAN-229), con
+  **Cargar lista con IA**: le saca una foto a su lista de precios (o elige
+  una de la galería, un PDF o pega el texto), revisa lo que leyó la IA y lo
+  aplica (KAN-236; [entrada](../../docs/cambios/2026-12-12-mobile-lista-con-ia.md)).
 - **Los dos:** recuperar contraseña desde el login y cambiar contraseña
   (con el ojito y la política de 12 caracteres en vivo). Revisión del
   2026-12-12: [entrada](../../docs/cambios/2026-12-12-mobile-revision-de-diseno-y-funciones.md).
@@ -132,6 +135,7 @@ son los mismos, con estas diferencias:
 | 14 | **Resumen → Reseñas** (botón del encabezado) | 4,7 con 6 calificaciones, distribución, 96,5% de entregas a tiempo y los comentarios |
 | 15 | **Alertas** | $150.733 por cobrar (próximo martes), stock bajo en leche y posta negra |
 | 15b | **Ofertas** | Sus 13 ofertas (12 publicadas; los guantes de nitrilo, pausados por el catálogo solo de alimentos) con precio por caja y cupo Cotizapp (aceite: $49.960 la caja de 4, 40 cajas); filtro por estado y búsqueda. **Pausar** el aceite (confirmar): queda "Pausada" y el comprador ya no ve a Los Andes en el comparador del aceite; **Reanudar** lo devuelve. **Editar**: cupo en cajas o "Sin cifra", y precio por caja (sobre $67.548 avisa que supera el tope de la ficha) |
+| 15c | **Ofertas → Cargar lista con IA → Sacar foto** (o **Elegir de la galería**: `lista-precios-ejemplo.png`) → **Leer con IA y simular** | En el modo fake la foto "lee" siempre la lista de ejemplo (como `IA_EXTRACTOR=falso`): aceite, leche y azúcar **Se actualiza** (confianza alta), crema y mozzarella **Se crea** (la mozzarella con confianza media y la nota de la IA), salsa de soya **No encontrado**. Desmarcar la crema → **Aplicar 4 filas** → "1 oferta creada y 3 actualizadas. 2 filas omitidas." → **Ver mis ofertas**: 14 ofertas, aceite a $48.960 con 35 cajas. Con el APK de QA lee la IA real (10 a 20 s) si QA tiene `ANTHROPIC_API_KEY`; si no, muestra "no está configurada" |
 | 16 | Volver como comprador → **Pedidos → CM-90012** | El envío de Los Andes en el estado que le puso el distribuidor; si está entregado, **Calificar a Los Andes Food Service** |
 
 Casos extra para mostrar validaciones:
@@ -236,6 +240,14 @@ Ver `lib/features/README.md` para las reglas de cada feature.
 - flutter_secure_storage para guardar la sesión.
 - url_launcher para abrir la pasarela de pago en el navegador.
 - flutter_svg para el logo.
+- image_picker (cámara y galería, con la foto achicada en el teléfono) y
+  file_picker (PDF) para Cargar lista con IA. Ninguno pide permisos: la
+  cámara es la app de cámara del sistema y la galería y el PDF, los
+  selectores del sistema. Por eso el `AndroidManifest.xml` **no** declara
+  `CAMERA` (declararlo sin pedirlo en tiempo de ejecución hace que Android
+  rechace abrir la cámara); declara la cámara como opcional
+  (`uses-feature ... required="false"`) y la consulta a
+  `android.media.action.IMAGE_CAPTURE` en `<queries>` (Android 11+).
 - flutter_launcher_icons (dev) para generar el ícono del launcher.
 
 ## Marca
@@ -479,6 +491,14 @@ La app no tiene tema oscuro: con el teléfono en modo oscuro se ve igual.
 Los datasources remotos se prueban sin backend con `test/helpers/api_simulada.dart`
 (respuestas por ruta; lo no registrado responde 404 como Fastify).
 
+Capturas del flujo de Cargar lista con IA, sin emulador (PNG al tamaño del
+Pixel 8, con Manrope y los íconos cargados; no corre en `flutter test`):
+
+```bash
+flutter test test/capturas --dart-define=CAPTURAS=/tmp/capturas \
+  --dart-define=FOTO_LISTA=$HOME/Desktop/PROJECTS/cotizapp-demo/lista-precios-ejemplo.png
+```
+
 `test/integracion/` corre la app contra un backend **local** de verdad (login
 real, red real) y se salta si no se le da la URL. Con la base recién sembrada
 (ver `docs/desarrollo/OPERAR-LA-BASE.md`; nunca QA ni una base compartida:
@@ -487,3 +507,6 @@ modifica datos y los deja como estaban):
 ```bash
 flutter test test/integracion --dart-define=API_LOCAL=http://127.0.0.1:8000
 ```
+
+`lista_ia_api_local_test.dart` necesita ese backend con `IA_EXTRACTOR=falso`
+(sin IA real ni clave).
