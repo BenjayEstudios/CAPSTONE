@@ -10,6 +10,7 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-12 | [Prueba de Documentos del proveedor que fallaba a veces en CI: un `afterEach` verificaba un `HttpTestingController` que el caso de textos no asignaba (orden aleatorio de Jasmine)](2026-12-12-test-documentos-intermitente.md) | KAN-85 | KAN-110 |
 | 2026-12-12 | [Test del emisor de webhooks determinista: el primer `fetch` en frío pasaba de los 200 ms en CI](2026-12-12-test-webhook-intermitente.md) | KAN-88 | KAN-228 |
 | 2026-12-12 | [APK 1.0.0+8 con la integración del 12-12 (lista con IA con cámara, anticipo con aprobación, Mi perfil, anulación de productos), y cómo compilar en un worktree](2026-12-12-apk-v8-integracion-12-12.md) | KAN-87 | KAN-236 |
 | 2026-12-12 | [Sin el sello "Tecnología emergente" en la tarjeta de lectura de listas con IA del Dashboard del admin](2026-12-12-sin-sello-tecnologia-emergente.md) | KAN-86 | KAN-236 |

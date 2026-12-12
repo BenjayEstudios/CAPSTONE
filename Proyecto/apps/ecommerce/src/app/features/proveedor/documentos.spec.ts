@@ -214,7 +214,10 @@ describe("Documentos del proveedor (KAN-110, 2026-12-12)", () => {
     expect(abrir).not.toHaveBeenCalled();
     expect(texto(tarjetas(f.nativeElement)[0]!.querySelector(".error-ver")!)).toContain("no tiene un archivo guardado (es un dato de ejemplo)");
   });
+});
 
+// Funciones puras: no montan el componente, por eso van fuera del describe cuyo afterEach verifica el HttpTestingController.
+describe("Documentos del proveedor: textos y cálculos (KAN-110)", () => {
   it("textos y calculos", () => {
     expect(estadoRevision("aprobado")).toEqual({ texto: "Aprobado", tono: "ok", icono: "✓" });
     expect(estadoRevision("pendiente").texto).toBe("En revisión");
