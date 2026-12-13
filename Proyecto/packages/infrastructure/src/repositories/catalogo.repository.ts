@@ -65,12 +65,20 @@ const patronLike = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 // entre proveedores, porque las cajas pueden ser de distinto tamano.
 const porUnidad = sql`(o.precio_unitario / GREATEST(COALESCE(o.unidades_por_caja, 1), 1))`;
 
+// Oferta con stock (2026-12-12): sin cifra de stock (cajas_disponibles NULL)
+// se vende sin tope, como en el checkout; con cifra, tiene que alcanzar al
+// menos para el minimo de compra (en cajas, al menos 1). Una oferta con 0
+// cajas, o con menos cajas que su minimo, no se puede comprar: no cuenta en
+// el catalogo, la busqueda ni el resumen. La ficha sigue mostrandola (el
+// carro la necesita para armar sus lineas) y el ecommerce la marca "Sin stock".
+export const ofertaConStock = sql`(o.cajas_disponibles IS NULL OR o.cajas_disponibles >= GREATEST(COALESCE(o.minimo_compra, 1), 1))`;
+
 export class DrizzleCatalogoRepository implements CatalogoRepository {
   constructor(private readonly db: DbClient) {}
 
   async listar(f: FiltrosCatalogo): Promise<{ items: ProductoCatalogoDto[]; total: number; marcas: MarcaConConteoDto[] }> {
     const condProducto: SQL[] = [sql`p.estado = 'publicado'`, sql`c.estado = 'activa'`, sql`(cp.id IS NULL OR cp.estado = 'activa')`];
-    const condOferta: SQL[] = [sql`o.estado = 'publicada'`, sql`org.estado = 'activa'`];
+    const condOferta: SQL[] = [sql`o.estado = 'publicada'`, sql`org.estado = 'activa'`, ofertaConStock];
     if (f.categoriaIds?.length) condProducto.push(sql`p.categoria_id IN (${sql.join(f.categoriaIds.map((id) => sql`${id}`), sql`, `)})`);
     if (f.plazoMaxHoras !== undefined) condOferta.push(sql`o.plazo_horas <= ${f.plazoMaxHoras}`);
     if (f.maxUnidadesPorCaja !== undefined) condOferta.push(sql`o.unidades_por_caja <= ${f.maxUnidadesPorCaja}`);
@@ -248,7 +256,7 @@ export class DrizzleCatalogoRepository implements CatalogoRepository {
             JOIN oferta o ON o.producto_id = p.id
             JOIN organizacion org ON org.id = o.proveedor_id
             WHERE p.estado = 'publicado' AND c.estado = 'activa' AND (cp.id IS NULL OR cp.estado = 'activa')
-              AND o.estado = 'publicada' AND org.estado = 'activa'
+              AND o.estado = 'publicada' AND org.estado = 'activa' AND ${ofertaConStock}
             GROUP BY p.id, p.categoria_id
           ) t
           GROUP BY t.categoria_id`

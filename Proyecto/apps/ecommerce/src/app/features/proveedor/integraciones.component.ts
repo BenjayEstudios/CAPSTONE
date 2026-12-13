@@ -3,6 +3,7 @@ import { Component, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { environment } from "../../../environments/environment";
 import { EntregaWebhook, IntegracionesService, TokenApi, TokenApiCreado, WebhookProveedor } from "../../core/proveedor/integraciones.service";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 const FECHA_HORA = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" });
 
@@ -46,7 +47,7 @@ export function textoEntrega(e: Pick<EntregaWebhook, "estado" | "intentos">): { 
 @Component({
   selector: "app-integraciones-proveedor",
   standalone: true,
-  imports: [FormsModule],
+  imports: [CargandoComponent, FormsModule],
   templateUrl: "./integraciones.component.html",
   styleUrl: "./integraciones.component.css"
 })

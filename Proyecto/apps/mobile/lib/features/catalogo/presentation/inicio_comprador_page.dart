@@ -42,37 +42,45 @@ class InicioCompradorPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    categorias.when(
-                      loading: () => const SizedBox(height: 96, child: CargandoView()),
-                      error: (e, _) => ErrorView(error: e, onReintentar: () => ref.invalidate(categoriasProvider)),
-                      data: (lista) => _GrillaCategorias(categorias: lista.raices),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text('Mayor diferencia de precio hoy', style: Theme.of(context).textTheme.titleMedium),
-                        ),
-                        TextButton(onPressed: () => context.push(Rutas.catalogo()), child: const Text('Ver todo')),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    destacados.when(
-                      loading: () => const SizedBox(height: 160, child: CargandoView()),
-                      error: (e, _) => ErrorView(error: e, onReintentar: () => ref.invalidate(destacadosProvider)),
-                      data: (productos) => Column(
+                    // Una sola carga para las dos secciones: antes cada una
+                    // tenía su isotipo y se veían dos girando a la vez.
+                    if (primeraCargaPendiente([categorias, destacados]))
+                      const SizedBox(height: 320, child: CargandoView())
+                    else ...[
+                      categorias.when(
+                        skipLoadingOnReload: true,
+                        loading: () => const SizedBox.shrink(),
+                        error: (e, _) => ErrorView(error: e, onReintentar: () => ref.invalidate(categoriasProvider)),
+                        data: (lista) => _GrillaCategorias(categorias: lista.raices),
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
                         children: [
-                          for (final p in productos) ...[
-                            ProductoCard(
-                              producto: p,
-                              onTap: () => context.push(Rutas.producto(p.id, origen: 'catalogo')),
-                              onAgregar: () => agregarMasBarato(context, ref, p),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
+                          Expanded(
+                            child: Text('Mayor diferencia de precio hoy', style: Theme.of(context).textTheme.titleMedium),
+                          ),
+                          TextButton(onPressed: () => context.push(Rutas.catalogo()), child: const Text('Ver todo')),
                         ],
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                      destacados.when(
+                        skipLoadingOnReload: true,
+                        loading: () => const SizedBox.shrink(),
+                        error: (e, _) => ErrorView(error: e, onReintentar: () => ref.invalidate(destacadosProvider)),
+                        data: (productos) => Column(
+                          children: [
+                            for (final p in productos) ...[
+                              ProductoCard(
+                                producto: p,
+                                onTap: () => context.push(Rutas.producto(p.id, origen: 'catalogo')),
+                                onAgregar: () => agregarMasBarato(context, ref, p),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     OutlinedButton.icon(
                       onPressed: () => context.push(Rutas.catalogo()),

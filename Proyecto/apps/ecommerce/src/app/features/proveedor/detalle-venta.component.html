@@ -1,22 +1,67 @@
+<p class="volver"><a routerLink="/proveedor/ventas">← Órdenes de venta</a></p>
+
 @switch (estado()) {
-  @case ("cargando") { <p class="cargando">Cargando el detalle de {{ venta().folio }}…</p> }
+  @case ("cargando") { <app-cargando texto="Cargando el detalle de la orden…" /> }
+  @case ("no_existe") {
+    <p class="mensaje error" role="alert">No encontramos esa orden entre tus ventas. <a routerLink="/proveedor/ventas">Volver a Órdenes de venta</a></p>
+  }
   @case ("error") {
-    <p class="mensaje error" role="alert">No pudimos cargar el detalle de {{ venta().folio }}. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p>
+    <p class="mensaje error" role="alert">No pudimos cargar el detalle. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p>
   }
   @default {
-    @if (envio(); as e) {
-      <div class="detalle">
-        <section class="preparar" [attr.aria-labelledby]="'preparar-' + e.id">
-          <h3 [id]="'preparar-' + e.id">Qué preparar</h3>
-          @if (e.lineas?.length) {
+    @if (detalle(); as d) {
+      <section class="cabeza" aria-labelledby="titulo-orden">
+        <div>
+          <p class="etiqueta">Orden de venta · {{ d.modalidad === "retiro" ? "Retiro en tu bodega" : "Despacho" }}</p>
+          <h2 id="titulo-orden">{{ d.folio }} <span class="tag" [attr.data-tono]="estados[d.estado].tono">{{ estados[d.estado].texto }}</span></h2>
+          <p class="suave">{{ d.cliente.nombre }} · pagada el {{ fechaHora(d.pagadoEn ?? d.creadaEn) }} · {{ entero(cajas()) }} {{ cajas() === 1 ? "caja" : "cajas" }} · {{ clp(d.montos.productos + d.montos.despacho) }}</p>
+        </div>
+        <div class="acciones">
+          @if (d.puedeAnular && !anulando()) {
+            <button type="button" class="btn btn-secondary" (click)="abrirAnulacion()">Anular productos</button>
+          }
+          @if (d.siguiente; as s) {
+            <button type="button" class="btn btn-primary" [disabled]="moviendo() || anulando()" (click)="avanzar()">
+              @if (moviendo()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { {{ textoAccion(s) }} }
+            </button>
+          }
+        </div>
+      </section>
+
+      @if (aviso(); as a) {
+        <p class="mensaje" [class.ok]="a.tono === 'ok'" [class.error]="a.tono === 'error'" [attr.role]="a.tono === 'error' ? 'alert' : 'status'">{{ a.texto }}</p>
+      }
+
+      <div class="rejilla">
+        <section class="tarjeta preparar" aria-labelledby="t-preparar">
+          <h3 id="t-preparar">Qué preparar</h3>
+          @if (anulando()) {
+            <p class="ayuda-anular" id="ayuda-anular">Marca los productos que no podrás entregar. Devolvemos su monto al comprador{{ d.montos.despacho ? " (y el despacho, si anulas todo)" : "" }} y le avisamos por correo.</p>
+          }
+          <div class="tabla-lineas">
             <table class="lineas">
               <thead>
-                <tr><th scope="col">Producto</th><th scope="col" class="num">Cajas</th><th scope="col" class="num">Precio por caja</th><th scope="col" class="num">Total</th></tr>
+                <tr>
+                  @if (anulando()) { <th scope="col"><span class="visualmente-oculto">Anular</span></th> }
+                  <th scope="col">Producto</th><th scope="col" class="num">Cajas</th><th scope="col" class="num">Precio por caja</th><th scope="col" class="num">Total</th>
+                </tr>
               </thead>
               <tbody>
-                @for (l of e.lineas; track l.ofertaId) {
-                  <tr>
-                    <th scope="row">{{ l.nombreProducto }}@if (l.formato) { <small>{{ l.formato }}</small> }</th>
+                @for (l of d.lineas; track l.id) {
+                  <tr [class.anulada]="!!l.anulada" [class.elegida]="elegidas().has(l.id)">
+                    @if (anulando()) {
+                      <td class="marca">
+                        @if (!l.anulada) {
+                          <input type="checkbox" [id]="'anular-' + l.id" [checked]="elegidas().has(l.id)" (change)="alternarLinea(l)" aria-describedby="ayuda-anular" />
+                          <label class="visualmente-oculto" [for]="'anular-' + l.id">Anular {{ l.nombreProducto }}</label>
+                        }
+                      </td>
+                    }
+                    <th scope="row">
+                      <span class="producto">{{ l.nombreProducto }}</span>
+                      @if (l.formato) { <small>{{ l.formato }}</small> }
+                      @if (l.anulada; as a) { <small class="motivo">Anulado: {{ a.motivoTexto }}@if (a.detalle) { — {{ a.detalle }} }</small> }
+                    </th>
                     <td class="num">{{ entero(l.cantidad) }}</td>
                     <td class="num">{{ clp(l.precioUnitario) }}</td>
                     <td class="num">{{ clp(l.totalLinea) }}</td>
@@ -24,48 +69,132 @@
                 }
               </tbody>
             </table>
-          } @else {
-            <p class="suave">Esta orden no trae el detalle de productos.</p>
+          </div>
+
+          @if (anulando()) {
+            <form class="anular" aria-labelledby="t-anular" (submit)="$event.preventDefault(); confirmarAnulacion()">
+              <h4 id="t-anular">Motivo de la anulación</h4>
+              <div class="motivos" role="radiogroup" aria-labelledby="t-anular">
+                @for (m of motivos; track m.valor) {
+                  <label class="motivo-op" [class.activo]="motivo() === m.valor">
+                    <input type="radio" name="motivo" [value]="m.valor" [checked]="motivo() === m.valor" (change)="motivo.set(m.valor)" />
+                    <span><strong>{{ m.texto }}</strong><small>{{ m.ayuda }}</small></span>
+                  </label>
+                }
+              </div>
+              <div class="field">
+                <label for="detalle-motivo">Detalle para el comprador {{ motivo() === "otro" ? "(obligatorio)" : "(opcional)" }}</label>
+                <textarea id="detalle-motivo" class="input" rows="2" maxlength="200" [value]="detalleMotivo()" (input)="detalleMotivo.set($any($event.target).value)"></textarea>
+                <span class="ayuda">{{ detalleMotivo().length }} de 200</span>
+              </div>
+              <div class="resumen-anular" aria-live="polite">
+                @if (elegidas().size) {
+                  <p>Anulas <strong>{{ elegidas().size }} {{ elegidas().size === 1 ? "producto" : "productos" }}</strong>: se devuelven <strong>{{ clp(aDevolver().total) }}</strong> al comprador@if (aDevolver().despacho) { (incluye {{ clp(aDevolver().despacho) }} de despacho) }.@if (aDevolver().todo) { Tu parte de la orden queda cancelada. }</p>
+                } @else {
+                  <p class="suave">Marca al menos un producto.</p>
+                }
+              </div>
+              @if (errorAnulacion(); as e) { <p class="mensaje error" role="alert">{{ e }}</p> }
+              <div class="botones">
+                <button type="button" class="btn btn-secondary" (click)="cerrarAnulacion()" [disabled]="enviandoAnulacion()">Cancelar</button>
+                <button type="submit" class="btn btn-peligro" [disabled]="!puedeConfirmar()">
+                  @if (enviandoAnulacion()) { <app-cargando tamano="mini" sobreOscuro /> Anulando… } @else { Anular y reembolsar {{ clp(aDevolver().total) }} }
+                </button>
+              </div>
+            </form>
           }
         </section>
 
-        <section class="entrega" [attr.aria-labelledby]="'entrega-' + e.id">
-          <h3 [id]="'entrega-' + e.id">{{ e.modalidad === "retiro" ? "Retiro en tu bodega" : "Despacho a domicilio" }}</h3>
-          @if (e.modalidad === "retiro") {
-            @if (e.puntoRetiro; as p) {
-              <p class="lugar"><strong>{{ p.nombre }}</strong><span>{{ p.direccion }}</span>
-                @if (p.horario) { <span class="suave">{{ p.horario }}</span> }</p>
-            } @else {
-              <p class="suave">Sin punto de retiro registrado.</p>
+        <section class="tarjeta" aria-labelledby="t-cliente">
+          <h3 id="t-cliente">Cliente</h3>
+          <p class="fuerte">{{ d.cliente.nombre }}</p>
+          <p class="suave">{{ d.cliente.razonSocial }} · RUT {{ d.cliente.rut }}</p>
+          <dl class="contacto">
+            <div><dt>Compró</dt><dd>{{ d.cliente.contacto.nombre }}</dd></div>
+            <div><dt>Correo</dt><dd><a [href]="'mailto:' + d.cliente.contacto.email">{{ d.cliente.contacto.email }}</a></dd></div>
+            @if (d.cliente.contacto.telefono || d.cliente.telefono; as tel) {
+              <div><dt>Teléfono</dt><dd><a [href]="'tel:' + tel">{{ tel }}</a></dd></div>
             }
-            <p class="suave">El cliente retira aquí. Márcalo listo para retiro cuando lo tengas preparado.</p>
-          } @else {
-            @if (orden()?.direccionEntrega; as d) {
-              <p class="lugar"><strong>{{ textoDireccion(d) }}</strong><span class="suave">{{ d.regionNombre }}</span>
-                @if (d.referencia) { <span>{{ d.referencia }}</span> }</p>
-            } @else {
-              <p class="suave">Sin dirección de despacho registrada.</p>
-            }
-            <p class="suave">Plazo comprometido: {{ plazo(e.plazoHoras) }}.</p>
-          }
-          @if (orden()?.cliente; as c) {
-            <p class="cliente"><span class="suave">Cliente</span> {{ c.organizacion }} · {{ c.nombre }}</p>
-          }
-          <app-seguimiento-courier [envio]="e" />
-        </section>
-
-        <section class="dinero" [attr.aria-labelledby]="'montos-' + e.id">
-          <h3 [id]="'montos-' + e.id">Montos</h3>
-          <dl class="montos">
-            <div><dt>Productos</dt><dd>{{ clp(e.subtotal) }}</dd></div>
-            <div><dt>{{ e.modalidad === "retiro" ? "Retiro" : "Despacho" }}</dt><dd>{{ e.costoDespacho ? clp(e.costoDespacho) : "Sin costo" }}</dd></div>
-            @if (e.comisionMonto !== null) {
-              <div><dt>Comisión Cotizapp@if (textoComision(e.comisionPct); as pct) { ({{ pct }})}</dt><dd>−{{ clp(e.comisionMonto) }}</dd></div>
-            }
-            @if (e.montoALiquidar !== null) {
-              <div class="fuerte"><dt>Recibes</dt><dd>{{ clp(e.montoALiquidar) }}</dd></div>
+            @if (d.cliente.email && d.cliente.email !== d.cliente.contacto.email) {
+              <div><dt>Empresa</dt><dd><a [href]="'mailto:' + d.cliente.email">{{ d.cliente.email }}</a></dd></div>
             }
           </dl>
+          @if (d.requiereFactura) { <p class="nota">Pidió factura.</p> }
+        </section>
+
+        <section class="tarjeta" aria-labelledby="t-entrega">
+          <h3 id="t-entrega">{{ d.modalidad === "retiro" ? "Retiro en tu bodega" : "Despacho a domicilio" }}</h3>
+          @if (d.modalidad === "retiro") {
+            @if (d.puntoRetiro; as p) {
+              <p class="lugar"><strong>{{ p.nombre }}</strong><span>{{ p.direccion }}</span>@if (p.horario) { <span class="suave">{{ p.horario }}</span> }</p>
+            } @else { <p class="suave">Sin punto de retiro registrado.</p> }
+            <p class="suave">El cliente retira aquí. Márcalo listo para retiro cuando lo tengas preparado.</p>
+          } @else {
+            @if (d.direccionEntrega; as dir) {
+              <p class="lugar"><strong>{{ textoDireccion(dir) }}</strong><span class="suave">{{ dir.regionNombre }}</span>@if (dir.referencia) { <span>{{ dir.referencia }}</span> }</p>
+            } @else { <p class="suave">Sin dirección de despacho registrada.</p> }
+            <p class="suave">Plazo comprometido: {{ plazo(d.plazoHoras) }}.</p>
+          }
+          @if (d.courier; as c) { <p class="nota">Courier {{ c.courier }} · código <code>{{ c.codigoSeguimiento }}</code></p> }
+        </section>
+
+        <section class="tarjeta" aria-labelledby="t-montos">
+          <h3 id="t-montos">Montos</h3>
+          <dl class="montos">
+            <div><dt>Productos</dt><dd>{{ clp(d.montos.productos) }}</dd></div>
+            @if (d.montos.anulado) { <div class="anulado"><dt>Anulado y devuelto</dt><dd>{{ clp(d.montos.anulado) }}</dd></div> }
+            <div><dt>{{ d.modalidad === "retiro" ? "Retiro" : "Despacho" }}</dt><dd>{{ d.montos.despacho ? clp(d.montos.despacho) : "Sin costo" }}@if (d.montos.despachoDevuelto) { <small>devuelto</small> }</dd></div>
+            <div><dt>Comisión Cotizapp@if (textoComision(d.montos.comisionPct); as pct) { ({{ pct }})}</dt><dd>−{{ clp(d.montos.comision) }}</dd></div>
+            <div class="fuerte"><dt>Recibes</dt><dd>{{ clp(d.montos.recibes) }}</dd></div>
+          </dl>
+          <p class="suave nota">
+            @if (d.montos.liquidacion; as l) { Incluido en la liquidación N° {{ l.id }} ({{ l.estado === "pagada" ? "pagada" : "por pagar" }}). }
+            @else { Se paga en la liquidación semanal después de la entrega. }
+          </p>
+        </section>
+
+        <section class="tarjeta" aria-labelledby="t-docs">
+          <h3 id="t-docs">Documentos tributarios</h3>
+          @if (d.documentos.length) {
+            <ul class="docs">
+              @for (doc of d.documentos; track doc.id) {
+                <li>
+                  <span><strong>{{ doc.tipoNombre.charAt(0) + doc.tipoNombre.slice(1).toLowerCase() }}</strong> N° {{ doc.folio }}<small>{{ fechaHora(doc.emitidoEn) }}@if (doc.total !== null) { · {{ clp(doc.total) }} }@if (doc.total === null) { · de toda la orden }</small></span>
+                  @if (doc.pdfUrl) {
+                    <button type="button" class="btn-link pdf" [disabled]="descargando() !== null" (click)="abrirPdf(doc)">@if (descargando() === doc.id) { <app-cargando tamano="mini" /> Abriendo… } @else { PDF<span class="visualmente-oculto"> de {{ doc.tipoNombre }} {{ doc.folio }}</span> }</button>
+                  }
+                </li>
+              }
+            </ul>
+            <p class="suave nota">Documentos simulados para la demostración: la integración real con el SII está fuera del MVP.</p>
+          } @else {
+            <p class="suave">Todavía no hay documentos emitidos para esta orden.</p>
+          }
+        </section>
+
+        <section class="tarjeta" aria-labelledby="t-calif">
+          <h3 id="t-calif">Calificación del comprador</h3>
+          @if (d.calificacion; as c) {
+            <p class="estrellas" [attr.aria-label]="c.puntaje + ' de 5 estrellas'"><span aria-hidden="true">{{ estrellas(c.puntaje) }}</span> <strong>{{ c.puntaje }}/5</strong></p>
+            @if (c.comentario) { <blockquote>«{{ c.comentario }}»</blockquote> } @else { <p class="suave">Sin comentario.</p> }
+            <p class="suave nota">{{ fechaHora(c.creadaEn) }} · <a routerLink="/proveedor/calificaciones">Ver todas tus calificaciones</a></p>
+          } @else if (d.estado === "entregado") {
+            <p class="suave">El comprador todavía no califica esta entrega.</p>
+          } @else {
+            <p class="suave">El comprador puede calificarte cuando marques la orden como entregada.</p>
+          }
+        </section>
+
+        <section class="tarjeta historial" aria-labelledby="t-historial">
+          <h3 id="t-historial">Historial</h3>
+          <ol class="linea-tiempo">
+            @for (e of d.historial; track $index) {
+              <li [attr.data-tipo]="e.tipo">
+                <span class="punto" aria-hidden="true">{{ iconoEvento(e) }}</span>
+                <span class="evento"><strong>{{ e.texto }}</strong><small>{{ fechaHora(e.fecha) }}@if (e.usuario) { · {{ e.usuario }} }</small></span>
+              </li>
+            }
+          </ol>
         </section>
       </div>
     }

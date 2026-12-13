@@ -13,6 +13,7 @@ import {
 } from "../../core/proveedor/ofertas-proveedor.service";
 import { precioPorUnidad, unidadesDeCaja } from "../../shared/compra";
 import { formatearClp, formatearEntero, plazo } from "../../shared/formato";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 /**
  * Donde quedaria el precio POR UNIDAD frente a los precios por unidad de los
@@ -47,7 +48,7 @@ const ERRORES: Record<string, string> = {
 @Component({
   selector: "app-asignar-producto",
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [CargandoComponent, FormsModule, RouterLink],
   templateUrl: "./asignar.component.html",
   styleUrl: "./asignar.component.css"
 })

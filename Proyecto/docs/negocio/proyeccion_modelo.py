@@ -15,6 +15,7 @@ SUP = {  # [pesimista, base, optimista]
  "comp1": [10, 20, 40], "comp12": [60, 150, 300], "comp36": [250, 600, 1500],
  "freq": [1.5, 2, 3], "ticket": [120000, 157924, 180000], "despacho": [8531, 8531, 8531],
  "com": [8, 8, 8], "gracia": [6, 6, 6], "premPct": [10, 20, 30], "premPrecio": [29990, 29990, 29990],
+ "empPct": [3, 5, 8], "empPrecio": [59990, 59990, 59990],
  "credito": [60, 50, 40], "tc": [2.29, 2.29, 2.29], "td": [1.49, 1.49, 1.49],
  "srv1": [6, 6, 6], "srv2": [24, 24, 48], "dolar": [1035, 1035, 1035], "dominio": [9990, 9990, 9990],
  "mkt": [300000, 300000, 500000], "sueldos": [1500000, 1500000, 1500000], "otros": [80000, 80000, 80000],
@@ -23,7 +24,8 @@ SUP = {  # [pesimista, base, optimista]
 def interp(m, a, b, c):
     return a + (b - a) * (m - 1) / 11 if m <= 12 else b + (c - b) * (m - 12) / 24
 
-def proyectar(e, S=SUP, prem_gracia=True, cohorte=True):
+# prem_gracia=False: los planes pagados se cobran desde el día 1 (decidido el 11-12).
+def proyectar(e, S=SUP, prem_gracia=False, cohorte=True):
     g = lambda k: S[k][e]
     P = lambda m: interp(m, g("prov1"), g("prov12"), g("prov36"))
     filas, acum = [], 0.0
@@ -35,7 +37,8 @@ def proyectar(e, S=SUP, prem_gracia=True, cohorte=True):
         else:
             fuera = 1 if m > g("gracia") else 0
         ing_com = gmv * g("com") / 100 * fuera
-        ing_prem = prov * g("premPct") / 100 * g("premPrecio") * (fuera if prem_gracia else 1)
+        # Ingreso por planes: premium y empresa (KAN-243, decidido el 11-12).
+        ing_prem = prov * (g("premPct") * g("premPrecio") + g("empPct") * g("empPrecio")) / 100 * (fuera if prem_gracia else 1)
         fee = (g("credito") / 100 * g("tc") + (1 - g("credito") / 100) * g("td")) / 100
         c_web = ordn * (g("ticket") + g("despacho")) * fee
         c_srv = (g("srv1") if m <= 12 else g("srv2")) * g("dolar")
@@ -47,7 +50,7 @@ def proyectar(e, S=SUP, prem_gracia=True, cohorte=True):
     be_ac = next((r["m"] for r in filas if r["acum"] >= 0 and r["m"] > 1), None)
     return dict(filas=filas, be=be, beAc=be_ac, minAc=min(r["acum"] for r in filas))
 
-def resumen(prem_gracia=True, S=SUP):
+def resumen(prem_gracia=False, S=SUP):
     out = {}
     for e, n in enumerate(ESC):
         r = proyectar(e, S, prem_gracia)
@@ -59,8 +62,8 @@ def resumen(prem_gracia=True, S=SUP):
                       prov_m36=round(f[35]["prov"]), comp_m36=round(f[35]["comp"]), ord_m36=round(f[35]["ord"]))
     return out
 
-def csv(prem_gracia=True):
-    H = ["escenario","mes","proveedores","compradores","ordenes","gmv","ingreso_comision","ingreso_premium",
+def csv(prem_gracia=False):
+    H = ["escenario","mes","proveedores","compradores","ordenes","gmv","ingreso_comision","ingreso_planes",
          "ingreso_total","costo_webpay","costos_fijos","costo_total","resultado","resultado_acumulado"]
     out = [";".join(H)]
     for e, n in enumerate(ESC):
@@ -72,17 +75,20 @@ def csv(prem_gracia=True):
 if __name__ == "__main__" and "--csv" in sys.argv:
     sys.stdout.write(csv())
 elif __name__ == "__main__":
-    print("== premium gratis 6 meses (lo que se entendió el 07-12)")
-    for k, v in resumen(True).items(): print(k, v)
-    print("== premium se cobra desde el mes 1")
-    for k, v in resumen(False).items(): print(k, {x: v[x] for x in ("equilibrio_mensual","recupera_inversion","inversion_maxima")})
+    print("== planes cobrados desde el mes 1 (decidido el 11-12)")
+    for k, v in resumen(False).items(): print(k, v)
+    print("== si los planes fueran gratis los primeros 6 meses")
+    for k, v in resumen(True).items(): print(k, {x: v[x] for x in ("equilibrio_mensual","recupera_inversion","inversion_maxima")})
+    print("== sin plan Empresa")
+    S4 = copy.deepcopy(SUP); S4["empPct"] = [0, 0, 0]
+    for k, v in resumen(False, S4).items(): print(k, {x: v[x] for x in ("equilibrio_mensual","recupera_inversion","inversion_maxima")})
     print("== sin sueldos")
     S2 = copy.deepcopy(SUP); S2["sueldos"] = [0, 0, 0]
-    for k, v in resumen(True, S2).items(): print(k, {x: v[x] for x in ("equilibrio_mensual","recupera_inversion","inversion_maxima")})
+    for k, v in resumen(False, S2).items(): print(k, {x: v[x] for x in ("equilibrio_mensual","recupera_inversion","inversion_maxima")})
     print("== base: ticket con datos de QA? / comisión sensibilidad")
     for t in (120000, 200000):
-        S3 = copy.deepcopy(SUP); S3["ticket"][1] = t; v = resumen(True, S3)["base"]
+        S3 = copy.deepcopy(SUP); S3["ticket"][1] = t; v = resumen(False, S3)["base"]
         print("ticket", t, {x: v[x] for x in ("equilibrio_mensual","recupera_inversion","inversion_maxima")})
     for f in (1.5, 3):
-        S3 = copy.deepcopy(SUP); S3["freq"][1] = f; v = resumen(True, S3)["base"]
+        S3 = copy.deepcopy(SUP); S3["freq"][1] = f; v = resumen(False, S3)["base"]
         print("freq", f, {x: v[x] for x in ("equilibrio_mensual","recupera_inversion","inversion_maxima")})

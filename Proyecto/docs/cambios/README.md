@@ -10,6 +10,38 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-12 | [Lámina de conclusiones rediseñada: frase, tres cifras y próximos pasos, sin viñetas](2026-12-12-lamina-conclusiones-redisenada.md) | KAN-203 | KAN-205 |
+| 2026-12-12 | [Flujo de caja ajustado adoptado en la presentación (lámina 6), R5 de riesgos y guiones](2026-12-12-flujo-ajustado-adoptado.md) | KAN-202, KAN-203 | KAN-205 |
+| 2026-12-12 | [Guiones desde la versión de Samuel (16 diapositivas) y flujo de caja con escenario de gastos ajustado](2026-12-12-guion-version-samuel-y-flujo-ajustado.md) | KAN-202, KAN-203 | KAN-205 |
+| 2026-12-12 | [Matriz de riesgos: lámina en la presentación oficial, Excel con fórmulas y mapa de calor](2026-12-12-matriz-de-riesgos.md) | KAN-202, KAN-203 | KAN-205 |
+| 2026-12-12 | [Presentación y guiones al día con la versión desplegada en QA (32 tablas, 12 migraciones, 2.160 pruebas, IA en la app)](2026-12-12-presentacion-con-la-version-de-qa.md) | KAN-202, KAN-203 | KAN-205 |
+| 2026-12-12 | [Prueba de Documentos del proveedor que fallaba a veces en CI: un `afterEach` verificaba un `HttpTestingController` que el caso de textos no asignaba (orden aleatorio de Jasmine)](2026-12-12-test-documentos-intermitente.md) | KAN-85 | KAN-110 |
+| 2026-12-12 | [Test del emisor de webhooks determinista: el primer `fetch` en frío pasaba de los 200 ms en CI](2026-12-12-test-webhook-intermitente.md) | KAN-88 | KAN-228 |
+| 2026-12-12 | [APK 1.0.0+8 con la integración del 12-12 (lista con IA con cámara, anticipo con aprobación, Mi perfil, anulación de productos), y cómo compilar en un worktree](2026-12-12-apk-v8-integracion-12-12.md) | KAN-87 | KAN-236 |
+| 2026-12-12 | [Sin el sello "Tecnología emergente" en la tarjeta de lectura de listas con IA del Dashboard del admin](2026-12-12-sin-sello-tecnologia-emergente.md) | KAN-86 | KAN-236 |
+| 2026-12-12 | [Guion detallado de la presentación oficial (Word y PDF), con preguntas clave de la comisión](2026-12-12-guion-detallado-de-la-presentacion.md) | KAN-203 | KAN-205 |
+| 2026-12-12 | [Presentación oficial (Canva) actualizada: flujo de caja, cómo opera, nuevo el 12-12, diagramas y cifras al día](2026-12-12-presentacion-oficial-canva.md) | KAN-202, KAN-203 | KAN-205 |
+| 2026-12-12 | [Depósito anticipado: el proveedor elige qué entregas adelantar y el admin aprueba (solicitudes, reserva de entregas, correos; migración `0011`) y dos arreglos de `job:datos-de-prueba`](2026-12-12-anticipo-con-seleccion.md) | KAN-88 | — (revisión 12-12) |
+| 2026-12-12 | [La tienda pasa a la portada (`/`), con una franja de bienvenida que se puede cerrar y la explicación completa en `/como-funciona`; `/tienda` redirige](2026-12-12-tienda-en-portada.md) | KAN-85 | — |
+| 2026-12-12 | [App mobile: Cargar lista con IA desde la cámara, la galería, un PDF o texto, con revisión por fila y aplicar](2026-12-12-mobile-lista-con-ia.md) | KAN-87 | KAN-236 |
+| 2026-12-12 | [Integración del segundo lote: anticipo con aprobación del admin (migración `0011`), tienda en la portada y lista con IA en la app](2026-12-12-integracion-segundo-lote.md) | KAN-85, KAN-86, KAN-87, KAN-88 | KAN-236 |
+| 2026-12-12 | [Presentación: flujo de caja, cómo opera, diagramas con íconos y tecnología emergente](2026-12-12-presentacion-flujo-de-caja-y-diagramas.md) | KAN-202, KAN-203 | KAN-205 |
+| 2026-12-12 | [Flujo de caja a 60 meses con créditos de los socios y de la empresa](2026-12-12-flujo-de-caja-con-creditos.md) | KAN-202 | KAN-205 |
+| 2026-12-12 | [Documentos del proveedor más claros (inicio de actividades, revisión por documento con correo), nómina de pago en Excel y depósito anticipado (migración `0009`)](2026-12-12-documentos-y-liquidaciones-anticipadas.md) | KAN-88 | KAN-259, KAN-235, KAN-152 |
+| 2026-12-12 | [Despublicar productos (una, varias, sin imagen, categoría; Frutas y verduras fuera), pendientes en el menú del admin, Usuarios y filtros de los módulos](2026-12-12-despublicar-pendientes-y-filtros-del-admin.md) | KAN-86 | KAN-116, KAN-118, KAN-114, KAN-121, KAN-124, KAN-167 |
+| 2026-12-12 | [BI descriptivo y tecnología emergente en el Dashboard](2026-12-12-bi-descriptivo-y-tecnologia-emergente.md) | KAN-86 | KAN-113, KAN-236 |
+| 2026-12-12 | [Órdenes y Reembolsos del admin: detalle por secciones, chips de estado coherentes, filtros en la URL y listado de reembolsos (GET /admin/ordenes, GET /reembolsos)](2026-12-12-ordenes-y-reembolsos-admin.md) | KAN-86 | KAN-119, KAN-120 |
+| 2026-12-12 | [Cuenta y seguridad: recuperar contraseña (también admin), política de 12 caracteres, ojito, RUT y teléfono, Mi perfil y aviso del SII](2026-12-12-cuenta-y-seguridad.md) | KAN-85, KAN-86, KAN-88 | — |
+| 2026-12-12 | [UX de la tienda del comprador: bienvenida y tienda separadas, carro lateral, categorías verticales y sin stock fuera](2026-12-12-ux-tienda-del-comprador.md) | KAN-85 | — |
+| 2026-12-12 | [App mobile: revisión de diseño (una sola carga, barra de estado, 360 dp) y funciones de la revisión: contraseña, RUT, perfil, documentos, depósito anticipado y órdenes del distribuidor](2026-12-12-mobile-revision-de-diseno-y-funciones.md) | KAN-87 | — |
+| 2026-12-12 | [Órdenes del proveedor: detalle, badge y aviso de nueva orden, filtros, anulación con reembolso y correo por cambio de estado](2026-12-12-ordenes-del-proveedor.md) | KAN-85, KAN-88 | — (revisión del 12-12) |
+| 2026-12-12 | [Integración de las ramas de la revisión del 12-12 (KAN-259, KAN-86, KAN-88, KAN-85, KAN-87 y las órdenes del proveedor con dev-benjaycosas): conflictos, coherencias cruzadas y migraciones `0009` y `0010`](2026-12-12-integracion-revision-12-12.md) | KAN-85, KAN-86, KAN-87, KAN-88 | KAN-259, KAN-245 a 251, KAN-240, KAN-241 |
+| 2026-12-11 | [Correos a varias casillas: `MAIL_REDIRIGIR_A` y "Enviar prueba" con hasta 5 destinatarios](2026-12-11-correos-a-varias-casillas.md) | KAN-88 | KAN-234 |
+| 2026-12-11 | [APK 1.0.0+7 con la pantalla del distribuidor en revisión](2026-12-11-apk-v7-pantalla-de-revision.md) | KAN-87 | KAN-259 |
+| 2026-12-11 | [Isotipo animado en las cargas de la app mobile (1.0.0+6)](2026-12-11-loading-en-la-app.md) | KAN-87 | KAN-260 |
+| 2026-12-11 | [Indicador de carga con el isotipo en el ecommerce y el admin-site](2026-12-11-loading-con-el-isotipo.md) | KAN-88 | KAN-260 |
+| 2026-12-11 | [El proveedor nuevo entra en revisión, sube sus documentos y el admin los abre con permisos](2026-12-11-proveedor-en-revision.md) | KAN-88 | KAN-259 |
+| 2026-12-11 | [Diseño de los correos con la identidad de Cotizapp](2026-12-11-diseno-de-los-correos.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [Cobertura de pruebas en CI](2026-12-11-cobertura-de-pruebas-en-ci.md) | KAN-88 | KAN-240 |
 | 2026-12-11 | [Búsquedas sin resultado para el proveedor](2026-12-11-busquedas-sin-resultado-para-el-proveedor.md) | KAN-88 | KAN-241 |
 | 2026-12-11 | [Inventario: buscar un producto por nombre si no tiene EAN](2026-12-11-inventario-buscar-por-nombre.md) | KAN-85 | KAN-251 |
@@ -27,6 +59,10 @@ qué, y qué archivos toca.
 | 2026-12-11 | [Correo real en QA y plantillas de correo administrables](2026-12-11-correo-real-y-plantillas.md) | KAN-88 | KAN-234 |
 | 2026-12-11 | [Tareas programadas configurables desde el admin (migración `0008`)](2026-12-11-tareas-programadas.md) | KAN-88 | KAN-235 |
 | 2026-12-11 | [Carga de la lista de precios con IA](2026-12-11-lista-de-precios-con-ia.md) | KAN-88 | KAN-236 |
+| 2026-12-11 | [Planes del proveedor decididos: Básico, Premium ($29.990) y Empresa ($59.990), con la proyección al día](2026-12-11-planes-del-proveedor-decididos.md) | KAN-202, KAN-203 | KAN-204, KAN-205, KAN-210, KAN-243 |
+| 2026-12-11 | [Infraestructura como código y almacenamiento, explicados](2026-12-11-infraestructura-como-codigo-y-almacenamiento.md) | KAN-203 | KAN-210, KAN-211 |
+| 2026-12-11 | [Cifra de tickets (167), carta Gantt y reparto del equipo al 11-12](2026-12-11-tickets-gantt-y-reparto-del-equipo.md) | KAN-203 | KAN-207, KAN-210, KAN-211 |
+| 2026-12-11 | [Presentación con el estado de QA tras el deploy del 11-12: logo, diagramas y 1.570 pruebas](2026-12-11-presentacion-con-el-estado-de-qa.md) | KAN-203 | KAN-210, KAN-211 |
 | 2026-12-11 | [Diagramas de la infraestructura actual, la objetivo y el CI/CD](2026-12-11-diagramas-de-infraestructura.md) | KAN-203 | KAN-211 |
 | 2026-12-11 | [Banco de preguntas con tecnologías, infraestructura objetivo, CI/CD y observabilidad](2026-12-11-banco-tecnologias-infra-cicd-observabilidad.md) | KAN-203 | KAN-210, KAN-211 |
 | 2026-12-11 | [Cifras del modelo (30 tablas, migraciones `0000`–`0008`) y banco de preguntas con KAN-233 a KAN-236](2026-12-11-cifras-y-preguntas-funciones-nuevas.md) | KAN-203 | KAN-210, KAN-211 |

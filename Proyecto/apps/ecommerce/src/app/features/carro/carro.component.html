@@ -9,7 +9,7 @@
       <a routerLink="/catalogo" class="btn btn-secondary">Ver el catálogo</a>
     </div>
   } @else if (!carro.cargado()) {
-    <p class="cargando">Cargando tu carro…</p>
+    <app-cargando texto="Cargando tu carro…" />
   } @else if (!resumen().productos) {
     <div class="vacio">
       <h2>Todavía no agregas nada</h2>

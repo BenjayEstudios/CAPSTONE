@@ -32,3 +32,28 @@ export function calcularCambiosOrden(hermanos: readonly Categoria[], id: string,
   [lista[i], lista[j]] = [lista[j], lista[i]];
   return lista.map((c, idx) => ({ id: c.id, orden: idx, previo: c.orden })).filter((x) => x.previo !== x.orden).map(({ id: cid, orden }) => ({ id: cid, orden }));
 }
+
+const normalizar = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/**
+ * Filtro del arbol (2026-12-12): por texto (nombre o slug, sin tildes) y por
+ * estado. Una raiz que coincide se muestra con todas sus subcategorias que
+ * pasan el estado; si no coincide, queda solo si alguna subcategoria coincide.
+ */
+export function filtrarArbol(raices: readonly Categoria[], q: string, estado: "" | "activa" | "oculta"): Categoria[] {
+  const texto = normalizar(q.trim());
+  const pasaTexto = (c: Categoria) => !texto || normalizar(c.nombre).includes(texto) || c.slug.includes(texto);
+  const pasaEstado = (c: Categoria) => !estado || c.estado === estado;
+  const salida: Categoria[] = [];
+  for (const r of raices) {
+    const hijos = r.hijos ?? [];
+    if (pasaTexto(r)) {
+      const visibles = hijos.filter(pasaEstado);
+      if (pasaEstado(r) || visibles.length > 0) salida.push({ ...r, hijos: visibles });
+      continue;
+    }
+    const coinciden = hijos.filter((h) => pasaTexto(h) && pasaEstado(h));
+    if (coinciden.length > 0) salida.push({ ...r, hijos: coinciden });
+  }
+  return salida;
+}

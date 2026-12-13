@@ -1,0 +1,69 @@
+<ng-template #lista let-enDialogo="enDialogo">
+  @if (!cargado()) {
+    <app-cargando tamano="mini" texto="Cargando las categorías…" />
+  } @else {
+    <ul class="lista">
+      <li>
+        <a class="raiz" routerLink="/catalogo" [queryParams]="params(null)" [queryParamsHandling]="mezclar() ? 'merge' : ''"
+          [class.activa]="seleccionada() === undefined" [attr.aria-current]="seleccionada() === undefined ? 'page' : null" (click)="cerrarMovil()">
+          <span class="nombre">Todas las categorías</span><span class="n">{{ total() }}</span>
+        </a>
+      </li>
+      @for (c of categorias(); track c.id) {
+        <li [class.abierta]="estaAbierta(c.id)">
+          <div class="fila-raiz">
+            <a class="raiz" routerLink="/catalogo" [queryParams]="params(c.id)" [queryParamsHandling]="mezclar() ? 'merge' : ''"
+              [class.activa]="seleccionada() === c.id" [attr.aria-current]="seleccionada() === c.id ? 'page' : null" (click)="cerrarMovil()">
+              <span class="nombre">{{ c.nombre }}</span><span class="n" [attr.aria-label]="c.productos + ' productos'">{{ c.productos }}</span>
+            </a>
+            @if (c.hijos.length) {
+              <button type="button" class="desplegar" [attr.aria-expanded]="estaAbierta(c.id)"
+                [attr.aria-controls]="(enDialogo ? 'sub-d-' : 'sub-') + c.id"
+                [attr.aria-label]="(estaAbierta(c.id) ? 'Ocultar' : 'Ver') + ' subcategorías de ' + c.nombre" (click)="alternar(c.id)">
+                <app-icono nombre="chevron-abajo" />
+              </button>
+            }
+          </div>
+          @if (c.hijos.length) {
+            <ul class="hijas" [id]="(enDialogo ? 'sub-d-' : 'sub-') + c.id" [hidden]="!estaAbierta(c.id)">
+              @for (h of c.hijos; track h.id) {
+                <li>
+                  <a routerLink="/catalogo" [queryParams]="params(h.id)" [queryParamsHandling]="mezclar() ? 'merge' : ''"
+                    [class.activa]="seleccionada() === h.id" [attr.aria-current]="seleccionada() === h.id ? 'page' : null" (click)="cerrarMovil()">
+                    <span class="nombre">{{ h.nombre }}</span><span class="n" [attr.aria-label]="h.productos + ' productos'">{{ h.productos }}</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        </li>
+      } @empty {
+        <li class="sin">Todavía no hay productos publicados.</li>
+      }
+    </ul>
+  }
+</ng-template>
+
+<!-- Escritorio: panel fijo a la izquierda. -->
+<nav class="panel" aria-label="Categorías">
+  <h2 class="titulo"><app-icono nombre="categorias" /> Categorías</h2>
+  <ng-container *ngTemplateOutlet="lista; context: { enDialogo: false }" />
+</nav>
+
+<!-- Teléfono y tablet: botón que abre la misma lista en un panel lateral. -->
+<button type="button" class="btn btn-secondary boton-movil" aria-haspopup="dialog" (click)="abrirMovil()">
+  <app-icono nombre="categorias" />
+  Categorías
+  @if (nombreSeleccionada(); as n) { <span class="elegida">· {{ n }}</span> }
+</button>
+<dialog #dialogo class="dialogo" tabindex="-1" aria-labelledby="titulo-categorias-movil" (keydown.escape)="cerrarMovil()" (click)="alClicDialogo($event)">
+  <div class="dialogo-panel">
+    <header class="dialogo-cabeza">
+      <h2 id="titulo-categorias-movil">Categorías</h2>
+      <button type="button" class="cerrar" aria-label="Cerrar categorías" (click)="cerrarMovil()"><app-icono nombre="cerrar" /></button>
+    </header>
+    <div class="dialogo-cuerpo">
+      <ng-container *ngTemplateOutlet="lista; context: { enDialogo: true }" />
+    </div>
+  </div>
+</dialog>

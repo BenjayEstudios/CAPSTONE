@@ -6,6 +6,8 @@ export interface FiltrosProductos {
   estado?: ProductoEstado;
   categoriaIds?: number[];
   q?: string;
+  /** Solo fichas sin ninguna imagen (2026-12-12). */
+  sinImagen?: boolean;
   pagina: number;
   tamano: number;
 }
@@ -40,4 +42,37 @@ export interface ProductoRepository {
   /** `auditoria` (si viene) se inserta en auditoria_log en la MISMA transaccion; recibe el producto creado. */
   crear(input: NuevoProducto, auditoria?: (creado: Producto) => RegistroAuditoria): Promise<Producto>;
   actualizar(id: number, cambios: CambiosProducto, auditoria?: RegistroAuditoria): Promise<Producto>;
+}
+
+/** Fila minima de una ficha para despublicar/publicar en lote (2026-12-12). */
+export type FichaPublicacion = Pick<
+  Producto,
+  "id" | "nombre" | "sku" | "categoriaId" | "precioReferencia" | "topeSobreReferenciaPct" | "imagenes" | "estado"
+>;
+
+/**
+ * Puerto de la publicacion masiva del catalogo maestro (POST
+ * /productos/publicacion). Separado de ProductoRepository para no obligar a
+ * los fakes existentes a implementarlo; DrizzleProductoRepository implementa
+ * los dos.
+ */
+export interface PublicacionProductosRepository {
+  /** Fichas por id (las que no existen no vuelven). */
+  fichasPorIds(ids: number[]): Promise<FichaPublicacion[]>;
+  /** Fichas en `estado` que calzan con la seleccion, hasta `limite`. */
+  fichasPorSeleccion(
+    f: { estado: ProductoEstado; sinImagen?: boolean; categoriaIds?: number[] },
+    limite: number
+  ): Promise<FichaPublicacion[]>;
+  /**
+   * Cambia el estado de las fichas que siguen en `desde` (las demas no se
+   * tocan) e inserta su auditoria en la MISMA transaccion. Devuelve los ids
+   * que efectivamente cambiaron.
+   */
+  cambiarEstado(
+    ids: number[],
+    desde: ProductoEstado[],
+    hacia: ProductoEstado,
+    auditoria: (id: number) => RegistroAuditoria
+  ): Promise<number[]>;
 }

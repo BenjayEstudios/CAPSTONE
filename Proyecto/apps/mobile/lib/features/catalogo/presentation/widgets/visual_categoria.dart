@@ -45,14 +45,19 @@ class ImagenProducto extends StatelessWidget {
       child: Icon(visual.icono, color: visual.tinta, size: tamano * 0.46),
     );
     if (imagenUrl == null) return placeholder;
+    // contain y no cover: la foto se ve completa (un producto alto, como una
+    // botella, ya no sale cortado), sobre fondo blanco.
     return ClipRRect(
       borderRadius: BorderRadius.circular(radio),
-      child: Image.network(
-        imagenUrl!,
-        width: tamano,
-        height: tamano,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => placeholder,
+      child: ColoredBox(
+        color: Colors.white,
+        child: Image.network(
+          imagenUrl!,
+          width: tamano,
+          height: tamano,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => placeholder,
+        ),
       ),
     );
   }

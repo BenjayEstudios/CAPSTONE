@@ -61,19 +61,19 @@ INSERT INTO `proveedor_cobertura` (`id`, `proveedor_id`, `comuna_id`, `region_co
 AS nuevo ON DUPLICATE KEY UPDATE `proveedor_id` = nuevo.`proveedor_id`, `comuna_id` = nuevo.`comuna_id`, `region_codigo` = nuevo.`region_codigo`, `costo_despacho` = nuevo.`costo_despacho`, `plazo_horas` = nuevo.`plazo_horas`;
 
 INSERT INTO `proveedor_documento` (`id`, `proveedor_id`, `tipo`, `url`, `vence_en`, `estado`, `revision_estado`, `revisado_por`, `revisado_en`, `motivo_rechazo`) VALUES
-  (1000, 1000, 'carpeta_tributaria', 'https://storage.cotizapp.test/proveedores/1000/carpeta_tributaria.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-07-18 00:00:00', NULL),
+  (1000, 1000, 'inicio_actividades', 'https://storage.cotizapp.test/proveedores/1000/inicio_actividades.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-07-18 00:00:00', NULL),
   (1001, 1000, 'resolucion_sanitaria', 'https://storage.cotizapp.test/proveedores/1000/resolucion_sanitaria.pdf', '2027-02-28', 'al_dia', 'aprobado', 3, '2026-07-18 00:00:00', NULL),
   (1100, 1000, 'vigencia', 'https://storage.cotizapp.test/proveedores/1000/vigencia.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-07-18 00:00:00', NULL),
-  (1002, 1001, 'carpeta_tributaria', 'https://storage.cotizapp.test/proveedores/1001/carpeta_tributaria.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-07-24 00:00:00', NULL),
+  (1002, 1001, 'inicio_actividades', 'https://storage.cotizapp.test/proveedores/1001/inicio_actividades.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-07-24 00:00:00', NULL),
   (1003, 1001, 'resolucion_sanitaria', 'https://storage.cotizapp.test/proveedores/1001/resolucion_sanitaria.pdf', '2027-04-28', 'al_dia', 'aprobado', 3, '2026-07-24 00:00:00', NULL),
   (1101, 1001, 'vigencia', 'https://storage.cotizapp.test/proveedores/1001/vigencia.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-07-24 00:00:00', NULL),
-  (1004, 1002, 'carpeta_tributaria', 'https://storage.cotizapp.test/proveedores/1002/carpeta_tributaria.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-07-30 00:00:00', NULL),
+  (1004, 1002, 'inicio_actividades', 'https://storage.cotizapp.test/proveedores/1002/inicio_actividades.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-07-30 00:00:00', NULL),
   (1005, 1002, 'resolucion_sanitaria', 'https://storage.cotizapp.test/proveedores/1002/resolucion_sanitaria.pdf', '2026-12-15', 'por_vencer', 'aprobado', 3, '2026-07-30 00:00:00', NULL),
   (1102, 1002, 'vigencia', 'https://storage.cotizapp.test/proveedores/1002/vigencia.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-07-30 00:00:00', NULL),
-  (1006, 1003, 'carpeta_tributaria', 'https://storage.cotizapp.test/proveedores/1003/carpeta_tributaria.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-08-05 00:00:00', NULL),
+  (1006, 1003, 'inicio_actividades', 'https://storage.cotizapp.test/proveedores/1003/inicio_actividades.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-08-05 00:00:00', NULL),
   (1007, 1003, 'resolucion_sanitaria', 'https://storage.cotizapp.test/proveedores/1003/resolucion_sanitaria.pdf', '2027-08-28', 'al_dia', 'aprobado', 3, '2026-08-05 00:00:00', NULL),
   (1103, 1003, 'vigencia', 'https://storage.cotizapp.test/proveedores/1003/vigencia.pdf', NULL, 'al_dia', 'aprobado', 3, '2026-08-05 00:00:00', NULL),
-  (1008, 1004, 'carpeta_tributaria', 'https://storage.cotizapp.test/proveedores/1004/carpeta_tributaria.pdf', NULL, 'al_dia', 'pendiente', NULL, NULL, NULL),
+  (1008, 1004, 'inicio_actividades', 'https://storage.cotizapp.test/proveedores/1004/inicio_actividades.pdf', NULL, 'al_dia', 'pendiente', NULL, NULL, NULL),
   (1009, 1004, 'resolucion_sanitaria', 'https://storage.cotizapp.test/proveedores/1004/resolucion_sanitaria.pdf', '2027-10-28', 'al_dia', 'pendiente', NULL, NULL, NULL),
   (1104, 1004, 'vigencia', 'https://storage.cotizapp.test/proveedores/1004/vigencia.pdf', NULL, 'al_dia', 'pendiente', NULL, NULL, NULL)
 AS nuevo ON DUPLICATE KEY UPDATE `proveedor_id` = nuevo.`proveedor_id`, `tipo` = nuevo.`tipo`, `url` = nuevo.`url`, `vence_en` = nuevo.`vence_en`, `estado` = nuevo.`estado`, `revision_estado` = nuevo.`revision_estado`, `revisado_por` = nuevo.`revisado_por`, `revisado_en` = nuevo.`revisado_en`, `motivo_rechazo` = nuevo.`motivo_rechazo`;
@@ -86,7 +86,7 @@ INSERT INTO `auditoria_log` (`id`, `usuario_id`, `entidad`, `entidad_id`, `accio
 AS nuevo ON DUPLICATE KEY UPDATE `usuario_id` = nuevo.`usuario_id`, `entidad` = nuevo.`entidad`, `entidad_id` = nuevo.`entidad_id`, `accion` = nuevo.`accion`, `datos_antes` = nuevo.`datos_antes`, `datos_despues` = nuevo.`datos_despues`, `ip` = nuevo.`ip`, `creado_en` = nuevo.`creado_en`;
 
 INSERT INTO `moderacion_caso` (`id`, `tipo`, `entidad`, `entidad_id`, `detalle`, `estado`, `asignado_a`, `creado_en`, `resuelto_en`) VALUES
-  (1000, 'alta_proveedor', 'organizacion', 1004, 'Solicitud de alta de Pesquera Caleta Sur: falta revisar carpeta tributaria y resolución sanitaria', 'abierto', 3, '2026-11-17 12:00:00', NULL)
+  (1000, 'alta_proveedor', 'organizacion', 1004, 'Solicitud de alta de Pesquera Caleta Sur: falta revisar inicio de actividades y resolución sanitaria', 'abierto', 3, '2026-11-17 12:00:00', NULL)
 AS nuevo ON DUPLICATE KEY UPDATE `tipo` = nuevo.`tipo`, `entidad` = nuevo.`entidad`, `entidad_id` = nuevo.`entidad_id`, `detalle` = nuevo.`detalle`, `estado` = nuevo.`estado`, `asignado_a` = nuevo.`asignado_a`, `creado_en` = nuevo.`creado_en`, `resuelto_en` = nuevo.`resuelto_en`;
 
 COMMIT;

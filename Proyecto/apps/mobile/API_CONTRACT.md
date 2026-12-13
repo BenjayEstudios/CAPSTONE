@@ -46,6 +46,20 @@ y `packages/application`) · ⏳ falta (especificado acá; la app usa el fake).
 | `GET /calificaciones/recibidas` | ✅ | Calificaciones recibidas (KAN-135, API en KAN-200) |
 | `GET /alertas/proveedor` | ✅ | Alertas (KAN-137, KAN-101) |
 | `GET /ofertas` · `PATCH /ofertas/:id` | ✅ | Mis ofertas: pausar, reanudar, cupo y precio por caja (KAN-229, API de KAN-146) |
+| `POST /ofertas/importar-ia?simular=` | ✅ | Cargar lista con IA desde Mis ofertas: foto, galería, PDF o texto (KAN-236, en la app desde el 2026-12-12) |
+| `POST /auth/recuperar` | ✅ | "¿Olvidaste tu contraseña?" (2026-12-12) |
+| `GET /cuenta/perfil` · `PATCH /cuenta/perfil` | 🆕 | Mi perfil (2026-12-12) |
+| `POST /cuenta/contrasena` | 🆕 | Cambiar contraseña (2026-12-12) |
+| `GET /proveedor/documentos` | ✅ + campos 🆕 | Documentos de la empresa y pantalla en revisión (2026-12-12) |
+| `GET /liquidaciones/anticipada[?envios=]` · `POST /liquidaciones/anticipada` | 🆕 | Depósito anticipado con selección de entregas; el POST crea una solicitud que aprueba el admin (2026-12-12) |
+| `POST /liquidaciones/anticipada/solicitudes/:id/cancelar` | 🆕 | Cancelar la solicitud de depósito anticipado pendiente (2026-12-12) |
+| `GET /proveedor/ventas/resumen` | 🆕 | Badge "por preparar" y aviso de orden nueva (2026-12-12) |
+| `GET /proveedor/ventas/:envioId` | 🆕 | Detalle de la orden del distribuidor (2026-12-12) |
+| `POST /proveedor/ventas/:envioId/anular` | 🆕 | Anular productos con motivo (2026-12-12) |
+
+🆕 = definido en los contratos del agente backend del 2026-12-12 (detalle en
+[Endpoints del 2026-12-12](#endpoints-del-2026-12-12)); existe en QA cuando
+se despliegue ese backend. Mientras, la app cae a lo anterior donde puede.
 
 ## Convenciones
 
@@ -120,14 +134,22 @@ cuenta:
     "organizacionId": 6,
     "rol": "comprador",
     "permisos": { "ver_ordenes_propias": "total" },
-    "organizacion": { "id": 6, "nombre": "El Fogón", "tipo": "cliente" }
+    "organizacion": { "id": 6, "nombre": "El Fogón", "tipo": "cliente", "estado": "activa" }
   }
 }
 ```
 
 - `organizacion.nombre` = `nombre_fantasia` (o `razon_social` si es NULL).
+- `organizacion.estado` (KAN-259, aditivo): `activa | en_revision | suspendida`.
+  Un distribuidor con la organización `en_revision` **sí entra** (200), pero la
+  API le responde `403 PROVEEDOR_EN_REVISION` en todo salvo documentos y perfil,
+  que se suben desde la web. La app no le muestra el shell del distribuidor:
+  lo manda a `/en-revision` ("Tu cuenta está en revisión. Sube tus documentos
+  desde la web en cotizapp.duckdns.org", con **Cerrar sesión**). Sin el campo
+  (backend anterior o sesión guardada antes), la app asume `activa`.
 - Errores: `401 CREDENCIALES_INVALIDAS` (email o clave), `403 USUARIO_NO_ACTIVO`
-  (usuario no `activo` u organización no `activa`, ej. `contacto@laspalmas.test`),
+  (usuario `suspendido`, organización `suspendida`, o cliente/interna no
+  `activa`; el usuario `invitado` entra y su primer acceso lo activa),
   `400 VALIDACION`; `403` si el usuario no es de una organización cliente. Sin `POST /auth/logout`: el JWT no guarda estado.
 
 ## ✅ `GET /auth/me` — KAN-126
@@ -138,11 +160,15 @@ explícito en el header): `401` → vuelve al login (el JWT dura 8 h); `200` →
 refresca `nombre`, `email` y `rol`; sin red → sigue con lo guardado.
 
 Response `200`: el mismo `usuario` del login (`UsuarioSesionConOrgDto`), sin token:
-`{ "id": 8, "nombre": "...", "email": "...", "organizacionId": 6, "rol": "comprador", "permisos": {}, "organizacion": { "id": 6, "nombre": "El Fogón", "tipo": "cliente" } }`.
+`{ "id": 8, "nombre": "...", "email": "...", "organizacionId": 6, "rol": "comprador", "permisos": {}, "organizacion": { "id": 6, "nombre": "El Fogón", "tipo": "cliente", "estado": "activa" } }`.
 Si `id` u `organizacionId` no calzan con la sesión guardada, se descarta.
 `organizacion` existe desde el 2026-12-08 (aditivo): la app refresca con ella
 el nombre de la organización guardada; si el `id` no calza o el `tipo` ya no da
 el mismo perfil, descarta la sesión. Sin el campo, usa la guardada.
+`organizacion.estado` (KAN-259) también se refresca: si aprobaron al
+distribuidor en revisión, al abrir la app pasa de `/en-revision` a su inicio
+(y al revés si la organización volvió a revisión). Sin `estado`, se mantiene el
+guardado.
 
 ## ✅ `GET /catalogo/productos` — KAN-127, KAN-128 (implementado en KAN-145)
 
@@ -664,7 +690,7 @@ Token proveedor. Todo lo que la pestaña Alertas necesita en una llamada:
 ```json
 {
   "documentos": [
-    { "tipo": "carpeta_tributaria", "venceEn": null, "estado": "al_dia", "diasParaVencer": null },
+    { "tipo": "inicio_actividades", "venceEn": null, "estado": "al_dia", "diasParaVencer": null },
     { "tipo": "resolucion_sanitaria", "venceEn": "2026-11-15", "estado": "vencido", "diasParaVencer": -3 }
   ],
   "stockBajo": [{ "ofertaId": 17, "productoId": 9, "producto": "Leche entera", "cajasDisponibles": 20, "cajasIniciales": 39 }],
@@ -783,6 +809,176 @@ cambia. Respuesta `200 { "oferta": <igual que en GET>, "revisionPrecio": null }`
 - `409 PROVEEDOR_NO_ACTIVO` al publicar con la empresa sin aprobar;
   `400 VALIDACION` (`"(raiz): Indica al menos un campo a modificar"`,
   `"cajasDisponibles: Number must be greater than or equal to 0"`).
+
+## ✅ `POST /ofertas/importar-ia?simular=true|false` — KAN-236 (en la app desde el 2026-12-12)
+
+"Cargar lista con IA" de Mis ofertas. Ruta del backend:
+`apps/backend/src/routes/ofertas/importar-ia.ts`; tipos en
+`packages/domain/src/dtos/importar-ofertas-ia.dto.ts`. Permiso
+`publicar_precio_stock`; mismo flujo que la web (`cargar-lista-ia`).
+
+- **Leer y simular** (`simular=true`, no guarda nada):
+  - foto o PDF: `multipart/form-data` con el campo **`archivo`** (la app
+    manda `filename` y `contentType`, pero el backend reconoce el tipo por los
+    primeros bytes: JPEG, PNG o `%PDF-`). La foto sale del teléfono achicada
+    (lado mayor 2000 px, JPEG 80 %);
+  - texto pegado: JSON `{ "texto": "..." }` (hasta 60.000 caracteres).
+- **Aplicar** (`simular=false`): JSON `{ "filas": [{ fila, productoId,
+  extraida, confianza }] }` con las filas que el distribuidor dejó marcadas
+  (`extraida` tal como vino en la simulación). No vuelve a llamar a la IA ni
+  cuenta para el límite.
+- Respuesta (las dos): `{ simulacion, totalFilas, resumen: { creadas,
+  actualizadas, sinCambios, errores, noEncontradas }, modelo, filas: [{ fila,
+  sku, ean, producto?, accion: crear|actualizar|sin_cambios|error|no_encontrado,
+  ofertaId?, estado?, cambios?: ["precio $49.960 -> $48.960", ...], aviso?,
+  revisionPrecio?, error?: { codigo, mensaje }, extraida: { nombre, marca,
+  formato, precioCaja, unidadesPorCaja, cajasDisponibles, sku, ean,
+  confianza: alta|media|baja, nota }, productoAsociado: { id, sku, ean, nombre,
+  marca, formato } | null, asociacion: { via, confianza } | null, confianza }] }`.
+  `modelo` es el modelo de IA, `"falso"` con `IA_EXTRACTOR=falso`, `null` al
+  aplicar. Los montos de `extraida` pueden venir decimales: la app los redondea.
+- Errores de toda la carga y lo que muestra la app (`mensajeErrorListaIA`):
+
+  | Status | `code` | Mensaje en la app |
+  |---|---|---|
+  | 503 | `IA_NO_CONFIGURADA` | "La carga con IA no está configurada en este entorno…" (sugiere "Importar desde Excel" en la web) |
+  | 429 | `RATE_LIMIT` | "Llegaste al límite de lecturas con IA por ahora…" (10 lecturas cada 10 min por usuario) |
+  | 413 | `ARCHIVO_DEMASIADO_GRANDE`, `FST_REQ_FILE_TOO_LARGE` (backend o Nginx), `LISTA_DEMASIADO_LARGA` | "El archivo supera el tamaño máximo (5 MB)…" / "El texto supera los 60.000 caracteres…" |
+  | 422 | `LISTA_SIN_FILAS`, `IA_RECHAZO` | Foto ilegible: "No encontramos productos con precio en la lista. Prueba con una foto más nítida…" |
+  | 422 / 502 | `IA_RESPUESTA_INVALIDA`, `IA_NO_DISPONIBLE` | El mensaje del backend |
+  | 400 | `ARCHIVO_INVALIDO`, `ARCHIVO_VACIO` | "Sube una foto (JPG o PNG) o un PDF…" / "La lista está vacía." |
+  | 403 | `PROVEEDOR_EN_REVISION`, `PROVEEDOR_SUSPENDIDO` | "Tu empresa está en revisión…" / "…suspendida…" |
+  | 504 o sin respuesta a tiempo | — | "La lectura tardó demasiado…" |
+
+  La app espera hasta 75 s esta ruta (el resto, 15 s): el backend corta la
+  IA a los 55 s y Nginx a los 60 s. Una foto de más de 5 MB no se sube.
+- Errores de una fila (no cortan la carga): `PRODUCTO_NO_ENCONTRADO`,
+  `PRECIO_SOBRE_TOPE`, `PROVEEDOR_NO_ACTIVO`, `PRODUCTO_REPETIDO_EN_ARCHIVO`,
+  `VALIDACION`, etc., en `filas[].error`.
+
+Verificado el 2026-12-12 contra un backend local con `IA_EXTRACTOR=falso`
+(`test/integracion/lista_ia_api_local_test.dart`): multipart de la foto,
+JSON del texto, aplicar y `ARCHIVO_INVALIDO`.
+
+## Endpoints del 2026-12-12
+
+Lo que la app lee y manda de los contratos "Cuenta y seguridad",
+"Documentos del proveedor y liquidaciones" y "Órdenes de venta del
+proveedor" (revisión de la presentación). Errores con la forma de siempre;
+los `400 VALIDACION` traen `"campo: mensaje; campo: mensaje"` y la app
+muestra un mensaje por línea sin el nombre del campo.
+
+### Cuenta y seguridad
+
+- `POST /auth/recuperar` `{email}` → `202 {ok: true}` siempre; `429
+  RATE_LIMIT`. El enlace del correo abre la web (`/restablecer-clave`).
+- `GET /cuenta/perfil` → `{usuario: {id, nombre, email, rut, telefono},
+  organizacion: {id, tipo, estado, razonSocial, rut, nombreFantasia, giro,
+  telefono, emailContacto, editable}, direccion, direcciones}`.
+- `PATCH /cuenta/perfil` `{nombre, telefono, empresa?: {razonSocial, rut,
+  nombreFantasia, giro, telefono}}` → el perfil completo. `telefono: null`
+  borra (`""` es 400). La app manda `empresa` solo si
+  `organizacion.editable`. Errores: `RUT_EN_USO` (409),
+  `ORGANIZACION_NO_EDITABLE` (403).
+- `POST /cuenta/contrasena` `{claveActual, claveNueva}` → `{ok: true}`; `400
+  CLAVE_ACTUAL_INCORRECTA` (400 y no 401, para no cerrar la sesión),
+  `CLAVE_REPETIDA`, `VALIDACION` (política).
+- Política de contraseña: 12 a 72 caracteres, mayúscula, minúscula, número y
+  símbolo (`core/format/politica_clave.dart`). RUT canónico `12345678-5`;
+  teléfono `+56 9 1234 5678`.
+
+### Documentos y liquidaciones del distribuidor
+
+- `GET /proveedor/documentos` → `items[]` con `tipo`
+  (`inicio_actividades | resolucion_sanitaria | vigencia`), `nombre`,
+  `descripcion`, `dondeObtener`, `requiereVencimiento`, `estado` (vigencia o
+  `falta`), `revision` (`sin_subir | pendiente | aprobado | rechazado`) y
+  `actual: {venceEn, diasParaVencer, revisionEstado, motivoRechazo,
+  revisadoEn}`; `resumen: {aprobados, pendientes, rechazados, sinSubir,
+  completo}`. Sin `revision` ni `resumen` (forma anterior), la app los
+  calcula desde `actual`.
+- `GET /liquidaciones/mias`: cada liquidación suma `tipo` (`semanal |
+  anticipada`) y `comisionAnticipo`.
+- `GET /liquidaciones/anticipada[?envios=12,15,18]` → `{disponible, motivo,
+  mensaje, acumulado: {envios, montoBruto, comision, montoNeto, desde,
+  hasta}, comisionAnticipo, netoARecibir, tramo, tramos, solicitudAbierta,
+  elegibles, seleccion}`. `motivo`: `SIN_PENDIENTES | ANTICIPO_ABIERTO |
+  MONTO_INSUFICIENTE`. `envios` (opcional) son ids de envío separados por
+  coma (1 a 500; vacío o mal formado → `400 VALIDACION`); sin él se calcula
+  sobre todas las entregas elegibles.
+  - `acumulado`, `comisionAnticipo`, `netoARecibir` y `tramo` son **de la
+    selección** (`seleccion`, los ids usados en el cálculo).
+  - `elegibles[]` trae siempre todas las entregas que se pueden adelantar
+    (entregadas y sin liquidar), por fecha de entrega: `{envioId, ordenId,
+    ordenCodigo, cliente, entregadoEn, montoBruto, comision, montoNeto}`
+    (`montoNeto` = bruto − comisión Cotizapp, lo que recibiría el martes).
+  - Sin `elegibles` (backend anterior) la app muestra el flujo antiguo: el
+    resumen de todo, sin lista, y el POST sin `envios`.
+  - Aprobación del admin (contrato v2): `solicitudPendiente`
+    (`SolicitudAnticipo | null`) y `solicitudes` (las últimas 5, más nuevas
+    primero, cualquier estado). `elegibles` ya no trae los envíos reservados
+    por una solicitud pendiente. `motivo` suma `SOLICITUD_PENDIENTE`, con
+    prioridad: `SOLICITUD_PENDIENTE > ANTICIPO_ABIERTO > SIN_PENDIENTES >
+    MONTO_INSUFICIENTE`.
+- `SolicitudAnticipo`: `{id, proveedorId, proveedorNombre, estado
+  (pendiente | aprobada | rechazada | cancelada), cantidadEnvios, montoBruto,
+  comision, comisionAnticipo, montoNeto (lo que recibe), tramo, envios[]
+  (misma forma que elegibles, foto al solicitar), solicitadaEn, solicitadaPor,
+  resueltaEn, resueltaPor, motivoRechazo, liquidacionId}`.
+- `POST /liquidaciones/anticipada` `{envios?, netoConfirmado}` → `201
+  {solicitud}` (pendiente): **no liquida**, reserva los envíos elegidos
+  hasta que el admin la aprueba (ahí se liquida) o la rechaza con motivo
+  (los libera). Sin `envios` toma todas las elegibles; `envios: []` → `400
+  VALIDACION`. Lo no elegido queda para la liquidación del martes, sin
+  comisión de anticipo. Con el backend anterior respondía `{liquidacion,
+  corridaId, envios}` y la app lo sigue aceptando (`PedidoAnticipo`).
+- `POST /liquidaciones/anticipada/solicitudes/:id/cancelar` (sin body) →
+  `200 {solicitud}` (cancelada, envíos liberados). `404
+  SOLICITUD_NO_ENCONTRADA`; `409 SOLICITUD_NO_PENDIENTE` si el admin ya la
+  resolvió: la app avisa y recarga el estado.
+- Errores 409 (GET con `?envios=` y POST): `ENVIO_NO_ELEGIBLE` con
+  `error.detalle.envios: [{envioId, motivo}]` (`NO_ENCONTRADO | NO_ENTREGADO
+  | YA_LIQUIDADO | RESERVADO`); en el POST además `SOLICITUD_PENDIENTE`,
+  `SIN_PENDIENTES`, `ANTICIPO_ABIERTO`, `MONTO_INSUFICIENTE` y
+  `ACUMULADO_CAMBIO` (el neto de la selección no es el confirmado). Ante
+  `ENVIO_NO_ELEGIBLE` o `ACUMULADO_CAMBIO` la app avisa y recarga la vista
+  previa, quitando de la selección lo que ya no está.
+- Las rutas del admin (`/liquidaciones/solicitudes...`, aprobar y
+  rechazar) no las usa la app: son del admin-site.
+- Cómo lo usa la app: la hoja de **Pedir depósito anticipado** lista las
+  elegibles con todas marcadas; cada cambio vuelve a pedir el GET con
+  `?envios=` (espera de 350 ms y descarta respuestas viejas), así la
+  comisión y el tramo los calcula siempre el backend. El botón queda
+  deshabilitado sin selección o mientras recalcula, y pide confirmación con
+  el resumen. Al enviar: "Enviamos tu solicitud; Cotizapp la revisa y te
+  avisamos por correo". La tarjeta muestra la solicitud **Pendiente de
+  aprobación** (monto, entregas, fecha) con **Cancelar solicitud** (con
+  confirmación), y debajo el historial corto (Aprobada, Rechazada con su
+  motivo, Cancelada). Comisión (solo la calcula el backend): menos de $300.000 →
+  $3.000; $300.000 a $1.999.999 → 1,5 % con tope de $10.000; $2.000.000 o
+  más → 1 %, sobre la suma neta elegida.
+
+### Órdenes de venta del distribuidor
+
+- `GET /proveedor/ventas/resumen` → `{porDespachar, enPreparacion,
+  pendientes, ultima: {envioId, ordenId, folio, cliente, fecha} | null}`.
+  La app lo relee cada 45 s; si responde 404 (backend anterior), cuenta con
+  `GET /ordenes`.
+- `GET /proveedor/ventas/:envioId` (el `envioId` es `envios[0].id` de
+  `GET /ordenes/:id`) → la app usa `puedeAnular`, `cliente.contacto`,
+  `lineas[].anulada: {motivo, motivoTexto, detalle, en}`, `montos:
+  {productos, anulado, despacho, despachoDevuelto, comision, recibes}`,
+  `historial[]: {fecha, tipo, texto, usuario}` y `calificacion`. Si falla,
+  el detalle se muestra solo con `GET /ordenes/:id`.
+- `POST /proveedor/ventas/:envioId/anular` `{lineas, motivo, detalle?}`
+  (`motivo`: `sin_stock | producto_danado | error_precio | otro`; `otro`
+  exige `detalle`) → `201 {estado, monto, despachoDevuelto, reembolso:
+  {resultado}, correo}`. Errores: `LINEA_INVALIDA`, `LINEA_YA_ANULADA`,
+  `ENVIO_NO_ANULABLE`, `ORDEN_NO_PAGADA`, `ORDEN_REEMBOLSADA`.
+- `PATCH /ordenes/envios/:id/estado`: el proveedor ya no puede pasar a
+  `cancelado` (`409 USAR_ANULACION`); la app nunca lo hizo.
+- Las ofertas con `cajasDisponibles: 0` no se muestran al comprador (la app
+  igual las filtra en la ficha por si un backend anterior las manda).
 
 ## Notas para backend
 

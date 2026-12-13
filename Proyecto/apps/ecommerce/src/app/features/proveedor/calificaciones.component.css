@@ -34,3 +34,10 @@ h2 small { font-family: var(--font-body); font-weight: 400; font-size: 13px; col
 .mas { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 14px; font-size: 13px; }
 .mas .mensaje { margin: 0; }
 .visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.puntaje { font: inherit; font-weight: 600; background: none; border: 0; padding: 0 6px; min-height: 32px; min-width: 44px; cursor: pointer; color: inherit; text-align: left; border-radius: var(--radius-sm); }
+.puntaje:hover { background: var(--color-primary-100); }
+tr.elegida .puntaje { background: var(--color-accent-100); color: var(--color-accent-800); }
+.check-filtro { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.check-filtro input { width: 18px; height: 18px; }
+.sin-resultados { color: var(--color-text-soft); }
+.lista a { color: inherit; font-weight: 600; }

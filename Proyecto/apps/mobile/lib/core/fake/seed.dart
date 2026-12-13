@@ -113,14 +113,15 @@ SeedOrganizacion seedOrganizacion(int id) => seedOrganizaciones.firstWhere((o) =
 // --- Catálogo (catalogo.ts) ---
 
 // estado como la columna categoria.estado: 'activa' u 'oculta'. Catálogo de
-// la demo solo con alimentos (KAN-222): "Aseo y desechables" queda oculta.
+// la demo solo con alimentos (KAN-222): "Aseo y desechables" queda oculta;
+// desde el 2026-12-12 también "Frutas y verduras" (no corresponde al rubro).
 typedef SeedCategoria = ({int id, int? padreId, String nombre, String slug, int orden, String estado});
 
 const seedCategorias = <SeedCategoria>[
   (id: 1, padreId: null, nombre: 'Abarrotes', slug: 'abarrotes', orden: 1, estado: 'activa'),
   (id: 2, padreId: null, nombre: 'Lácteos y huevos', slug: 'lacteos-y-huevos', orden: 2, estado: 'activa'),
   (id: 3, padreId: null, nombre: 'Carnes', slug: 'carnes', orden: 3, estado: 'activa'),
-  (id: 4, padreId: null, nombre: 'Frutas y verduras', slug: 'frutas-y-verduras', orden: 4, estado: 'activa'),
+  (id: 4, padreId: null, nombre: 'Frutas y verduras', slug: 'frutas-y-verduras', orden: 4, estado: 'oculta'),
   (id: 5, padreId: null, nombre: 'Bebidas', slug: 'bebidas', orden: 5, estado: 'activa'),
   (id: 6, padreId: null, nombre: 'Panadería y pastelería', slug: 'panaderia-y-pasteleria', orden: 6, estado: 'activa'),
   (id: 7, padreId: null, nombre: 'Aseo y desechables', slug: 'aseo-y-desechables', orden: 7, estado: 'oculta'),
@@ -136,7 +137,8 @@ const seedCategorias = <SeedCategoria>[
 
 // precioReferencia en CLP por unidad de venta (el "formato"). estado como la
 // columna producto.estado (estadoProducto de catalogo.ts): las fichas de
-// categorías que no son alimentos quedan 'archivado' (KAN-222), sin borrarse,
+// categorías que no son alimentos (KAN-222) o no son del rubro (Frutas y
+// verduras, 2026-12-12) quedan 'archivado', sin borrarse,
 // porque las órdenes históricas las referencian.
 typedef SeedProducto = ({
   int id,
@@ -318,7 +320,7 @@ const seedProductos = <SeedProducto>[
     contenido: 1,
     unidad: 'kg',
     precioReferencia: 4990,
-    estado: 'publicado'
+    estado: 'archivado'
   ),
   (
     id: 15,
@@ -330,7 +332,7 @@ const seedProductos = <SeedProducto>[
     contenido: 1,
     unidad: 'kg',
     precioReferencia: 1490,
-    estado: 'publicado'
+    estado: 'archivado'
   ),
   (
     id: 16,
@@ -480,10 +482,10 @@ const _ofertas = <(int, int, int, int, String)>[
   (12, 2, 124900, 10, 'publicada'),
   (13, 4, 59900, 10, 'publicada'),
   (13, 2, 62900, 10, 'publicada'),
-  (14, 3, 47900, 10, 'publicada'),
-  (14, 5, 74900, 10, 'borrador'),
-  (15, 3, 25020, 18, 'publicada'),
-  (15, 5, 23220, 18, 'borrador'),
+  (14, 3, 47900, 10, 'pausada'), // Frutas y verduras despublicada (2026-12-12)
+  (14, 5, 74900, 10, 'pausada'),
+  (15, 3, 25020, 18, 'pausada'),
+  (15, 5, 23220, 18, 'pausada'),
   (16, 2, 18540, 6, 'publicada'),
   (16, 3, 19140, 6, 'pausada'),
   (17, 2, 75900, 10, 'pausada'), // producto archivado (KAN-222)

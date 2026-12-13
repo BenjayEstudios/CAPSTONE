@@ -8,6 +8,13 @@ export interface VariablePlantillaCorreo {
   descripcion: string;
   /** Valor ficticio para la vista previa y el correo de prueba. */
   ejemplo: string;
+  /**
+   * Bloque del sistema (tabla, boton, recuadro): lo arma el codigo con los
+   * datos del evento y va tal cual en el HTML (sus valores ya vienen
+   * escapados); en el texto plano va su version de texto y en el asunto queda
+   * vacio. Ausente = variable de texto comun (se escapa en el HTML).
+   */
+  bloque?: boolean;
 }
 
 /** Fila guardada en plantilla_correo. */

@@ -1,0 +1,224 @@
+<header class="cabecera">
+  <h2>Liquidaciones</h2>
+</header>
+<app-liquidaciones-pestanas />
+
+<p class="bajada">
+  Los proveedores piden aquí que se les adelante el pago de entregas ya hechas, con una comisión por tramo. Al aprobar se crea la liquidación anticipada,
+  su nómina de pago y el correo al banco; al rechazar, los envíos vuelven a la liquidación del martes. En ambos casos el proveedor recibe un correo.
+</p>
+
+<div class="filtros">
+  <div class="field">
+    <label for="s-estado">Estado</label>
+    <select id="s-estado" class="input" data-testid="filtro-estado" (change)="onEstado($any($event.target).value)">
+      @for (e of estados; track e) {
+        <option [value]="e" [selected]="estado() === e">{{ etiquetaEstado[e] }}</option>
+      }
+      <option value="" [selected]="estado() === ''">Todas</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="s-prov">Proveedor</label>
+    <select id="s-prov" class="input" data-testid="filtro-proveedor" (change)="onProveedor($any($event.target).value)">
+      <option value="" [selected]="proveedor() === ''">Todos</option>
+      @for (p of proveedores(); track p.id) {
+        <option [value]="p.id" [selected]="proveedor() === '' + p.id">{{ p.razonSocial }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="s-desde">Solicitada desde</label>
+    <app-campo-fecha idCampo="s-desde" [valor]="desde()" (cambio)="onDesde($event)" />
+  </div>
+  <div class="field">
+    <label for="s-hasta">Solicitada hasta</label>
+    <app-campo-fecha idCampo="s-hasta" [valor]="hasta()" (cambio)="onHasta($event)" />
+  </div>
+</div>
+
+<div class="layout" [class.con-detalle]="seleccionadoId() !== null">
+  <section class="lista" aria-label="Solicitudes de anticipo">
+    @if (error()) {
+      <p class="mensaje" role="alert">
+        {{ error() }} <button type="button" class="btn btn-secondary" (click)="reintentar()">Reintentar</button>
+      </p>
+    } @else if (cargando() && items().length === 0) {
+      <app-cargando texto="Cargando solicitudes…" />
+    } @else if (items().length === 0) {
+      <p class="estado" data-testid="sin-solicitudes">
+        @if (estado() === "pendiente") { No hay solicitudes de anticipo por revisar. } @else { No hay solicitudes que coincidan con los filtros. }
+      </p>
+    } @else {
+      <div class="tabla-wrap" [class.cargando]="cargando()">
+        <table class="tabla" data-testid="tabla-solicitudes">
+          <caption class="visualmente-oculto">Solicitudes de depósito anticipado</caption>
+          <thead>
+            <tr>
+              <th scope="col">N°</th><th scope="col">Proveedor</th><th scope="col">Solicitada</th><th scope="col" class="num">Envíos</th>
+              <th scope="col" class="num">Bruto</th><th scope="col" class="num">Comisión anticipo</th><th scope="col" class="num">Neto a pagar</th><th scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of items(); track s.id) {
+              <tr [class.activa]="s.id === seleccionadoId()" [attr.data-testid]="'fila-solicitud-' + s.id">
+                <td>#{{ s.id }}</td>
+                <td><button type="button" class="link" [attr.aria-label]="'Ver la solicitud #' + s.id + ' de ' + s.proveedorNombre" (click)="seleccionar(s.id)">{{ s.proveedorNombre }}</button></td>
+                <td>{{ s.solicitadaEn | date: "dd-MM-yyyy HH:mm" }}</td>
+                <td class="num">{{ s.cantidadEnvios }}</td>
+                <td class="num">{{ clp(s.montoBruto) }}</td>
+                <td class="num">{{ clp(s.comisionAnticipo) }}</td>
+                <td class="num"><strong>{{ clp(s.montoNeto) }}</strong></td>
+                <td><span [class]="'badge sol-' + s.estado">{{ etiquetaEstado[s.estado] }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <nav class="paginacion" aria-label="Paginación">
+        <span>{{ total() }} {{ total() === 1 ? "solicitud" : "solicitudes" }} · página {{ pagina() }} de {{ totalPaginas() }}</span>
+        <button type="button" class="btn btn-secondary" [disabled]="pagina() <= 1" (click)="irAPagina(pagina() - 1)">Anterior</button>
+        <button type="button" class="btn btn-secondary" [disabled]="pagina() >= totalPaginas()" (click)="irAPagina(pagina() + 1)">Siguiente</button>
+      </nav>
+    }
+  </section>
+
+  @if (seleccionadoId() !== null) {
+    <aside class="panel" aria-labelledby="titulo-solicitud" data-testid="detalle-solicitud">
+      <div class="panel-cab">
+        <h3 id="titulo-solicitud">Solicitud #{{ seleccionadoId() }}</h3>
+        <button type="button" class="btn btn-secondary" (click)="cerrarDetalle()">Cerrar</button>
+      </div>
+
+      @if (errorDetalle()) {
+        <p class="mensaje" role="alert">
+          {{ errorDetalle() }} <button type="button" class="btn btn-secondary" (click)="reintentarDetalle()">Reintentar</button>
+        </p>
+      } @else if (cargandoDetalle() && !detalle()) {
+        <app-cargando texto="Cargando detalle…" />
+      }
+      @if (!errorDetalle() && detalle(); as d) {
+        <dl class="datos">
+          <dt>Proveedor</dt><dd>{{ d.proveedorNombre }}</dd>
+          <dt>Estado</dt><dd><span [class]="'badge sol-' + d.estado" data-testid="estado-solicitud">{{ etiquetaEstado[d.estado] }}</span></dd>
+          <dt>Solicitada</dt><dd>{{ d.solicitadaEn | date: "dd-MM-yyyy HH:mm" }}</dd>
+          @if (d.resueltaEn) { <dt>{{ d.estado === "cancelada" ? "Cancelada" : "Resuelta" }}</dt><dd>{{ d.resueltaEn | date: "dd-MM-yyyy HH:mm" }}</dd> }
+          @if (d.motivoRechazo) { <dt>Motivo</dt><dd data-testid="motivo-rechazo">{{ d.motivoRechazo }}</dd> }
+          @if (d.liquidacionId) {
+            <dt>Liquidación</dt>
+            <dd><a routerLink="/liquidaciones" [queryParams]="{ liquidacion: d.liquidacionId }" data-testid="ver-liquidacion">Ver liquidación #{{ d.liquidacionId }}</a></dd>
+          }
+        </dl>
+
+        <dl class="totales-solicitud" data-testid="totales-solicitud">
+          <div><dt>Bruto</dt><dd>{{ clp(d.montoBruto) }}</dd></div>
+          <div><dt>Comisión Cotizapp</dt><dd>−{{ clp(d.comision) }}</dd></div>
+          <div><dt>Comisión de anticipo @if (d.tramo) { <small>Tramo: {{ d.tramo }}</small> }</dt><dd>−{{ clp(d.comisionAnticipo) }}</dd></div>
+          <div class="neto"><dt>Neto a pagar</dt><dd data-testid="neto-solicitud">{{ clp(d.montoNeto) }}</dd></div>
+        </dl>
+
+        @if (aviso(); as a) {
+          <p class="aviso" role="status" data-testid="aviso-solicitud">
+            {{ a.texto }}
+            @if (a.liquidacionId) {&ngsp;<a routerLink="/liquidaciones" [queryParams]="{ liquidacion: a.liquidacionId }">Ver liquidación</a> }
+          </p>
+        }
+        @if (errorAccion(); as e) {
+          <p class="mensaje" role="alert" data-testid="error-accion">
+            {{ e.texto }}
+            @if (e.reintentar) {&ngsp;<button type="button" class="btn btn-secondary" data-testid="reintentar-aprobar" [disabled]="enCurso()" (click)="confirmarAprobar()">Reintentar</button> }
+          </p>
+        }
+
+        @if (d.estado === "pendiente" && puedeEscribir()) {
+          @switch (accion()) {
+            @case ("ninguna") {
+              <div class="botones">
+                <button type="button" class="btn btn-primary" data-testid="aprobar" (click)="iniciarAprobar()">Aprobar</button>
+                <button type="button" class="btn btn-secondary" data-testid="rechazar" (click)="iniciarRechazar()">Rechazar</button>
+              </div>
+            }
+            @case ("aprobar") {
+              <div class="accion" role="group" aria-labelledby="pregunta-aprobar" data-testid="confirmar-aprobacion">
+                @if (cambio(); as c) {
+                  <div class="cambio" role="alert" data-testid="monto-cambio">
+                    <p id="pregunta-aprobar" class="confirma">El monto cambió de {{ clp(c.antes.montoNeto) }} a {{ clp(c.ahora.montoNeto) }}.</p>
+                    <p class="suave">Algún envío cambió desde que el proveedor lo pidió (por ejemplo, una anulación). Este es el cálculo de ahora sobre los mismos envíos:</p>
+                    <table class="tabla comparacion">
+                      <thead><tr><th scope="col">Concepto</th><th scope="col" class="num">Al solicitar</th><th scope="col" class="num">Ahora</th></tr></thead>
+                      <tbody>
+                        <tr><th scope="row">Bruto</th><td class="num">{{ clp(c.antes.montoBruto) }}</td><td class="num">{{ clp(c.ahora.montoBruto) }}</td></tr>
+                        <tr><th scope="row">Comisión Cotizapp</th><td class="num">{{ clp(c.antes.comision) }}</td><td class="num">{{ clp(c.ahora.comision) }}</td></tr>
+                        <tr><th scope="row">Comisión de anticipo</th><td class="num">{{ clp(c.antes.comisionAnticipo) }}</td><td class="num">{{ clp(c.ahora.comisionAnticipo) }}</td></tr>
+                        <tr class="totales"><th scope="row">Neto a pagar</th><td class="num">{{ clp(c.antes.montoNeto) }}</td><td class="num">{{ clp(c.ahora.montoNeto) }}</td></tr>
+                        @if (c.antes.tramo !== c.ahora.tramo) { <tr><th scope="row">Tramo</th><td>{{ c.antes.tramo ?? "—" }}</td><td>{{ c.ahora.tramo ?? "—" }}</td></tr> }
+                      </tbody>
+                    </table>
+                  </div>
+                } @else {
+                  <p id="pregunta-aprobar" class="confirma">
+                    ¿Aprobar y liquidar {{ clp(netoAprobar()) }} a {{ d.proveedorNombre }}?
+                    Se crea la liquidación anticipada, su nómina de pago y el correo al banco. No se puede deshacer.
+                  </p>
+                }
+                <div class="botones">
+                  <button #botonConfirmarAprobar type="button" class="btn btn-primary" data-testid="confirmar-aprobar" [disabled]="enCurso()" (click)="confirmarAprobar()">
+                    @if (enCurso()) { <app-cargando tamano="mini" sobreOscuro /> Aprobando… } @else if (cambio()) { Aprobar con {{ clp(netoAprobar()) }} } @else { Confirmar aprobación de {{ clp(netoAprobar()) }} }
+                  </button>
+                  @if (cambio()) {
+                    <button type="button" class="btn btn-secondary" data-testid="rechazar-tras-cambio" [disabled]="enCurso()" (click)="iniciarRechazar()">Rechazar</button>
+                  }
+                  <button type="button" class="btn btn-secondary" data-testid="cancelar-accion" [disabled]="enCurso()" (click)="cancelarAccion()">Cancelar</button>
+                </div>
+              </div>
+            }
+            @case ("rechazar") {
+              <form class="accion" aria-labelledby="titulo-rechazo" data-testid="form-rechazo" (submit)="$event.preventDefault(); confirmarRechazar()">
+                <h4 id="titulo-rechazo">Rechazar la solicitud</h4>
+                <div class="field">
+                  <label for="motivo-rechazo">Motivo (lo recibe el proveedor por correo)</label>
+                  <textarea #campoMotivo id="motivo-rechazo" class="input" rows="3" [attr.maxlength]="motivoMax" data-testid="campo-motivo"
+                    [attr.aria-invalid]="errorMotivo() ? 'true' : null" [attr.aria-describedby]="errorMotivo() ? 'ayuda-motivo error-motivo' : 'ayuda-motivo'"
+                    [value]="motivo()" (input)="motivo.set($any($event.target).value)"></textarea>
+                  <span id="ayuda-motivo" class="ayuda">De 5 a {{ motivoMax }} caracteres · {{ largoMotivo() }} de {{ motivoMax }}</span>
+                  @if (errorMotivo()) { <span id="error-motivo" class="ayuda error" role="alert" data-testid="error-motivo">{{ errorMotivo() }}</span> }
+                </div>
+                <div class="botones">
+                  <button type="submit" class="btn btn-peligro" data-testid="confirmar-rechazo" [disabled]="enCurso()">
+                    @if (enCurso()) { <app-cargando tamano="mini" sobreOscuro /> Rechazando… } @else { Rechazar solicitud }
+                  </button>
+                  <button type="button" class="btn btn-secondary" [disabled]="enCurso()" (click)="cancelarAccion()">Cancelar</button>
+                </div>
+              </form>
+            }
+          }
+        }
+
+        <h4>Envíos de la solicitud ({{ d.envios.length }})</h4>
+        <div class="tabla-wrap">
+          <table class="tabla" data-testid="envios-solicitud">
+            <caption class="visualmente-oculto">Envíos de la solicitud #{{ d.id }}</caption>
+            <thead>
+              <tr><th scope="col">Orden</th><th scope="col">Cliente</th><th scope="col">Entregado</th><th scope="col" class="num">Bruto</th><th scope="col" class="num">Comisión</th><th scope="col" class="num">Neto</th></tr>
+            </thead>
+            <tbody>
+              @for (e of d.envios; track e.envioId) {
+                <tr>
+                  <th scope="row">{{ e.ordenCodigo }} <small class="suave">#{{ e.envioId }}</small></th>
+                  <td>{{ e.cliente || "—" }}</td>
+                  <td>{{ e.entregadoEn | date: "dd-MM-yyyy" }}</td>
+                  <td class="num">{{ clp(e.montoBruto) }}</td>
+                  <td class="num">{{ clp(e.comision) }}</td>
+                  <td class="num">{{ clp(e.montoNeto) }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6">Sin envíos.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </aside>
+  }
+</div>

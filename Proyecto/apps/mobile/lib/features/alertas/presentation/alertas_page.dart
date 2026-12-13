@@ -73,6 +73,7 @@ class AlertasPage extends ConsumerWidget {
                                     ? 'Sin vencimiento'
                                     : 'Vence el ${formatearFecha(d.venceEn!)}'),
                             trailing: _EstadoDocumento(documento: d),
+                            onTap: () => context.push(Rutas.proveedorDocumentos),
                           ),
                       ],
                     ),
@@ -120,6 +121,18 @@ class _PorCobrar extends StatelessWidget {
           const SizedBox(height: 4),
           const Text('Cotizapp liquida cada martes lo entregado y confirmado la semana anterior.',
               style: TextStyle(color: Colors.white60, fontSize: 12)),
+          const SizedBox(height: 12),
+          // Liquidaciones y depósito anticipado (2026-12-12).
+          OutlinedButton.icon(
+            key: const Key('ir-liquidaciones'),
+            onPressed: () => context.push(Rutas.proveedorLiquidaciones),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.aqua,
+              side: const BorderSide(color: AppColors.aqua, width: 1.5),
+            ),
+            icon: const Icon(Icons.account_balance_outlined),
+            label: const Text('Liquidaciones y depósito anticipado'),
+          ),
         ],
       ),
     );
@@ -142,7 +155,11 @@ class _TarjetaAlerta extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: alerta.irAOrdenes ? () => context.go(Rutas.proveedorOrdenes) : null,
+        onTap: alerta.irAOrdenes
+            ? () => context.go(Rutas.proveedorOrdenes)
+            : alerta.irADocumentos
+                ? () => context.push(Rutas.proveedorDocumentos)
+                : null,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
@@ -163,7 +180,8 @@ class _TarjetaAlerta extends StatelessWidget {
                   ],
                 ),
               ),
-              if (alerta.irAOrdenes) const Icon(Icons.chevron_right_rounded, color: AppColors.textoSuave),
+              if (alerta.irAOrdenes || alerta.irADocumentos)
+                const Icon(Icons.chevron_right_rounded, color: AppColors.textoSuave),
             ],
           ),
         ),

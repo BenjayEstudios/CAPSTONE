@@ -27,8 +27,8 @@ void main() {
 
   test('el carro del seed de El Fogón (en cajas) se puede confirmar', () {
     final r = b.confirmarCarro(elFogon, {'direccionId': 6});
-    // 2 × $13.080 + 1 × $62.940 + 2 × $25.020 y los tres despachos de la RM.
-    expect(r['total'], 26160 + 62940 + 50040 + 4990 + 6990 + 5990);
+    // 2 × $13.080 + 1 × $62.940 + 2 × $24.900 (lentejas) y los tres despachos de la RM.
+    expect(r['total'], 26160 + 62940 + 49800 + 4990 + 6990 + 5990);
   });
 
   test('confirmar crea la orden pendiente de pago, un envío por proveedor, descuenta stock y vacía el carro', () {

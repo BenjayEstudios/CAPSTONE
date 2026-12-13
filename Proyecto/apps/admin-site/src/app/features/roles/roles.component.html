@@ -11,7 +11,7 @@
     {{ error() }} <button type="button" class="btn btn-secondary" (click)="cargar()">Reintentar</button>
   </p>
 } @else if (cargando()) {
-  <p class="estado" role="status">Cargando roles…</p>
+  <app-cargando texto="Cargando roles…" />
 } @else if (roles().length === 0) {
   <p class="estado">No hay roles definidos.</p>
 } @else {
@@ -34,7 +34,7 @@
         Vas a modificar {{ pendientes() }} permiso(s) en {{ rolesAfectados().length }} rol(es). Los usuarios afectados verán el cambio de inmediato.
       </p>
       <button type="button" class="btn btn-primary" [disabled]="guardando()" (click)="guardar()">
-        {{ guardando() ? "Guardando…" : "Confirmar y guardar" }}
+        @if (guardando()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { Confirmar y guardar }
       </button>
       <button type="button" class="btn btn-secondary" [disabled]="guardando()" (click)="cancelarConfirmacion()">Cancelar</button>
     </div>

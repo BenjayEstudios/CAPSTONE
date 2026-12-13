@@ -8,6 +8,7 @@ import { CarroState, LineaVolverAComprar, ResultadoVolverAComprar } from "../../
 import { formatearClp } from "../../shared/formato";
 import { DetalleOrdenComponent } from "./detalle-orden.component";
 import { estadoOrden, tonoOrden } from "./estados";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 const productos = (n: number) => `${n} ${n === 1 ? "producto" : "productos"}`;
 
@@ -34,7 +35,7 @@ export function avisoVolverAComprar(codigo: string, r: ResultadoVolverAComprar):
 @Component({
   selector: "app-pedido",
   standalone: true,
-  imports: [RouterLink, DetalleOrdenComponent],
+  imports: [CargandoComponent, RouterLink, DetalleOrdenComponent],
   templateUrl: "./pedido.component.html",
   styleUrl: "./pedidos.component.css"
 })

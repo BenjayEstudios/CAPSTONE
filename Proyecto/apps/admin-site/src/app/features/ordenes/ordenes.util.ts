@@ -102,3 +102,74 @@ export function mensajeErrorOrdenes(err: unknown): string {
   if (status === 0) return "No hay conexión con el servidor.";
   return msg ?? "Ocurrió un error inesperado. Inténtalo nuevamente.";
 }
+
+// ---- Panel de ordenes y reembolsos (2026-12-12) ----
+
+/**
+ * Tono del chip de cada estado (ordenes, envios, pagos, DTE y devoluciones):
+ * espera (falta el pago), pagado, proceso (preparando), camino (despachado o
+ * listo para retiro), exito (entregado, aceptado, devuelto), alerta (fallo) y
+ * cerrado (reembolsado, cancelado).
+ */
+export type TonoEstado = "espera" | "pagado" | "proceso" | "camino" | "exito" | "alerta" | "cerrado" | "neutro";
+export const TONO_ESTADO: Record<string, TonoEstado> = {
+  pendiente_pago: "espera",
+  autorizado: "espera",
+  manual: "espera",
+  pendiente: "espera",
+  enviado: "proceso",
+  pagada: "pagado",
+  pagado: "pagado",
+  por_despachar: "proceso",
+  en_preparacion: "proceso",
+  despachada: "camino",
+  despachado: "camino",
+  listo_retiro: "camino",
+  entregada: "exito",
+  entregado: "exito",
+  aceptado: "exito",
+  devuelto: "exito",
+  fallido: "alerta",
+  rechazado: "alerta",
+  reembolsada: "cerrado",
+  reembolsado: "cerrado",
+  cancelado: "cerrado"
+};
+export function tonoEstado(estado: string | null | undefined): TonoEstado {
+  return (estado && TONO_ESTADO[estado]) || "neutro";
+}
+
+const ETIQUETA_PASARELA: Record<string, string> = { webpay: "Webpay", paypal: "PayPal", simulada: "pago de prueba" };
+
+/** "Tarjeta (Webpay)", "Transferencia", "—". */
+export function textoMedioPago(m: MedioPago | null | undefined, pasarela?: string | null): string {
+  if (!m) return "—";
+  const base = ETIQUETA_MEDIO_PAGO[m];
+  const p = pasarela ? ETIQUETA_PASARELA[pasarela] : undefined;
+  return m === "tarjeta" && p ? `${base} (${p})` : base;
+}
+
+/** Filtros del listado de ordenes que viven en la URL (fuente de verdad). */
+export const FILTROS_ORDENES = ["estado", "medioPago", "comuna", "desde", "hasta", "q", "problema"] as const;
+export type FiltroOrdenes = (typeof FILTROS_ORDENES)[number];
+
+/** Cuantos filtros hay activos (para "Limpiar filtros" y el resumen). */
+export function filtrosActivos(valores: Partial<Record<FiltroOrdenes, string>>): number {
+  return FILTROS_ORDENES.filter((k) => (valores[k] ?? "").trim() !== "").length;
+}
+
+/** Query params que borran todos los filtros y la pagina, conservando la orden abierta. */
+export function paramsSinFiltros(): Record<string, null> {
+  return Object.fromEntries([...FILTROS_ORDENES, "pagina"].map((k) => [k, null]));
+}
+
+/** Direccion de entrega en una linea: "Av. Irarrazaval 3450, depto 12". */
+export function textoDireccion(d: { calle: string; numero: string | null; complemento?: string | null } | null | undefined): string {
+  if (!d) return "—";
+  return [[d.calle, d.numero].filter(Boolean).join(" "), d.complemento].filter(Boolean).join(", ");
+}
+
+/** Etiqueta de un codigo en un mapa, o el codigo tal cual si no esta (estados nuevos del backend). */
+export function etiquetaDe(mapa: Record<string, string>, codigo: string): string {
+  return mapa[codigo] ?? codigo;
+}

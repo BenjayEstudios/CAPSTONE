@@ -2,39 +2,54 @@ import { DatePipe } from "@angular/common";
 import { Component, computed, ElementRef, inject, OnDestroy, OnInit, signal, ViewChild } from "@angular/core";
 import { DomSanitizer, SafeHtml } from "@angular/platform-browser";
 import { BorradorPlantilla, PlantillaCorreo, VistaPreviaCorreo } from "../../core/models/plantillas-correo.models";
+import { SessionState } from "../../core/state/session.state";
 import { PlantillasCorreoService } from "./plantillas-correo.service";
 import {
-  borradorDe, CampoPlantilla, contenidoDe, hayCambios, insertarEnTexto, marcaVariable, mensajeErrorPlantillas, paraEnviar
+  ANCHOS_VISTA, AnchoVista, borradorDe, CampoPlantilla, contenidoDe, hayCambios, insertarEnTexto, leerDestinatarios, marcaVariable,
+  MAXIMO_DESTINATARIOS_PRUEBA, mensajeErrorPlantillas, paraEnviar, filtrarPlantillas, FiltroEstadoPlantilla
 } from "./plantillas-correo.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 // Plantillas de correo (KAN-234): lista de los correos del sistema, editor de
 // asunto y cuerpo con las variables del evento, vista previa con datos de
-// ejemplo (la arma el backend, mismo render que el envio real), activar o
-// desactivar y correo de prueba.
+// ejemplo (la arma el backend, mismo render que el envio real: el correo
+// completo con el diseno de Cotizapp, en un iframe con sandbox, a ancho de
+// escritorio o de movil), activar o desactivar y correo de prueba.
 @Component({
   selector: "app-plantillas-correo",
   standalone: true,
-  imports: [DatePipe],
+  imports: [CargandoComponent, DatePipe],
   templateUrl: "./plantillas-correo.component.html",
   styleUrl: "./plantillas-correo.component.css"
 })
 export class PlantillasCorreoComponent implements OnInit, OnDestroy {
   private readonly svc = inject(PlantillasCorreoService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly session = inject(SessionState);
 
   @ViewChild("campoAsunto") campoAsunto?: ElementRef<HTMLInputElement>;
   @ViewChild("campoHtml") campoHtml?: ElementRef<HTMLTextAreaElement>;
   @ViewChild("campoTexto") campoTexto?: ElementRef<HTMLTextAreaElement>;
 
   readonly marcaVariable = marcaVariable;
+  readonly anchos = ANCHOS_VISTA;
+  readonly opcionesAncho: AnchoVista[] = ["escritorio", "movil"];
 
   readonly plantillas = signal<PlantillaCorreo[]>([]);
+  // Filtros de la lista (2026-12-12): texto y estado, en el cliente (son pocos correos).
+  readonly filtroTexto = signal("");
+  readonly filtroEstado = signal<FiltroEstadoPlantilla>("");
+  readonly visibles = computed(() => filtrarPlantillas(this.plantillas(), this.filtroTexto(), this.filtroEstado()));
   readonly seleccion = signal<string | null>(null);
   readonly borrador = signal<BorradorPlantilla | null>(null);
   readonly campoActivo = signal<CampoPlantilla>("cuerpoHtml");
   readonly vista = signal<VistaPreviaCorreo | null>(null);
   readonly verTexto = signal(false);
-  readonly paraPrueba = signal("");
+  readonly anchoVista = signal<AnchoVista>("escritorio");
+  /** Destinatarios de la prueba, separados por coma; parte con el correo del admin conectado. */
+  readonly paraPrueba = signal(this.session.usuario()?.email ?? "");
+  readonly destinatariosPrueba = computed(() => leerDestinatarios(this.paraPrueba()));
+  readonly maximoDestinatarios = MAXIMO_DESTINATARIOS_PRUEBA;
 
   readonly cargando = signal(false);
   readonly guardando = signal(false);
@@ -194,11 +209,15 @@ export class PlantillasCorreoComponent implements OnInit, OnDestroy {
   enviarPrueba(): void {
     const clave = this.seleccion();
     const b = this.borrador();
-    const para = this.paraPrueba().trim();
-    if (!clave || !b || !para) return;
-    this.enviando.set(true);
+    if (!clave || !b || !this.paraPrueba().trim()) return;
+    const { correos, error } = this.destinatariosPrueba();
     this.limpiarMensajes();
-    this.svc.enviarPrueba(clave, para, contenidoDe(b)).subscribe({
+    if (error) {
+      this.errorAccion.set(error);
+      return;
+    }
+    this.enviando.set(true);
+    this.svc.enviarPrueba(clave, correos, contenidoDe(b)).subscribe({
       next: (r) => {
         this.enviando.set(false);
         this.ok.set(`Correo de prueba enviado a ${r.para} («${r.asunto}»).`);

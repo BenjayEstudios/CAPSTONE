@@ -108,6 +108,9 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
       const items = f.proveedorId === 2 && (!f.estado || f.estado === v.estado) ? [v] : [];
       return { items, total: items.length, conteo: { por_despachar: 1 } };
     }
+    async facetasVentas() {
+      return { clientes: [{ id: 4, nombre: "El Fogón" }], comunas: ["Santiago"] };
+    }
     async buscarEnvio(id: number) {
       return id === 1 ? envioMem : null;
     }
@@ -179,6 +182,10 @@ describe("rutas de ordenes", () => {
     expect(inv.statusCode).toBe(409);
     expect(inv.json().error.code).toBe("TRANSICION_INVALIDA");
     expect((await app.inject({ method: "PATCH", url: "/ordenes/envios/7/estado", headers: bearer("3"), payload: { estado: "cancelado" } })).statusCode).toBe(404);
+    // 2026-12-12: el proveedor cancela anulando sus productos (con reembolso), no por aca.
+    const cancelar = await app.inject({ method: "PATCH", url, headers: bearer("3"), payload: { estado: "cancelado" } });
+    expect(cancelar.statusCode).toBe(409);
+    expect(cancelar.json().error.code).toBe("USAR_ANULACION");
   });
 });
 
@@ -190,6 +197,11 @@ describe("GET /proveedor/ventas (KAN-105)", () => {
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ total: 1, conteo: { por_despachar: 1 }, items: [{ folio: "CM-100", cajas: 5, siguiente: "en_preparacion" }] });
     expect((await app.inject({ method: "GET", url: "/proveedor/ventas?estado=pagada", headers: bearer("3") })).statusCode).toBe(400);
+    // Filtros del 12-12 y facetas.
+    const f = await app.inject({ method: "GET", url: "/proveedor/ventas?desde=2026-11-01&hasta=2026-11-30&cliente=4&comuna=Santiago&q=fog", headers: bearer("3") });
+    expect(f.statusCode).toBe(200);
+    expect(f.json().facetas).toEqual({ clientes: [{ id: 4, nombre: "El Fogón" }], comunas: ["Santiago"] });
+    expect((await app.inject({ method: "GET", url: "/proveedor/ventas?desde=2026-11-30&hasta=2026-11-01", headers: bearer("3") })).statusCode).toBe(400);
   });
 });
 

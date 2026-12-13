@@ -43,6 +43,11 @@ export class SessionState {
   readonly autenticado = computed(() => !!this.token() && !!this.usuario());
   readonly esComprador = computed(() => this.usuario()?.organizacion.tipo === "cliente");
   readonly esProveedor = computed(() => this.usuario()?.organizacion.tipo === "proveedor");
+  /** KAN-259: proveedor cuya empresa aun no se aprueba; ve solo documentos y perfil. */
+  readonly enRevision = computed(() => {
+    const org = this.usuario()?.organizacion;
+    return org?.tipo === "proveedor" && org.estado === "en_revision";
+  });
   readonly nombreCorto = computed(() => this.usuario()?.nombre.split(/\s+/)[0] ?? "");
 
   iniciar(token: string, usuario: UsuarioSesion): void {
@@ -52,12 +57,15 @@ export class SessionState {
     this.confirmada.set(true);
   }
 
-  /** Refresca los datos del usuario (permisos) sin tocar la organizacion guardada. */
+  /**
+   * Refresca los datos del usuario (permisos y, desde KAN-259, la organizacion
+   * con su estado). Si la respuesta no trae organizacion se conserva la guardada.
+   */
   actualizar(datos: Partial<UsuarioSesion>): void {
     const actual = this.usuario();
     const token = this.token();
     if (!actual || !token) return;
-    const usuario = { ...actual, ...datos, organizacion: actual.organizacion };
+    const usuario = { ...actual, ...datos, organizacion: datos.organizacion ?? actual.organizacion };
     guardar({ token, usuario });
     this.usuario.set(usuario);
     this.confirmada.set(true);

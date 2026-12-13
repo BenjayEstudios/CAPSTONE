@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../format/precio_caja.dart';
 import 'fake_backend.dart';
+import 'fake_proveedor_extra.dart';
 import 'seed.dart';
 import 'seed_operacion.dart';
 
@@ -264,11 +265,20 @@ extension PanelProveedor on FakeBackend {
     final proveedorId = _proveedorDe(usuarioId);
     final hoy = DateTime.parse('${FakeBackend.fecha(ahora())}T00:00:00Z');
 
-    Map<String, dynamic> documento(String tipo, String? vence) {
-      if (vence == null) return {'tipo': tipo, 'venceEn': null, 'estado': 'al_dia', 'diasParaVencer': null};
+    // Los mismos documentos que GET /proveedor/documentos
+    // (fake_proveedor_extra.dart): inicio de actividades desde el 2026-12-12.
+    Map<String, dynamic> documento(DocumentoFake d) {
+      final revision = d.revision == 'sin_subir' ? null : d.revision;
+      if (revision == null) {
+        return {'tipo': d.tipo, 'venceEn': null, 'estado': 'falta', 'diasParaVencer': null, 'revision': null};
+      }
+      final vence = d.venceEn;
+      if (vence == null) {
+        return {'tipo': d.tipo, 'venceEn': null, 'estado': 'al_dia', 'diasParaVencer': null, 'revision': revision};
+      }
       final dias = DateTime.parse('${vence}T00:00:00Z').difference(hoy).inDays;
       final estado = dias < 0 ? 'vencido' : (dias <= diasAvisoVencimiento ? 'por_vencer' : 'al_dia');
-      return {'tipo': tipo, 'venceEn': vence, 'estado': estado, 'diasParaVencer': dias};
+      return {'tipo': d.tipo, 'venceEn': vence, 'estado': estado, 'diasParaVencer': dias, 'revision': revision};
     }
 
     // Próximo martes (CompraMejor liquida cada martes lo entregado la semana anterior).
@@ -287,10 +297,7 @@ extension PanelProveedor on FakeBackend {
         .fold(0, (s, l) => s + l.montoNeto);
 
     return {
-      'documentos': [
-        documento('carpeta_tributaria', null),
-        documento('resolucion_sanitaria', seedVencimientoSanitaria[proveedorId]),
-      ],
+      'documentos': [for (final d in documentosFakeDe(proveedorId)) documento(d)],
       'stockBajo': [
         for (final o in ofertas.values)
           if (o.proveedorId == proveedorId &&

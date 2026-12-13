@@ -77,3 +77,27 @@ describe("calcularCambiosOrden", () => {
     expect(calcularCambiosOrden(l, "b", "subir")).toEqual([{ id: "b", orden: 0 }, { id: "a", orden: 1 }]);
   });
 });
+
+import { filtrarArbol } from "./categorias.util";
+
+describe("filtrarArbol (2026-12-12)", () => {
+  const cat = (id: string, nombre: string, estado: "activa" | "oculta", hijos: unknown[] = []) =>
+    ({ id, nombre, slug: nombre.toLowerCase().replace(/\s+/g, "-"), padreId: null, orden: 0, estado, hijos }) as never;
+  const arbol = [
+    cat("1", "Abarrotes", "activa", [cat("8", "Aceites", "activa"), cat("9", "Arroz", "oculta")]),
+    cat("4", "Frutas y verduras", "oculta"),
+    cat("2", "Lácteos", "activa", [cat("10", "Quesos", "activa")])
+  ];
+
+  it("busca sin tildes en raices e hijos", () => {
+    expect(filtrarArbol(arbol, "lacteos", "").map((c: { id: string }) => c.id)).toEqual(["2"]);
+    const r = filtrarArbol(arbol, "queso", "");
+    expect(r.map((c: { id: string }) => c.id)).toEqual(["2"]);
+    expect((r[0] as { hijos: { id: string }[] }).hijos.map((h) => h.id)).toEqual(["10"]);
+  });
+
+  it("filtra por estado, conservando la raiz si tiene hijos que pasan", () => {
+    expect(filtrarArbol(arbol, "", "oculta").map((c: { id: string }) => c.id)).toEqual(["1", "4"]);
+    expect(filtrarArbol(arbol, "", "").length).toBe(3);
+  });
+});

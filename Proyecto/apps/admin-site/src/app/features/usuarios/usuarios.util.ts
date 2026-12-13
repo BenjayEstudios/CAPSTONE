@@ -1,4 +1,5 @@
 import { EstadoUsuario, MfaEstado, OrdenUsuarios } from "../../core/models/usuarios.models";
+import { mensajeRut, mensajeTelefono } from "../../shared/validacion/validadores";
 
 export const TAMANOS_PAGINA = [10, 20, 50, 100] as const;
 export const TAMANO_POR_DEFECTO = 20;
@@ -54,10 +55,41 @@ export function mensajeErrorUsuario(e: unknown, defecto: string): string {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export function validarFormulario(v: { nombre: string; email: string; rolId: string; organizacionId: string }, conEmail: boolean): string | null {
-  if (!v.nombre.trim()) return "El nombre es obligatorio.";
-  if (conEmail && !EMAIL.test(v.email.trim())) return "Ingresa un email válido.";
-  if (!v.rolId) return "Selecciona un rol.";
-  if (!v.organizacionId) return "Selecciona una organización.";
-  return null;
+
+export interface CamposUsuario {
+  nombre: string;
+  email: string;
+  rolId: string;
+  organizacionId: string;
+  /** Solo al crear (el backend no permite cambiar el RUT despues). */
+  rut?: string;
+  telefono?: string;
+}
+export type CampoUsuario = keyof CamposUsuario;
+export type ErroresUsuario = Partial<Record<CampoUsuario, string>>;
+
+/**
+ * Error de cada campo del formulario crear/editar (vacio = valido). RUT y
+ * telefono usan las mismas reglas que el backend (@cotizapp/reglas-cuenta):
+ * RUT con digito verificador y telefono chileno de 9 digitos, ambos opcionales.
+ */
+export function erroresFormulario(v: CamposUsuario, conEmail: boolean): ErroresUsuario {
+  const e: ErroresUsuario = {};
+  if (!v.nombre.trim()) e.nombre = "El nombre es obligatorio.";
+  if (conEmail) {
+    if (!v.email.trim()) e.email = "El email es obligatorio.";
+    else if (!EMAIL.test(v.email.trim())) e.email = "Ingresa un email válido.";
+  }
+  if (!v.rolId) e.rolId = "Selecciona un rol.";
+  if (!v.organizacionId) e.organizacionId = "Selecciona una organización.";
+  const rut = conEmail ? mensajeRut(v.rut ?? "") : null;
+  if (rut) e.rut = rut;
+  const telefono = mensajeTelefono(v.telefono ?? "");
+  if (telefono) e.telefono = telefono;
+  return e;
+}
+
+/** Primer error del formulario, en el orden de los campos (null = valido). */
+export function validarFormulario(v: CamposUsuario, conEmail: boolean): string | null {
+  return Object.values(erroresFormulario(v, conEmail))[0] ?? null;
 }

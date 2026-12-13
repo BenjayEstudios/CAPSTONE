@@ -11,6 +11,8 @@ export const listarCasosQuerySchema = z.object({
     vacioAUndefined,
     z.union([z.literal("sin_asignar"), z.coerce.number().int().positive()]).optional()
   ),
+  // 2026-12-12: texto del detalle, o un numero (id del caso o de la entidad).
+  q: z.preprocess(vacioAUndefined, z.string().trim().min(1).max(100).optional()),
   pagina: z.coerce.number().int().min(1).default(1),
   tamano: z.coerce.number().int().min(1).max(100).default(20)
 });

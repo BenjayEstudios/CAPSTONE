@@ -30,7 +30,7 @@
         </label>
       }
       <button type="button" class="btn btn-primary" [disabled]="!puedeLeer()" (click)="leer()">
-        {{ trabajando() === "leyendo" ? "Leyendo la lista…" : "Leer y simular" }}
+        @if (trabajando() === "leyendo") { <app-cargando tamano="mini" sobreOscuro /> Leyendo la lista… } @else { Leer y simular }
       </button>
     </div>
     <p class="nota privacidad">El archivo no se guarda: se lee una vez para esta carga y se descarta.</p>
@@ -59,7 +59,7 @@
       @if (r.simulacion) {
         <div class="confirmar">
           <button type="button" class="btn btn-primary" [disabled]="!puedeAplicar()" (click)="aplicar()">
-            {{ trabajando() === "aplicando" ? "Aplicando…" : "Aplicar " + seleccionadas().length + (seleccionadas().length === 1 ? " fila" : " filas") }}
+            @if (trabajando() === "aplicando") { <app-cargando tamano="mini" sobreOscuro /> Aplicando… } @else { {{ "Aplicar " + seleccionadas().length + (seleccionadas().length === 1 ? " fila" : " filas") }} }
           </button>
           @if (aplicables().length === 0) { <span class="nota">No hay nada que guardar.</span> }
           @else {

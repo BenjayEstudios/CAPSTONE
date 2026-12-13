@@ -167,7 +167,14 @@ type Unidad = "kg" | "L" | "unidad";
 // la portada. No se borran porque las ordenes historicas las referencian. Lo
 // usan el seed y datos-qa/generar.ts. Para volver a venderlas basta con sacar
 // la categoria de este conjunto y recargar.
-export const CATEGORIAS_ARCHIVADAS: ReadonlySet<number> = new Set([7]); // Aseo y desechables
+//
+// 2026-12-12: "Frutas y verduras" (4) tambien sale, porque no corresponde al
+// rubro (Samuel). Cada categoria lleva el motivo que queda en la auditoria.
+export const CATEGORIAS_ARCHIVADAS: ReadonlyMap<number, string> = new Map([
+  [4, "Frutas y verduras no corresponde al rubro; sus ofertas quedan pausadas"],
+  [7, "Catálogo solo de alimentos; sus ofertas quedan pausadas"] // Aseo y desechables
+]);
+export const motivoArchivo = (categoriaId: number) => CATEGORIAS_ARCHIVADAS.get(categoriaId) ?? "Producto despublicado";
 export const estadoCategoria = (categoriaId: number) =>
   CATEGORIAS_ARCHIVADAS.has(categoriaId) ? ("oculta" as const) : ("activa" as const);
 export const estadoProducto = (categoriaId: number) =>

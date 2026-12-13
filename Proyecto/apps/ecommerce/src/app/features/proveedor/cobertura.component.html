@@ -6,7 +6,7 @@
   @if (aviso(); as a) { <p class="mensaje ok" role="status">{{ a }}</p> }
 
   @switch (estado()) {
-    @case ("cargando") { <p class="cargando">Cargando tu cobertura…</p> }
+    @case ("cargando") { <app-cargando texto="Cargando tu cobertura…" /> }
     @case ("error") { <p class="mensaje error" role="alert">No pudimos cargar tu cobertura. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p> }
     @default {
       @if (cobertura(); as c) {

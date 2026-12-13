@@ -54,7 +54,13 @@ ProductoDetalle productoDetalleDesdeJson(Map<String, dynamic> j) {
       padreNombre: padre?['nombre'] as String?,
     ),
     precioReferencia: j['precioReferencia'] as int?,
-    ofertas: [for (final o in j['ofertas'] as List) _ofertaDesdeJson(Map<String, dynamic>.from(o as Map))],
+    // Las ofertas sin stock (cupo 0) no se muestran (revisión del
+    // 2026-12-12): el backend ya no las manda; el filtro queda por si una
+    // versión anterior todavía lo hace. null = disponible sin cifra.
+    ofertas: [
+      for (final o in j['ofertas'] as List)
+        if ((o as Map)['cajasDisponibles'] != 0) _ofertaDesdeJson(Map<String, dynamic>.from(o)),
+    ],
     atribucionImagen: AtribucionImagen.desdeJson(j['imagenAtribucion']),
   );
 }

@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { EMPTY, Subject, catchError, debounceTime, finalize, switchMap, tap } from "rxjs";
 import { OrganizacionOpcion } from "../../core/models/usuarios.models";
 import { UsuariosService } from "./usuarios.service";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 /**
  * Selector de organizacion con busqueda (combobox, patron ARIA 1.2).
@@ -12,6 +13,7 @@ import { UsuariosService } from "./usuarios.service";
 @Component({
   selector: "app-organizacion-selector",
   standalone: true,
+  imports: [CargandoComponent],
   templateUrl: "./organizacion-selector.component.html",
   styleUrl: "./organizacion-selector.component.css"
 })

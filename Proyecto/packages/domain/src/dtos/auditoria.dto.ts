@@ -21,6 +21,8 @@ export const listarAuditoriaQuerySchema = z
     entidad: z.preprocess(vacioAUndefined, z.string().trim().min(1).max(60).optional()),
     accion: z.preprocess(vacioAUndefined, z.enum(ACCIONES_AUDITORIA).optional()),
     usuarioId: z.preprocess(vacioAUndefined, z.coerce.number().int().positive().optional()),
+    // 2026-12-12: el historial de un registro puntual (p. ej. producto 14).
+    entidadId: z.preprocess(vacioAUndefined, z.coerce.number().int().positive().optional()),
     desde: fechaIso,
     hasta: fechaIso,
     pagina: z.coerce.number().int().min(1).default(1),

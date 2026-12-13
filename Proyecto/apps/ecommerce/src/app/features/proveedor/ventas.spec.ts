@@ -60,6 +60,8 @@ describe("Órdenes de venta del proveedor (KAN-105)", () => {
     const chips = Array.from(el.querySelectorAll(".chip")).map(texto);
     expect(chips).toEqual(["Todas 3", "Por despachar 1", "En preparación 1", "Entregados 1"]);
     (el.querySelectorAll(".chip")[1] as HTMLButtonElement).click();
+    // 2026-12-12: el estado va a la URL (?estado=) y la lista se recarga al navegar.
+    await f.whenStable();
     ctrl.expectOne(`${API}/proveedor/ventas?pagina=1&tamano=50&estado=por_despachar`).flush({ items: [VENTAS[0]], conteo: CONTEO, pagina: 1, tamano: 50, total: 1, totalPaginas: 1 });
     await f.whenStable();
     f.detectChanges();

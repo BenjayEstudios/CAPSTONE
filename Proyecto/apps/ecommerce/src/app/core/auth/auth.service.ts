@@ -26,12 +26,18 @@ export class AuthError extends Error {
 // desarrolladores y va sin tildes).
 const MENSAJES: Record<string, string> = {
   CREDENCIALES_INVALIDAS: "Correo o contraseña incorrectos.",
-  USUARIO_NO_ACTIVO: "Tu cuenta todavía no está activa. Te avisaremos por correo cuando se apruebe.",
+  // KAN-259: el proveedor en revision ya entra (panel restringido); este error
+  // queda para la cuenta suspendida o la de un comprador que no esta activa.
+  USUARIO_NO_ACTIVO: "Tu cuenta no está activa en este momento. Si crees que es un error, escríbenos para revisarla.",
   CUENTA_INTERNA: "Esta cuenta es del equipo Cotizapp: ingresa por el panel de administración.",
   EMAIL_EN_USO: "Ya existe una cuenta con ese correo. Ingresa o recupera tu contraseña.",
   RUT_EN_USO: "Ya hay una cuenta registrada con ese RUT.",
   ENLACE_INVALIDO: "El enlace no es válido o ya expiró. Pide uno nuevo.",
   RATE_LIMIT: "Hiciste demasiados intentos. Espera unos minutos y vuelve a probar.",
+  // Mi perfil y cambio de contrasena (2026-12-12).
+  CLAVE_ACTUAL_INCORRECTA: "La contraseña actual no es correcta.",
+  CLAVE_REPETIDA: "La contraseña nueva debe ser distinta de la actual.",
+  ORGANIZACION_NO_EDITABLE: "Los datos de tu empresa se editan en el Perfil de empresa del panel.",
   RED: "No pudimos conectar con el servidor. Revisa tu conexión e inténtalo otra vez.",
   SERVIDOR: "Tuvimos un problema. Inténtalo de nuevo en unos minutos."
 };
@@ -85,6 +91,20 @@ export class AuthService {
   confirmarSesion(): Promise<boolean> {
     if (!this.session.autenticado()) return Promise.resolve(false);
     if (this.session.confirmada()) return Promise.resolve(true);
+    return this.consultarMe();
+  }
+
+  /**
+   * Vuelve a leer GET /auth/me aunque la sesion ya este confirmada. Lo usa el
+   * panel en revision (KAN-259) para ver si el equipo ya aprobo la empresa
+   * sin pedir que se recargue la pagina.
+   */
+  refrescarSesion(): Promise<boolean> {
+    if (!this.session.autenticado()) return Promise.resolve(false);
+    return this.consultarMe();
+  }
+
+  private consultarMe(): Promise<boolean> {
     this.confirmacion ??= firstValueFrom(this.api.get<MeResponse>("/auth/me"))
       .then((me) => {
         this.session.actualizar(me);
@@ -116,7 +136,15 @@ export function traducirError(err: unknown): AuthError {
   const cuerpo = (err.error as ApiErrorBody | null)?.error;
   const code = cuerpo?.code ?? (err.status >= 500 ? "SERVIDOR" : "DESCONOCIDO");
   if (MENSAJES[code]) return new AuthError(code, MENSAJES[code]);
+  // 400 VALIDACION: el detalle del backend ya viene en espanol ("rut: RUT invalido: ...").
+  if (code === "VALIDACION" && cuerpo?.message) return new AuthError(code, mensajeValidacion(cuerpo.message));
   if (err.status === 429) return new AuthError("RATE_LIMIT", MENSAJES["RATE_LIMIT"]);
   if (err.status >= 500) return new AuthError(code, MENSAJES["SERVIDOR"]);
   return new AuthError(code, "Revisa los datos e inténtalo de nuevo.");
+}
+
+/** "clave: La contraseña ...; telefono: Teléfono inválido ..." -> "La contraseña .... Teléfono inválido ...". */
+export function mensajeValidacion(detalle: string): string {
+  const partes = detalle.split("; ").map((p) => p.replace(/^[\w.]+: /, "").trim()).filter(Boolean);
+  return [...new Set(partes)].map((p) => (p.endsWith(".") ? p : `${p}.`)).join(" ");
 }

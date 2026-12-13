@@ -22,12 +22,16 @@ src/
 ├── ia/                     # ExtractorListaPrecios (KAN-236): Claude con @anthropic-ai/sdk (vision, salida estructurada) y uno falso determinista
 ├── webhook/                # EmisorWebhook (KAN-228): fetch con timeout, solo https y sin red local; y uno en memoria
 ├── correo/                 # adaptadores de ServicioCorreo: CorreoConsola (dev), CorreoSmtp (nodemailer),
-│                            CorreoRedirigido (MAIL_REDIRIGIR_A, KAN-234) y CorreoEnMemoria (tests)
+│                            CorreoRedirigido (MAIL_REDIRIGIR_A, KAN-234; una o varias casillas en "Para") y CorreoEnMemoria (tests)
 ├── cron/                   # EvaluadorCron (KAN-235) con croner: valida expresiones de 5 campos y calcula
 │                            las proximas ejecuciones en una zona IANA (lo usa el planificador del backend)
+├── storage/                # AlmacenArchivos: AlmacenLocal (disco, UPLOADS_DIR). Desde KAN-259 tambien
+│                            leer(clave) y claveDeUrl(url), sin salir de la raiz, para servir los documentos
+│                            del proveedor por un endpoint con permisos
 test/                         # tests de integración (vitest) contra el seed local
 scripts/fotos-off/            # fotos de productos desde Open Food Facts (pnpm fotos:off, KAN-222)
 scripts/generar-schema-init.sh  # regenera DataBase/init/01-schema.sql (migraciones) y 02-seed.sql (db:seed)
+scripts/qa/                     # SQL de datos para bases vivas (QA), idempotentes; los aplica Samuel o el agente infra con su OK
 docs/                         # CONSULTAS_ANALITICA.md (planes con EXPLAIN) + volumen.sql
 drizzle.config.ts            # config de drizzle-kit (schema, migraciones, dialecto mysql)
 migrations/                   # migraciones SQL generadas por drizzle-kit
@@ -178,6 +182,19 @@ definida, el MySQL local del `docker-compose.yml`. Si el host no es local
 - `DrizzlePlantillaCorreoRepository` (KAN-234): plantillas de correo por
   clave; `guardar` hace upsert y escribe `auditoria_log` en la misma
   transacción.
+- `DrizzleCatalogoRepository` (KAN-145): catálogo público con SQL a mano
+  (FULLTEXT, precio por unidad). Desde el 2026-12-12 el listado, la
+  búsqueda y el resumen solo cuentan ofertas **con stock** (`ofertaConStock`:
+  `cajas_disponibles` NULL, o al menos el mínimo de compra); un producto sin
+  ninguna no aparece. La ficha trae todas las ofertas publicadas, porque el
+  carro las necesita; el ecommerce marca las agotadas.
+- `DrizzleOrdenRepository`: además del listado y el cambio de estado, desde
+  el 2026-12-12 los filtros de `ventasDeProveedor` (fechas pasadas como texto
+  UTC, `LIKE` con `%` y `_` escapados), `facetasVentas`, `resumenVentas`,
+  `extrasVenta` (contacto, auditoría del envío, documentos y liquidación) y
+  `anularLineas` (bloquea envío, orden y líneas `FOR UPDATE`; persiste líneas,
+  subtotal, comisión, estados y auditoría en una transacción). Columnas de
+  anulación en `orden_linea` (migración `0010_anulacion_lineas.sql`; en su rama era `0009` y se renumeró en la integración del 12-12).
 - `DrizzleAnaliticaRepository` (KAN-143): ventas por semana y por producto
   y embudo vista → click → conversión del panel proveedor; KPIs y búsquedas
   sin resultados del panel admin. Planes de ejecución revisados con EXPLAIN

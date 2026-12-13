@@ -35,7 +35,11 @@ describe("DashboardComponent: conversion real y busquedas sin resultado (KAN-220
       permisos: { ver_todas_ordenes: "total", crear_producto: "total" }
     });
   });
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // El analisis descriptivo (2026-12-12) se pide aparte; aqui no se prueba (ver analisis-descriptivo.component.spec.ts).
+    http.match((r) => r.url.startsWith(`${base}/dashboard/analisis`));
+    http.verify();
+  });
 
   it("pide los KPIs del mes del resumen y muestra el embudo y los terminos sin resultado", () => {
     const fixture = TestBed.createComponent(DashboardComponent);

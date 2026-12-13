@@ -1,0 +1,24 @@
+:host { display: block; }
+/* Mi perfil (2026-12-12): una tarjeta por seccion, en dos columnas en escritorio. */
+.mi-perfil { padding-block: clamp(24px, 5vw, 48px); }
+.cabecera { margin-bottom: 20px; }
+.cabecera h1 { margin: 4px 0; }
+.intro { margin: 0; color: var(--color-text-soft); }
+.secciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.tarjeta { background: var(--color-card); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: clamp(18px, 3vw, 28px); }
+.tarjeta h2 { font-size: 20px; margin: 0 0 6px; }
+.tarjeta .sub { margin: 0 0 16px; color: var(--color-text-soft); font-size: 14px; }
+.tarjeta > .mensaje { margin-bottom: 16px; }
+.form { display: flex; flex-direction: column; gap: 14px; }
+.form .field > label, .rotulo { color: var(--color-text); font-weight: 700; font-size: 13px; }
+.valor { min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: anywhere; }
+.fila-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.form .btn { align-self: flex-start; min-height: 44px; }
+.input:disabled { background: var(--color-surface); color: var(--color-text-soft); }
+.usadas { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--color-divider); }
+.usadas h3 { font-size: 14px; margin: 0 0 8px; }
+.usadas ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--color-text-soft); }
+.insignia { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--color-primary-100); color: var(--color-primary); font-size: 12px; font-weight: 700; }
+.oculto-visual { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (max-width: 900px) { .secciones { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .fila-campos { grid-template-columns: 1fr; } .form .btn { width: 100%; } }

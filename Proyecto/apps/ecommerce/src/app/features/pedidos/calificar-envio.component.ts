@@ -3,6 +3,7 @@ import { Component, computed, inject, input, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { CheckoutService } from "../../core/checkout/checkout.service";
 import { CalificacionEnvio, EnvioOrden } from "../../core/models/checkout.models";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 const ETIQUETAS = ["", "Muy malo", "Malo", "Regular", "Bueno", "Excelente"];
 
@@ -12,7 +13,7 @@ const ETIQUETAS = ["", "Muy malo", "Malo", "Regular", "Bueno", "Excelente"];
 @Component({
   selector: "app-calificar-envio",
   standalone: true,
-  imports: [FormsModule],
+  imports: [CargandoComponent, FormsModule],
   template: `
     @if (calificacion(); as c) {
       <div class="calificada">
@@ -45,7 +46,7 @@ const ETIQUETAS = ["", "Muy malo", "Malo", "Regular", "Bueno", "Excelente"];
             placeholder="¿Llegó a tiempo y en buen estado?"></textarea>
         </label>
         @if (error(); as e) { <p class="mensaje error" role="alert">{{ e }}</p> }
-        <button type="submit" class="btn btn-primary" [disabled]="!puntaje() || enviando()">{{ enviando() ? "Enviando…" : "Enviar calificación" }}</button>
+        <button type="submit" class="btn btn-primary" [disabled]="!puntaje() || enviando()">@if (enviando()) { <app-cargando tamano="mini" sobreOscuro /> Enviando… } @else { Enviar calificación }</button>
       </form>
     }
   `,

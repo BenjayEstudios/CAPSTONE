@@ -14,28 +14,32 @@ void main() {
   Future<List<String>> nombres(FiltrosCatalogo f) async =>
       (await repo.buscarProductos(f)).items.map((p) => p.nombre).toList();
 
-  test('categorías: 6 raíces y sus subcategorías, sin la oculta (KAN-222)', () async {
+  test('categorías: 5 raíces y sus subcategorías, sin las ocultas (KAN-222 y 12-12)', () async {
     final categorias = await repo.categorias();
-    expect(categorias, hasLength(14));
-    expect(categorias.raices, hasLength(6));
+    expect(categorias, hasLength(13));
+    expect(categorias.raices, hasLength(5));
     expect(categorias.raices.map((c) => c.nombre).first, 'Abarrotes');
     // "Aseo y desechables" está oculta: no sale en inicio ni en los filtros.
     expect(categorias.map((c) => c.nombre), isNot(contains('Aseo y desechables')));
+    // "Frutas y verduras" tampoco: no corresponde al rubro (2026-12-12).
+    expect(categorias.map((c) => c.nombre), isNot(contains('Frutas y verduras')));
     expect(categorias.hijasDe(1).map((c) => c.nombre), ['Aceites', 'Arroz y legumbres']);
     expect(categorias.raizDe(8)?.nombre, 'Abarrotes');
   });
 
   test('el datasource fake no devuelve la categoría oculta, igual que GET /categorias', () async {
     final json = await const CatalogoFakeDatasource(latencia: Duration.zero).categorias();
-    expect(json, hasLength(14));
+    expect(json, hasLength(13));
     expect(json.map((c) => c['id']), isNot(contains(7)));
+    expect(json.map((c) => c['id']), isNot(contains(4)));
     expect(json.every((c) => c['estado'] == 'activa'), isTrue);
   });
 
-  test('sin filtros trae los 16 productos con su rango de precios', () async {
+  test('sin filtros trae los 14 productos con su rango de precios', () async {
     final pagina = await repo.buscarProductos(const FiltrosCatalogo());
-    // 17 fichas en el seed, menos los guantes de nitrilo, archivados (KAN-222).
-    expect(pagina.total, 16);
+    // 17 fichas en el seed, menos los guantes de nitrilo (KAN-222) y la palta y
+    // el tomate (Frutas y verduras, 12-12), archivados.
+    expect(pagina.total, 14);
     final aceite = pagina.items.firstWhere((p) => p.id == 1);
     // precioDesde/Hasta: por caja (Valle Central, caja de 3, es la caja más barata).
     expect(aceite.precioDesde, 38670);
@@ -101,9 +105,18 @@ void main() {
     expect(([valleCentral, losAndes]..sort(compararPorPrecioUnidad)).first.id, losAndes.id);
   });
 
-  test('ficha: no muestra ofertas en borrador, pausadas ni de proveedores en revisión', () async {
-    expect((await repo.detalleProducto(14)).ofertas, hasLength(1)); // palta de Las Palmas en borrador
+  test('ficha: no muestra ofertas pausadas ni de proveedores en revisión', () async {
+    // Hasta el 12-12 el ejemplo de borrador era la palta de Las Palmas; con
+    // Frutas y verduras despublicada ya no quedan ofertas en borrador en el seed.
     expect((await repo.detalleProducto(16)).ofertas, hasLength(1)); // bebida de Valle Central pausada
+  });
+
+  test('12-12: Frutas y verduras despublicada: sin palta ni tomate en el listado, la búsqueda, su categoría ni la ficha', () async {
+    expect((await repo.buscarProductos(const FiltrosCatalogo())).items.map((p) => p.id), isNot(anyOf(contains(14), contains(15))));
+    expect(await nombres(const FiltrosCatalogo(texto: 'palta')), isEmpty);
+    expect(await nombres(const FiltrosCatalogo(texto: 'tomate')), isEmpty);
+    expect(await nombres(const FiltrosCatalogo(categoriaId: 4)), isEmpty);
+    await expectLater(repo.detalleProducto(14), throwsA(isA<NotFoundFailure>()));
   });
 
   test('KAN-222: el producto archivado no sale en el listado, la búsqueda, su categoría ni la ficha', () async {

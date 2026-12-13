@@ -5,6 +5,7 @@ import {
   DrizzleModeracionRepository,
   DrizzleOfertaRepository,
   DrizzleProductoRepository,
+  DrizzleUsoListaIARepository,
   DrizzleUsuarioRepository
 } from "@cotizapp/infrastructure";
 import { crearLimitadorTasa } from "../../lib/rate-limit.js";
@@ -81,7 +82,9 @@ export const importarOfertasIARoute: RouteOptions = {
       usuarioRepository: new DrizzleUsuarioRepository(db),
       moderacionRepository: new DrizzleModeracionRepository(db),
       productoRepository: new DrizzleProductoRepository(db),
-      extractor: request.server.extractorListaPrecios
+      extractor: request.server.extractorListaPrecios,
+      // Uso para el BI del admin (una fila en auditoria_log; si falla, no afecta la carga).
+      usoListaIA: new DrizzleUsoListaIARepository(db)
     })(entrada, Number(request.auth?.sub), { simular: simular === "true" });
   }
 };

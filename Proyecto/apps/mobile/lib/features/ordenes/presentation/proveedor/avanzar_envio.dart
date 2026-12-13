@@ -43,7 +43,8 @@ Future<void> avanzarEnvio(BuildContext context, WidgetRef ref, Orden orden, Envi
     final r = await ref.read(ordenesRepositoryProvider).cambiarEstadoEnvio(envio.id, siguiente);
     ref
       ..invalidate(ordenesProvider)
-      ..invalidate(ordenProvider(orden.id));
+      ..invalidate(ordenProvider(orden.id))
+      ..invalidate(resumenVentasProvider);
     mensajero.showSnackBar(SnackBar(content: Text(mensajeAvance(orden.codigo, siguiente, r.codigoSeguimiento))));
   } on Failure catch (f) {
     mensajero.showSnackBar(SnackBar(content: Text(f.message)));

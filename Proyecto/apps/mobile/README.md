@@ -3,11 +3,21 @@
 App Flutter de Cotizapp para los dos perfiles del marketplace (epic KAN-87):
 
 - **Comprador** (cliente pyme): home, categorías y búsqueda, listado con
-  filtros, ficha con comparador de proveedores, carro multiproveedor,
-  checkout con un solo pago y mis pedidos.
+  filtros, ficha con comparador de proveedores (con despacho y retiro de
+  cada uno, sin ofertas sin stock), carro multiproveedor, checkout con un
+  solo pago, mis pedidos y Mi perfil (datos y empresa, con RUT y teléfono
+  validados).
 - **Distribuidor** (proveedor): estadísticas de venta, visitas y conversión,
-  calificaciones recibidas, órdenes vigentes, alertas y sus ofertas (pausar,
-  reanudar, cupo y precio por caja, KAN-229).
+  calificaciones recibidas, órdenes (filtros, badge "por preparar", detalle
+  con historial y calificación, anular productos con motivo), alertas,
+  documentos de la empresa, liquidaciones con depósito anticipado y sus
+  ofertas (pausar, reanudar, cupo y precio por caja, KAN-229), con
+  **Cargar lista con IA**: le saca una foto a su lista de precios (o elige
+  una de la galería, un PDF o pega el texto), revisa lo que leyó la IA y lo
+  aplica (KAN-236; [entrada](../../docs/cambios/2026-12-12-mobile-lista-con-ia.md)).
+- **Los dos:** recuperar contraseña desde el login y cambiar contraseña
+  (con el ojito y la política de 12 caracteres en vivo). Revisión del
+  2026-12-12: [entrada](../../docs/cambios/2026-12-12-mobile-revision-de-diseno-y-funciones.md).
 
 Después del login la app navega según el rol del usuario: `comprador` ve
 Inicio / Carro / Pedidos / Cuenta y `proveedor` ve Resumen / Órdenes /
@@ -24,11 +34,18 @@ demo (ver [APK entregados](#apk-entregados)):
 
 | APK | Para qué | Datos |
 |---|---|---|
-| `cotizapp-qa-2026-12-12-logo.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
-| `cotizapp-fake-2026-12-12-logo.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
+| `cotizapp-qa-2026-12-12-v8.apk` | **Principal.** La app real contra la API de QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | Los de QA, a la fecha real. Lo que se hace en la app se ve en la web y al revés |
+| `cotizapp-fake-2026-12-12-v8.apk` | **Respaldo** si falla la red o QA (`USE_FAKES=true`) | El seed en memoria, con el reloj fijo en el 18-11-2026 |
 
-Los dos son la versión 1.0.0+5, con el logo nuevo de Cotizapp en el ícono, el
-splash, el login y los encabezados (ver [Marca](#marca)).
+Los dos son la versión 1.0.0+8, con el logo nuevo de Cotizapp en el ícono, el
+splash, el login y los encabezados, el isotipo animado en las cargas
+(ver [Marca](#marca)), la pantalla del distribuidor en revisión (KAN-259) y
+la integración del 12-12: Cargar lista con IA (cámara, galería, PDF o
+texto), depósito anticipado con selección de entregas y aprobación del
+admin, Mi perfil y Cambiar contraseña, y las órdenes del proveedor con
+anulación de productos.
+Con el APK de QA, esa pantalla necesita el backend de KAN-259 en QA; sin él,
+`contacto@laspalmas.test` no entra (`USUARIO_NO_ACTIVO`).
 
 **Los dos tienen el mismo `applicationId`** (`cl.cotizapp.cotizapp_mobile`) y
 la misma firma: instalar uno reemplaza al otro. Para tener los dos a mano,
@@ -122,12 +139,36 @@ son los mismos, con estas diferencias:
 | 14 | **Resumen → Reseñas** (botón del encabezado) | 4,7 con 6 calificaciones, distribución, 96,5% de entregas a tiempo y los comentarios |
 | 15 | **Alertas** | $150.733 por cobrar (próximo martes), stock bajo en leche y posta negra |
 | 15b | **Ofertas** | Sus 13 ofertas (12 publicadas; los guantes de nitrilo, pausados por el catálogo solo de alimentos) con precio por caja y cupo Cotizapp (aceite: $49.960 la caja de 4, 40 cajas); filtro por estado y búsqueda. **Pausar** el aceite (confirmar): queda "Pausada" y el comprador ya no ve a Los Andes en el comparador del aceite; **Reanudar** lo devuelve. **Editar**: cupo en cajas o "Sin cifra", y precio por caja (sobre $67.548 avisa que supera el tope de la ficha) |
+| 15c | **Ofertas → Cargar lista con IA → Sacar foto** (o **Elegir de la galería**: `lista-precios-ejemplo.png`) → **Leer con IA y simular** | En el modo fake la foto "lee" siempre la lista de ejemplo (como `IA_EXTRACTOR=falso`): aceite, leche y azúcar **Se actualiza** (confianza alta), crema y mozzarella **Se crea** (la mozzarella con confianza media y la nota de la IA), salsa de soya **No encontrado**. Desmarcar la crema → **Aplicar 4 filas** → "1 oferta creada y 3 actualizadas. 2 filas omitidas." → **Ver mis ofertas**: 14 ofertas, aceite a $48.960 con 35 cajas. Con el APK de QA lee la IA real (10 a 20 s) si QA tiene `ANTHROPIC_API_KEY`; si no, muestra "no está configurada" |
 | 16 | Volver como comprador → **Pedidos → CM-90012** | El envío de Los Andes en el estado que le puso el distribuidor; si está entregado, **Calificar a Los Andes Food Service** |
 
 Casos extra para mostrar validaciones:
 
-- Clave incorrecta (`compras@elfogon.test` / `otra`): "Correo o clave incorrectos."
-- Cuenta en revisión (`contacto@laspalmas.test` / `Cotizapp.2026`): no entra, la cuenta no está activa.
+- Clave incorrecta (`compras@elfogon.test` / `otra`): "Correo o contraseña incorrectos."
+- Distribuidor en revisión (`contacto@laspalmas.test` / `Cotizapp.2026`, KAN-259): entra, pero en vez de la
+  navegación del distribuidor ve "Tu cuenta está en revisión. Sube tus documentos desde la web en
+  cotizapp.duckdns.org", el estado de cada documento (en el fake: Inicio de actividades rechazado con su
+  motivo, Resolución sanitaria en revisión y Certificado de vigencia sin subir) y **Cerrar sesión**.
+- **Revisión del 12-12** (modo fake):
+  - Login → **¿Olvidaste tu contraseña?**: pide el correo y avisa que llega un enlace que se abre en el
+    navegador. El ojito muestra la contraseña.
+  - Comprador → **Cuenta → Mi perfil**: RUT de la empresa con puntos y guion (valida el dígito
+    verificador), teléfono `+56 9 …`; **Cambiar contraseña** con los 5 requisitos en vivo (la clave
+    nueva vale para el próximo login).
+  - Ficha del aceite: cada distribuidor muestra **Despacho a domicilio** y **Retiro en bodega** con
+    check o cruz. Una oferta con cupo 0 ya no aparece.
+  - Distribuidor → **Órdenes**: badge con los envíos por preparar, búsqueda y chips por estado; en una
+    orden por preparar, **Anular productos** (motivo y detalle) y el historial al final.
+  - Distribuidor → **Alertas → Liquidaciones y depósito anticipado**: en el seed todo lo entregado ya
+    está liquidado, así que primero marcar entregado `CM-10002` (Órdenes); después **Pedir depósito
+    anticipado** lista las entregas que se pueden adelantar, todas marcadas: al desmarcar una, el
+    backend recalcula el monto elegido, el tramo, la comisión y lo que llega; lo no elegido se paga
+    el martes, sin comisión. Se confirma en un diálogo con el resumen y queda una **solicitud
+    pendiente de aprobación** (Cotizapp la aprueba o rechaza en el admin-site y avisa por correo),
+    que se puede cancelar desde la tarjeta; debajo, el historial de solicitudes. Con fakes, Valle
+    Central (`pedidos@vallecentral.test`) ya trae dos entregas elegibles (`CM-10009` y `CM-10010`)
+    y la tarjeta de la solicitud trae **Aprobar** y **Rechazar** del admin simulado.
+  - Distribuidor → **Cuenta → Documentos de la empresa**: estado de cada documento.
 - Rol interno (`admin@cotizapp.test` / `Cotizapp.2026`): no entra, usa el panel de administración.
 - Botón Atrás de Android en cualquier pestaña: vuelve a la primera pestaña del perfil.
 - **Rechazar pago** en la pasarela: la orden queda guardada y se puede reintentar (también desde Mis pedidos).
@@ -171,7 +212,7 @@ Con `USE_FAKES=false` (APK de QA) se escribe el correo y la clave.
 | ventas@losandes.test | Distribuidor (Los Andes) |
 | pedidos@vallecentral.test | Distribuidor (Valle Central) |
 | comercial@frigosur.test | Distribuidor (FrigoSur) |
-| contacto@laspalmas.test | Rechazado: cuenta en revisión |
+| contacto@laspalmas.test | Distribuidor en revisión: solo la pantalla de revisión (KAN-259) |
 | admin@cotizapp.test | Rechazado: rol interno |
 
 ## Estructura
@@ -184,11 +225,11 @@ lib/
 │   ├── config/           # AppConfig: API_URL y USE_FAKES por --dart-define
 │   ├── error/            # Failure — errores tipados, con code y detalle del backend
 │   ├── fake/             # FakeBackend en memoria + copia del seed (USE_FAKES=true)
-│   ├── format/           # CLP, plazos, fechas, RUT
+│   ├── format/           # CLP, plazos, fechas, RUT, teléfono y política de contraseña (con sus formateadores)
 │   ├── network/          # ApiClient (Dio) hacia apps/backend
 │   ├── router/           # go_router, redirect por perfil, enlaces cotizapp://app/<ruta>, shells
 │   ├── theme/            # ThemeData Laguna (AppColors, Manrope)
-│   └── widgets/          # marca (logo en SVG, ondas, encabezado Laguna), estados, gráficos
+│   └── widgets/          # marca (logo en SVG, ondas, encabezado Laguna), cargando (isotipo animado), estados, gráficos, campo de contraseña con ojito
 ├── features/             # una por feature, Clean Architecture (ver su README)
 └── main.dart             # entrypoint (ProviderScope + runApp)
 test/                     # espejo de lib/
@@ -209,6 +250,14 @@ Ver `lib/features/README.md` para las reglas de cada feature.
 - flutter_secure_storage para guardar la sesión.
 - url_launcher para abrir la pasarela de pago en el navegador.
 - flutter_svg para el logo.
+- image_picker (cámara y galería, con la foto achicada en el teléfono) y
+  file_picker (PDF) para Cargar lista con IA. Ninguno pide permisos: la
+  cámara es la app de cámara del sistema y la galería y el PDF, los
+  selectores del sistema. Por eso el `AndroidManifest.xml` **no** declara
+  `CAMERA` (declararlo sin pedirlo en tiempo de ejecución hace que Android
+  rechace abrir la cámara); declara la cámara como opcional
+  (`uses-feature ... required="false"`) y la consulta a
+  `android.media.action.IMAGE_CAPTURE` en `<queries>` (Android 11+).
 - flutter_launcher_icons (dev) para generar el ícono del launcher.
 
 ## Marca
@@ -231,6 +280,33 @@ se vuelven a copiar.
   El widget ocupa siempre su caja (alto por la proporción del SVG), así el
   layout no salta mientras carga el asset. `flutter_svg` suma unos 480 KB de
   código por ABI (unos 1,5 MB al APK universal).
+- **Cargas** (KAN-260, opción 3 "La C que gira"): `CargandoCotizapp`
+  (`lib/core/widgets/cargando.dart`) es el isotipo con las líneas y las
+  ruedas quietas, la C girando una vuelta cada 1,2 s
+  (`Cubic(.6, .1, .4, .9)`) sobre el centro de su arco exterior (162; 94,5
+  en el viewBox) y el check latiendo (escala 0,85 a 1, opacidad 0,6 a 1).
+  Se dibuja con un `CustomPainter` con los mismos paths de `isotipo.svg`, no
+  con `flutter_svg`: el pivote es exacto y el primer frame sale dibujado. Si
+  el logo cambia, hay que copiar los paths nuevos ahí.
+
+  | Uso | Dónde |
+  |---|---|
+  | `CargandoCotizapp()` (68 dp) | `CargandoView` y `AsyncValueView`: todas las cargas de pantalla y sección |
+  | `CargandoCotizapp(tamano: 52, sobreOscuro: true)` | Splash de Flutter, bajo el logo |
+  | `CargandoCotizapp(tamano: 44)` | Conexión, mientras prueba `GET /health-check` |
+  | `CargandoCotizapp.mini(texto: ...)` (20 dp) | Comunas del checkout |
+
+  Una pantalla muestra **una sola carga a la vez** (revisión del
+  2026-12-12): si arma su contenido con varias fuentes, espera a todas con
+  `primeraCargaPendiente` (Inicio, Resumen, Liquidaciones); el carro solo
+  muestra la barra fina al guardar, no al tirar para refrescar; y el
+  seguimiento del courier espera con un texto quieto.
+
+  Con "quitar animaciones" del sistema (`MediaQuery.disableAnimations`)
+  muestra el logo quieto; la semántica es "Cargando". Los botones que
+  esperan (Ingresar, Pagar, Guardar, etc.) siguen con su
+  `CircularProgressIndicator`: mientras esperan están deshabilitados, con
+  fondo gris claro, y la C blanca no se vería.
 - **Ícono del launcher**: lo genera `flutter_launcher_icons` (configuración
   al final de `pubspec.yaml`) desde `assets/icono/`:
 
@@ -291,7 +367,12 @@ si `GET /health-check` responde.
 
 Siempre en la carpeta principal del repo, donde están
 `android/key.properties` y la keystore (ver "Firma"); en otra carpeta sale
-firmado con la clave debug.
+firmado con la clave debug (salvo que se enlacen, ver
+[En un worktree](#en-un-worktree)).
+
+Los APK de la demo llevan la versión explícita en el comando, la misma que
+`version:` de `pubspec.yaml` (desde la +8): `--build-name=1.0.0
+--build-number=8`. Si se sube una, se sube la otra.
 
 El de respaldo, en modo fake (funciona completo sin backend y en cualquier
 teléfono):
@@ -321,6 +402,41 @@ nginx expone el backend en `/api`. Con este APK el pago por Webpay abre
 `cotizapp://app/...` (ver `API_CONTRACT.md`). Firmar con la keystore de la
 demo (ver "Firma"): sin `android/key.properties` en la carpeta donde se
 compila, sale firmado con la clave debug.
+
+#### En un worktree
+
+Un worktree de git (p. ej. `.claude/worktrees/<agente>/`) no trae
+`key.properties` ni la keystore, porque no se versionan. Para firmar con la
+de la demo, se **enlazan** desde la carpeta principal y se **desenlazan** al
+terminar. Nunca se copian ni se imprime su contenido
+(las contraseñas están en `key.properties`):
+
+```bash
+PRINCIPAL=~/Desktop/PROJECTS/CAPSTONE/Proyecto/apps/mobile/android
+cd <worktree>/Proyecto/apps/mobile
+ln -s "$PRINCIPAL/key.properties"    android/key.properties
+ln -s "$PRINCIPAL/cotizapp-demo.jks" android/cotizapp-demo.jks
+flutter build apk --release --build-name=1.0.0 --build-number=8 \
+  --dart-define=USE_FAKES=false \
+  --dart-define=API_URL=https://cotizapp.duckdns.org/api
+# ... y el fake con --dart-define=USE_FAKES=true
+rm android/key.properties android/cotizapp-demo.jks   # borra solo los enlaces
+```
+
+`storeFile` se resuelve desde `android/` (`rootProject.file`), por eso la
+keystore se enlaza ahí. Los dos nombres están en `android/.gitignore`, así
+que los enlaces tampoco se pueden commitear por error.
+
+`apksigner` necesita Java y en esta máquina no hay uno en el sistema
+(`exec: java: not found`). Se usa el que trae Android Studio,
+`JAVA_HOME=/snap/android-studio/current/jbr`, y su `bin` va también en el
+`PATH`, porque el script de `apksigner` ejecuta `java` a secas:
+
+```bash
+export JAVA_HOME=/snap/android-studio/current/jbr
+PATH="$JAVA_HOME/bin:$PATH" ~/Android/Sdk/build-tools/36.0.0/apksigner \
+  verify --print-certs build/app/outputs/flutter-apk/app-release.apk
+```
 
 ### Firma
 
@@ -353,7 +469,8 @@ keyPassword=...
   (`keytool` viene con Android Studio: `/snap/android-studio/current/jbr/bin/keytool`).
 - Verificar con qué se firmó un APK:
   `apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk`
-  (en `~/Android/Sdk/build-tools/<versión>/`).
+  (en `~/Android/Sdk/build-tools/<versión>/`; necesita el Java de Android
+  Studio, ver [En un worktree](#en-un-worktree)).
 
 ### Instalar
 
@@ -364,9 +481,10 @@ keyPassword=...
   y aceptar "Instalar apps de origen desconocido" para esa app. La primera
   vez Play Protect puede advertir que la app no es de la tienda: "Instalar de
   todas formas".
-- La versión sale de `pubspec.yaml` (`version: 1.0.0+5` desde los APK con el
-  logo nuevo, `*-2026-12-12-logo.apk`): subir el número de build (`+4`, ...) para que un APK nuevo se
-  instale encima del anterior.
+- La versión sale de `pubspec.yaml` (`version: 1.0.0+8` desde los APK de la
+  integración del 12-12, `*-2026-12-12-v8.apk`, que además la fijan con
+  `--build-name`/`--build-number`): subir el número de build (`+9`, ...) para
+  que un APK nuevo se instale encima del anterior.
 - El APK de QA y el de respaldo comparten `applicationId` y firma: en un
   mismo teléfono solo puede haber uno. Para tener los dos, el de respaldo va
   en otro teléfono o en el emulador; si no, desinstalar
@@ -385,15 +503,26 @@ fecha en el nombre. Los anteriores no se borran.
 | `cotizapp-fake-2026-12-11.apk` | 1.0.0+3 | Ninguna (`USE_FAKES=true`) | Reloj fijo en el 18-11-2026 y la misma atribución. Mismo `applicationId` que el de QA |
 | `cotizapp-qa-2026-12-12.apk` | 1.0.0+4 | QA (`USE_FAKES=false`) | Selector de pasarela Webpay o PayPal (KAN-233). Mientras QA no tenga el backend de KAN-233, no muestra el selector y paga con Webpay como el +3 |
 | `cotizapp-fake-2026-12-12.apk` | 1.0.0+4 | Ninguna (`USE_FAKES=true`) | Reloj fijo en el 18-11-2026; el selector muestra Webpay Plus y PayPal, y los dos pagan en la pasarela simulada |
-| `cotizapp-qa-2026-12-12-logo.apk` | 1.0.0+5 | QA (`USE_FAKES=false`) | **El de la demo del 12-12.** Lo del +4 con el logo nuevo: ícono del launcher, splash, login, encabezados y Cuenta |
-| `cotizapp-fake-2026-12-12-logo.apk` | 1.0.0+5 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Lo del +4 con el logo nuevo |
+| `cotizapp-qa-2026-12-12-logo.apk` | 1.0.0+5 | QA (`USE_FAKES=false`) | Lo del +4 con el logo nuevo: ícono del launcher, splash, login, encabezados y Cuenta |
+| `cotizapp-fake-2026-12-12-logo.apk` | 1.0.0+5 | Ninguna (`USE_FAKES=true`) | Lo del +4 con el logo nuevo |
+| `cotizapp-qa-2026-12-12-v6.apk` | 1.0.0+6 | QA (`USE_FAKES=false`) | Lo del +5 con el isotipo animado en las cargas (KAN-260) |
+| `cotizapp-fake-2026-12-12-v6.apk` | 1.0.0+6 | Ninguna (`USE_FAKES=true`) | Lo del +5 con el isotipo animado en las cargas |
+| `cotizapp-qa-2026-12-12-v7.apk` | 1.0.0+7 | QA (`USE_FAKES=false`) | Lo del +6 con la pantalla del distribuidor en revisión (KAN-259); en QA necesita el backend de KAN-259 |
+| `cotizapp-fake-2026-12-12-v7.apk` | 1.0.0+7 | Ninguna (`USE_FAKES=true`) | Lo del +6 con la pantalla de revisión (`contacto@laspalmas.test`) |
+| `cotizapp-qa-2026-12-12-v8.apk` | 1.0.0+8 | QA (`https://cotizapp.duckdns.org/api`, `USE_FAKES=false`) | **El de la demo del 12-12.** Lo del +7 con la integración del 12-12 (base `351959b`): Cargar lista con IA (cámara, galería, PDF o texto), depósito anticipado con selección y aprobación del admin, Mi perfil y Cambiar contraseña, órdenes del proveedor con anulación. 61.360.220 B |
+| `cotizapp-fake-2026-12-12-v8.apk` | 1.0.0+8 | Ninguna (`USE_FAKES=true`) | **Respaldo de la demo.** Lo mismo que el de QA, con el seed en memoria y el reloj en el 18-11-2026. 62.113.884 B |
 
 Todos van firmados con la keystore de la demo (`CN=Cotizapp Demo`),
 verificado con `apksigner verify --print-certs`. El SHA-256 de cada archivo
 está en la [entrada del 2026-12-10](../../docs/cambios/2026-12-10-app-lista-para-la-demo.md)
 (hasta 1.0.0+3), en la [del 2026-12-11](../../docs/cambios/2026-12-11-apk-de-la-demo-con-selector-de-pasarela.md)
-(1.0.0+4) y en la [del logo nuevo](../../docs/cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)
-(1.0.0+5).
+(1.0.0+4), en la [del logo nuevo](../../docs/cambios/2026-12-11-logo-nuevo-en-la-app-mobile.md)
+(1.0.0+5) y en la [del loading](../../docs/cambios/2026-12-11-loading-en-la-app.md)
+(1.0.0+6), en la [de la pantalla de revisión](../../docs/cambios/2026-12-11-apk-v7-pantalla-de-revision.md)
+(1.0.0+7) y en la [del APK v8](../../docs/cambios/2026-12-12-apk-v8-integracion-12-12.md)
+(1.0.0+8). Los +8 se instalan encima del +7: mismo `applicationId` y mismo
+certificado (SHA-256
+`6ce373ad5c698f659cf2860d3d448a62d8bf42926ff1e3b4906d2cf79aa75230`).
 
 ## Calidad
 
@@ -405,8 +534,27 @@ flutter test
 `dart_test.yaml` corta cualquier test a 1 minuto para que un test colgado
 no bloquee el CI.
 
+Diseño (revisión del 2026-12-12), en `test/features/diseno/`:
+
+- `pantallas_tamanos_test.dart` recorre las pantallas de los dos perfiles y
+  la del distribuidor en revisión en un teléfono de 360 × 640 dp con la
+  letra al 130 % y en una tablet de 1280 × 800, y falla con cualquier
+  desborde.
+- `una_sola_carga_test.dart` pone latencia en los fakes y revisa cuadro a
+  cuadro que nunca haya más de una carga en pantalla.
+
+La app no tiene tema oscuro: con el teléfono en modo oscuro se ve igual.
+
 Los datasources remotos se prueban sin backend con `test/helpers/api_simulada.dart`
 (respuestas por ruta; lo no registrado responde 404 como Fastify).
+
+Capturas del flujo de Cargar lista con IA, sin emulador (PNG al tamaño del
+Pixel 8, con Manrope y los íconos cargados; no corre en `flutter test`):
+
+```bash
+flutter test test/capturas --dart-define=CAPTURAS=/tmp/capturas \
+  --dart-define=FOTO_LISTA=$HOME/Desktop/PROJECTS/cotizapp-demo/lista-precios-ejemplo.png
+```
 
 `test/integracion/` corre la app contra un backend **local** de verdad (login
 real, red real) y se salta si no se le da la URL. Con la base recién sembrada
@@ -416,3 +564,6 @@ modifica datos y los deja como estaban):
 ```bash
 flutter test test/integracion --dart-define=API_LOCAL=http://127.0.0.1:8000
 ```
+
+`lista_ia_api_local_test.dart` necesita ese backend con `IA_EXTRACTOR=falso`
+(sin IA real ni clave).

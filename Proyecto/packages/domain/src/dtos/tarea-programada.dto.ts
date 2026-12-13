@@ -27,6 +27,8 @@ export const previsualizarCronQuerySchema = z.object({
 
 export const listarEjecucionesQuerySchema = z.object({
   clave: z.enum(CLAVES_TAREA).optional(),
+  // 2026-12-12: solo las que fallaron (o en curso / ok).
+  estado: z.enum(["en_curso", "ok", "error"]).optional(),
   pagina: z.coerce.number().int().min(1).default(1),
   tamano: z.coerce.number().int().min(1).max(100).default(20)
 });

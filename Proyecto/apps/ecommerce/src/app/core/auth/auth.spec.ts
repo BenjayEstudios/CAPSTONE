@@ -5,10 +5,10 @@ import { provideRouter, Router, UrlTree } from "@angular/router";
 import { firstValueFrom } from "rxjs";
 import { environment } from "../../../environments/environment";
 import { SESION_STORAGE_KEY, SessionState } from "../state/session.state";
-import { usuarioDePrueba } from "../testing/usuario-de-prueba";
+import { proveedorDePrueba, usuarioDePrueba } from "../testing/usuario-de-prueba";
 import { authInterceptor } from "./auth.interceptor";
 import { AuthService } from "./auth.service";
-import { destinoSeguro, sesionGuard } from "./guards";
+import { destinoSeguro, proveedorEnRevisionGuard, sesionGuard } from "./guards";
 
 const url = (p: string) => `${environment.apiUrl}${p}`;
 
@@ -54,7 +54,7 @@ describe("Sesion del ecommerce (KAN-97)", () => {
 
     it("rechaza cuentas internas (con o sin 2FA) sin guardar nada", async () => {
       const p1 = auth.ingresar("admin@cotizapp.test", "x");
-      ctrl.expectOne(url("/auth/login")).flush({ token: "t", usuario: usuarioDePrueba({ organizacion: { id: 1, nombre: "Cotizapp", tipo: "interna" } }) });
+      ctrl.expectOne(url("/auth/login")).flush({ token: "t", usuario: usuarioDePrueba({ organizacion: { id: 1, nombre: "Cotizapp", tipo: "interna", estado: "activa" } }) });
       await expectAsync(p1).toBeRejectedWithError(/panel de administración/);
       const p2 = auth.ingresar("admin@cotizapp.test", "x");
       ctrl.expectOne(url("/auth/login")).flush({ mfaRequerido: true, enrolar: false, desafio: "d" });
@@ -100,6 +100,30 @@ describe("Sesion del ecommerce (KAN-97)", () => {
       expect(session.usuario()?.organizacion.nombre).toBe("La Marraqueta");
       expect(await auth.confirmarSesion()).toBeTrue(); // ya confirmada: sin otra llamada
     });
+
+    it("KAN-259: /auth/me trae el estado de la organizacion y la sesion lo refleja", async () => {
+      session.iniciar("jwt", proveedorDePrueba("en_revision"));
+      expect(session.enRevision()).toBeTrue();
+      const p = auth.refrescarSesion();
+      ctrl.expectOne(url("/auth/me")).flush(proveedorDePrueba("activa"));
+      expect(await p).toBeTrue();
+      expect(session.usuario()?.organizacion.estado).toBe("activa");
+      expect(session.enRevision()).toBeFalse();
+      // Persistido: otra carga de la pagina parte con el estado nuevo.
+      expect(JSON.parse(localStorage.getItem(SESION_STORAGE_KEY)!).usuario.organizacion.estado).toBe("activa");
+    });
+
+    it("KAN-259: el proveedor en revision entra; USUARIO_NO_ACTIVO (suspendido) explica que la cuenta no esta activa", async () => {
+      const p = auth.ingresar("ventas@prueba.test", "Clave1234");
+      ctrl.expectOne(url("/auth/login")).flush({ token: "jwt-r", usuario: proveedorDePrueba("en_revision") });
+      await p;
+      expect(session.enRevision()).toBeTrue();
+      auth.salir();
+      const s = auth.ingresar("suspendido@prueba.test", "Clave1234");
+      ctrl.expectOne(url("/auth/login")).flush({ error: { code: "USUARIO_NO_ACTIVO" } }, { status: 403, statusText: "x" });
+      await expectAsync(s).toBeRejectedWithError(/no está activa/);
+      expect(session.autenticado()).toBeFalse();
+    });
   });
 
   describe("authInterceptor", () => {
@@ -138,6 +162,26 @@ describe("Sesion del ecommerce (KAN-97)", () => {
       expect(TestBed.inject(Router).serializeUrl(sin as UrlTree)).toBe("/ingresar?returnUrl=%2Fcheckout");
       session.iniciar("jwt", usuarioDePrueba());
       expect(await ejecutar()).toBeTrue();
+    });
+
+    it("KAN-259: en revision solo abren documentos y perfil; lo demas lleva a documentos", () => {
+      const router = TestBed.inject(Router);
+      const hija = (path: string) =>
+        TestBed.runInInjectionContext(() => proveedorEnRevisionGuard({ routeConfig: { path } } as never, {} as never)) as boolean | UrlTree;
+      session.iniciar("jwt", proveedorDePrueba("en_revision"));
+      expect(hija("documentos")).toBeTrue();
+      expect(hija("perfil")).toBeTrue();
+      for (const ruta of ["", "productos", "inventario", "ventas", "clientes", "demanda", "cobertura", "liquidaciones", "integraciones", "asignar", "nueva-pestana"]) {
+        expect(router.serializeUrl(hija(ruta) as UrlTree)).withContext(ruta).toBe("/proveedor/documentos");
+      }
+      // Con la empresa activa (o una sesion guardada sin estado) todo abre.
+      session.iniciar("jwt", proveedorDePrueba("activa"));
+      expect(hija("productos")).toBeTrue();
+      expect(hija("")).toBeTrue();
+      const sinEstado = proveedorDePrueba();
+      delete (sinEstado.organizacion as Partial<typeof sinEstado.organizacion>).estado;
+      session.iniciar("jwt", sinEstado);
+      expect(hija("ventas")).toBeTrue();
     });
 
     it("destinoSeguro solo acepta rutas internas", () => {

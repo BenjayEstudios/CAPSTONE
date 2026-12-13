@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import type { NuevaCuenta } from "@cotizapp/domain";
+import { claveNuevaSchema, type NuevaCuenta } from "@cotizapp/domain";
+import { generarClaveTemporal } from "../src/seguridad/clave-temporal.js";
 import { DrizzleCuentaRepository } from "../src/repositories/cuenta.repository.js";
 import { DrizzleUsuarioRepository } from "../src/repositories/usuario.repository.js";
 import { DrizzleUsuarioAdminRepository } from "../src/repositories/usuario-admin.repository.js";
@@ -78,4 +79,59 @@ describeDb("DrizzleCuentaRepository", (db) => {
     const ctx = await new DrizzleUsuarioRepository(db()).buscarPorId(r.usuarioId);
     expect(ctx?.usuario.hashClave).toBe("y".repeat(60));
   });
+
+  it("actualizarClave con auditoria escribe la fila en la misma transaccion", async () => {
+    const repo = new DrizzleCuentaRepository(db());
+    const r = await repo.crear(cuenta());
+    if (!r.ok) throw new Error("no se creo");
+    await repo.actualizarClave(r.usuarioId, "z".repeat(60), {
+      usuarioId: r.usuarioId, entidad: "usuario", entidadId: r.usuarioId, accion: "editar", datosAntes: null, datosDespues: { operacion: "cambiar_clave" }
+    });
+    const filas = await consultar<{ datos_despues: unknown }>(db(), sql`SELECT datos_despues FROM auditoria_log WHERE entidad = 'usuario' AND entidad_id = ${r.usuarioId}`);
+    expect(filas.map((f) => (typeof f.datos_despues === "string" ? JSON.parse(f.datos_despues) : f.datos_despues))).toEqual([{ operacion: "cambiar_clave" }]);
+    await db().execute(sql`DELETE FROM auditoria_log WHERE entidad = 'usuario' AND entidad_id = ${r.usuarioId}`);
+  });
+
+  it("perfil y actualizarPerfil: datos, direccion principal nueva (sin pisar la anterior) y RUT en uso", async () => {
+    const repo = new DrizzleCuentaRepository(db());
+    const r = await repo.crear(cuenta());
+    if (!r.ok) throw new Error("no se creo");
+    const p0 = await repo.perfil(r.usuarioId);
+    expect(p0).toMatchObject({
+      usuario: { id: r.usuarioId, email: EMAIL, telefono: null },
+      organizacion: { id: r.organizacionId, tipo: "cliente", rut: RUT, editable: true },
+      direccion: null,
+      direcciones: []
+    });
+    const [comuna] = await consultar<{ id: number }>(db(), sql`SELECT id FROM comuna ORDER BY id LIMIT 1`);
+    const auditoria = { usuarioId: r.usuarioId, entidad: "organizacion", entidadId: r.organizacionId, accion: "editar" as const, datosAntes: {}, datosDespues: { operacion: "editar_perfil_comprador" } };
+    const direccion = { comunaId: Number(comuna!.id), calle: "Calle KAN", numero: "1", complemento: null, referencia: null };
+    expect(await repo.actualizarPerfil(r.usuarioId, r.organizacionId, {
+      usuario: { telefono: "+56 9 1234 5678" },
+      organizacion: { giro: "Restaurante" },
+      direccion
+    }, [auditoria])).toEqual({ ok: true });
+    const p1 = await repo.perfil(r.usuarioId);
+    expect(p1).toMatchObject({ usuario: { telefono: "+56 9 1234 5678" }, organizacion: { giro: "Restaurante" }, direccion: { calle: "Calle KAN" } });
+    expect(p1!.direcciones).toEqual([expect.objectContaining({ calle: "Calle KAN", principal: true })]);
+
+    // Segunda direccion: fila nueva, la anterior sigue existiendo.
+    await repo.actualizarPerfil(r.usuarioId, r.organizacionId, { direccion: { ...direccion, calle: "Otra KAN" } }, []);
+    const p2 = await repo.perfil(r.usuarioId);
+    expect(p2!.direccion!.calle).toBe("Otra KAN");
+    expect(p2!.direccion!.id).not.toBe(p1!.direccion!.id);
+    const [vieja] = await consultar<{ n: number }>(db(), sql`SELECT COUNT(*) AS n FROM direccion WHERE id = ${p1!.direccion!.id}`);
+    expect(Number(vieja!.n)).toBe(1);
+
+    // RUT de otra organizacion (la del seed con el menor id): conflicto, sin cambios.
+    const [otra] = await consultar<{ rut: string }>(db(), sql`SELECT rut FROM organizacion WHERE id <> ${r.organizacionId} ORDER BY id LIMIT 1`);
+    expect(await repo.actualizarPerfil(r.usuarioId, r.organizacionId, { organizacion: { rut: otra!.rut, giro: "No" } }, [])).toEqual({ ok: false, conflicto: "rut" });
+    expect((await repo.perfil(r.usuarioId))!.organizacion.giro).toBe("Restaurante");
+    await db().execute(sql`DELETE FROM auditoria_log WHERE entidad = 'organizacion' AND entidad_id = ${r.organizacionId}`);
+    await db().execute(sql`UPDATE organizacion SET direccion_id = NULL WHERE id = ${r.organizacionId}`);
+  });
+});
+
+it("la clave temporal del admin cumple la politica de contrasena", () => {
+  for (let i = 0; i < 200; i++) expect(claveNuevaSchema.safeParse(generarClaveTemporal()).success).toBe(true);
 });

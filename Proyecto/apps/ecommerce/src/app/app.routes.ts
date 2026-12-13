@@ -1,15 +1,33 @@
 import { Routes } from "@angular/router";
-import { invitadoGuard, proveedorGuard, sesionGuard } from "./core/auth/guards";
+import { invitadoGuard, proveedorEnRevisionGuard, proveedorGuard, sesionGuard } from "./core/auth/guards";
 
 // Rutas del ecommerce. Regla de KAN-97: todo lo del catalogo se navega sin
 // cuenta; lo que compra o muestra datos propios (checkout, pedidos) lleva
 // sesionGuard.
 export const routes: Routes = [
   {
+    // Portada = tienda (2026-12-12, "tienda en portada"): categorias a la
+    // izquierda, carruseles y el catalogo, con una franja delgada de
+    // bienvenida arriba que enlaza a /como-funciona.
     path: "",
     pathMatch: "full",
-    loadComponent: () => import("./features/inicio/inicio.component").then((m) => m.InicioComponent),
+    loadComponent: () => import("./features/tienda/tienda.component").then((m) => m.TiendaComponent),
     title: "Cotizapp · Compra a distribuidores comparando precios"
+  },
+  {
+    // /tienda fue la home de productos hasta que paso a ser la portada: se
+    // redirige a / (conserva los query params) para no romper enlaces
+    // guardados ni dejar dos URL con la misma pantalla.
+    path: "tienda",
+    pathMatch: "full",
+    redirectTo: ""
+  },
+  {
+    // La bienvenida que era / (KAN-89), tal cual: propuesta, como funciona,
+    // para compradores y distribuidores, y mayor diferencia de precio hoy.
+    path: "como-funciona",
+    loadComponent: () => import("./features/como-funciona/como-funciona.component").then((m) => m.ComoFuncionaComponent),
+    title: "Cómo funciona · Cotizapp"
   },
   {
     path: "catalogo",
@@ -53,6 +71,13 @@ export const routes: Routes = [
     title: "Mis pedidos · Cotizapp"
   },
   {
+    // "Mi perfil" (2026-12-12): datos, facturacion, direccion y contrasena.
+    path: "mi-perfil",
+    canActivate: [sesionGuard],
+    loadComponent: () => import("./features/cuenta/mi-perfil.component").then((m) => m.MiPerfilComponent),
+    title: "Mi perfil · Cotizapp"
+  },
+  {
     path: "pedidos/:id",
     canActivate: [sesionGuard],
     loadComponent: () => import("./features/pedidos/pedido.component").then((m) => m.PedidoComponent),
@@ -60,8 +85,11 @@ export const routes: Routes = [
   },
   {
     // Panel del proveedor (KAN-101 en adelante): cada historia agrega su hija y su pestaña.
+    // KAN-259: con la empresa en revision solo abren documentos y perfil
+    // (proveedorEnRevisionGuard es lista blanca; lo demas lleva a documentos).
     path: "proveedor",
     canActivate: [proveedorGuard],
+    canActivateChild: [proveedorEnRevisionGuard],
     loadComponent: () => import("./features/proveedor/panel-proveedor.component").then((m) => m.PanelProveedorComponent),
     children: [
       {
@@ -79,6 +107,12 @@ export const routes: Routes = [
         path: "ventas",
         loadComponent: () => import("./features/proveedor/ventas.component").then((m) => m.VentasProveedorComponent),
         title: "Órdenes de venta · Cotizapp para distribuidores"
+      },
+      {
+        // Detalle de una orden de venta (2026-12-12): que preparar, cliente, entrega, montos, documentos e historial.
+        path: "ventas/:envioId",
+        loadComponent: () => import("./features/proveedor/detalle-venta.component").then((m) => m.DetalleVentaComponent),
+        title: "Detalle de la orden · Cotizapp para distribuidores"
       },
       {
         path: "clientes",

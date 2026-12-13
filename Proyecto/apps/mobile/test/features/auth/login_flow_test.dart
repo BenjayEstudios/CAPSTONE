@@ -34,14 +34,14 @@ void main() {
     await tester.pumpAndSettle();
     await _ingresar(tester, 'no-es-correo', '');
     expect(find.text('Correo no válido'), findsOneWidget);
-    expect(find.text('Ingresa tu clave'), findsOneWidget);
+    expect(find.text('Ingresa tu contraseña'), findsOneWidget);
   });
 
   testWidgets('clave incorrecta muestra el error y sigue en el login', (tester) async {
     await tester.pumpWidget(_app(tester, SesionEnMemoria()));
     await tester.pumpAndSettle();
     await _ingresar(tester, 'compras@elfogon.test', 'mala');
-    expect(find.text('Correo o clave incorrectos.'), findsOneWidget);
+    expect(find.text('Correo o contraseña incorrectos.'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 
@@ -62,8 +62,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Compras El Fogón'), findsOneWidget);
 
-    await tester.tap(find.text('Cerrar sesión'));
-    await tester.pumpAndSettle();
+    await tocarCerrarSesion(tester);
     expect(find.widgetWithText(FilledButton, 'Ingresar'), findsOneWidget);
     expect(local.guardada, isNull);
   });
@@ -81,6 +80,38 @@ void main() {
     }
     expect(find.descendant(of: barra, matching: find.text('Carro')), findsNothing);
     expect(find.text('Los Andes Food Service'), findsOneWidget);
+  });
+
+  testWidgets('proveedor en revisión ve la pantalla de revisión y puede cerrar sesión (KAN-259)', (tester) async {
+    final local = SesionEnMemoria();
+    await tester.pumpWidget(_app(tester, local));
+    await tester.pumpAndSettle();
+    await _ingresar(tester, 'contacto@laspalmas.test', 'Cotizapp.2026');
+
+    expect(find.text('Tu cuenta está en revisión'), findsOneWidget);
+    expect(find.textContaining('Sube tus documentos desde la web en cotizapp.duckdns.org'), findsOneWidget);
+    expect(find.text('Las Palmas'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(local.guardada, isNotNull);
+
+    // Debajo del estado de los documentos (2026-12-12): se lleva a la vista.
+    final salir = find.widgetWithText(FilledButton, 'Cerrar sesión');
+    await tester.ensureVisible(salir);
+    await tester.pumpAndSettle();
+    await tester.tap(salir);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Ingresar'), findsOneWidget);
+    expect(local.guardada, isNull);
+  });
+
+  testWidgets('con la sesión guardada en revisión abre directo en la pantalla de revisión', (tester) async {
+    final json = (await tester.runAsync(() => const AuthFakeDatasource(latencia: Duration.zero)
+        .login(email: 'contacto@laspalmas.test', clave: 'Cotizapp.2026')))!;
+    await tester.pumpWidget(_app(tester, SesionEnMemoria(sesionAJson(sesionDesdeJson(json)))));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tu cuenta está en revisión'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
   });
 
   testWidgets('atrás desde otra pestaña vuelve a la primera', (tester) async {

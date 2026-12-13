@@ -67,6 +67,18 @@ describe("authInterceptor", () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it("las rutas publicas de recuperacion no llevan token ni redirigen ante 401", () => {
+    session.iniciar("tok", usuario);
+    for (const ruta of ["/auth/recuperar", "/auth/restablecer"]) {
+      http.post(`${environment.apiUrl}${ruta}`, {}).subscribe({ error: () => undefined });
+      const req = ctrl.expectOne(`${environment.apiUrl}${ruta}`);
+      expect(req.request.headers.has("Authorization")).toBeFalse();
+      req.flush({}, { status: 401, statusText: "Unauthorized" });
+    }
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(session.token()).toBe("tok");
+  });
+
   it("otros errores no tocan la sesion", () => {
     session.iniciar("tok", usuario);
     http.get(`${environment.apiUrl}/x`).subscribe({ error: () => undefined });

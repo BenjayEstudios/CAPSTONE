@@ -6,6 +6,7 @@ import { PaginaOrdenes, PedidosService } from "../../core/pedidos/pedidos.servic
 import { SessionState } from "../../core/state/session.state";
 import { formatearClp } from "../../shared/formato";
 import { estadoEnvio, estadoOrden, FILTROS_PEDIDOS, tonoOrden } from "./estados";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 const fecha = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", year: "numeric" });
 const TAMANO = 10;
@@ -16,7 +17,7 @@ const TAMANO = 10;
 @Component({
   selector: "app-pedidos",
   standalone: true,
-  imports: [RouterLink],
+  imports: [CargandoComponent, RouterLink],
   templateUrl: "./pedidos.component.html",
   styleUrl: "./pedidos.component.css"
 })

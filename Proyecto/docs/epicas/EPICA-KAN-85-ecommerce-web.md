@@ -157,6 +157,24 @@ Además tiene KAN-238 (regresión en QA), KAN-239 (protección de ramas), KAN-24
 el 11-12, [entrada](../cambios/2026-12-11-busquedas-sin-resultado-para-el-proveedor.md)), en
 [EPICA-KAN-88](EPICA-KAN-88-plataforma.md#asignados-al-equipo-el-11-12).
 
+### Revisión del 12-12: órdenes del proveedor (sin ticket propio)
+
+Revisión de Samuel sobre "Órdenes de venta". Implementado el 12-12 y
+pendiente de integrar en `dev-smy`
+([entrada](../cambios/2026-12-12-ordenes-del-proveedor.md)):
+
+- detalle completo de cada orden en su propia página (reemplaza el
+  desplegable de KAN-245);
+- badge y aviso de nueva orden;
+- correo al comprador por cada cambio de estado;
+- filtros en la URL en Órdenes, Clientes, Mis productos, Inventario, Demanda
+  y Calificaciones;
+- anulación de productos por motivo, con reembolso parcial
+  ([decisión](../decisiones/REEMBOLSOS-Y-ANULACIONES.md));
+- la calificación del comprador en el detalle de la orden.
+
+Si se crea un ticket en Jira, va aquí.
+
 ## Dependencias
 
 Casi todo depende de la API (KAN-88): auth (KAN-144), catálogo y comparador

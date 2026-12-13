@@ -2,6 +2,7 @@
 .cabecera h2 { margin: 0; }
 .filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 16px; }
 .filtros .field { min-width: 150px; }
+.filtros .corto { min-width: 110px; max-width: 150px; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .layout.con-detalle { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 @media (max-width: 1100px) { .layout.con-detalle { grid-template-columns: minmax(0, 1fr); } }

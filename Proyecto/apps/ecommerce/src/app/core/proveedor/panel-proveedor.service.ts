@@ -1,6 +1,8 @@
 import { inject, Injectable } from "@angular/core";
 import { firstValueFrom } from "rxjs";
 import { ApiClient } from "../api/api.client";
+import type { ProveedorDocumentoTipo } from "@cotizapp/documentos-proveedor";
+import type { TipoCuentaBancaria } from "@cotizapp/bancos";
 
 // Datos del panel del proveedor (KAN-101). Mismas formas que el contrato de
 // la app movil (GET /estadisticas/proveedor/ventas y GET /alertas/proveedor).
@@ -25,7 +27,7 @@ export interface VentasProveedor {
 
 export interface AlertasProveedor {
   documentos: Array<{
-    tipo: "carpeta_tributaria" | "resolucion_sanitaria" | "vigencia";
+    tipo: TipoDocumento;
     venceEn: string | null;
     revision: "pendiente" | "aprobado" | "rechazado" | null;
     estado: "al_dia" | "por_vencer" | "vencido" | "falta";
@@ -107,6 +109,8 @@ export interface PerfilProveedor {
   ofreceDespacho: boolean;
   ofreceRetiro: boolean;
   banco: string | null;
+  /** 2026-12-12: tipo de cuenta para la nomina de pago. Opcional con un backend anterior. */
+  tipoCuentaBancaria?: TipoCuentaBancaria | null;
   cuentaBancaria: string | null;
   estado: "activa" | "en_revision" | "suspendida";
   comisionPct: number | null;
@@ -138,6 +142,7 @@ export interface CambiosPerfil {
   ofreceDespacho?: boolean;
   ofreceRetiro?: boolean;
   banco?: string | null;
+  tipoCuentaBancaria?: TipoCuentaBancaria | null;
   cuentaBancaria?: string | null;
 }
 
@@ -178,11 +183,21 @@ export interface PuntoRetiroProveedor {
   direccion: DireccionPerfil;
 }
 
-export type TipoDocumento = "carpeta_tributaria" | "resolucion_sanitaria" | "vigencia";
+/**
+ * ProveedorDocumentoTipo de @cotizapp/domain (2026-12-12: "inicio_actividades"
+ * reemplaza a "carpeta_tributaria"), leido por el alias
+ * "@cotizapp/documentos-proveedor" (ver catalogos-proveedor.ts).
+ */
+export type TipoDocumento = ProveedorDocumentoTipo;
+/** Revision de un documento: sin_subir si no hay version actual. */
+export type RevisionDocumento = "sin_subir" | "pendiente" | "aprobado" | "rechazado";
+/** TipoCuentaBancaria de @cotizapp/domain (alias "@cotizapp/bancos"). */
+export type { TipoCuentaBancaria };
 
 /** El documento vigente de un tipo (el ultimo subido). */
 export interface DocumentoSubido {
   id: number;
+  /** Ya no se sirve publicamente (KAN-259): el archivo se abre con archivoDocumento(id). */
   url: string;
   venceEn: string | null;
   vigencia: "al_dia" | "por_vencer" | "vencido";
@@ -196,13 +211,40 @@ export interface DocumentoSubido {
 export interface DocumentoExigido {
   tipo: TipoDocumento;
   nombre: string;
+  /** Que es (2026-12-12). Opcional con un backend anterior. */
+  descripcion?: string;
+  /** Donde se obtiene (2026-12-12). */
+  dondeObtener?: string;
   requiereVencimiento: boolean;
   estado: "al_dia" | "por_vencer" | "vencido" | "falta";
+  /** actual.revisionEstado o sin_subir (2026-12-12). Si no viene se calcula desde actual. */
+  revision?: RevisionDocumento;
   actual: DocumentoSubido | null;
   anteriores: number;
 }
 
-/** Una liquidacion semanal (GET /liquidaciones/mias, KAN-111). */
+/** Resumen de la revision de los tres documentos (completo = los tres aprobados). */
+export interface ResumenDocumentos {
+  aprobados: number;
+  pendientes: number;
+  rechazados: number;
+  sinSubir: number;
+  completo: boolean;
+}
+
+/** GET /proveedor/documentos */
+export interface RespuestaDocumentos {
+  items: DocumentoExigido[];
+  /** 2026-12-12. Si no viene se calcula desde items. */
+  resumen?: ResumenDocumentos;
+}
+
+/**
+ * Una liquidacion (GET /liquidaciones/mias, KAN-111). Desde 2026-12-12 puede
+ * ser semanal o anticipada (la pide el proveedor, con comision de anticipo);
+ * montoNeto = montoBruto - comision - comisionAnticipo. Los campos nuevos son
+ * opcionales para no romper con un backend anterior (= semanal, 0, null).
+ */
 export interface Liquidacion {
   id: number;
   proveedorId: number;
@@ -213,6 +255,88 @@ export interface Liquidacion {
   montoNeto: number;
   estado: "pendiente" | "pagada";
   pagadaEn: string | null;
+  tipo?: "semanal" | "anticipada";
+  comisionAnticipo?: number;
+  corridaId?: number | null;
+}
+
+/** GET /liquidaciones/anticipada: vista previa del deposito anticipado (no escribe). */
+export interface VistaPreviaAnticipada {
+  disponible: boolean;
+  motivo: "SOLICITUD_PENDIENTE" | "SIN_PENDIENTES" | "ANTICIPO_ABIERTO" | "MONTO_INSUFICIENTE" | null;
+  mensaje: string | null;
+  acumulado: { envios: number; montoBruto: number; comision: number; montoNeto: number; desde: string | null; hasta: string | null };
+  comisionAnticipo: number;
+  netoARecibir: number;
+  tramo: string | null;
+  tramos: string[];
+  solicitudAbierta: Liquidacion | null;
+  /**
+   * Seleccion de entregas (2026-12-12, tarde). `elegibles` trae SIEMPRE todas
+   * las entregas que se pueden adelantar (por fecha de entrega); `seleccion`,
+   * los ids con que se calcularon `acumulado`, `comisionAnticipo` y
+   * `netoARecibir`. Opcionales: sin `elegibles` (backend anterior) la pantalla
+   * adelanta todo, sin tabla.
+   */
+  elegibles?: EnvioElegibleAnticipo[];
+  seleccion?: number[];
+  /**
+   * Aprobacion del admin (contrato v2, 2026-12-12): la solicitud esperando
+   * aprobacion (motivo SOLICITUD_PENDIENTE; sus entregas no vienen en
+   * `elegibles`) y las ultimas 5 del proveedor, mas nuevas primero.
+   */
+  solicitudPendiente?: SolicitudAnticipo | null;
+  solicitudes?: SolicitudAnticipo[];
+}
+
+export type EstadoSolicitudAnticipo = "pendiente" | "aprobada" | "rechazada" | "cancelada";
+
+/**
+ * Solicitud de deposito anticipado (contrato v2): el POST del proveedor la
+ * crea `pendiente` y reserva sus entregas; el admin la aprueba (ahi se
+ * liquida) o la rechaza con motivo; el proveedor puede cancelarla.
+ * montoNeto = lo que recibiria (bruto - comision - comisionAnticipo).
+ */
+export interface SolicitudAnticipo {
+  id: number;
+  proveedorId: number;
+  proveedorNombre?: string;
+  estado: EstadoSolicitudAnticipo;
+  cantidadEnvios: number;
+  montoBruto: number;
+  comision: number;
+  comisionAnticipo: number;
+  montoNeto: number;
+  tramo: string | null;
+  envios: Array<Omit<EnvioElegibleAnticipo, "cliente"> & { cliente?: string }>;
+  solicitadaEn: string;
+  resueltaEn: string | null;
+  motivoRechazo: string | null;
+  liquidacionId: number | null;
+}
+
+/** Una entrega entregada y sin liquidar que se puede adelantar. montoNeto = montoBruto - comision (lo que recibiria el martes). */
+export interface EnvioElegibleAnticipo {
+  envioId: number;
+  ordenId: number;
+  ordenCodigo: string;
+  cliente: string;
+  entregadoEn: string;
+  montoBruto: number;
+  comision: number;
+  montoNeto: number;
+}
+
+/**
+ * 201 de POST /liquidaciones/anticipada. Contrato v2: `{ solicitud }` (queda
+ * pendiente de aprobacion, no liquida). Un backend anterior liquidaba al tiro
+ * y devolvia `{ liquidacion, corridaId, envios? }`: se toleran las dos formas.
+ */
+export interface RespuestaAnticipada {
+  solicitud?: SolicitudAnticipo;
+  liquidacion?: Liquidacion;
+  corridaId?: number | null;
+  envios?: number[];
 }
 
 /** GET /liquidaciones/mias/:id: con los envios incluidos. */
@@ -276,8 +400,8 @@ export class PanelProveedorService {
   }
 
   // ---- Documentos (KAN-110)
-  documentos(): Promise<{ items: DocumentoExigido[] }> {
-    return firstValueFrom(this.api.get<{ items: DocumentoExigido[] }>("/proveedor/documentos"));
+  documentos(): Promise<RespuestaDocumentos> {
+    return firstValueFrom(this.api.get<RespuestaDocumentos>("/proveedor/documentos"));
   }
 
   /** El archivo va en multipart; tipo y vencimiento en la query. */
@@ -289,6 +413,14 @@ export class PanelProveedorService {
     return firstValueFrom(this.api.post(`/proveedor/documentos?${q}`, datos));
   }
 
+  /**
+   * KAN-259: el archivo de un documento propio (PDF, JPG o PNG). Va con el
+   * token, por eso se pide como blob y no se abre el campo `url` directo.
+   */
+  archivoDocumento(id: number): Promise<Blob> {
+    return firstValueFrom(this.api.getBlob(`/proveedor/documentos/${id}/archivo`));
+  }
+
   // ---- Liquidaciones (KAN-111)
   liquidaciones(pagina = 1, tamano = 20): Promise<{ items: Liquidacion[]; total: number; pagina: number; totalPaginas: number }> {
     return firstValueFrom(this.api.get(`/liquidaciones/mias?pagina=${pagina}&tamano=${tamano}`));
@@ -296,6 +428,33 @@ export class PanelProveedorService {
 
   liquidacion(id: number): Promise<LiquidacionDetalle> {
     return firstValueFrom(this.api.get<LiquidacionDetalle>(`/liquidaciones/mias/${id}`));
+  }
+
+  /**
+   * Vista previa del deposito anticipado (2026-12-12). Con `envios` calcula
+   * solo esa seleccion (`?envios=12,15`); sin `envios` (o vacio), todas las
+   * entregas pendientes, como antes. `?envios=` vacio seria un 400: no se manda.
+   * 409 ENVIO_NO_ELEGIBLE si algun id ya no se puede adelantar.
+   */
+  anticipada(envios?: readonly number[]): Promise<VistaPreviaAnticipada> {
+    const q = envios?.length ? `?envios=${envios.join(",")}` : "";
+    return firstValueFrom(this.api.get<VistaPreviaAnticipada>(`/liquidaciones/anticipada${q}`));
+  }
+
+  /**
+   * Confirma el deposito anticipado con el neto que el proveedor vio y, si
+   * eligio, las entregas a adelantar (sin `envios` = todas). 409:
+   * ENVIO_NO_ELEGIBLE, ACUMULADO_CAMBIO, SIN_PENDIENTES, ANTICIPO_ABIERTO,
+   * MONTO_INSUFICIENTE o LIQUIDACION_EN_CURSO.
+   */
+  solicitarAnticipada(netoConfirmado: number, envios?: readonly number[]): Promise<RespuestaAnticipada> {
+    const body = envios?.length ? { envios: [...envios], netoConfirmado } : { netoConfirmado };
+    return firstValueFrom(this.api.post<RespuestaAnticipada>("/liquidaciones/anticipada", body));
+  }
+
+  /** Cancela una solicitud pendiente (libera sus entregas). 409 SOLICITUD_NO_PENDIENTE, 404 SOLICITUD_NO_ENCONTRADA. */
+  cancelarSolicitudAnticipo(id: number): Promise<{ solicitud: SolicitudAnticipo }> {
+    return firstValueFrom(this.api.post<{ solicitud: SolicitudAnticipo }>(`/liquidaciones/anticipada/solicitudes/${id}/cancelar`, {}));
   }
 
   perfil(): Promise<PerfilProveedor> {

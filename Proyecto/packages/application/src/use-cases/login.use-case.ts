@@ -25,9 +25,15 @@ export function aSesionConOrganizacion(ctx: UsuarioConContexto): UsuarioSesionCo
     organizacion: {
       id: ctx.organizacion.id,
       nombre: ctx.organizacion.nombre ?? "",
-      tipo: ctx.organizacion.tipo
+      tipo: ctx.organizacion.tipo,
+      estado: ctx.organizacion.estado
     }
   };
+}
+
+/** KAN-259: activa, o proveedor en revision (entra a subir sus documentos). */
+export function puedeIniciarSesion(org: Pick<UsuarioConContexto["organizacion"], "tipo" | "estado">): boolean {
+  return org.estado === "activa" || (org.tipo === "proveedor" && org.estado === "en_revision");
 }
 
 // POST /auth/login (KAN-144): login unico de ecommerce, mobile y admin-site.
@@ -36,6 +42,10 @@ export function aSesionConOrganizacion(ctx: UsuarioConContexto): UsuarioSesionCo
 // /auth/admin/mfa (o /auth/admin/mfa/enrolar si enrolar = true).
 // El usuario "invitado" puede entrar: su primer acceso lo pasa a activo
 // (registrarUltimoAcceso), igual que en el login del admin.
+// KAN-259: el proveedor "en_revision" tambien entra, con acceso restringido
+// (usuario.organizacion.estado = "en_revision"; requirePermiso le responde
+// 403 PROVEEDOR_EN_REVISION salvo en documentos y perfil). Una organizacion
+// suspendida, o un cliente/interno que no este activo, sigue sin entrar.
 export function login(deps: {
   usuarioRepository: UsuarioRepository;
   firmarToken: (claims: TokenClaims) => string;
@@ -54,7 +64,7 @@ export function login(deps: {
     // Mismo error si el email no existe o la clave no calza.
     if (!ctx || !claveOk) throw credencialesInvalidas();
     // Solo despues de validar la clave se revela el estado de la cuenta.
-    if (ctx.usuario.estado === "suspendido" || ctx.organizacion.estado !== "activa") throw noActivo();
+    if (ctx.usuario.estado === "suspendido" || !puedeIniciarSesion(ctx.organizacion)) throw noActivo();
 
     if (exigeMfa(ctx)) {
       if (!deps.mfa) {

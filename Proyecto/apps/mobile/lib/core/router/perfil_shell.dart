@@ -5,10 +5,13 @@ import '../theme/app_theme.dart';
 // Scaffold con la barra de navegación inferior de cada perfil. Cada pestaña
 // es una rama de StatefulShellRoute y conserva su propio stack.
 class PerfilShell extends StatelessWidget {
-  const PerfilShell({super.key, required this.shell, required this.destinos});
+  const PerfilShell({super.key, required this.shell, required this.destinos, this.envolver});
 
   final StatefulNavigationShell shell;
   final List<NavigationDestination> destinos;
+  // Para envolver el contenido del perfil (el distribuidor escucha ahí si
+  // llega una orden nueva).
+  final Widget Function(Widget hijo)? envolver;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +24,7 @@ class PerfilShell extends StatelessWidget {
       },
       child: Scaffold(
         backgroundColor: AppColors.fondo,
-        body: shell,
+        body: envolver?.call(shell) ?? shell,
         // Barra petróleo con las esquinas de arriba redondeadas (diseño
         // Laguna); colores e indicador en navigationBarTheme.
         bottomNavigationBar: ClipRRect(

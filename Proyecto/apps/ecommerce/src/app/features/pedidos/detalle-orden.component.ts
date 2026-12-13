@@ -6,6 +6,7 @@ import { formatearClp, plazo } from "../../shared/formato";
 import { CalificarEnvioComponent } from "./calificar-envio.component";
 import { SeguimientoCourierComponent } from "./seguimiento-courier.component";
 import { estadoEnvio, PasoSeguimiento, pasosEnvio } from "./estados";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 // Medio de pago. Con tarjeta se nombra la pasarela con la que se pago
 // (campo `pasarela` de la orden, el mismo criterio que la app):
@@ -58,6 +59,11 @@ export function entregaEstimada(o: Pick<OrdenDetalle, "pagadoEn">, e: Pick<Envio
   return new Date(desde.getTime() + e.plazoHoras * 3600_000);
 }
 
+/** Texto del motivo con que el distribuidor anulo una linea (2026-12-12). */
+export function textoMotivoAnulacion(m: string | null | undefined): string {
+  return ({ sin_stock: "sin stock", producto_danado: "producto dañado", error_precio: "error de precio" } as Record<string, string>)[m ?? ""] ?? "otro motivo";
+}
+
 // Detalle consolidado de una orden (KAN-96): folio, medio de pago y totales,
 // y por cada distribuidor sus lineas, modalidad (despacho o retiro, con el
 // punto), plazo y estado, con los documentos tributarios. Lo usa el resultado
@@ -65,7 +71,7 @@ export function entregaEstimada(o: Pick<OrdenDetalle, "pagadoEn">, e: Pick<Envio
 @Component({
   selector: "app-detalle-orden",
   standalone: true,
-  imports: [CalificarEnvioComponent, SeguimientoCourierComponent],
+  imports: [CargandoComponent, CalificarEnvioComponent, SeguimientoCourierComponent],
   templateUrl: "./detalle-orden.component.html",
   styleUrl: "./detalle-orden.component.css"
 })
@@ -80,6 +86,7 @@ export class DetalleOrdenComponent {
   readonly errorPdf = signal<string | null>(null);
 
   readonly clp = formatearClp;
+  readonly motivoAnulacion = textoMotivoAnulacion;
   readonly plazo = plazo;
   readonly textoDireccion = textoDireccion;
   readonly nombreDocumento = nombreDocumento;
