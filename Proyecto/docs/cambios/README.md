@@ -10,6 +10,10 @@ qué, y qué archivos toca.
 
 | Fecha | Cambio | Épica | Ticket |
 |---|---|---|---|
+| 2026-12-12 | [Lámina de conclusiones rediseñada: frase, tres cifras y próximos pasos, sin viñetas](2026-12-12-lamina-conclusiones-redisenada.md) | KAN-203 | KAN-205 |
+| 2026-12-12 | [Flujo de caja ajustado adoptado en la presentación (lámina 6), R5 de riesgos y guiones](2026-12-12-flujo-ajustado-adoptado.md) | KAN-202, KAN-203 | KAN-205 |
+| 2026-12-12 | [Guiones desde la versión de Samuel (16 diapositivas) y flujo de caja con escenario de gastos ajustado](2026-12-12-guion-version-samuel-y-flujo-ajustado.md) | KAN-202, KAN-203 | KAN-205 |
+| 2026-12-12 | [Matriz de riesgos: lámina en la presentación oficial, Excel con fórmulas y mapa de calor](2026-12-12-matriz-de-riesgos.md) | KAN-202, KAN-203 | KAN-205 |
 | 2026-12-12 | [Presentación y guiones al día con la versión desplegada en QA (32 tablas, 12 migraciones, 2.160 pruebas, IA en la app)](2026-12-12-presentacion-con-la-version-de-qa.md) | KAN-202, KAN-203 | KAN-205 |
 | 2026-12-12 | [Prueba de Documentos del proveedor que fallaba a veces en CI: un `afterEach` verificaba un `HttpTestingController` que el caso de textos no asignaba (orden aleatorio de Jasmine)](2026-12-12-test-documentos-intermitente.md) | KAN-85 | KAN-110 |
 | 2026-12-12 | [Test del emisor de webhooks determinista: el primer `fetch` en frío pasaba de los 200 ms en CI](2026-12-12-test-webhook-intermitente.md) | KAN-88 | KAN-228 |

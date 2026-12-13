@@ -200,12 +200,41 @@ FILAS_SUP = [
     (None, "Evaluación", None, None),
     ("tasaDesc", "Tasa de descuento anual para el VAN (%)", "d", "Supuesto: 25 % anual, costo de oportunidad de un emprendimiento; sobre el costo del crédito de consumo (≈ 24 %)."),
 ]
-ESCENARIO_FILA = 4
+ESCENARIO_FILA, GASTOS_FILA = 4, 5
+# Palancas del escenario de gastos (12-12): columna B = actual (fórmula que lee el supuesto de arriba),
+# C = ajustado (editable), E = la que elige el selector «gastos».
+PALANCAS = [
+    ("g_sueldoT1", "sueldoT1", "Sueldos del equipo, tramo 1 ($ al mes, total)", "n", "sueldos", "Ajustado: los socios no se pagan sueldo el primer año (aporte de trabajo); viven de otra fuente."),
+    ("g_sueldoDesde2", "sueldoDesde2", "Sueldos: mes en que parte el tramo 2", "n", "13", "Mes 13: después del equilibrio del ajustado (mes 7)."),
+    ("g_sueldoT2", "sueldoT2", "Sueldos, tramo 2 ($ al mes, total)", "n", "sueldos", "Ajustado: medio sueldo, $250.000 por socio."),
+    ("g_sueldoDesde3", "sueldoDesde3", "Sueldos: mes en que parte el tramo 3", "n", "25", "Mes 25."),
+    ("g_sueldoT3", "sueldoT3", "Sueldos, tramo 3 ($ al mes, total)", "n", "sueldos", "Sueldo completo: $500.000 por socio, como en el actual."),
+    ("g_mktT1", "mktT1", "Marketing, tramo 1 ($ al mes)", "n", "mkt", "Ajustado: los primeros 6 meses la captación es en terreno, por los socios (proveedores ancla)."),
+    ("g_mktDesde2", "mktDesde2", "Marketing: mes en que parte el tramo 2", "n", "7", "Mes 7: termina la gracia de los primeros proveedores."),
+    ("g_mktT2", "mktT2", "Marketing, tramo 2 ($ al mes)", "n", "mkt", "Ajustado: $200.000 mientras se valida la captación pagada."),
+    ("g_mktDesde3", "mktDesde3", "Marketing: mes en que parte el tramo 3", "n", "19", "Mes 19."),
+    ("g_mktT3", "mktT3", "Marketing, tramo 3 ($ al mes)", "n", "mkt", "Igual que el actual: $300.000."),
+    ("g_otrosT1", "otrosT1", "Contabilidad y herramientas, tramo 1 ($ al mes)", "n", "otros", "Ajustado: contador por boleta de honorarios el primer año, con pocos documentos."),
+    ("g_otrosDesde2", "otrosDesde2", "Contabilidad: mes en que parte el tramo 2", "n", "13", "Mes 13."),
+    ("g_otrosT2", "otrosT2", "Contabilidad y herramientas, tramo 2 ($ al mes)", "n", "otros", "Igual que el actual: $80.000."),
+    ("g_infra1", "infra1", "DigitalOcean, tramo 1 (US$ al mes)", "d", "infra1", "Ajustado: nivel QA (un droplet de 2 GB US$12 + Spaces US$5 para respaldos fuera) mientras haya pocos proveedores."),
+    ("g_infraDesde2", "infraDesde2", "DigitalOcean: mes en que parte el tramo 2", "n", "13", "Ajustado: mes 19, cuando el base llega a ~30 proveedores."),
+    ("g_infra2", "infra2", "DigitalOcean, tramo 2 (US$ al mes)", "d", "infra2", "Infraestructura objetivo (INFRA-OBJETIVO.md): ~US$71."),
+    ("g_infraDesde3", "infraDesde3", "DigitalOcean: mes en que parte el tramo 3", "n", "37", "Ajustado: mes 49, cuando el base llega a ~70 proveedores."),
+    ("g_infra3", "infra3", "DigitalOcean, tramo 3 (US$ al mes)", "d", "infra3", "Techo del rango: US$150."),
+    ("g_factMes", "factMes", "Mes desde el que se paga facturación electrónica", "n", "factMes", "Ajustado: mes 13; hasta ~20 proveedores alcanza el facturador gratuito del SII."),
+    ("g_socioMonto", "socioMonto", "Monto de cada crédito de socio ($)", "n", "socioMonto", "Ajustado: $2.000.000 c/u alcanza para el colchón de $1 M sin crédito de empresa."),
+]
 FILA_SUP, r = {}, 7
 for clave, *_ in FILAS_SUP:
     if clave:
         FILA_SUP[clave] = r
     r += 1
+FILA_PAL = r + 1  # título del grupo de palancas en r
+for nombre, *_ in PALANCAS:
+    FILA_SUP[nombre] = FILA_PAL
+    FILA_PAL += 1
+r = FILA_PAL
 FILA_TDM, FILA_OVR = r + 1, r + 2  # tasa mensual equivalente (fórmula) y monto manual del crédito
 
 s1 = {1: [c_txt("A1", "Cotizapp · Flujo de caja a 60 meses con créditos · supuestos", TITULO)],
@@ -215,6 +244,10 @@ s1 = {1: [c_txt("A1", "Cotizapp · Flujo de caja a 60 meses con créditos · sup
                        c_num(f"E{ESCENARIO_FILA}", E + 1, IN_N), c_txt(f"F{ESCENARIO_FILA}",
                        "Las columnas Pesimista, Base y Optimista solo cambian el volumen, los ingresos y los costos que ya estaban.", MOTIVO),
                        c_txt(f"G{ESCENARIO_FILA}", "escenario", GRIS_TXT)],
+      GASTOS_FILA: [c_txt(f"A{GASTOS_FILA}", "Escenario de gastos (1 = actual, 2 = ajustado)", TXT_B),
+                    c_num(f"E{GASTOS_FILA}", 2 if M.GASTOS == "ajustado" else 1, IN_N), c_txt(f"F{GASTOS_FILA}",
+                    "Elige la columna de las palancas de gasto (abajo, «Escenario de gastos»). No cambia ningún ingreso.", MOTIVO),
+                    c_txt(f"G{GASTOS_FILA}", "gastos", GRIS_TXT)],
       6: [c_txt(f"{x}6", t, CAB) for x, t in zip("ABCDEFG", ["Supuesto", "Pesimista", "Base", "Optimista", "Valor usado",
                                                                "Motivo o fuente", "Nombre"])]}
 r = 7
@@ -232,6 +265,15 @@ for clave, etiqueta, tipo, motivo in FILAS_SUP:
                 c_num(f"E{r}", M.UNICO[clave], est)]
         s1[r] += [c_txt(f"F{r}", motivo, MOTIVO), c_txt(f"G{r}", clave, GRIS_TXT)]
     r += 1
+PAL_A, PAL_B = M.palancas(E, "actual"), M.palancas(E, "ajustado")
+s1[r] = [c_txt(f"A{r}", "Escenario de gastos: palancas (B = actual, C = ajustado; E = la que elige el selector «gastos»)", GRUPO)] + [c_txt(f"{x}{r}", "", GRUPO) for x in "BCDEFG"]
+for nombre, clave, etiqueta, tipo, actual, motivo in PALANCAS:
+    fr = FILA_SUP[nombre]
+    est = IN_N if tipo == "n" else IN_D
+    va, vb = PAL_A[clave], PAL_B[clave]
+    s1[fr] = [c_txt(f"A{fr}", etiqueta), c_fx(f"B{fr}", actual, va, DEC if tipo == "d" else ENT), c_num(f"C{fr}", vb, est),
+              c_txt(f"D{fr}", "—", GRIS_TXT), c_fx(f"E{fr}", f"INDEX(B{fr}:C{fr},gastos)", vb if M.GASTOS == "ajustado" else va, DEC if tipo == "d" else ENT),
+              c_txt(f"F{fr}", motivo, MOTIVO), c_txt(f"G{fr}", nombre, GRIS_TXT)]
 s1[FILA_TDM - 1] = [c_txt(f"A{FILA_TDM - 1}", "Calculados y ajustes", GRUPO)] + [c_txt(f"{x}{FILA_TDM - 1}", "", GRUPO) for x in "BCDEFG"]
 s1[FILA_TDM] = [c_txt(f"A{FILA_TDM}", "Tasa de descuento mensual equivalente"), c_fx(f"E{FILA_TDM}", "(1+tasaDesc/100)^(1/12)-1",
                 K["tasaDescMensual"], PCT), c_txt(f"F{FILA_TDM}", "Fórmula: no se edita.", MOTIVO), c_txt(f"G{FILA_TDM}", "tasaMensual", GRIS_TXT)]
@@ -243,7 +285,7 @@ s1[FILA_OVR][1] = f'<c r="E{FILA_OVR}" s="{IN_N}"/>'
 hoja_sup = hoja(s1, [52, 11, 11, 11, 13, 84, 13], congelar=7)
 
 NOMBRES = {k: f"Supuestos!$E${v}" for k, v in FILA_SUP.items()}
-NOMBRES.update(escenario=f"Supuestos!$E${ESCENARIO_FILA}", tasaMensual=f"Supuestos!$E${FILA_TDM}",
+NOMBRES.update(escenario=f"Supuestos!$E${ESCENARIO_FILA}", gastos=f"Supuestos!$E${GASTOS_FILA}", tasaMensual=f"Supuestos!$E${FILA_TDM}",
                montoManual=f"Supuestos!$E${FILA_OVR}")
 
 # ------------------------------------------------------------------ Créditos
@@ -254,7 +296,7 @@ cr = {1: [c_txt("A1", "Cotizapp · Créditos: 3 de consumo de los socios y uno a
 cache_cuota_unit = M.cuota_francesa(1.0, M.UNICO["empTasa"] / 100, M.UNICO["empPlazo"] - M.UNICO["empGracia"])
 ULT = 5 + N  # última fila de 'Flujo mensual'
 FILAS_CR = [
-    (4, "Cuota de cada crédito de socio ($)", "socioMonto*(socioTasa/100)/(1-(1+socioTasa/100)^(-socioCuotas))", F["cuotaSoc"], PESOS, "cuotaSocio"),
+    (4, "Cuota de cada crédito de socio ($)", "g_socioMonto*(socioTasa/100)/(1-(1+socioTasa/100)^(-socioCuotas))", F["cuotaSoc"], PESOS, "cuotaSocio"),
     (5, "Cuotas de los socios al mes, total ($)", "socios*cuotaSocio", F["cuotaSoc"] * M.UNICO["socios"], PESOS, None),
     (6, "Monto exacto que pide la caja ($)", f"MAX('Flujo mensual'!$AH$6:$AH${ULT})", D["kpis"]["creditoExacto"], PESOS, None),
     (7, "Crédito empresa calculado, redondeado ($)",
@@ -288,8 +330,8 @@ for i in range(N):
         c_fx(f"C{r}", f"IF(A{r}>socioMes,B{r}*socioTasa/100,0)", so["interes"], PESOS),
         c_fx(f"D{r}", f"IF(AND(A{r}>socioMes,A{r}<=socioMes+socioCuotas),cuotaSocio,0)", so["cuota"], PESOS),
         c_fx(f"E{r}", f"IF(A{r}>socioMes,D{r}-C{r},0)", so["amort"], PESOS),
-        c_fx(f"F{r}", f"B{r}+IF(A{r}=socioMes,socioMonto,0)-E{r}", so["fin"], PESOS),
-        c_fx(f"G{r}", f"IF(A{r}=socioMes,socios*socioMonto*(1-timbres/100),0)", FIL[i]["socDes"], PESOS),
+        c_fx(f"F{r}", f"B{r}+IF(A{r}=socioMes,g_socioMonto,0)-E{r}", so["fin"], PESOS),
+        c_fx(f"G{r}", f"IF(A{r}=socioMes,socios*g_socioMonto*(1-timbres/100),0)", FIL[i]["socDes"], PESOS),
         c_fx(f"H{r}", f"socios*D{r}", FIL[i]["socCuota"], PESOS),
         c_fx(f"I{r}", "0" if i == 0 else f"IF(A{r}<=empMes,0,M{p})", em["ini"], PESOS),
         c_fx(f"J{r}", f"IF(A{r}>empMes,I{r}*empTasa/100,0)", em["interes"], PESOS),
@@ -335,17 +377,17 @@ COLS = [  # (encabezado, fórmula(r, cr), clave de caché o función(i), estilo)
                                                     f"IF(J{r}<antLimite2,MIN(antTope2,J{r}*antPct2/100),J{r}*antPct3/100))", "ingAnt", PESOS),
     ("Ingresos totales", lambda r, c: f"H{r}+I{r}+K{r}", "ing", PESOS_B),
     ("Webpay (Transbank)", lambda r, c: f"E{r}*(ticket+despacho)*(credito/100*tc+(1-credito/100)*td)/100", "cWeb", PESOS),
-    ("DigitalOcean", lambda r, c: f"IF(A{r}<=12,infra1,IF(A{r}<=36,infra2,infra3))*dolar", "cInfra", PESOS),
+    ("DigitalOcean", lambda r, c: f"IF(A{r}<g_infraDesde2,g_infra1,IF(A{r}<g_infraDesde3,g_infra2,g_infra3))*dolar", "cInfra", PESOS),
     ("Correos enviados", lambda r, c: f"E{r}*correosOrden+(C{r}+D{r})*correosUsuario", "correos", ENT),
     ("Brevo", lambda r, c: f"IF(O{r}>brevoUmbral,brevoPago*dolar,0)", "cCorreo", PESOS),
     ("Lecturas con IA", lambda r, c: f"C{r}*(1-(premPct+empPct)/100)*iaUsoBasico/100*iaLectBasico+C{r}*(premPct+empPct)/100*iaLectPago",
      "lecturas", DEC),
     ("IA (Anthropic)", lambda r, c: f"Q{r}*iaCosto*dolar", "cIa", PESOS),
-    ("Facturación electrónica", lambda r, c: f"IF(A{r}>=factMes,factCosto,0)", "cFact", PESOS),
+    ("Facturación electrónica", lambda r, c: f"IF(A{r}>=g_factMes,factCosto,0)", "cFact", PESOS),
     ("Dominio .cl y Cloudflare", lambda r, c: "dominio/12", "cDom", PESOS),
-    ("Sueldos", lambda r, c: "sueldos", "cSueldos", PESOS),
-    ("Marketing", lambda r, c: "mkt", "cMkt", PESOS),
-    ("Contabilidad y herramientas", lambda r, c: "otros", "cOtros", PESOS),
+    ("Sueldos", lambda r, c: f"IF(A{r}<g_sueldoDesde2,g_sueldoT1,IF(A{r}<g_sueldoDesde3,g_sueldoT2,g_sueldoT3))", "cSueldos", PESOS),
+    ("Marketing", lambda r, c: f"IF(A{r}<g_mktDesde2,g_mktT1,IF(A{r}<g_mktDesde3,g_mktT2,g_mktT3))", "cMkt", PESOS),
+    ("Contabilidad y herramientas", lambda r, c: f"IF(A{r}<g_otrosDesde2,g_otrosT1,g_otrosT2)", "cOtros", PESOS),
     ("Puesta en marcha", lambda r, c: f"IF(A{r}=1,puestaMarcha,0)", "cMarcha", PESOS),
     ("Costos totales", lambda r, c: f"M{r}+N{r}+P{r}+R{r}+S{r}+T{r}+U{r}+V{r}+W{r}+X{r}", "cost", PESOS_B),
     ("Resultado operacional", lambda r, c: f"L{r}-Y{r}", "ebitda", PESOS_B),
@@ -404,10 +446,10 @@ filas_res = [
     ("Escenario activo", 'CHOOSE(escenario,"Pesimista","Base","Optimista")', ESCN[E], TXT_B, "Se cambia en Supuestos!E4."),
     ("Inversión máxima sin financiamiento", f"-MIN(0,MIN({AC_}))", K["inversionMaxima"], KPI, "El peor saldo de caja si nadie presta nada."),
     ("Mes de la inversión máxima", f"INDEX({A_},MATCH(MIN({AC_}),{AC_},0))", K["mesInversionMaxima"], ENT, None),
-    ("Aporte de los socios (3 créditos de consumo)", "socios*socioMonto", M.UNICO["socios"] * M.UNICO["socioMonto"], PESOS, None),
+    ("Aporte de los socios (3 créditos de consumo)", "socios*g_socioMonto", M.UNICO["socios"] * M.palancas(E)["socioMonto"], PESOS, None),
     ("Crédito empresa calculado", "creditoCalculado", K["creditoEmpresa"], KPI,
      "Mínimo, redondeado a $500.000, para que el saldo nunca baje del colchón (Créditos!B7)."),
-    ("Mes que define el monto del crédito", f'IF(MAX({AH_})=0,"no hace falta crédito",MATCH(MAX({AH_}),{AH_},0))', K["mesCritico"], ENT, "El mes en que la caja queda más justa."),
+    ("Mes que define el monto del crédito", f'IF(MAX({AH_})=0,"no hace falta crédito",MATCH(MAX({AH_}),{AH_},0))', "no hace falta crédito" if not K["creditoExacto"] else K["mesCritico"], ENT, "El mes en que la caja queda más justa."),
     ("Cuota de cada crédito de socio", "cuotaSocio", K["cuotaSocio"], PESOS, None),
     ("Cuotas de los 3 socios al mes", "socios*cuotaSocio", K["cuotaSociosTotal"], PESOS, None),
     ("Pago del crédito empresa en la gracia (solo intereses)", "montoEmpresa*empTasa/100", K["interesGraciaEmpresa"], PESOS, None),
@@ -452,6 +494,23 @@ for etq, va, fx, vn, est in COMP:
     rs[r] = [c_txt(f"A{r}", etq, TXT_B), c_num(f"B{r}", va, est), c_fx(f"C{r}", fx, vn, est)]
 r += 1
 rs[r] = [c_txt(f"A{r}", "La columna «Anterior» es fija: sale de PROYECCION-DE-GANANCIAS.md (36 meses, sin costos nuevos, sin créditos ni impuesto).", SUBT)]
+r += 2
+rs[r] = [c_txt(f"A{r}", "Escenario de gastos: actual contra ajustado (escenario base)", CAB), c_txt(f"B{r}", "Actual", CAB), c_txt(f"C{r}", "Ajustado", CAB)]
+COMP_G = [("Inversión máxima sin financiamiento", "inversionMaxima", PESOS), ("Crédito de la empresa necesario", "creditoEmpresa", PESOS),
+          ("Mes de equilibrio", "equilibrio", ENT), ("Caja positiva sin crédito (payback)", "cajaPositivaSinCredito", ENT),
+          ("Saldo mínimo con los créditos", "saldoMinimo", PESOS), ("VAN al 25 % anual", "vanProyecto", PESOS), ("TIR anual", "tirAnual", PCT)]
+_g = M.GASTOS
+M.GASTOS = "actual"; KA_ = M.kpis(E)
+M.GASTOS = "ajustado"; KB_ = M.kpis(E)
+M.GASTOS = _g
+for etq, k_, est in COMP_G:
+    r += 1
+    rs[r] = [c_txt(f"A{r}", etq, TXT_B), c_num(f"B{r}", KA_[k_], est), c_num(f"C{r}", KB_[k_], est)]
+r += 1
+rs[r] = [c_txt(f"A{r}", "Tabla fija, calculada con flujo_caja_modelo.py. Para ver el flujo completo de un escenario, cambia «gastos» en Supuestos (fila 5): todo el libro se recalcula.", SUBT)]
+r += 0
+if False:
+    rs[r] = [c_txt(f"A{r}", "La columna «Anterior» es fija: sale de PROYECCION-DE-GANANCIAS.md (36 meses, sin costos nuevos, sin créditos ni impuesto).", SUBT)]
 FILA_GRAF = r + 2
 rs[FILA_GRAF - 1] = [c_txt(f"A{FILA_GRAF - 1}", "Saldo de caja mes a mes: sin financiamiento, con los créditos y el colchón de $1.000.000.", SUBT)]
 hoja_res = hoja(rs, [64, 22, 100], extra_despues='<drawing r:id="rId1"/>', alto=30)

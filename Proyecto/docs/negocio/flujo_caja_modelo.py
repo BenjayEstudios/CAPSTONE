@@ -58,6 +58,41 @@ UNICO = {
 
 SEMANAS_MES = 52 / 12
 
+# Escenario de gastos (12-12): "actual" = los supuestos de arriba; "ajustado" =
+# escenario lean con palancas de gasto y de tiempo. No cambia ningún ingreso.
+# Cada palanca es un tramo por mes: valor 1 hasta el mes "Desde2", valor 2
+# hasta el mes "Desde3" y valor 3 desde ahí.
+PALANCAS_AJUSTADO = {
+    "sueldoT1": 0, "sueldoDesde2": 13, "sueldoT2": 750000, "sueldoDesde3": 25, "sueldoT3": 1500000,
+    "mktT1": 100000, "mktDesde2": 7, "mktT2": 200000, "mktDesde3": 19, "mktT3": 300000,
+    "otrosT1": 40000, "otrosDesde2": 13, "otrosT2": 80000,
+    "infra1": 18, "infraDesde2": 19, "infra2": 71, "infraDesde3": 49, "infra3": 150,
+    "factMes": 13,
+    "socioMonto": 2000000,
+}
+GASTOS = "ajustado"   # "actual" o "ajustado"; el ajustado se adoptó el 12-12
+
+
+def palancas(e, gastos=None):
+    """Palancas de gasto del escenario de gastos activo (por defecto, GASTOS)."""
+    g = gastos or GASTOS
+    if g == "ajustado":
+        return dict(PALANCAS_AJUSTADO)
+    s, mk, ot = val("sueldos", e), val("mkt", e), val("otros", e)
+    return {"sueldoT1": s, "sueldoDesde2": 13, "sueldoT2": s, "sueldoDesde3": 25, "sueldoT3": s,
+            "mktT1": mk, "mktDesde2": 7, "mktT2": mk, "mktDesde3": 19, "mktT3": mk,
+            "otrosT1": ot, "otrosDesde2": 13, "otrosT2": ot,
+            "infra1": UNICO["infra1"], "infraDesde2": 13, "infra2": UNICO["infra2"], "infraDesde3": 37,
+            "infra3": UNICO["infra3"], "factMes": UNICO["factMes"], "socioMonto": UNICO["socioMonto"]}
+
+
+def tramo(m, v1, d2, v2, d3=None, v3=None):
+    if m < d2:
+        return v1
+    if d3 is None or m < d3:
+        return v2
+    return v3
+
 
 def val(k, e):
     return POR_ESCENARIO[k][e] if k in POR_ESCENARIO else UNICO[k]
@@ -110,6 +145,7 @@ def operacion(e):
     """Ingresos y costos de la operación, mes a mes, sin financiamiento ni impuesto."""
     g = lambda k: val(k, e)
     P = lambda m: interp(m, g("prov1"), g("prov12"), g("prov36"), g("prov60"))
+    L = palancas(e)
     filas = []
     for m in range(1, MESES + 1):
         prov = P(m)
@@ -123,21 +159,24 @@ def operacion(e):
         ing_ant = prov * g("antPct") / 100 * g("antVeces") * tarifa_anticipo(monto_ant)
         fee = (g("credito") / 100 * g("tc") + (1 - g("credito") / 100) * g("td")) / 100
         c_web = ordn * (g("ticket") + g("despacho")) * fee
-        c_infra = (g("infra1") if m <= 12 else g("infra2") if m <= 36 else g("infra3")) * g("dolar")
+        c_infra = tramo(m, L["infra1"], L["infraDesde2"], L["infra2"], L["infraDesde3"], L["infra3"]) * g("dolar")
         correos = ordn * g("correosOrden") + (prov + comp) * g("correosUsuario")
         c_correo = g("brevoPago") * g("dolar") if correos > g("brevoUmbral") else 0.0
         pago_pct = (g("premPct") + g("empPct")) / 100
         lecturas = prov * (1 - pago_pct) * g("iaUsoBasico") / 100 * g("iaLectBasico") + prov * pago_pct * g("iaLectPago")
         c_ia = lecturas * g("iaCosto") * g("dolar")
-        c_fact = g("factCosto") if m >= g("factMes") else 0.0
+        c_fact = g("factCosto") if m >= L["factMes"] else 0.0
+        c_sueldos = tramo(m, L["sueldoT1"], L["sueldoDesde2"], L["sueldoT2"], L["sueldoDesde3"], L["sueldoT3"])
+        c_mkt = tramo(m, L["mktT1"], L["mktDesde2"], L["mktT2"], L["mktDesde3"], L["mktT3"])
+        c_otros = tramo(m, L["otrosT1"], L["otrosDesde2"], L["otrosT2"])
         c_dom = g("dominio") / 12
         c_marcha = g("puestaMarcha") if m == 1 else 0.0
         ing = ing_com + ing_planes + ing_ant
-        cost = (c_web + c_infra + c_correo + c_ia + c_fact + c_dom + g("sueldos") + g("mkt") + g("otros") + c_marcha)
+        cost = (c_web + c_infra + c_correo + c_ia + c_fact + c_dom + c_sueldos + c_mkt + c_otros + c_marcha)
         filas.append(dict(m=m, prov=prov, comp=comp, ord=ordn, gmv=gmv, fuera=fuera, ingCom=ing_com,
                           ingPlanes=ing_planes, montoAnt=monto_ant, ingAnt=ing_ant, ing=ing, cWeb=c_web,
                           cInfra=c_infra, correos=correos, cCorreo=c_correo, lecturas=lecturas, cIa=c_ia,
-                          cFact=c_fact, cDom=c_dom, cSueldos=g("sueldos"), cMkt=g("mkt"), cOtros=g("otros"),
+                          cFact=c_fact, cDom=c_dom, cSueldos=c_sueldos, cMkt=c_mkt, cOtros=c_otros,
                           cMarcha=c_marcha, cost=cost, ebitda=ing - cost))
     return filas
 
@@ -155,7 +194,7 @@ def impuesto(resultados, tasa_pct):
 def flujo(e, monto_empresa):
     op = operacion(e)
     g = lambda k: val(k, e)
-    soc, cuota_soc = tabla_credito(g("socioMonto"), g("socioTasa"), g("socioCuotas"), 0, g("socioMes"))
+    soc, cuota_soc = tabla_credito(palancas(e)["socioMonto"], g("socioTasa"), g("socioCuotas"), 0, g("socioMes"))
     emp, cuota_emp = tabla_credito(monto_empresa, g("empTasa"), g("empPlazo") - g("empGracia"), g("empGracia"), g("empMes"))
     imp_sf = impuesto([o["ebitda"] for o in op], g("impuesto"))
     imp_cf = impuesto([o["ebitda"] - emp[i]["interes"] for i, o in enumerate(op)], g("impuesto"))
