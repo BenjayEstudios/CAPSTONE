@@ -1,7 +1,8 @@
 # Flujo de caja con créditos
 
 **Ticket:** KAN-205, épica KAN-202 · **Fecha:** 2026-12-12 · **Estado:**
-**propuesta, por validar con el equipo** · Extiende la
+**escenario ajustado adoptado el 12-12** (ver abajo); el resultado que
+sigue es el escenario actual, que queda como alternativa · Extiende la
 [proyección de ganancias](PROYECCION-DE-GANANCIAS.md)
 
 El flujo de caja a **60 meses** del escenario base suma lo que se agregó
@@ -146,47 +147,54 @@ Montos netos de IVA. Se omite el capital de trabajo: Cotizapp cobra con
 Webpay antes de liquidar al proveedor, así que ese desfase juega a favor de
 la caja.
 
-## Riesgos y oportunidades fuera de los números
+## Riesgos fuera de los números
 
-- **Un banco presta poco a una empresa sin historia.** Fogape suele pedir
-  ventas previas. Alternativas: Capital Semilla (Sercotec o Corfo), que no
-  se devuelve, o el aval personal de los socios.
-- **Los créditos de los socios son personales.** Si el proyecto no paga las
-  cuotas, las paga cada integrante.
-- **Contrato de reserva de productos con proveedores.** Aún no está
-  definido y **no entra en el flujo**. Puede ser un ingreso nuevo o un
-  compromiso de pago; se evalúa cuando exista.
-- **Los sueldos son la partida que más pesa.** Sin ellos no hace falta el
-  crédito de la empresa (inversión máxima de $4,4 M).
+Están en la [matriz de riesgos](MATRIZ-DE-RIESGOS.md): el crédito a una
+empresa sin historia (R5), los créditos personales de los socios (R6) y el
+contrato de reserva de productos, que no entra en el flujo porque no está
+definido.
+
+## Escenario ajustado (adoptado por Samuel el 12-12)
+
+Samuel sintió que el gasto era alto y el equilibrio tardío. El ajustado
+cambia **solo gastos, tiempos y el monto de los créditos de socios**, no los
+ingresos:
+
+- sin sueldo el primer año y medio sueldo hasta el mes 24;
+- marketing por tramos;
+- contabilidad por boleta el primer año;
+- infraestructura de nivel QA hasta ~30 proveedores;
+- facturación electrónica desde el mes 13;
+- créditos de socios de $2 M cada uno.
+
+| Escenario base | Actual | Ajustado |
+|---|---|---|
+| Inversión máxima sin financiamiento | $19,5 M | **$2,8 M** |
+| Crédito de la empresa | $25,5 M | **no hace falta** |
+| Equilibrio · caja positiva sin crédito | mes 14 · mes 25 | **mes 7 · mes 11** |
+| Saldo mínimo con créditos | $1,28 M (mes 18) | $1,94 M (mes 7) |
+| VAN al 25 % · TIR anual | $100,1 M · 149 % | $120,7 M · 730 % |
+
+Es el que usa la presentación (lámina 6) y el que queda por defecto en el
+modelo y en el Excel («gastos» = 2 en la fila 5 de Supuestos; 1 = actual).
+Palancas, motivo de cada una y gastos por partida en
+[GASTOS-Y-ESCENARIO-AJUSTADO.md](GASTOS-Y-ESCENARIO-AJUSTADO.md).
 
 ## Archivos
 
 - [`FLUJO-DE-CAJA.xlsx`](FLUJO-DE-CAJA.xlsx), con cuatro hojas:
   - **Resumen:** KPIs, comparación y gráfico.
   - **Supuestos:** celdas azules, cada una con un nombre definido; la
-    celda «Escenario activo» elige el escenario.
+    celda «Escenario activo» elige el escenario y «gastos», el escenario
+    de gastos (1 = actual, 2 = ajustado).
   - **Flujo mensual:** 60 meses.
   - **Créditos:** las tablas de amortización y el flujo de $1.
 
   Copia para la presentación en `Fase 3/Cotizapp-Flujo-de-Caja.xlsx`.
 - [`flujo_caja_modelo.py`](flujo_caja_modelo.py): el modelo, la fórmula y
   la búsqueda del crédito. `--json` entrega los datos del artifact.
-- [`flujo_caja_excel.py`](flujo_caja_excel.py): genera el Excel, igual que
-  `proyeccion_excel.py`.
-- Artifact **"Flujo de caja de Cotizapp"**: el dashboard para la
-  presentación.
+- [`flujo_caja_excel.py`](flujo_caja_excel.py) genera el Excel; el
+  artifact «Flujo de caja de Cotizapp» es el dashboard.
 
-**Verificación (12-12).** Se generó el Excel sin valores en caché y
-LibreOffice 24 lo recalculó solo, en un contenedor. Las 3.484 fórmulas dan
-lo mismo que el modelo y no hay ningún `#REF`, `#DIV/0`, `#NAME` ni
-`#VALUE`. También se probaron cuatro cambios de supuestos, con el mismo
-resultado que el modelo:
-
-- 12 meses de gracia: $22,0 M;
-- escenario optimista: $15,5 M;
-- monto manual de $20 M: «No» respeta el colchón;
-- sin sueldos: crédito $0.
-
-**Si se cambia un supuesto en el Excel,** hay que llevarlo a
-`flujo_caja_modelo.py` (o a `SUP` de la proyección) y regenerar el Excel
-y el artifact.
+**Verificación.** LibreOffice recalculó el Excel sin caché: las fórmulas
+dan lo mismo que el modelo en ambos escenarios, sin errores.
