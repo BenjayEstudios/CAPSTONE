@@ -45,7 +45,18 @@ export interface OrdenResumen {
 }
 
 export interface OrdenDetalle extends OrdenResumen {
-  direccionEntrega?: { calle: string; numero: string | null; comunaNombre: string; regionNombre: string } | null;
+  direccionEntrega?: {
+    calle: string;
+    numero: string | null;
+    complemento?: string | null;
+    referencia?: string | null;
+    comunaNombre: string;
+    regionNombre: string;
+  } | null;
+  pagadoEn?: string | null;
+  /** "webpay" | "paypal" | "simulada", o null si no se pago con tarjeta o no se reconoce. */
+  pasarela?: string | null;
+  requiereFactura?: boolean;
 }
 
 export interface OrdenesRespuesta {
@@ -95,8 +106,50 @@ export interface EmisionDocumentosRespuesta {
   documentos: DocumentoOrden[];
 }
 
+/** Filtros del listado admin (GET /admin/ordenes); los vacios no se envian. */
 export interface FiltrosOrdenes {
   estado?: string;
+  medioPago?: string;
+  comunaId?: string;
+  /** yyyy-mm-dd */
+  desde?: string;
+  hasta?: string;
+  q?: string;
+  /** "1": solo las con problema (las que cuenta el menu, 2026-12-12). */
+  problema?: string;
   pagina?: number;
   tamano?: number;
+}
+
+/** Fila del listado admin (GET /admin/ordenes, 2026-12-12): liviana, sin lineas. */
+export interface OrdenAdminFila {
+  id: number;
+  codigo: string;
+  estado: OrdenEstado;
+  estadoPago: string;
+  medioPago: MedioPago | null;
+  creadaEn: string;
+  pagadoEn: string | null;
+  comuna: string | null;
+  cliente: { nombre: string; email: string; organizacion: string; rut: string };
+  subtotal: number;
+  costoDespachoTotal: number;
+  comisionTotal: number;
+  total: number;
+  envios: number;
+}
+
+export interface ComunaFiltro {
+  id: number;
+  nombre: string;
+  ordenes: number;
+}
+
+export interface OrdenesAdminRespuesta {
+  items: OrdenAdminFila[];
+  pagina: number;
+  tamano: number;
+  total: number;
+  totalPaginas: number;
+  comunas: ComunaFiltro[];
 }

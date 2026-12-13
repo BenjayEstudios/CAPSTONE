@@ -1,3 +1,4 @@
+import type { TipoCuentaBancaria } from "../entities/banco.entity.js";
 import type { Proveedor, ProveedorEstado, ProveedorListado } from "../entities/proveedor.entity.js";
 import type { ProveedorDocumento, ProveedorDocumentoRevision, ProveedorDocumentoTipo, ProveedorDocumentoVigencia } from "../entities/proveedor-documento.entity.js";
 
@@ -89,6 +90,7 @@ export interface PerfilProveedor {
   ofreceRetiro: boolean;
   banco: string | null;
   cuentaBancaria: string | null;
+  tipoCuentaBancaria: TipoCuentaBancaria | null;
   estado: ProveedorEstado;
   comisionPct: number | null;
   entregasATiempoPct: number | null;
@@ -145,6 +147,7 @@ export interface CambiosPerfilProveedor {
   ofreceRetiro?: boolean;
   banco?: string | null;
   cuentaBancaria?: string | null;
+  tipoCuentaBancaria?: TipoCuentaBancaria | null;
   /** Se inserta una direccion nueva y la organizacion pasa a apuntar a ella. */
   direccion?: NuevaDireccionPerfil;
   /** Igual para el punto de retiro principal; si no hay, se crea. */

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from "@angular/common/http";
-import { DevolucionReembolso } from "../../core/models/reembolsos.models";
+import { DevolucionReembolso, EstadoDevolucion, TipoReembolso } from "../../core/models/reembolsos.models";
 
 export type ModoReembolso = "total" | "parcial";
 
@@ -40,4 +40,26 @@ export function mensajeErrorReembolsos(err: unknown): string {
   if (code === "ORDEN_NO_PAGADA") return "La orden no está pagada: no se puede reembolsar.";
   if (status === 404) return msg ?? "La orden no existe.";
   return msg ?? "Ocurrió un error inesperado. Inténtalo nuevamente.";
+}
+
+// ---- Listado de reembolsos (2026-12-12) ----
+
+export const ETIQUETA_DEVOLUCION: Record<EstadoDevolucion, string> = {
+  devuelto: "Devuelto por la pasarela",
+  fallido: "Falló: devolver a mano",
+  manual: "Devolver a mano"
+};
+export const ETIQUETA_TIPO_REEMBOLSO: Record<TipoReembolso, string> = { total: "Total", parcial: "Parcial" };
+
+/** Filtros del listado que viven en la URL. `folio` (la orden abierta) no es un filtro. */
+export const FILTROS_REEMBOLSOS = ["devolucion", "tipo", "desde", "hasta", "q"] as const;
+export type FiltroReembolsos = (typeof FILTROS_REEMBOLSOS)[number];
+
+export function filtrosReembolsosActivos(valores: Partial<Record<FiltroReembolsos, string>>): number {
+  return FILTROS_REEMBOLSOS.filter((k) => (valores[k] ?? "").trim() !== "").length;
+}
+
+/** Folio de orden tal como se busca: sin espacios y en mayusculas ("cm-90412 " -> "CM-90412"). */
+export function normalizarFolio(texto: string): string {
+  return texto.trim().replace(/\s+/g, "").toUpperCase();
 }

@@ -1,4 +1,4 @@
-import { mysqlTable, bigint, int, varchar } from "drizzle-orm/mysql-core";
+import { mysqlTable, bigint, int, varchar, datetime, mysqlEnum } from "drizzle-orm/mysql-core";
 import { ordenEnvio } from "./orden-envio.schema.js";
 import { oferta } from "./oferta.schema.js";
 import { producto } from "./producto.schema.js";
@@ -21,5 +21,10 @@ export const ordenLinea = mysqlTable("orden_linea", {
   formato: varchar("formato", { length: 80 }),
   precioUnitario: int("precio_unitario", { unsigned: true }).notNull(),
   cantidad: int("cantidad", { unsigned: true }).notNull(),
-  totalLinea: int("total_linea", { unsigned: true }).notNull()
+  totalLinea: int("total_linea", { unsigned: true }).notNull(),
+  // Anulacion por el proveedor antes de despachar (2026-12-12). La linea se
+  // conserva con su cantidad y total; el subtotal del envio deja de contarla.
+  anuladaEn: datetime("anulada_en"),
+  motivoAnulacion: mysqlEnum("motivo_anulacion", ["sin_stock", "producto_danado", "error_precio", "otro"]),
+  detalleAnulacion: varchar("detalle_anulacion", { length: 200 })
 });

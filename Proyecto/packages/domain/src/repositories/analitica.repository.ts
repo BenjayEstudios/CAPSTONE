@@ -6,7 +6,9 @@ import type {
   StockDelMes,
   RangoFechasAnalitica,
   TerminoSinResultados,
+  TerminoSinResultadosEnCobertura,
   PendientesProveedor,
+  VocabularioCategoria,
   VentaProducto,
   VentaSemanal
 } from "../entities/analitica.entity.js";
@@ -26,6 +28,10 @@ export interface AnaliticaRepository {
   potencialesPorComuna(proveedorId: number, rango: RangoFechasAnalitica): Promise<PotencialesComuna[]>;
   /** Stock bajo (cajas <= umbral), por cobrar, envios por despachar y ofertas, de un proveedor (KAN-101). */
   pendientesProveedor(proveedorId: number, umbralStock: number): Promise<PendientesProveedor>;
+  /** Terminos sin resultado buscados desde comunas que el proveedor cubre (KAN-241). */
+  terminosSinResultadosEnCobertura(proveedorId: number, rango: RangoFechasAnalitica, limite: number): Promise<TerminoSinResultadosEnCobertura[]>;
+  /** Nombres de las categorias que vende el proveedor y de los productos en ellas (KAN-241). */
+  vocabularioDeMisCategorias(proveedorId: number): Promise<VocabularioCategoria[]>;
   // Panel admin
   kpisPlataforma(rango: RangoFechasAnalitica): Promise<KpisPlataforma>;
   terminosSinResultados(rango: RangoFechasAnalitica, limite?: number): Promise<TerminoSinResultados[]>;

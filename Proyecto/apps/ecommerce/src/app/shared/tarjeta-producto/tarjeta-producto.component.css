@@ -1,0 +1,33 @@
+:host { display: block; height: 100%; }
+.tarjeta { display: flex; flex-direction: column; gap: 3px; height: 100%; padding: 10px 10px 12px; background: var(--color-card); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); transition: box-shadow .15s, transform .15s; }
+.tarjeta:hover { box-shadow: 0 2px 4px rgba(11, 61, 92, 0.06), 0 12px 28px rgba(11, 61, 92, 0.12); }
+
+/* Recuadro cuadrado fijo y la foto ENTERA (contain) sobre blanco, con aire:
+   con cover se cortaban los envases altos (agua, aceite) o anchos. */
+.imagen { position: relative; display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 8px; border-radius: var(--radius-md); background: #fff; overflow: hidden; text-decoration: none; }
+/* Absoluta: en un grid con aspect-ratio, height: 100% no se resuelve. */
+.imagen img { position: absolute; inset: 7%; width: 86%; height: 86%; object-fit: contain; object-position: center; transition: transform .2s; }
+.tarjeta:hover .imagen img { transform: scale(1.03); }
+.sin-foto { padding: 10px; font-size: 12px; color: var(--color-text-soft); text-align: center;
+  background-image: radial-gradient(color-mix(in srgb, var(--color-text) 10%, transparent) 1px, transparent 1px); background-size: 6px 6px; position: absolute; inset: 0; display: grid; place-items: center; }
+.insignia-ahorro { position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--color-crema); color: #6b4a12; font-size: 11.5px; font-weight: 700; }
+
+.categoria { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-primary); }
+.nombre { font-size: 17px; margin: 0; line-height: 1.2; }
+.nombre a { color: var(--color-text); text-decoration: none; }
+.nombre a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.formato { margin: 0; font-size: 13px; color: var(--color-text-soft); }
+.precio { margin: 8px 0 0; font-family: var(--font-heading); font-weight: 800; font-size: 25px; line-height: 1; font-variant-numeric: tabular-nums; }
+.desde { font-family: var(--font-body); font-weight: 600; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-soft); vertical-align: middle; margin-right: 2px; }
+.detalle { margin: 2px 0 10px; font-size: 12.5px; color: var(--color-text-soft); }
+.comparar { margin-top: auto; min-height: 44px; padding-inline: 10px; font-size: 13.5px; white-space: nowrap; }
+
+@media (max-width: 560px) {
+  .tarjeta { padding: 8px 8px 10px; }
+  .nombre { font-size: 15px; }
+  .precio { font-size: 19px; }
+  .desde { font-size: 9.5px; letter-spacing: .04em; }
+  .comparar { padding: 8px; font-size: 13px; white-space: normal; }
+  .insignia-ahorro { font-size: 10px; left: 5px; top: 5px; padding: 2px 7px; max-width: calc(100% - 10px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (prefers-reduced-motion: reduce) { .tarjeta:hover .imagen img { transform: none; } }

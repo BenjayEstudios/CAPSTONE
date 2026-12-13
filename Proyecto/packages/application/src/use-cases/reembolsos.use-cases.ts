@@ -114,8 +114,18 @@ export function buscarReembolsosPorCodigo(deps: Deps) {
   };
 }
 
+/**
+ * Opciones del reembolso que dispara otro flujo (2026-12-12): la anulacion de
+ * lineas del proveedor pasa el envio para que la nota de credito quede ligada
+ * a el (el proveedor la ve y la descarga) y el origen para la auditoria.
+ */
+export interface OpcionesReembolso {
+  ordenEnvioId?: number;
+  origen?: "anulacion_proveedor";
+}
+
 export function crearReembolso(deps: Deps) {
-  return async (usuarioId: number, ordenId: number, input: unknown) => {
+  return async (usuarioId: number, ordenId: number, input: unknown, opciones: OpcionesReembolso = {}) => {
     const dto = validar(crearReembolsoSchema, input);
     const previo = await deps.documentoRepository.contextoOrden(ordenId);
     if (!previo) throw new ErrorAplicacion(404, "ORDEN_NO_ENCONTRADA", "Orden no encontrada");
@@ -149,7 +159,7 @@ export function crearReembolso(deps: Deps) {
         nota: {
           tipoDte: 61,
           ordenId: orden.id,
-          ordenEnvioId: null,
+          ordenEnvioId: opciones.ordenEnvioId ?? null,
           emisorRut: original.emisorRut,
           receptorRut: original.receptorRut,
           ...desglosarIva(monto),
@@ -176,7 +186,8 @@ export function crearReembolso(deps: Deps) {
               estadoPago: total ? "reembolsado" : orden.estadoPago,
               reembolsado: acumulado,
               saldo: orden.total - acumulado,
-              simulado: true
+              simulado: true,
+              ...(opciones.origen ? { origen: opciones.origen, ordenEnvioId: opciones.ordenEnvioId ?? null } : {})
             }
           }
         ]

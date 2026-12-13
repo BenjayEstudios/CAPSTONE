@@ -8,7 +8,7 @@ corriendo con el cron del sistema, como antes.
 | Clave | Qué hace | Horario por defecto (hora de Chile) | Script equivalente |
 |---|---|---|---|
 | `webhooks` | Envía los avisos de venta pendientes a los proveedores (KAN-228) | `* * * * *`, cada minuto | `job:webhooks` |
-| `liquidaciones` | Liquidaciones de la semana anterior (KAN-152); no duplica | `0 6 * * 2`, martes 06:00 | `job:liquidaciones` |
+| `liquidaciones` | Liquidaciones de la semana anterior (KAN-152); no duplica. Desde el 2026-12-12 también arma el Excel de nómina y lo envía a `LIQUIDACIONES_CORREO_BANCO` ([NOMINA-DE-PAGO.md](NOMINA-DE-PAGO.md)); el depósito anticipado del proveedor toma su mismo candado | `0 6 * * 2`, martes 06:00 | `job:liquidaciones` |
 | `vigencia-documentos` | Vigencia de los documentos de proveedores (KAN-150) | `0 5 * * *`, cada día 05:00 | `job:vigencia-documentos` |
 | `particiones` | Particiones mensuales de `evento_analitico` (KAN-140), 3 meses hacia adelante | `0 1 1 * *`, día 1 a la 01:00 | `job:particiones` o `db:particiones` |
 

@@ -56,6 +56,7 @@ function toProveedor(f: OrgRow): Proveedor {
     entregasATiempoPct: num(f.entregasATiempoPct),
     banco: f.banco,
     cuentaBancaria: f.cuentaBancaria,
+    tipoCuentaBancaria: f.tipoCuentaBancaria ?? null,
     creadaEn: f.creadaEn
   };
 }
@@ -156,6 +157,7 @@ export class DrizzleProveedorRepository implements ProveedorRepository {
       ofreceRetiro: org.ofreceRetiro === 1,
       banco: org.banco,
       cuentaBancaria: org.cuentaBancaria,
+      tipoCuentaBancaria: org.tipoCuentaBancaria ?? null,
       estado: org.estado,
       comisionPct: num(org.comisionPct),
       entregasATiempoPct: num(org.entregasATiempoPct),

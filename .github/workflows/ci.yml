@@ -54,8 +54,30 @@ jobs:
       # --continue: si algo falla, igual corre el resto y muestra todos los errores juntos.
       # Los `ng test` de ecommerce y admin-site ya corren en ChromeHeadless
       # desde su script (ubuntu-latest trae Google Chrome).
-      - name: check-types, lint, test y build
-        run: pnpm exec turbo run check-types lint test build --continue
+      # test:coverage (KAN-240) son las mismas pruebas que `test`, midiendo la
+      # cobertura: una prueba que falla sigue fallando el job, pero la
+      # cobertura no tiene umbral (solo se mide).
+      - name: check-types, lint, test (con cobertura) y build
+        run: pnpm exec turbo run check-types lint test:coverage build --continue
+
+      # Tabla de cobertura por app y paquete en el resumen del job (KAN-240).
+      - name: Resumen de cobertura
+        if: always()
+        continue-on-error: true
+        run: node infra/resumen-cobertura.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      # Reporte html por archivo (abrir index.html de cada carpeta).
+      - name: Subir el reporte de cobertura
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: cobertura
+          path: |
+            Proyecto/apps/*/coverage/
+            Proyecto/packages/*/coverage/
+          if-no-files-found: warn
+          retention-days: 14
 
   # Prueba end-to-end del flujo de compra (KAN-164): MySQL limpio con el
   # seed, el backend con la pasarela simulada y la coleccion de Postman con

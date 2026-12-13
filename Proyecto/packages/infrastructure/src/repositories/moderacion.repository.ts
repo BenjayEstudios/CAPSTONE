@@ -84,6 +84,12 @@ export class DrizzleModeracionRepository implements ModeracionRepository {
     if (f.estado) cond.push(eq(moderacionCaso.estado, f.estado));
     if (f.asignadoA === "sin_asignar") cond.push(isNull(moderacionCaso.asignadoA));
     else if (f.asignadoA !== undefined) cond.push(eq(moderacionCaso.asignadoA, f.asignadoA));
+    if (f.q) {
+      const q = f.q.trim().replace(/^#/, "");
+      const patron = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      const texto = sql`${moderacionCaso.detalle} LIKE ${patron}`;
+      cond.push(/^\d{1,15}$/.test(q) ? sql`(${texto} OR ${moderacionCaso.id} = ${Number(q)} OR ${moderacionCaso.entidadId} = ${Number(q)})` : texto);
+    }
     const where = cond.length ? and(...cond) : undefined;
     const [{ total }] = await this.db.select({ total: count() }).from(moderacionCaso).where(where);
     const filas = await this.base()

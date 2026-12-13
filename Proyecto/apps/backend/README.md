@@ -15,6 +15,7 @@ src/
 │                    application, registra plugins y el error handler
 ├── routes/          # un grupo de rutas por módulo de negocio
 │   ├── auth/          # login, registro, recuperacion de clave y 2FA TOTP
+│   ├── cuenta/        # "Mi perfil": GET/PATCH /cuenta/perfil y POST /cuenta/contrasena (2026-12-12)
 │   ├── catalogo/       # catalogo publico del comprador y comparador (KAN-145)
 │   ├── ofertas/        # ofertas del proveedor (KAN-146); importar.ts: carga desde Excel (KAN-227); importar-ia.ts: lista de precios con IA (KAN-236)
 │   ├── inventario/     # inventario del proveedor con lector de codigos (KAN-230)
@@ -33,6 +34,7 @@ src/
 cp .env.example .env
 pnpm dev            # tsx watch, puerto 3000 por defecto
 pnpm test
+pnpm test:coverage  # las mismas pruebas, con cobertura en coverage/ (KAN-240)
 pnpm build && pnpm start
 ```
 
@@ -57,11 +59,39 @@ pnpm build && pnpm start
 no esta activo; 403 `FORBIDDEN` si el nivel es `ninguno`/ausente. Acepta
 `"codigo"` (parcial o total) o `{ codigo, minimo: "total" }`; basta cumplir uno.
 
+### Proveedor en revision (KAN-259)
+
+Un proveedor con la organizacion `en_revision` puede iniciar sesion
+(`POST /auth/login` y `GET /auth/me` traen `usuario.organizacion.estado`),
+pero con acceso restringido:
+
+- `requirePermiso` aplica `exigirOrganizacionOperativa` (application) con el
+  estado de la organizacion leido de la DB: proveedor en revision -> 403
+  `PROVEEDOR_EN_REVISION`; proveedor suspendido -> 403 `PROVEEDOR_SUSPENDIDO`
+  (antes un JWT vigente seguia funcionando hasta vencer). Clientes e internos
+  no cambian.
+- **Lista blanca:** solo las rutas con `requirePermisoEnRevision` dejan pasar
+  al proveedor en revision: `GET/POST /proveedor/documentos`,
+  `GET /proveedor/documentos/:id/archivo` y `GET/PATCH /proveedor/perfil`.
+  `GET /auth/me` solo usa `requireAuth`.
+- `requireSesion` (despues de `requireAuth`) aplica la misma regla a las rutas
+  que piden sesion sin permiso de la matriz (hoy `GET /despachos/cotizar`).
+- La API de integracion (`requireTokenProveedor`) tambien responde 403
+  `PROVEEDOR_EN_REVISION` al token de un proveedor en revision.
+- `src/routes/proveedor-en-revision.test.ts` recorre **todas** las rutas de
+  `routes/index.ts` con un usuario en revision que tiene todos los permisos
+  en `total`: toda ruta con `requireAuth` fuera de la lista blanca debe
+  responder `PROVEEDOR_EN_REVISION`, y toda ruta sin `requireAuth` debe estar
+  clasificada como publica o con otra autenticacion. Una ruta nueva hace
+  fallar la prueba hasta clasificarla.
+
 | Ruta | Requisito |
 | --- | --- |
 | POST/PATCH `/productos`, POST/PATCH `/categorias` | `crear_producto` |
 | GET `/productos`, GET `/productos/:id`, GET `/categorias?incluirOcultas=true` | `crear_producto` o `cargar_imagenes` en `total` |
 | PUT `/productos/:id/imagenes`, POST `/productos/:id/imagenes/archivo` | `cargar_imagenes` en `total` |
+| POST `/productos/publicacion` (despublicar/publicar en lote, 2026-12-12) | `crear_producto` |
+| GET `/admin/pendientes` (contadores del menú del admin, 2026-12-12) | sesión de una organización `interna`; cada contador según su permiso |
 
 `cargar_imagenes: parcial` (rol proveedor) no basta: no hay modelo de
 pertenencia producto-proveedor todavia.
@@ -159,14 +189,14 @@ Correo (`ServicioCorreo`, `packages/domain/src/services`; selector en `src/lib/m
 | `MAIL_OUT_DIR` | vacio | Solo `consola`: si se define, escribe el cuerpo de cada correo como .txt (y .html si trae HTML) en ese directorio (util en dev para ver la clave temporal). No usar en produccion. |
 | `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | - | Con `smtp`, `SMTP_HOST` y `SMTP_FROM` son obligatorios. Credenciales solo por entorno. `SMTP_FROM` debe ser el remitente verificado en el proveedor (Brevo o Gmail: [CORREO.md](../../docs/desarrollo/CORREO.md)). |
 | `SMTP_SECURE` | vacio | `true` = TLS desde el inicio; vacio = automatico (solo con el puerto 465). Con 587 se sube a TLS con STARTTLS. |
-| `MAIL_REDIRIGIR_A` | vacio | Solo demo/QA (KAN-234): TODOS los correos van a esta casilla y el asunto lleva el destinatario original (`[para: compras@elfogon.test] ...`). |
+| `MAIL_REDIRIGIR_A` | vacio | Solo demo/QA (KAN-234): TODOS los correos van a esta casilla y el asunto lleva el destinatario original (`[para: compras@elfogon.test] ...`). Acepta hasta 5 casillas separadas por coma (`'a@x.cl, b@y.cl, c@z.cl'`, entre comillas simples si lleva espacios): un solo envio con todas en "Para"; sin espacios ni duplicados; un correo invalido o mas de 5 impiden arrancar. |
 | `ADMIN_SITE_URL` | `http://localhost:4300` | Enlace al panel en la invitacion. |
 
-Correos que envia el sistema: invitacion al panel (`POST /usuarios` con `modo: "invitacion"`), confirmacion de compra al comprador y aviso de venta a cada proveedor (`alPagar` del retorno de la pasarela) y recuperacion de clave (`POST /auth/recuperar`). Su texto original esta en `packages/application/src/use-cases/correos.ts` y es el respaldo. Tests usan `CorreoEnMemoria`.
+Correos que envia el sistema: invitacion al panel (`POST /usuarios` con `modo: "invitacion"`), confirmacion de compra al comprador y aviso de venta a cada proveedor (`alPagar` del retorno de la pasarela) y recuperacion de clave (`POST /auth/recuperar`). Salen con el diseño de Cotizapp (marco, logo, bloques; ver `docs/desarrollo/CORREO-DISENO.md`); el texto de `packages/application/src/use-cases/correos.ts` es el último respaldo. Tests usan `CorreoEnMemoria`.
 
 ### Plantillas de correo (KAN-234)
 
-`src/lib/mail.ts` arma el `ServicioCorreo` en capas: **plantillas** (`conPlantillasCorreo` de application, con `DrizzlePlantillaCorreoRepository`) → **redireccion** (`CorreoRedirigido`, si hay `MAIL_REDIRIGIR_A`) → **transporte** (consola o SMTP). Cada correo lleva la clave de su evento y sus variables: si en `plantilla_correo` hay una fila **activa** con esa clave, el asunto y los cuerpos salen de ella (`{{variable}}`, escapada en el HTML); si no existe, esta inactiva o la base falla, sale el texto del codigo. Un correo nunca deja de enviarse por la plantilla.
+`src/lib/mail.ts` arma el `ServicioCorreo` en capas: **plantillas** (`conPlantillasCorreo` de application, con `DrizzlePlantillaCorreoRepository`) → **redireccion** (`CorreoRedirigido`, si hay `MAIL_REDIRIGIR_A`) → **transporte** (consola o SMTP). Cada correo lleva la clave de su evento y sus variables: si en `plantilla_correo` hay una fila **activa** con esa clave, el asunto y los cuerpos salen de ella (`{{variable}}`, escapada en el HTML); si no existe, esta inactiva o la base falla, sale el contenido por defecto del catalogo. En los dos casos el cuerpo (HTML parcial) va envuelto en el diseño de Cotizapp; la tienda y el logo (`ECOMMERCE_URL/marca/logo-correo.png`) salen de `marcaCorreo(env)`, que tambien se decora como `app.marcaCorreo` para la vista previa y la prueba. Un correo nunca deja de enviarse por la plantilla.
 
 Endpoints para el admin-site (`src/routes/plantillas-correo/`), todos con `requirePermiso({ codigo: "cambiar_permisos", minimo: "total" })`, el mismo de la matriz de roles:
 
@@ -174,8 +204,8 @@ Endpoints para el admin-site (`src/routes/plantillas-correo/`), todos con `requi
 - `GET /plantillas-correo/:clave` -> la plantilla. `404 PLANTILLA_NO_ENCONTRADA` si la clave no es del sistema.
 - `PUT /plantillas-correo/:clave { asunto, cuerpoHtml, cuerpoTexto?, activa? }` -> `{ plantilla, cambiado }`. Crea la fila si no existe. `400 VARIABLE_DESCONOCIDA` si usa una variable que el evento no entrega. Auditoria `plantilla_correo` (crear/editar, solo los campos que cambian) en la misma transaccion.
 - `POST /plantillas-correo/:clave/restaurar` -> vuelve al contenido original (mantiene `activa`). Auditado.
-- `POST /plantillas-correo/:clave/vista-previa { asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ asunto, html, texto, variablesDesconocidas }` con los datos de ejemplo. No guarda.
-- `POST /plantillas-correo/:clave/prueba { para, asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ enviado, para, asunto }`: envia el borrador con datos de ejemplo y `[Prueba]` en el asunto por el `ServicioCorreo` real. `502 CORREO_NO_ENVIADO` con el motivo si el SMTP falla. Cada intento deja una fila `correo_prueba` en `auditoria_log`.
+- `POST /plantillas-correo/:clave/vista-previa { asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ asunto, html, texto, variablesDesconocidas }` con los datos de ejemplo; `html` es el documento completo con el diseño. No guarda.
+- `POST /plantillas-correo/:clave/prueba { para, asunto?, cuerpoHtml?, cuerpoTexto? }` -> `{ enviado, para, destinatarios, asunto }`: envia el borrador con datos de ejemplo y `[Prueba]` en el asunto por el `ServicioCorreo` real (respeta `MAIL_REDIRIGIR_A`). `para` es uno o varios correos (hasta 5): string separado por coma (`"a@x.cl, b@y.cl"`, o uno solo como siempre) o arreglo; sin espacios ni duplicados, un solo envio con todos. En la respuesta, `para` es la lista unida por `", "` y `destinatarios` el arreglo. `400 VALIDACION` (`para: Correo invalido: x` / `para: Maximo 5 correos distintos ...`); `502 CORREO_NO_ENVIADO` con el motivo si el SMTP falla. Cada intento deja una fila `correo_prueba` en `auditoria_log` con `para` y `destinatarios`.
 
 ## Ofertas del proveedor (KAN-146)
 
@@ -206,6 +236,15 @@ Modulo opcional (plan Empresa en vista previa, sin cobro ni gating). `/inventari
 
 `GET /proveedor/ventas?estado=&pagina=&tamano=` (`ver_ordenes_propias`, solo organizaciones proveedor; otra = `403 SOLO_PROVEEDORES`): los envios del proveedor de la sesion de ordenes ya pagadas (sin `pendiente_pago`), del mas reciente al mas antiguo. Cada fila: `envioId`, `ordenId`, `folio`, `cliente`, `modalidad`, `comuna` (de la direccion de entrega o del punto de retiro), `fecha` (pago), `lineas`, `cajas`, `monto` (subtotal + despacho del envio), `estado`, `ordenEstado` y `siguiente` (proximo estado hacia la entrega, sin cancelar; `null` si termino o la orden se reembolso). Trae `conteo` por estado del envio (sin el filtro) para los filtros. Solo el tramo del proveedor: nunca el total de la orden. El estado se avanza con `PATCH /ordenes/envios/:id/estado`.
 
+2026-12-12 (`routes/ventas-proveedor/`, casos de uso en `application/use-cases/ventas-proveedor.use-cases.ts`; contrato en `docs/desarrollo/API-ORDENES-PROVEEDOR.md`):
+
+- Filtros de `GET /proveedor/ventas`: `desde`/`hasta` (dia de pago en hora de Chile, inclusive), `cliente` (organizacion), `comuna`, `folio`, `q` (folio, cliente o producto). El `conteo` respeta todos menos `estado`; la respuesta suma `facetas` (clientes y comunas), `clienteId` y `lineasAnuladas`; `lineas` y `cajas` cuentan solo las vigentes.
+- `GET /proveedor/ventas/resumen`: `porDespachar`, `enPreparacion`, `pendientes` y `ultima` (la venta pagada mas reciente), para el badge y el aviso de nueva orden.
+- `GET /proveedor/ventas/:id`: detalle del envio (cliente con contacto, entrega, lineas con su anulacion, montos hasta lo que recibe, documentos, historial desde `auditoria_log` y calificacion). Envio ajeno = 404.
+- `POST /proveedor/ventas/:id/anular { lineas, motivo, detalle? }`: anula lineas antes de despachar; reembolsa por `crearReembolso` (nota de credito ligada al envio + pasarela del pago) y avisa al comprador (`productos_anulados`). Logica en `docs/decisiones/REEMBOLSOS-Y-ANULACIONES.md`.
+- `PATCH /ordenes/envios/:id/estado` usa `cambiarEstadoEnvioConAviso`: despues del cambio (y del courier) manda `estado_pedido` al comprador y responde `correoComprador` ("ok" | "error" | "omitido"); un correo fallido no cambia el resultado y queda en `auditoria_log` (`correo_estado_envio`). Un proveedor que pide `cancelado` recibe 409 `USAR_ANULACION`.
+- `GET /documentos-tributarios/:id/pdf`: el proveedor tambien descarga las notas de credito ligadas a su envio.
+
 ## Tus clientes (KAN-106)
 
 `GET /proveedor/clientes?pagina=&tamano=` (`ver_ordenes_propias`, solo proveedores): las organizaciones con al menos una orden pagada o esperando pago (sin pago fallido) en la que el proveedor tenga un envio, de la que mas compro a la que menos. Cada fila: `nombre`, `tipo` (Empresa, Persona o Institución, deducido del RUT y el giro; decision abierta #17), `comuna`, `ordenes` (pagadas), `pendientes` (por pagar), `monto` (envios no cancelados del proveedor en ordenes pagadas), `ultimaCompra` y `recompra` (Por pagar, Primera vez, Semanal, Quincenal, Mensual, Esporádica). `contacto` (`razonSocial`, `rut`, `email`, `telefono`) es `null` hasta la primera orden pagada: el dato no sale del backend.
@@ -219,6 +258,14 @@ Modulo opcional (plan Empresa en vista previa, sin cobro ni gating). `/inventari
 - `potenciales`: por comuna, cuantas organizaciones vieron (con sesion) un producto que el proveedor ofrece y en el rango se lo compraron a otro, ubicadas por la comuna de entrega de esa orden. `cubre` indica si el proveedor despacha ahi segun `proveedor_cobertura`.
 
 Tambien trae `desde`, `hasta` e `inicioMes`. Se arma con `AnaliticaRepository.embudoPorProducto`, `stockDelMes` y `potencialesPorComuna`.
+
+### Busquedas sin resultado (KAN-241)
+
+`GET /proveedor/demanda/busquedas-sin-resultado?desde&hasta` (mismo permiso, organizacion del token y rango que `/proveedor/demanda`; `busquedasSinResultadoProveedor` en application) devuelve lo que buscaron compradores de las comunas que el proveedor cubre y no encontraron, relacionado con lo que vende:
+
+- **Comuna de la busqueda:** la del evento (`comuna_id`) o, si no la trae, la de la direccion de la organizacion del comprador. Se cuenta si el proveedor la cubre por comuna o por region (`proveedor_cobertura`); sin comuna conocida no se cuenta (`AnaliticaRepository.terminosSinResultadosEnCobertura`).
+- **Categoria:** un evento sin resultado no trae categoria, asi que se relaciona por texto (`categoriaDelTermino`). Una palabra clave del termino (4 letras o mas, sin tildes, singular o plural, sin palabras vacias como "sin" o "extra") tiene que coincidir con el nombre de una categoria que vende (las de sus ofertas no borrador y su padre) o de un producto del catalogo en ella (`vocabularioDeMisCategorias`). Ejemplo: "leche sin lactosa" se relaciona con "Leche entera", de Leches y cremas.
+- **Respuesta:** `totalEnCobertura` (todas las sin resultado de sus comunas), `enMisCategorias` (las relacionadas) y `terminos` (top 10: `termino`, `veces`, `categoria`, `comunas` (3) y `otrasComunas`).
 
 ## Perfil de empresa (KAN-108)
 
@@ -257,16 +304,22 @@ Todo con `publicar_precio_stock`; la organizacion sale del token y una fila de o
 
 ## Documentos del proveedor (KAN-110)
 
-Con `publicar_precio_stock`; la organizacion sale del token.
+Con `publicar_precio_stock`; la organizacion sale del token. El proveedor en revision tambien los usa (KAN-259).
 
-- `GET /proveedor/documentos`: una fila por documento exigido (carpeta tributaria, resolucion sanitaria, certificado de vigencia).
+- `GET /proveedor/documentos`: una fila por documento exigido (inicio de actividades, resolucion sanitaria, certificado de vigencia; desde el 2026-12-12 el inicio de actividades reemplaza a la carpeta tributaria).
+  - Cada fila trae `nombre`, `descripcion` (que es) y `dondeObtener` (de `CATALOGO_DOCUMENTOS_PROVEEDOR` en domain) y `revision` (`sin_subir` | `pendiente` | `aprobado` | `rechazado`); la respuesta trae `resumen` (`aprobados`, `pendientes`, `rechazados`, `sinSubir`, `completo`).
   - Cada fila trae el ultimo subido (`actual`): `venceEn`, `vigencia` calculada hoy (45 dias, como las alertas), `diasParaVencer`, `revisionEstado` y `motivoRechazo`.
   - Tambien `estado` (`al_dia` | `por_vencer` | `vencido` | `falta`), `requiereVencimiento` y `anteriores`.
 - `POST /proveedor/documentos?tipo=&venceEn=` (multipart, un archivo): PDF, JPG o PNG por firma binaria, hasta `UPLOADS_MAX_MB`.
   - Lo guarda en `AlmacenArchivos` como `proveedores/{id}/documentos/{tipo}-{uuid}.{ext}` y lo inserta en revision `pendiente` con auditoria (201).
   - 400 `VENCIMIENTO_REQUERIDO` (resolucion y vigencia), `DOCUMENTO_VENCIDO`, `FORMATO_NO_SOPORTADO`, `ARCHIVO_VACIO` o `ARCHIVO_REQUERIDO`; 413 si es muy grande.
   - Si falla el registro, borra el archivo.
-- La revision sigue en `PATCH /proveedores/:id/documentos/:documentoId/revision` (admin). Los archivos se sirven por URL publica: decision abierta #19.
+- La revision sigue en `PATCH /proveedores/:id/documentos/:documentoId/revision` (admin). Desde el 2026-12-12 avisa al proveedor por correo (plantilla `revision_documento_proveedor`, al email de contacto); si el correo falla, la revision igual queda.
+- **Abrir el archivo (KAN-259):** nunca por URL publica. El backend no sirve `/uploads/proveedores/...` (`allowedPath` en `server/app.ts`; en QA nginx ya respondia 404).
+  - `GET /proveedor/documentos/:id/archivo`: el proveedor dueño (tambien en revision). Documento ajeno o inexistente: 404 `DOCUMENTO_NO_ENCONTRADO`.
+  - `GET /proveedores/:id/documentos/:documentoId/archivo`: admin con `aprobar_proveedor`. El documento debe ser del proveedor de la URL. La descarga se registra en el log del backend (no en `auditoria_log`: su enum no tiene una accion "ver").
+  - Los dos usan `leerArchivoDocumento` (application), que lee con `AlmacenArchivos.claveDeUrl` + `leer` y solo sirve claves bajo `proveedores/{id}/documentos/`. Responden el binario con el Content-Type detectado por firma, `Content-Disposition: inline; filename="<tipo>-<id>.<ext>"` y `Cache-Control: no-store` (`src/lib/archivo-documento.ts`).
+  - 404 `ARCHIVO_NO_DISPONIBLE` si la URL guardada no es del almacen (las del seed son de ejemplo) o el archivo ya no existe.
 
 ## Catalogo publico y comparador (KAN-145)
 
@@ -281,6 +334,16 @@ Precio por mayor (KAN-212): `oferta.precio_unitario` es el precio de **una caja*
 
 Visible = producto `publicado` en categoria `activa` (y padre activo), oferta `publicada`, proveedor con organizacion `activa`. Busqueda: FULLTEXT `ix_producto_nombre_fulltext` con prefijo y plural simple (`terminoFulltext` en el repositorio) mas `LIKE` en nombre y marca. Tarifa de despacho: con token de comprador, la comuna de su organizacion (`leerAuthOpcional` en `plugins/auth.ts`; un token invalido no da error); sin sesion, la RM (region `13`). SQL a mano en `DrizzleCatalogoRepository`.
 
+## Mi perfil y cambio de contrasena (2026-12-12)
+
+Rutas en `src/routes/cuenta/`, con `requireAuth` + `requireSesion` (el proveedor en revision o suspendido recibe 403). Casos de uso en `packages/application/src/use-cases/perfil-cuenta.use-cases.ts`.
+
+- `GET /cuenta/perfil` -> `{ usuario, organizacion (con editable), direccion, direcciones }`. `direcciones` = principal primero + las usadas en ordenes.
+- `PATCH /cuenta/perfil { nombre?, telefono?, empresa?: { razonSocial?, rut?, nombreFantasia?, giro?, telefono? }, direccion?: { comunaId, calle, numero?, complemento?, referencia? } }` -> perfil actualizado. `403 ORGANIZACION_NO_EDITABLE` si una organizacion que no es cliente manda `empresa` o `direccion`; `409 RUT_EN_USO`; la direccion nueva es una fila nueva (no pisa la de ordenes pasadas). Audita en `auditoria_log` (`editar_perfil_comprador`) solo lo que cambio, separado por `usuario` y `organizacion`.
+- `POST /cuenta/contrasena { claveActual, claveNueva }` -> `200 { ok: true }`. `400 CLAVE_ACTUAL_INCORRECTA` / `400 CLAVE_REPETIDA` (400 y no 401, para no cerrar la sesion del cliente). 10 intentos por usuario cada 15 min. Audita `cambiar_clave` (nunca la clave).
+
+El checkout (`GET /carro/opciones-entrega`) ahora devuelve primero la direccion principal de la organizacion (la que se edita en Mi perfil), y por eso es la que preselecciona.
+
 ## Cuentas: login, registro y recuperacion de clave (KAN-144)
 
 Rutas publicas, todas con limite por IP:
@@ -288,10 +351,10 @@ Rutas publicas, todas con limite por IP:
 - `POST /auth/login { email, clave }` -> `{ token, usuario }` con `usuario.organizacion = { id, nombre, tipo }`. Sirve a ecommerce, mobile y admin-site (no filtra por rol). `401 CREDENCIALES_INVALIDAS` (mismo error si el correo no existe), `403 USUARIO_NO_ACTIVO` si el usuario esta suspendido o la organizacion no esta `activa`. Internos con 2FA activo: responde `{ mfaRequerido, desafio }` y se sigue en `POST /auth/admin/mfa`.
 - `POST /auth/registro/comprador { nombre, email, clave, rut, telefono?, empresa? }` -> `201 { token, usuario }`. Sin `empresa` es persona (la organizacion lleva su nombre y RUT).
 - `POST /auth/registro/proveedor { nombre, email, clave, rut?, telefono?, empresa }` -> `201 { organizacionId, estado: "en_revision", mensaje }`, sin sesion hasta la aprobacion. Abre el caso de moderacion `alta_proveedor` de la organizacion (KAN-100; si falla, se registra en el log y la solicitud queda igual).
-- `POST /auth/recuperar { email }` -> `202 { ok: true }` siempre. Envia `<ECOMMERCE_URL o ADMIN_SITE_URL>/restablecer-clave?token=...`.
-- `POST /auth/restablecer { token, clave }` -> `200 { ok: true }`; `400 ENLACE_INVALIDO` si expiro (30 min) o ya se uso.
+- `POST /auth/recuperar { email }` -> `202 { ok: true }` siempre. Envia `<ECOMMERCE_URL o ADMIN_SITE_URL>/restablecer-clave?token=...` (internos: admin-site). Rate limit: 5 por IP y 3 por correo cada 15 min (`429 RATE_LIMIT`). Audita `solicitar_recuperacion_clave` en `auditoria_log` si la cuenta existe.
+- `POST /auth/restablecer { token, clave }` -> `200 { ok: true }`; `400 ENLACE_INVALIDO` si expiro (30 min) o ya se uso. Audita `restablecer_clave` en la misma transaccion que el cambio.
 
-RUT con digito verificador (se guarda como `12345678-5`); clave de 8 a 72 caracteres con al menos una letra y un numero. El enlace de recuperacion no usa tabla: es un JWT con una huella HMAC del `hash_clave` vigente, asi que deja de servir apenas cambia la clave.
+RUT con digito verificador (se guarda como `12345678-5`), telefono chileno (se guarda como `+56 9 1234 5678`) y politica de contrasena desde el 12-12: 12 a 72 caracteres con mayuscula, minuscula, numero y simbolo. Todo sale de `packages/domain/src/dtos/validaciones.ts` (reglas en `domain/src/validaciones/reglas-cuenta.ts`, que el ecommerce y el admin-site importan por el alias `@cotizapp/reglas-cuenta`). El login **no** aplica la politica (las cuentas existentes siguen entrando). El enlace de recuperacion no usa tabla: es un JWT con una huella HMAC del `hash_clave` vigente, asi que deja de servir apenas cambia la clave.
 
 ## Segundo factor (2FA) TOTP (KAN-144)
 
@@ -320,6 +383,8 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - Idempotente: un envio con `liquidacion_id` no se vuelve a liquidar; re-ejecutar el mismo periodo no crea nada.
 - Ejecucion manual: `pnpm job:liquidaciones` (semana anterior) o `pnpm job:liquidaciones 2026-10-12 [2026-10-18]`. Sale con codigo 1 si algun proveedor falla.
 - API: `POST /liquidaciones/generar {desde?,hasta?}`, `GET /liquidaciones`, `GET /liquidaciones/:id`, `POST /liquidaciones/:id/pagar {fechaPago}`, `GET /liquidaciones/mias` y `GET /liquidaciones/mias/:id` (proveedor: solo las de su organizacion, con los envios en el detalle; una ajena = 404, KAN-111). Permiso `liquidar_proveedor` (lectura cualquier nivel, escritura total).
+- **Nomina de pago (2026-12-12):** `generarLiquidacionesConNomina` (la tarea y `POST /liquidaciones/generar`) ademas registra la corrida (`liquidacion_corrida`), arma el Excel (`src/lib/nomina-pago.ts`, exceljs) y lo envia adjunto a `LIQUIDACIONES_CORREO_BANCO` (vacia = no envia). `GET /liquidaciones/corridas` y `GET /liquidaciones/corridas/:id/nomina` (admin). Formato en [NOMINA-DE-PAGO.md](../../docs/desarrollo/NOMINA-DE-PAGO.md).
+- **Deposito anticipado (2026-12-12, con seleccion y aprobacion del admin):** el proveedor activo (`ver_ordenes_propias`) ve sus entregas elegibles y el calculo de una seleccion en `GET /liquidaciones/anticipada[?envios=1,2]` y solicita con `POST /liquidaciones/anticipada {envios?, netoConfirmado}`: queda una `liquidacion_solicitud` pendiente con las entregas reservadas (no liquida); la cancela con `POST /liquidaciones/anticipada/solicitudes/:id/cancelar`. El admin (`liquidar_proveedor`) la lista y ve en `GET /liquidaciones/solicitudes[/:id]`, la aprueba con `POST /liquidaciones/solicitudes/:id/aprobar {netoConfirmado}` (liquida bajo el candado de la tarea `liquidaciones`, `candadoDeTarea`, y genera su nomina) o la rechaza con `POST /liquidaciones/solicitudes/:id/rechazar {motivo}`. Casos de uso en `packages/application/src/use-cases/anticipos.use-cases.ts`. Regla en [LIQUIDACION-ANTICIPADA.md](../../docs/decisiones/LIQUIDACION-ANTICIPADA.md).
 - **Programarlo en produccion**: desde KAN-235 lo corre el planificador del backend (`SCHEDULER_ENABLED=true`, martes 06:00 hora de Chile, editable en el admin); ver [Tareas programadas](#tareas-programadas-kan-235). Con el planificador apagado, cron del host/contenedor, hora de Chile:
   `0 6 * * 2  cd /app/apps/backend && TZ=America/Santiago node dist/jobs/liquidaciones.js >> /var/log/liquidaciones.log 2>&1`
   (tras `pnpm build`; en dev `pnpm job:liquidaciones` usa tsx). Alternativas: Cron Job de DigitalOcean App Platform o GitHub Actions `schedule` ejecutando el mismo comando. Al ser idempotente, es seguro reintentar.
@@ -396,6 +461,17 @@ Limitaciones (sin estado servidor): los contadores de intentos y los codigos/des
 - `saludCatalogo`: el mismo bloque que en `/dashboard/resumen` (estado actual, no depende del mes).
 - `busquedas`: `{ total, sinResultados, tasaSinResultados, terminos }` del mes. `total` = eventos `busqueda`; `sinResultados` = los con `resultados = 0`; `tasaSinResultados` en [0, 1] (null sin busquedas); `terminos` = top 10 de terminos sin resultado (`LOWER(TRIM(termino))`).
 
+`GET /dashboard/analisis?periodo=7d|30d|90d|mes[&mes=AAAA-MM]` (BI descriptivo, 2026-12-12, permiso `ver_todas_ordenes`, solo lectura): responde "¿qué ha sucedido?" en el período contra el anterior de igual largo, con una frase interpretativa por bloque (`analisisDescriptivo` en `application/use-cases/analisis-descriptivo.use-cases.ts`; SQL en `DrizzleAnalisisRepository`).
+
+- Período: `7d`/`30d`/`90d` = los últimos N días de Chile hasta hoy (inclusive) vs los N días previos; `mes` = el mes completo vs el anterior completo, y si es el mes en curso, del 1 a hoy vs el mismo tramo del mes anterior. Por defecto `30d`.
+- Mismo criterio de orden contada que `/dashboard/resumen`. `ventas` (GMV neto de notas de crédito, órdenes, ticket promedio, comisión de envíos no cancelados) con `variacionPct`; `serie` diaria alineada por posición con el período anterior (`fechaAnterior` null si el anterior es más corto).
+- `categorias` (de primer nivel; las subcategorías suman al padre), `productos` y `proveedores`: montos brutos de líneas/envíos no cancelados (sin restar notas de crédito parciales), top 5, con `participacion` sobre el total de líneas. La frase de ventas nombra la categoría que más explica la variación.
+- `compradores`: organizaciones con órdenes contadas; nuevo = su primera orden pagada cae en el período.
+- `busquedas` y `conversion` (conversiones/vistas) desde `evento_analitico`; `comunas`: comuna de la dirección de entrega de la orden (las de retiro no cuentan).
+- `listaPreciosIA`: uso de la lectura con IA (KAN-236) leído de `auditoria_log` (entidad `lista_precios_ia`, ver abajo), con `coincidencia` = filas reconocidas / leídas y `minutosAhorrados` = ofertas creadas + actualizadas × `segundosPorFila` (60 s, supuesto documentado en `docs/cambios/2026-12-12-bi-descriptivo-y-tecnologia-emergente.md`).
+
+**Registro de uso de la IA:** cada `POST /ofertas/importar-ia` que termina bien inserta una fila `crear` en `auditoria_log` con `entidad = 'lista_precios_ia'`, `entidad_id` = el proveedor y en `datos_despues` `{ leyoIA, simulacion, filas, reconocidas, noEncontradas, creadas, actualizadas, sinCambios, errores, modelo, tipoArchivo }` (`DrizzleUsoListaIARepository`). Va en un try/catch: si falla, la carga responde igual.
+
 ## Documentos tributarios simulados (KAN-153) y reembolsos (KAN-120)
 
 **Simulacion**: no hay integracion real con el SII (fuera del MVP). Los DTE se "aceptan" al emitirse (`estado_sii = aceptado`, `track_id_sii = SIM-<tipo>-<folio>`), y el PDF
@@ -459,3 +535,18 @@ quedan solo los `dist/`, las dependencias de producción y
 deploy (`node packages/infrastructure/dist/db/migrar/run.js`, ver
 `packages/infrastructure/README.md`). Corre como `node`, en el puerto 8000, y
 guarda los archivos subidos en `/data/uploads`.
+
+## Publicacion del catalogo y pendientes del admin (2026-12-12)
+
+- `POST /productos/publicacion { accion: despublicar|publicar, motivo, ids? | seleccion?: { sinImagen?, categoriaId? } }`
+  -> `{ accion, solicitados, cambiados[], omitidos[] }`. Despublicar deja la
+  ficha `archivado` (fuera de catalogo, busqueda, ficha publica y carro, sin
+  borrar nada); publicar exige los minimos de `validarPublicable`. Una fila
+  `editar` en `auditoria_log` por ficha, en la misma transaccion.
+- `GET /productos?sinImagen=true`, `GET /moderacion/casos?q=`,
+  `GET /auditoria?entidadId=`, `GET /tareas-programadas/ejecuciones?estado=`,
+  `GET /admin/ordenes?problema=1`: filtros nuevos del admin.
+- `GET /admin/pendientes` -> `{ moderacion?, proveedores?, ordenes?, reembolsos?, liquidaciones? }`
+  (solo las claves que el permiso deja ver). Reglas en
+  `DrizzlePendientesRepository`; "ordenes con problema" = pago fallido sin
+  pagar o pagadas hace mas de 48 h sin despachar (`HORAS_ATRASO_DESPACHO`).

@@ -5,8 +5,10 @@ import { usuario } from "./usuario.schema.js";
 // Traduccion 1:1 de DataBase/dbDiagram.sql -> Table plantilla_correo (KAN-234).
 // Una fila por correo que envia el sistema (clave = evento, unica). Asunto y
 // cuerpos con variables {{variable}}; variables = [{ nombre, descripcion,
-// ejemplo }] que el evento entrega (copia del catalogo de domain). Si la fila
-// no existe o activa = 0, el backend envia el texto del codigo.
+// ejemplo, bloque? }] que el evento entrega (copia del catalogo de domain).
+// Si la fila no existe o activa = 0, el backend envia el contenido por
+// defecto del catalogo. El diseno (marco, logo, pie) se agrega al enviar: el
+// cuerpo guardado es HTML parcial.
 export const plantillaCorreo = mysqlTable("plantilla_correo", {
   id: int("id").autoincrement().primaryKey(),
   clave: varchar("clave", { length: 60 }).notNull().unique("ux_plantilla_correo_clave"),

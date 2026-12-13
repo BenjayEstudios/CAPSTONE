@@ -34,6 +34,14 @@ export class ProveedoresService {
     return this.api.patch<DocumentoProveedor>(`/proveedores/${id}/documentos/${documentoId}/revision`, body);
   }
 
+  /**
+   * KAN-259: el archivo del documento (PDF, JPG o PNG). El backend ya no lo
+   * sirve publicamente: va con el token, por eso se pide como blob.
+   */
+  archivoDocumento(id: string, documentoId: string) {
+    return this.api.getBlob(`/proveedores/${id}/documentos/${documentoId}/archivo`);
+  }
+
   aprobar(id: string, comisionPct?: number | null) {
     const body = comisionPct === null || comisionPct === undefined ? {} : { comisionPct };
     return this.api.post<ResultadoEstado>(`/proveedores/${id}/aprobar`, body).pipe(map(normalizarResultado));

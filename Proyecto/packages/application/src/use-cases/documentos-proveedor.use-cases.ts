@@ -1,4 +1,5 @@
 import {
+  CATALOGO_DOCUMENTOS_PROVEEDOR,
   subirDocumentoQuerySchema,
   TIPOS_DOCUMENTO_REQUERIDOS,
   type AlmacenArchivos,
@@ -11,29 +12,28 @@ import { validar } from "../validacion.js";
 import { vigenciaDocumento, type EstadoDocumentoAlerta } from "./panel-proveedor.use-cases.js";
 import { detectarFormatoImagen } from "./subir-imagen-producto.use-case.js";
 
-// Documentos del proveedor (KAN-110): subir la carpeta tributaria, la
-// resolucion sanitaria y el certificado de vigencia, y ver su estado. Cada
-// subida queda en revision pendiente hasta que un admin la apruebe o rechace
-// (PATCH /proveedores/:id/documentos/:documentoId/revision, ya existente).
+// Documentos del proveedor (KAN-110): subir el inicio de actividades (desde
+// el 2026-12-12, en vez de la carpeta tributaria), la resolucion sanitaria y
+// el certificado de vigencia, y ver su estado. Cada subida queda en revision
+// pendiente hasta que un admin la apruebe o rechace
+// (PATCH /proveedores/:id/documentos/:documentoId/revision). Nombres y textos
+// de ayuda: CATALOGO_DOCUMENTOS_PROVEEDOR en domain.
 
 export const TAMANO_MAXIMO_DOCUMENTO_BYTES = 5 * 1024 * 1024;
 
-export const NOMBRES_DOCUMENTO: Record<ProveedorDocumentoTipo, string> = {
-  carpeta_tributaria: "Carpeta tributaria",
-  resolucion_sanitaria: "Resolución sanitaria",
-  vigencia: "Certificado de vigencia"
-};
+const porTipo = <T>(f: (tipo: ProveedorDocumentoTipo) => T) =>
+  Object.fromEntries(TIPOS_DOCUMENTO_REQUERIDOS.map((t) => [t, f(t)])) as Record<ProveedorDocumentoTipo, T>;
+
+export const NOMBRES_DOCUMENTO: Record<ProveedorDocumentoTipo, string> = porTipo((t) => CATALOGO_DOCUMENTOS_PROVEEDOR[t].nombre);
 
 /**
- * La resolucion sanitaria y el certificado de vigencia vencen; la carpeta
- * tributaria es una foto de la situacion del SII y no tiene fecha de
- * vencimiento propia (supuesto del equipo, KAN-110).
+ * La resolucion sanitaria y el certificado de vigencia vencen; el inicio de
+ * actividades es un hecho del SII y no tiene fecha de vencimiento propia.
  */
-export const REQUIERE_VENCIMIENTO: Record<ProveedorDocumentoTipo, boolean> = {
-  carpeta_tributaria: false,
-  resolucion_sanitaria: true,
-  vigencia: true
-};
+export const REQUIERE_VENCIMIENTO: Record<ProveedorDocumentoTipo, boolean> = porTipo((t) => CATALOGO_DOCUMENTOS_PROVEEDOR[t].requiereVencimiento);
+
+/** Revision de cada documento exigido para la UI: el del ultimo subido o "sin_subir". */
+export type RevisionDocumentoVista = "sin_subir" | "pendiente" | "aprobado" | "rechazado";
 
 /** PDF, JPG o PNG por firma binaria (ignora el nombre y el Content-Type). */
 export function detectarFormatoDocumento(b: Uint8Array): { mime: string; ext: "pdf" | "jpg" | "png" } | null {
@@ -79,13 +79,34 @@ export function misDocumentos(deps: Pick<DepsDocumentos, "proveedorRepository" |
     exigirProveedor(proveedorId);
     const hoy = hoyIso(deps);
     const docs = await deps.proveedorRepository.listarDocumentos(proveedorId);
+    const items = TIPOS_DOCUMENTO_REQUERIDOS.map((tipo) => {
+      const def = CATALOGO_DOCUMENTOS_PROVEEDOR[tipo];
+      const delTipo = docs.filter((d) => d.tipo === tipo).sort((a, b) => b.id - a.id);
+      const actual = delTipo[0] ? presentar(delTipo[0], hoy) : null;
+      const estado: EstadoDocumentoAlerta = actual ? actual.vigencia : "falta";
+      const revision: RevisionDocumentoVista = actual ? actual.revisionEstado : "sin_subir";
+      return {
+        tipo,
+        nombre: def.nombre,
+        descripcion: def.descripcion,
+        dondeObtener: def.dondeObtener,
+        requiereVencimiento: def.requiereVencimiento,
+        estado,
+        revision,
+        actual,
+        anteriores: Math.max(0, delTipo.length - 1)
+      };
+    });
+    const cuenta = (r: RevisionDocumentoVista) => items.filter((i) => i.revision === r).length;
     return {
-      items: TIPOS_DOCUMENTO_REQUERIDOS.map((tipo) => {
-        const delTipo = docs.filter((d) => d.tipo === tipo).sort((a, b) => b.id - a.id);
-        const actual = delTipo[0] ? presentar(delTipo[0], hoy) : null;
-        const estado: EstadoDocumentoAlerta = actual ? actual.vigencia : "falta";
-        return { tipo, nombre: NOMBRES_DOCUMENTO[tipo], requiereVencimiento: REQUIERE_VENCIMIENTO[tipo], estado, actual, anteriores: Math.max(0, delTipo.length - 1) };
-      })
+      items,
+      resumen: {
+        aprobados: cuenta("aprobado"),
+        pendientes: cuenta("pendiente"),
+        rechazados: cuenta("rechazado"),
+        sinSubir: cuenta("sin_subir"),
+        completo: cuenta("aprobado") === items.length
+      }
     };
   };
 }
@@ -134,5 +155,46 @@ export function subirDocumento(deps: DepsDocumentos) {
       await deps.almacenArchivos.eliminar(guardado.clave).catch(() => undefined);
       throw err;
     }
+  };
+}
+
+export interface ArchivoDocumento {
+  contenido: Uint8Array;
+  /** Detectado por firma binaria (PDF, JPG o PNG); si no calza, octet-stream. */
+  mime: string;
+  /** Nombre seguro para Content-Disposition: lo arma el servidor, sin datos del usuario. */
+  nombreArchivo: string;
+}
+
+/**
+ * KAN-259: el archivo de un documento del proveedor, para
+ * GET /proveedor/documentos/:id/archivo (el dueno: proveedorId sale del
+ * token) y GET /proveedores/:id/documentos/:documentoId/archivo (admin:
+ * proveedorId sale de la URL).
+ * - 404 DOCUMENTO_NO_ENCONTRADO si no existe o es de otro proveedor (no se
+ *   distingue, para no revelar documentos ajenos).
+ * - 404 ARCHIVO_NO_DISPONIBLE si la URL guardada no es del almacen (las de
+ *   ejemplo del seed), no esta bajo la carpeta del proveedor o el archivo ya
+ *   no existe.
+ */
+export function leerArchivoDocumento(deps: Pick<DepsDocumentos, "proveedorRepository" | "almacenArchivos">) {
+  return async (proveedorId: number, documentoId: number): Promise<ArchivoDocumento> => {
+    exigirProveedor(proveedorId);
+    const doc = Number.isInteger(documentoId) && documentoId > 0 ? await deps.proveedorRepository.buscarDocumento(documentoId) : null;
+    if (!doc || doc.proveedorId !== proveedorId) {
+      throw new ErrorAplicacion(404, "DOCUMENTO_NO_ENCONTRADO", "Documento no encontrado");
+    }
+    const noDisponible = () => new ErrorAplicacion(404, "ARCHIVO_NO_DISPONIBLE", "El archivo de este documento no está disponible");
+    const clave = deps.almacenArchivos.claveDeUrl(doc.url);
+    // Defensa extra: solo se sirve lo que esta bajo la carpeta del proveedor.
+    if (!clave || !clave.startsWith(`proveedores/${proveedorId}/documentos/`)) throw noDisponible();
+    const contenido = await deps.almacenArchivos.leer(clave);
+    if (!contenido) throw noDisponible();
+    const formato = detectarFormatoDocumento(contenido);
+    return {
+      contenido,
+      mime: formato?.mime ?? "application/octet-stream",
+      nombreArchivo: `${doc.tipo.replace(/_/g, "-")}-${doc.id}.${formato?.ext ?? "bin"}`
+    };
   };
 }

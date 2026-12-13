@@ -1,4 +1,4 @@
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EmisorWebhookFetch, esDireccionLocal } from "./emisor-webhook-fetch.js";
@@ -33,17 +33,25 @@ describe("EmisorWebhookFetch.revisarUrl", () => {
   });
 });
 
-describe("EmisorWebhookFetch.enviar (servidor local)", () => {
+// Determinista bajo carga (2026-12-12, docs/cambios/2026-12-12-test-webhook-intermitente.md):
+// antes todo el bloque usaba timeoutMs: 200 y el primer envio del proceso,
+// que inicializa undici (el fetch de Node) en frio, pasaba de 200 ms en CI y
+// volvia "Sin respuesta en 200 ms". Ahora los envios que deben responder usan
+// el timeout de produccion (10 s), y el timeout se prueba contra una ruta que
+// nunca responde: el corte es el unico desenlace posible, sin carrera de relojes.
+describe("EmisorWebhookFetch.enviar (servidor local)", { timeout: 20_000 }, () => {
   let servidor: Server;
   let base: string;
   const recibidos: Array<{ url: string; cuerpo: string; cabeceras: Record<string, unknown> }> = [];
+  // Respuestas de /colgado: quedan abiertas hasta el afterAll.
+  const colgadas: ServerResponse[] = [];
   beforeAll(async () => {
     servidor = createServer((req, res) => {
       let cuerpo = "";
       req.on("data", (c) => (cuerpo += c));
       req.on("end", () => {
         recibidos.push({ url: req.url!, cuerpo, cabeceras: req.headers });
-        if (req.url === "/lento") return void setTimeout(() => res.end("tarde"), 500);
+        if (req.url === "/colgado") return void colgadas.push(res);
         if (req.url === "/redirige") return void res.writeHead(302, { Location: "http://169.254.169.254/" }).end();
         res.writeHead(req.url === "/caido" ? 503 : 204).end();
       });
@@ -51,9 +59,14 @@ describe("EmisorWebhookFetch.enviar (servidor local)", () => {
     await new Promise<void>((r) => servidor.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
   });
-  afterAll(() => new Promise<void>((r) => servidor.close(() => r())));
+  afterAll(async () => {
+    for (const res of colgadas) res.destroy();
+    servidor.closeAllConnections();
+    await new Promise<void>((r) => servidor.close(() => r()));
+  });
 
-  const emisor = new EmisorWebhookFetch({ permitirRedLocal: true, timeoutMs: 200 });
+  // Timeout de produccion: un servidor local que responde no puede agotarlo.
+  const emisor = new EmisorWebhookFetch({ permitirRedLocal: true });
 
   it("POST con el cuerpo exacto y las cabeceras; 2xx = ok", async () => {
     const r = await emisor.enviar({ url: `${base}/ok`, cuerpo: '{"b":1,"a":2}', cabeceras: { "X-Cotizapp-Firma": "sha256=abc" } });
@@ -62,10 +75,17 @@ describe("EmisorWebhookFetch.enviar (servidor local)", () => {
     expect(recibidos.at(-1)!.cabeceras).toMatchObject({ "content-type": "application/json", "x-cotizapp-firma": "sha256=abc" });
   });
 
-  it("no 2xx, redireccion (no se sigue) y timeout son fallos", async () => {
+  it("no 2xx, redireccion (no se sigue) y conexion rechazada son fallos", async () => {
     expect(await emisor.enviar({ url: `${base}/caido`, cuerpo: "{}", cabeceras: {} })).toEqual({ ok: false, codigoHttp: 503, error: "Respuesta HTTP 503" });
     expect(await emisor.enviar({ url: `${base}/redirige`, cuerpo: "{}", cabeceras: {} })).toMatchObject({ ok: false, codigoHttp: 302 });
-    expect(await emisor.enviar({ url: `${base}/lento`, cuerpo: "{}", cabeceras: {} })).toEqual({ ok: false, codigoHttp: null, error: "Sin respuesta en 200 ms" });
     expect((await emisor.enviar({ url: "http://127.0.0.1:1/x", cuerpo: "{}", cabeceras: {} })).error).toMatch(/^Error de conexion/);
+  });
+
+  it("sin respuesta dentro de timeoutMs: corta y es fallo, sin lanzar", async () => {
+    const apurado = new EmisorWebhookFetch({ permitirRedLocal: true, timeoutMs: 100 });
+    const inicio = performance.now();
+    expect(await apurado.enviar({ url: `${base}/colgado`, cuerpo: "{}", cabeceras: {} })).toEqual({ ok: false, codigoHttp: null, error: "Sin respuesta en 100 ms" });
+    // Corta por el reloj, no antes (holgura de 5 ms por el redondeo de timers).
+    expect(performance.now() - inicio).toBeGreaterThanOrEqual(95);
   });
 });

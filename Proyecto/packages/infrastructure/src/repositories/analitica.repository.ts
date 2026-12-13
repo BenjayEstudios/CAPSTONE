@@ -8,8 +8,10 @@ import type {
   KpisPlataforma,
   RangoFechasAnalitica,
   TerminoSinResultados,
+  TerminoSinResultadosEnCobertura,
   VentaProducto,
   VentaSemanal,
+  VocabularioCategoria,
   PendientesProveedor
 } from "@cotizapp/domain";
 import { consultar, type DbClient } from "../db/client.js";
@@ -344,5 +346,72 @@ export class DrizzleAnaliticaRepository implements AnaliticaRepository {
         LIMIT ${limite}`
     );
     return filas.map((f) => ({ termino: f.termino, veces: n(f.veces) }));
+  }
+
+  // KAN-241. La comuna de una busqueda es la del evento o, si no la trae, la
+  // de la direccion de la organizacion del comprador (como en
+  // potencialesPorComuna). Se cuenta si el proveedor la cubre por comuna o
+  // por region. Se agrupa por termino y comuna y se suma en memoria para
+  // devolver las comunas de cada termino ordenadas. Plan: range scan en
+  // ix_evento_analitico_tipo_evento sobre las particiones del rango.
+  async terminosSinResultadosEnCobertura(proveedorId: number, rango: RangoFechasAnalitica, limite: number): Promise<TerminoSinResultadosEnCobertura[]> {
+    const filas = await consultar<{ termino: string; comuna: string; veces: number }>(
+      this.db,
+      sql`
+        SELECT LOWER(TRIM(e.termino)) AS termino, c.nombre AS comuna, COUNT(*) AS veces
+        FROM evento_analitico e
+        LEFT JOIN usuario u ON u.id = e.usuario_id
+        LEFT JOIN organizacion org ON org.id = u.organizacion_id
+        LEFT JOIN direccion d ON d.id = org.direccion_id
+        JOIN comuna c ON c.id = COALESCE(e.comuna_id, d.comuna_id)
+        WHERE e.tipo_evento = 'busqueda' AND e.resultados = 0 AND e.termino IS NOT NULL
+          AND e.creado_en >= ${utc(rango.desde)} AND e.creado_en < ${utc(rango.hasta)}
+          AND EXISTS (SELECT 1 FROM proveedor_cobertura pc
+                      WHERE pc.proveedor_id = ${proveedorId}
+                        AND (pc.comuna_id = c.id OR (pc.comuna_id IS NULL AND pc.region_codigo = c.region_codigo)))
+        GROUP BY LOWER(TRIM(e.termino)), c.nombre
+        ORDER BY veces DESC
+        LIMIT 5000`
+    );
+    const porTermino = new Map<string, { veces: number; comunas: Array<[string, number]> }>();
+    for (const f of filas) {
+      const t = porTermino.get(f.termino) ?? { veces: 0, comunas: [] };
+      t.veces += n(f.veces);
+      t.comunas.push([f.comuna, n(f.veces)]);
+      porTermino.set(f.termino, t);
+    }
+    return [...porTermino.entries()]
+      .map(([termino, t]) => ({
+        termino,
+        veces: t.veces,
+        comunas: t.comunas.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es")).map(([c]) => c)
+      }))
+      .sort((a, b) => b.veces - a.veces || a.termino.localeCompare(b.termino, "es"))
+      .slice(0, limite);
+  }
+
+  // KAN-241. Categorias que vende: las de sus ofertas no borrador y su padre.
+  // Vocabulario: el nombre de cada una y el de los productos del catalogo en
+  // ellas (no borradores), tengan o no oferta.
+  async vocabularioDeMisCategorias(proveedorId: number): Promise<VocabularioCategoria[]> {
+    const filas = await consultar<{ categoria: string; texto: string }>(
+      this.db,
+      sql`
+        WITH mias AS (
+          SELECT DISTINCT p.categoria_id AS id
+          FROM oferta o JOIN producto p ON p.id = o.producto_id
+          WHERE o.proveedor_id = ${proveedorId} AND o.estado <> 'borrador' AND p.categoria_id IS NOT NULL
+        ), cats AS (
+          SELECT id FROM mias
+          UNION
+          SELECT c.padre_id FROM categoria c JOIN mias m ON m.id = c.id WHERE c.padre_id IS NOT NULL
+        )
+        SELECT c.nombre AS categoria, c.nombre AS texto FROM categoria c JOIN cats ON cats.id = c.id
+        UNION ALL
+        SELECT c.nombre AS categoria, p.nombre AS texto
+        FROM producto p JOIN categoria c ON c.id = p.categoria_id JOIN cats ON cats.id = p.categoria_id
+        WHERE p.estado <> 'borrador'`
+    );
+    return filas.map((f) => ({ categoria: f.categoria, texto: f.texto }));
   }
 }

@@ -23,7 +23,7 @@
     {{ error() }} <button type="button" class="btn btn-secondary" (click)="reintentar()">Reintentar</button>
   </p>
 } @else if (cargando() && items().length === 0) {
-  <p class="estado" role="status">Cargando proveedores…</p>
+  <app-cargando texto="Cargando proveedores…" />
 } @else if (items().length === 0) {
   <p class="estado">No hay proveedores que coincidan con los filtros.</p>
 } @else {

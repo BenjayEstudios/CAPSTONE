@@ -1,0 +1,30 @@
+/* 2026-12-12 (contrato v2): solicitudes de deposito anticipado. La base (filtros, tabla, panel) viene de liquidaciones-lista.component.css. */
+.badge.sol-pendiente { background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
+.badge.sol-aprobada { background: var(--color-ok-100); color: var(--color-ok-800); }
+.badge.sol-rechazada { background: var(--color-surface); color: var(--color-accent-2-800); }
+.badge.sol-cancelada { background: var(--color-surface); color: var(--color-text); }
+.suave { color: var(--color-text-soft); }
+.panel h4 { margin: 18px 0 8px; font-size: 15px; }
+.totales-solicitud { margin: 14px 0 0; display: grid; gap: 6px; font-size: 14px; border-top: 1px solid var(--color-divider); padding-top: 10px; }
+.totales-solicitud > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.totales-solicitud dt { color: var(--color-text-soft); }
+.totales-solicitud dt small { display: block; font-size: 12px; }
+.totales-solicitud dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.totales-solicitud .neto dt, .totales-solicitud .neto dd { color: var(--color-text); font-weight: 700; font-size: 16px; }
+.botones .btn { min-height: 44px; }
+.btn-peligro { background: var(--color-accent-2); color: #fff; }
+.btn-peligro:hover:not(:disabled) { background: var(--color-accent-2-600); }
+.accion h4 { margin: 0; }
+.accion .field textarea { width: 100%; resize: vertical; }
+.ayuda { display: block; font-size: 12.5px; color: var(--color-text-soft); margin-top: 4px; }
+.ayuda.error { color: var(--color-accent-2-800); font-weight: 600; }
+.cambio { padding: 12px; border: 1px solid color-mix(in srgb, var(--color-accent-2) 35%, transparent); border-radius: var(--radius-md); background: var(--color-accent-2-100); }
+.cambio .confirma { color: var(--color-accent-2-800); font-size: 15px; }
+.cambio .suave { margin: 4px 0 10px; font-size: 13px; color: var(--color-text); }
+.comparacion { background: var(--color-card); font-size: 13.5px; }
+.comparacion th, .comparacion td { padding: 6px 10px; }
+.comparacion tbody th { font-weight: 600; color: var(--color-text); background: transparent; font-size: 13.5px; }
+.mensaje .btn, .aviso a { margin-left: 6px; }
+@media (max-width: 560px) {
+  .botones .btn { flex: 1 1 100%; }
+}

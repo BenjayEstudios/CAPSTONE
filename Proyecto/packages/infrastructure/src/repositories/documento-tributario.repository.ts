@@ -211,9 +211,12 @@ export class DrizzleDocumentoTributarioRepository implements DocumentoTributario
     const enviosIds = documento.ordenEnvioId
       ? [documento.ordenEnvioId]
       : (await this.db.select({ id: ordenEnvio.id }).from(ordenEnvio).where(eq(ordenEnvio.ordenId, fila.o.id))).map((e) => e.id);
-    const lineas = enviosIds.length
+    const todasLineas = enviosIds.length
       ? await this.db.select().from(ordenLinea).where(inArray(ordenLinea.ordenEnvioId, enviosIds)).orderBy(ordenLinea.id)
       : [];
+    // Nota de credito de una anulacion del proveedor (2026-12-12): solo las lineas anuladas del envio.
+    const anuladas = todasLineas.filter((l) => l.anuladaEn !== null);
+    const lineas = documento.tipoDte === 61 && documento.ordenEnvioId && anuladas.length ? anuladas : todasLineas;
 
     let referencia: DocumentoTributario | null = null;
     let motivo: string | null = null;

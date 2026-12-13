@@ -12,6 +12,7 @@ import {
   EJEMPLOS_CRON, ZONAS_HORARIAS, duracionLegible, estadoTarea, etiquetaResultado, fechaHoraConDia, mensajeErrorTareas,
   mensajeEjecucion, validarCronNoVacio
 } from "./tareas-programadas.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 /** Lo que muestra la vista previa: respuesta del backend, error local o error HTTP. */
 type EstadoPrevia = { tipo: "cargando" } | { tipo: "respuesta"; r: Previsualizacion } | { tipo: "fallo"; mensaje: string };
@@ -24,7 +25,7 @@ const DEBOUNCE_MS = 300;
 @Component({
   selector: "app-tareas-programadas",
   standalone: true,
-  imports: [DatePipe, HistorialEjecucionesComponent],
+  imports: [CargandoComponent, DatePipe, HistorialEjecucionesComponent],
   templateUrl: "./tareas-programadas.component.html",
   styleUrl: "./tareas-programadas.component.css"
 })

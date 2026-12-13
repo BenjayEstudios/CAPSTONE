@@ -63,8 +63,12 @@ describe("Catalogo (KAN-90)", () => {
     expect(texto).toContain("Todo el catálogo");
     expect(texto).toContain("$12.490");
     expect(texto).toContain("$12.490 c/u");
-    expect(texto).toContain("$2.498/L · por caja · entrega desde 24 h");
+    expect(texto).toContain("$2.498/L · se vende por caja · entrega desde 24 h");
     expect(texto).toContain("Comparar 2 distribuidores");
+    // 2026-12-12: la tarjeta compartida muestra cuanto se ahorra eligiendo al mas barato.
+    expect(texto).toContain("Ahorra hasta $400 c/u");
+    // Y el panel vertical de categorias reemplaza a los radios de categoria.
+    expect(f.nativeElement.querySelector("app-panel-categorias")).not.toBeNull();
   });
 
   it("los filtros de la URL (categoria, plazo, minimo) llegan al API", async () => {

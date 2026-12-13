@@ -109,7 +109,21 @@ export interface EnvioOrden {
   costoDespacho: number;
   subtotal: number;
   estado: string;
-  lineas?: Array<{ ofertaId: number; nombreProducto: string; formato: string | null; precioUnitario: number; cantidad: number; totalLinea: number }>;
+  /**
+   * anuladaEn/motivoAnulacion/detalleAnulacion (2026-12-12): el distribuidor
+   * anulo la linea antes de despacharla; su monto se devolvio y el subtotal ya no la cuenta.
+   */
+  lineas?: Array<{
+    ofertaId: number;
+    nombreProducto: string;
+    formato: string | null;
+    precioUnitario: number;
+    cantidad: number;
+    totalLinea: number;
+    anuladaEn?: string | null;
+    motivoAnulacion?: "sin_stock" | "producto_danado" | "error_precio" | "otro" | null;
+    detalleAnulacion?: string | null;
+  }>;
   /** Solo en el detalle: el punto de retiro si la modalidad es retiro (KAN-96). */
   puntoRetiro?: { id: number; nombre: string; horario: string | null; direccion: string } | null;
   /** Solo en el detalle del cliente: su calificacion del envio, si ya califico (KAN-99). */

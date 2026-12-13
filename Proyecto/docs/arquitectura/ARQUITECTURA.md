@@ -80,7 +80,8 @@ TypeScript puro.
   (`resolverRangoChile`, `diaChileDeHora`), porque las bases no tienen las
   zonas horarias de MySQL; el repositorio entrega conteos por hora UTC. Desde
   el 2026-12-09 también las ventas por semana y la demanda del panel del
-  proveedor (`/estadisticas/proveedor/ventas`, `/proveedor/demanda`), y el
+  proveedor (`/estadisticas/proveedor/ventas`, `/proveedor/demanda` y, desde
+  el 2026-12-11, `/proveedor/demanda/busquedas-sin-resultado`), y el
   panel web calcula "hoy" como el día de Chile (`shared/hora-chile.ts`): la web
   y la app muestran las mismas cifras.
 

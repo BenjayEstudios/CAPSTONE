@@ -42,8 +42,7 @@ describe("Importar ofertas desde Excel (KAN-227)", () => {
   const boton = (el: HTMLElement, rotulo: string) =>
     Array.from(el.querySelectorAll("button")).find((b) => texto(b).startsWith(rotulo)) as HTMLButtonElement | undefined;
 
-  // Los tests de textos no montan el componente: sin controlador no hay nada que verificar (el orden es aleatorio).
-  afterEach(() => ctrl?.verify());
+  afterEach(() => ctrl.verify());
 
   it("descarga la plantilla del backend", async () => {
     const f = montar();
@@ -142,7 +141,10 @@ describe("Importar ofertas desde Excel (KAN-227)", () => {
     f.detectChanges();
     expect(texto(el.querySelector(".mensaje.error"))).toBe("No se encontro la columna sku ni la columna ean");
   });
+});
 
+// Funciones puras: no montan el componente, por eso van fuera del describe cuyo afterEach verifica el HttpTestingController.
+describe("Importar ofertas desde Excel: textos (KAN-227)", () => {
   it("textos de producto y detalle", () => {
     expect(textoProducto({ producto: "Aceite", sku: "ACE-0001", ean: null })).toBe("Aceite · SKU ACE-0001");
     expect(textoProducto({ sku: null, ean: "780", producto: undefined })).toBe("EAN 780");

@@ -21,6 +21,7 @@ export function listarProductos(deps: {
       estado: f.estado,
       categoriaIds,
       q: f.q,
+      sinImagen: f.sinImagen || undefined,
       pagina: f.pagina,
       tamano: f.tamano
     });

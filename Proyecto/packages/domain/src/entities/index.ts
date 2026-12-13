@@ -18,6 +18,7 @@ export * from "./carro.entity.js";
 export * from "./orden.entity.js";
 export * from "./orden-envio.entity.js";
 export * from "./orden-linea.entity.js";
+export * from "./banco.entity.js";
 export * from "./liquidacion.entity.js";
 export * from "./documento-tributario.entity.js";
 export * from "./evento-analitico.entity.js";

@@ -30,11 +30,15 @@ export interface DepsRecuperacion {
 // POST /auth/recuperar: siempre responde lo mismo, exista o no el correo
 // (no revela que cuentas existen). Si existe y no esta suspendida, envia
 // el enlace. Un fallo del correo se registra pero no cambia la respuesta.
+// La solicitud queda en auditoria_log (operacion solicitar_recuperacion_clave)
+// si hay cuentaRepository; un fallo de la auditoria tampoco cambia la respuesta.
 export function solicitarRecuperacionClave(deps: {
   usuarioRepository: UsuarioRepository;
   servicioCorreo: ServicioCorreo;
   recuperacion: DepsRecuperacion;
+  cuentaRepository?: Pick<CuentaRepository, "registrarAuditoria">;
   alFallarCorreo?: (e: unknown) => void;
+  alFallarAuditoria?: (e: unknown) => void;
 }) {
   return async (input: SolicitarRecuperacionDto): Promise<{ ok: true }> => {
     const { email } = validar(solicitarRecuperacionSchema, input);
@@ -47,9 +51,26 @@ export function solicitarRecuperacionClave(deps: {
       });
       const url = `${deps.recuperacion.urlSitio(ctx.organizacion.tipo)}/restablecer-clave?token=${encodeURIComponent(token)}`;
       try {
-        await enviarRecuperacionContrasena(deps.servicioCorreo, { para: ctx.usuario.email, nombre: ctx.usuario.nombre, urlRecuperacion: url });
+        await enviarRecuperacionContrasena(deps.servicioCorreo, {
+          para: ctx.usuario.email,
+          nombre: ctx.usuario.nombre,
+          urlRecuperacion: url,
+          minutosVigencia: RECUPERACION_VALIDEZ_MIN
+        });
       } catch (e) {
         deps.alFallarCorreo?.(e);
+      }
+      try {
+        await deps.cuentaRepository?.registrarAuditoria({
+          usuarioId: ctx.usuario.id,
+          entidad: "usuario",
+          entidadId: ctx.usuario.id,
+          accion: "editar",
+          datosAntes: null,
+          datosDespues: { operacion: "solicitar_recuperacion_clave" }
+        });
+      } catch (e) {
+        deps.alFallarAuditoria?.(e);
       }
     }
     return { ok: true };
@@ -57,7 +78,7 @@ export function solicitarRecuperacionClave(deps: {
 }
 
 const enlaceInvalido = () =>
-  new ErrorAplicacion(400, "ENLACE_INVALIDO", "El enlace no es valido o ya expiro. Solicita uno nuevo.");
+  new ErrorAplicacion(400, "ENLACE_INVALIDO", "El enlace no es válido o ya expiró. Solicita uno nuevo.");
 
 // POST /auth/restablecer: valida el enlace y fija la nueva clave. El enlace
 // es de un solo uso: al cambiar hash_clave su huella deja de calzar.
@@ -74,7 +95,14 @@ export function restablecerClave(deps: {
     if (!ctx || ctx.usuario.estado === "suspendido") throw enlaceInvalido();
     if (!deps.recuperacion.igualesSeguro(claims.huella, deps.recuperacion.huella(ctx.usuario.hashClave))) throw enlaceInvalido();
 
-    await deps.cuentaRepository.actualizarClave(ctx.usuario.id, await bcrypt.hash(d.clave, 10));
+    await deps.cuentaRepository.actualizarClave(ctx.usuario.id, await bcrypt.hash(d.clave, 10), {
+      usuarioId: ctx.usuario.id,
+      entidad: "usuario",
+      entidadId: ctx.usuario.id,
+      accion: "editar",
+      datosAntes: null,
+      datosDespues: { operacion: "restablecer_clave" }
+    });
     return { ok: true };
   };
 }

@@ -15,8 +15,7 @@ Future<void> ingresar(WidgetTester tester, String correo) async {
 
 Future<void> cerrarSesion(WidgetTester tester) async {
   await irA(tester, 'Cuenta');
-  await tester.tap(find.text('Cerrar sesión'));
-  await tester.pumpAndSettle();
+  await tocarCerrarSesion(tester);
 }
 
 Future<void> confirmarDialogo(WidgetTester tester) async {
@@ -58,7 +57,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(overrides: overridesDePrueba(), child: const CotizappMobileApp()));
     await tester.pumpAndSettle();
 
-    // Comprador: paga queso de FrigoSur y tomate de Valle Central.
+    // Comprador: paga queso de FrigoSur y lentejas de Valle Central.
     await tester.tap(find.text('Comprador'));
     await tester.pumpAndSettle();
     await irA(tester, 'Carro');

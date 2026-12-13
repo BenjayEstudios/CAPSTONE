@@ -36,7 +36,13 @@ class ApiClient {
   Future<dynamic> get(String path, {Map<String, dynamic>? query, String? token}) => _enviar(() => dio.get<dynamic>(path,
       queryParameters: query, options: token == null ? null : Options(headers: {'Authorization': 'Bearer $token'})));
 
-  Future<dynamic> post(String path, {Object? body}) => _enviar(() => dio.post<dynamic>(path, data: body));
+  // tiempoMaximo: para un request que tarda más que el resto (la lectura de
+  // una lista con IA puede tomar hasta un minuto en el backend).
+  Future<dynamic> post(String path, {Object? body, Map<String, dynamic>? query, Duration? tiempoMaximo}) =>
+      _enviar(() => dio.post<dynamic>(path,
+          data: body,
+          queryParameters: query,
+          options: tiempoMaximo == null ? null : Options(receiveTimeout: tiempoMaximo, sendTimeout: tiempoMaximo)));
 
   Future<dynamic> put(String path, {Object? body}) => _enviar(() => dio.put<dynamic>(path, data: body));
 
@@ -65,7 +71,8 @@ Failure failureDesdeDio(DioException e) {
   if (response == null) {
     // El mensaje al usuario es genérico; en debug, la causa real va al log.
     if (kDebugMode) debugPrint('ApiClient ${e.requestOptions.uri}: ${e.type} ${e.error ?? e.message}');
-    return const NetworkFailure('No se pudo conectar con el servidor. Revisa tu conexión.');
+    return NetworkFailure('No se pudo conectar con el servidor. Revisa tu conexión.',
+        tiempoAgotado: e.type == DioExceptionType.receiveTimeout);
   }
 
   String? code;
@@ -83,7 +90,8 @@ Failure failureDesdeDio(DioException e) {
     403 => ForbiddenFailure(message ?? 'No tienes permiso para esto.', code: code),
     404 => NotFoundFailure(message ?? 'No encontramos lo que buscabas.', code: code, detalle: detalle),
     400 || 409 || 422 => ValidationFailure(message ?? 'Revisa los datos ingresados.', code: code, detalle: detalle),
-    _ => ServerFailure(message ?? 'El servidor tuvo un problema. Intenta de nuevo.', code: code),
+    _ => ServerFailure(message ?? 'El servidor tuvo un problema. Intenta de nuevo.',
+        code: code, status: response.statusCode),
   };
 }
 

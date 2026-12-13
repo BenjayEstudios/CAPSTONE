@@ -52,6 +52,8 @@ export interface FiltrosCasos {
   tipo?: TipoCaso | "";
   estado?: EstadoCaso | "";
   asignadoA?: string | number;
+  /** Texto del detalle o numero de caso/entidad (2026-12-12). */
+  q?: string;
   pagina?: number;
   tamano?: number;
 }

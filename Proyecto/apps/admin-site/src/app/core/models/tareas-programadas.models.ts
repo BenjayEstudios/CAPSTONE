@@ -75,6 +75,8 @@ export interface EjecucionesRespuesta {
 
 export interface FiltrosEjecuciones {
   clave?: string;
+  /** Resultado de la ejecucion (2026-12-12). */
+  estado?: string;
   pagina?: number;
   tamano?: number;
 }

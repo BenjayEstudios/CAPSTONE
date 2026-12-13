@@ -3,6 +3,7 @@ import type { ClaveTarea } from "@cotizapp/domain";
 import { createDbClient, DrizzleTareaProgramadaRepository, EvaluadorCronCroner } from "@cotizapp/infrastructure";
 import { loadEnv } from "../config/env.js";
 import { crearEmisorWebhook } from "../lib/integracion.js";
+import { crearServicioCorreo } from "../lib/mail.js";
 import { crearEjecutoresTareas } from "../lib/tareas-programadas.js";
 
 // Comun a los scripts job:* (KAN-235). Corre el job con el mismo candado que
@@ -27,7 +28,15 @@ export async function correrTareaDesdeScript(clave: ClaveTarea, args: string[] =
   const { db, pool } = createDbClient(env.DATABASE_URL);
   let codigo = 0;
   try {
-    const base = crearEjecutoresTareas({ db, pool, emisorWebhook: crearEmisorWebhook(env), log });
+    const base = crearEjecutoresTareas({
+      db,
+      pool,
+      emisorWebhook: crearEmisorWebhook(env),
+      log,
+      servicioCorreo: crearServicioCorreo(env, db),
+      correoBanco: env.LIQUIDACIONES_CORREO_BANCO ?? [],
+      urlAdmin: env.ADMIN_SITE_URL
+    });
     let detalle: unknown;
     const ejecutores: EjecutoresTareas = {
       ...base,

@@ -1,7 +1,7 @@
 import type { FastifyRequest, RouteOptions } from "fastify";
 import { idParamSchema } from "@cotizapp/domain";
-import { buscarReembolsosPorCodigo, crearReembolso, devolverConPasarelaDelPago, listarReembolsosOrden } from "@cotizapp/application";
-import { DrizzleDocumentoTributarioRepository, DrizzleModeracionRepository } from "@cotizapp/infrastructure";
+import { buscarReembolsosPorCodigo, crearReembolso, devolverConPasarelaDelPago, listarReembolsosAdmin, listarReembolsosOrden } from "@cotizapp/application";
+import { DrizzleAdminOrdenesRepository, DrizzleDocumentoTributarioRepository, DrizzleModeracionRepository } from "@cotizapp/infrastructure";
 import { logger } from "../../lib/logger.js";
 import { pasarelasDe } from "../../lib/pasarela.js";
 import { requireAuth, requirePermiso } from "../../plugins/auth.js";
@@ -45,4 +45,14 @@ export const createReembolsoRoute: RouteOptions = {
     reply.status(201).send(await crearReembolso(deps(request))(uid(request), idParamSchema.parse(request.params).id, request.body))
 };
 
-export const reembolsoRoutes: RouteOptions[] = [buscarReembolsoRoute, listReembolsosRoute, createReembolsoRoute];
+// Listado del panel (2026-12-12): ?devolucion=devuelto|fallido|manual&tipo=total|parcial&desde=&hasta=&q=&pagina=&tamano=
+// Cada reembolso es una nota de credito (DTE 61) con su motivo y la devolucion por pasarela; incluye un resumen del filtro.
+export const listReembolsosAdminRoute: RouteOptions = {
+  method: "GET",
+  url: "/reembolsos",
+  preHandler: lectura,
+  handler: async (request) =>
+    listarReembolsosAdmin({ adminOrdenesRepository: new DrizzleAdminOrdenesRepository(request.server.db) })(request.query)
+};
+
+export const reembolsoRoutes: RouteOptions[] = [buscarReembolsoRoute, listReembolsosRoute, createReembolsoRoute, listReembolsosAdminRoute];

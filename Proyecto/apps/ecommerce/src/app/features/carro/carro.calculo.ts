@@ -190,3 +190,13 @@ export function armarCarro(items: ItemCarro[], fichas: ReadonlyMap<number, Ficha
     bloqueos
   };
 }
+
+/** Se puede quitar una caja sin bajar del minimo de compra (lo usan /carro y el carro lateral). */
+export function puedeBajar(l: LineaCarro): boolean {
+  return l.disponible && l.cantidad > l.minCajas;
+}
+
+/** Se puede sumar una caja sin pasar el stock (sin cifra de stock no hay tope). */
+export function puedeSubir(l: LineaCarro): boolean {
+  return l.disponible && (l.cajasDisponibles === null || l.cantidad < l.cajasDisponibles);
+}

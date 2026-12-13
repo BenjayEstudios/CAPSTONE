@@ -4,6 +4,8 @@ export interface VariablePlantilla {
   nombre: string;
   descripcion: string;
   ejemplo: string;
+  /** Bloque que arma el sistema (detalle, boton): va tal cual en el correo. */
+  bloque?: boolean;
 }
 
 export interface PlantillaCorreo {
@@ -37,6 +39,7 @@ export interface BorradorPlantilla {
 
 export interface VistaPreviaCorreo {
   asunto: string;
+  /** Documento HTML completo, con el diseno de Cotizapp (lo mismo que se envia). */
   html: string;
   texto: string;
   variablesDesconocidas: string[];
@@ -49,6 +52,8 @@ export interface ResultadoGuardadoPlantilla {
 
 export interface ResultadoPruebaCorreo {
   enviado: boolean;
+  /** Los destinatarios unidos por ", ". */
   para: string;
+  destinatarios: string[];
   asunto: string;
 }

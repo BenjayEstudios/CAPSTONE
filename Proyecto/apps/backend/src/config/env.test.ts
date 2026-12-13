@@ -148,10 +148,16 @@ describe("correo (KAN-234)", () => {
       SMTP_FROM: "Cotizapp <demo@gmail.com>",
       MAIL_REDIRIGIR_A: "demo@gmail.com"
     });
-    expect(env).toMatchObject({ SMTP_PORT: 587, SMTP_SECURE: false, MAIL_REDIRIGIR_A: "demo@gmail.com" });
+    expect(env).toMatchObject({ SMTP_PORT: 587, SMTP_SECURE: false, MAIL_REDIRIGIR_A: ["demo@gmail.com"] });
     expect(() => loadEnv({ ...base, MAIL_DRIVER: "smtp" })).toThrow(/SMTP_HOST/);
     expect(() => loadEnv({ ...base, MAIL_REDIRIGIR_A: "no-es-correo" })).toThrow(/MAIL_REDIRIGIR_A/);
     expect(() => loadEnv({ ...base, SMTP_SECURE: "si" })).toThrow();
+  });
+  it("MAIL_REDIRIGIR_A con varias casillas: separadas por coma, sin espacios ni duplicados, maximo 5", () => {
+    expect(loadEnv({ ...base, MAIL_REDIRIGIR_A: "a@x.cl, b@y.cl ,c@z.cl" }).MAIL_REDIRIGIR_A).toEqual(["a@x.cl", "b@y.cl", "c@z.cl"]);
+    expect(loadEnv({ ...base, MAIL_REDIRIGIR_A: "a@x.cl, A@x.cl, b@y.cl" }).MAIL_REDIRIGIR_A).toEqual(["a@x.cl", "b@y.cl"]);
+    expect(() => loadEnv({ ...base, MAIL_REDIRIGIR_A: "a@x.cl, no-es-correo" })).toThrow(/MAIL_REDIRIGIR_A: Correo invalido: no-es-correo/);
+    expect(() => loadEnv({ ...base, MAIL_REDIRIGIR_A: "a@x.cl,b@x.cl,c@x.cl,d@x.cl,e@x.cl,f@x.cl" })).toThrow(/Maximo 5 correos/);
   });
 });
 

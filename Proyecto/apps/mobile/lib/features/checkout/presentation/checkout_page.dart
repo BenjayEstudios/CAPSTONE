@@ -5,6 +5,7 @@ import '../../../core/error/failure.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/format/rut.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/cargando.dart';
 import '../../../core/widgets/estado_views.dart';
 import '../../auth/presentation/sesion_controller.dart';
 import '../../carro/domain/carro.dart';
@@ -213,14 +214,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     hintText: '76.111.222-5',
                   ),
                   keyboardType: TextInputType.visiblePassword,
-                  onEditingComplete: () {
-                    if (rutValido(_rut.text)) _rut.text = formatearRut(_rut.text);
-                    FocusScope.of(context).nextFocus();
-                  },
+                  // Puntos y guion mientras se escribe; valida el DV (módulo 11).
+                  inputFormatters: const [RutInputFormatter()],
+                  autocorrect: false,
                   validator: (v) {
                     final vacio = v == null || v.trim().isEmpty;
                     if (vacio) return _empresa ? 'La factura necesita el RUT de la empresa' : null;
-                    return rutValido(v) ? null : 'RUT no válido';
+                    return validarRut(v);
                   },
                 ),
                 const SizedBox(height: 12),
@@ -504,7 +504,7 @@ class _DireccionNuevaForm extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         comunas.when(
-          loading: () => const LinearProgressIndicator(),
+          loading: () => const SizedBox(height: 56, child: CargandoCotizapp.mini(texto: 'Cargando comunas…')),
           error: (e, _) => ErrorView(error: e, onReintentar: () => ref.invalidate(comunasProvider)),
           data: (lista) => DropdownButtonFormField<int>(
             initialValue: estado._comunaId,

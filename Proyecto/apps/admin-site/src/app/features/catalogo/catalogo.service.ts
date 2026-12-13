@@ -9,7 +9,9 @@ import {
   ProductoFicha,
   ProductoListadoRespuesta,
   ProductoPayload,
-  ResultadoImportacion
+  ResultadoImportacion,
+  ResultadoPublicacion,
+  SolicitudPublicacion
 } from "../../core/models/catalogo.models";
 
 const fmtCLP = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
@@ -25,6 +27,7 @@ export function construirParams(f: FiltrosProductos): HttpParams {
   if (f.categoriaId) p = p.set("categoriaId", f.categoriaId);
   const q = f.q?.trim();
   if (q) p = p.set("q", q);
+  if (f.sinImagen) p = p.set("sinImagen", "true");
   p = p.set("pagina", String(f.pagina ?? 1)).set("tamano", String(f.tamano ?? 20));
   return p;
 }
@@ -84,6 +87,11 @@ export class CatalogoService {
     const fd = new FormData();
     fd.append("archivo", archivo);
     return this.api.post<ResultadoImportacion>(`/productos/importar?simular=${simular}`, fd);
+  }
+
+  // Despublicar/publicar una, varias o una seleccion (sin imagen, categoria), con motivo.
+  cambiarPublicacion(body: SolicitudPublicacion) {
+    return this.api.post<ResultadoPublicacion>("/productos/publicacion", body);
   }
 
   guardarImagenes(id: string | number, imagenes: ImagenProducto[]) {

@@ -38,7 +38,8 @@ export class CorreoSmtp implements ServicioCorreo {
       to: correo.para,
       subject: correo.asunto,
       text: correo.texto,
-      html: correo.html
+      html: correo.html,
+      attachments: correo.adjuntos?.map((a) => ({ filename: a.nombre, content: Buffer.from(a.contenido), contentType: a.tipo }))
     });
   }
 }

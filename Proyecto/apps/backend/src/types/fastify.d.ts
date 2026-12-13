@@ -1,4 +1,4 @@
-import type { EjecutoresTareas, Planificador } from "@cotizapp/application";
+import type { EjecutoresTareas, MarcaCorreo, Planificador } from "@cotizapp/application";
 import type { AlmacenArchivos, EmisorWebhook, ExtractorListaPrecios, PasarelaPago, ServicioCorreo, ServicioCourier } from "@cotizapp/domain";
 import type { DbClient } from "@cotizapp/infrastructure";
 
@@ -8,6 +8,8 @@ declare module "fastify" {
     almacenArchivos: AlmacenArchivos;
     uploadsMaxBytes: number;
     servicioCorreo: ServicioCorreo;
+    /** Tienda y logo para el diseno de los correos (lib/mail.ts: marcaCorreo). */
+    marcaCorreo: MarcaCorreo;
     adminSiteUrl: string;
     ecommerceUrl: string;
     /** Pasarela de pago por defecto y URL publica del backend para su retorno. */
@@ -27,5 +29,7 @@ declare module "fastify" {
     /** Tareas programadas (KAN-235): los jobs invocables y el planificador (null con SCHEDULER_ENABLED=false). */
     ejecutoresTareas: EjecutoresTareas;
     planificador: Planificador | null;
+    /** LIQUIDACIONES_CORREO_BANCO (2026-12-12): casillas de la nomina de pago; vacio = no se envia. */
+    correoBancoLiquidaciones: readonly string[];
   }
 }

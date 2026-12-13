@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AccionImportacion, ResultadoImportacion } from "../../core/models/catalogo.models";
 import { CatalogoService } from "./catalogo.service";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 export const ETIQUETA_ACCION: Record<AccionImportacion, string> = {
   crear: "Crear",
@@ -21,7 +22,7 @@ export function mensajeErrorImportacion(e: unknown): string {
 @Component({
   selector: "app-catalogo-importar",
   standalone: true,
-  imports: [RouterLink],
+  imports: [CargandoComponent, RouterLink],
   templateUrl: "./catalogo-importar.component.html",
   styleUrl: "./catalogo-importar.component.css"
 })

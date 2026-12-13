@@ -6,6 +6,7 @@ import {
   OfertasProveedorService,
   ResultadoImportacionOfertas
 } from "../../core/proveedor/ofertas-proveedor.service";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 export const ETIQUETA_ACCION: Record<AccionImportacionOferta, { simulacion: string; aplicada: string }> = {
   crear: { simulacion: "Se crea", aplicada: "Creada" },
@@ -47,6 +48,7 @@ export function mensajeErrorImportacion(e: unknown): string {
 @Component({
   selector: "app-importar-ofertas",
   standalone: true,
+  imports: [CargandoComponent],
   templateUrl: "./importar-ofertas.component.html",
   styleUrl: "./importar-ofertas.component.css"
 })

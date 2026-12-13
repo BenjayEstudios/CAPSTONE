@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/cargando.dart';
 import '../../../core/widgets/marca.dart';
 
 // Se ve solo mientras se restaura la sesión guardada. Mismo degradado que el
@@ -36,10 +37,7 @@ class SplashPage extends StatelessWidget {
                   children: [
                     LogoCotizapp.horizontal(alto: 64),
                     SizedBox(height: 36),
-                    SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.aqua),
-                    ),
+                    CargandoCotizapp(tamano: 52, sobreOscuro: true),
                   ],
                 ),
               ),

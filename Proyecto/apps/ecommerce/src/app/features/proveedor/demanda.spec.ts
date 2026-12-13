@@ -1,10 +1,11 @@
+import { provideRouter } from "@angular/router";
 import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { environment } from "../../../environments/environment";
-import { DemandaProveedor } from "../../core/proveedor/panel-proveedor.service";
+import { BusquedasSinResultadoProveedor, DemandaProveedor } from "../../core/proveedor/panel-proveedor.service";
 import { RELOJ } from "../../core/reloj";
-import { anchoBarra, DemandaProveedorComponent, desdeHace, textoPorcentaje } from "./demanda.component";
+import { anchoBarra, DemandaProveedorComponent, desdeHace, textoComunas, textoPorcentaje } from "./demanda.component";
 
 const API = environment.apiUrl;
 const HOY = new Date("2026-11-20T15:00:00Z");
@@ -32,7 +33,7 @@ describe("Demanda y cobertura (KAN-107)", () => {
   async function montar(datos = DATOS) {
     TestBed.configureTestingModule({
       imports: [DemandaProveedorComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: RELOJ, useValue: () => HOY }]
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: RELOJ, useValue: () => HOY }]
     });
     ctrl = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(DemandaProveedorComponent);
@@ -91,5 +92,63 @@ describe("Demanda y cobertura (KAN-107)", () => {
     expect(textoPorcentaje(4.7)).toBe("4,7 %");
     expect(anchoBarra(2, 4)).toBe("50%");
     expect(anchoBarra(3, 0)).toBe("0%");
+  });
+
+  describe("lo que buscan y no encuentran (KAN-241)", () => {
+    const BUSQUEDAS: BusquedasSinResultadoProveedor = {
+      desde: "2026-10-22",
+      hasta: "2026-11-20",
+      totalEnCobertura: 30,
+      enMisCategorias: 18,
+      terminos: [
+        { termino: "leche sin lactosa", veces: 12, categoria: "Leches y cremas", comunas: ["Ñuñoa", "Providencia", "Las Condes"], otrasComunas: 2 },
+        { termino: "harina integral", veces: 6, categoria: "Harinas", comunas: ["Viña del Mar"], otrasComunas: 0 }
+      ]
+    };
+    const URL = `${API}/proveedor/demanda/busquedas-sin-resultado?desde=2026-10-22`;
+    async function conBusquedas(responder: (r: ReturnType<HttpTestingController["expectOne"]>) => void) {
+      const f = await montar();
+      responder(ctrl.expectOne(URL));
+      await f.whenStable();
+      f.detectChanges();
+      return f;
+    }
+
+    it("muestra cada termino con su categoria, comunas y veces, y el resumen", async () => {
+      const el = (await conBusquedas((r) => r.flush(BUSQUEDAS))).nativeElement as HTMLElement;
+      const filas = Array.from(el.querySelectorAll(".busquedas li"));
+      expect(filas.length).toBe(2);
+      expect(texto(filas[0]!.querySelector(".nombre")!)).toBe("«leche sin lactosa»Leches y cremas · Ñuñoa, Providencia, Las Condes y 2 comunas más");
+      expect(texto(filas[0]!.querySelector(".valor")!)).toBe("12 veces");
+      expect((filas[1]!.querySelector(".barra span") as HTMLElement).style.width).toBe("50%");
+      expect(texto(el.querySelector(".resumen-busquedas")!)).toBe("18 de 30 búsquedas sin resultado de tus comunas se relacionan con lo que vendes.");
+    });
+
+    it("vacio: distingue si hubo busquedas en sus comunas de otras categorias", async () => {
+      let el = (await conBusquedas((r) => r.flush({ ...BUSQUEDAS, terminos: [], enMisCategorias: 0 }))).nativeElement as HTMLElement;
+      expect(texto(el.querySelector(".busquedas-vacio")!)).toContain("Hubo 30 búsquedas sin resultado en tus comunas, pero ninguna se relaciona con lo que vendes.");
+      TestBed.resetTestingModule();
+      el = (await conBusquedas((r) => r.flush({ ...BUSQUEDAS, terminos: [], totalEnCobertura: 0, enMisCategorias: 0 }))).nativeElement as HTMLElement;
+      expect(texto(el.querySelector(".busquedas-vacio")!)).toContain("Nadie de tus comunas buscó algo sin encontrarlo");
+    });
+
+    it("si falla, el resto de la pantalla sigue y se puede reintentar", async () => {
+      const f = await conBusquedas((r) => r.flush({}, { status: 500, statusText: "x" }));
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector("tbody tr")).not.toBeNull();
+      expect(texto(el.querySelector(".busquedas-error")!)).toContain("No pudimos cargar las búsquedas.");
+      (el.querySelector(".busquedas-error .btn-link") as HTMLButtonElement).click();
+      ctrl.expectOne(URL).flush(BUSQUEDAS);
+      await f.whenStable();
+      f.detectChanges();
+      expect(el.querySelectorAll(".busquedas li").length).toBe(2);
+    });
+
+    it("textoComunas", () => {
+      expect(textoComunas([], 0)).toBe("");
+      expect(textoComunas(["Ñuñoa"], 0)).toBe("Ñuñoa");
+      expect(textoComunas(["Ñuñoa", "Providencia"], 0)).toBe("Ñuñoa y Providencia");
+      expect(textoComunas(["Ñuñoa", "Providencia", "Maipú"], 1)).toBe("Ñuñoa, Providencia, Maipú y 1 comuna más");
+    });
   });
 });

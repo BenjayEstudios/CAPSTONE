@@ -1,13 +1,16 @@
 import { and, count, desc, eq, inArray, like, or, sql, type SQL } from "drizzle-orm";
 import type {
   CambiosProducto,
+  FichaPublicacion,
   FiltrosProductos,
   NuevoProducto,
   PaginaProductos,
   Producto,
   ProductoImagen,
+  ProductoEstado,
   ProductoListado,
   ProductoRepository,
+  PublicacionProductosRepository,
   RegistroAuditoria,
   ResumenOfertas
 } from "@cotizapp/domain";
@@ -95,7 +98,25 @@ const escaparLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 const like_ = (patron: string) => or(like(producto.nombre, patron), like(producto.marca, patron)) as SQL;
 
 // Implementacion Drizzle/MySQL del puerto ProductoRepository.
-export class DrizzleProductoRepository implements ProductoRepository {
+// Sin ninguna imagen: imagenes NULL o arreglo JSON vacio.
+const sinImagenSql = sql`JSON_LENGTH(COALESCE(${producto.imagenes}, JSON_ARRAY())) = 0`;
+
+const columnasPublicacion = {
+  id: producto.id,
+  nombre: producto.nombre,
+  sku: producto.sku,
+  categoriaId: producto.categoriaId,
+  precioReferencia: producto.precioReferencia,
+  topeSobreReferenciaPct: producto.topeSobreReferenciaPct,
+  imagenes: producto.imagenes,
+  estado: producto.estado
+};
+const aFichaPublicacion = (f: { imagenes: unknown } & Omit<FichaPublicacion, "imagenes">): FichaPublicacion => ({
+  ...f,
+  imagenes: parseImagenes(f.imagenes)
+});
+
+export class DrizzleProductoRepository implements ProductoRepository, PublicacionProductosRepository {
   constructor(private readonly db: DbClient) {}
 
   async listar(filtros: FiltrosProductos): Promise<PaginaProductos> {
@@ -110,6 +131,7 @@ export class DrizzleProductoRepository implements ProductoRepository {
       const busqueda = or(like(producto.nombre, patron), like(producto.sku, patron), like(producto.ean, patron));
       if (busqueda) condiciones.push(busqueda);
     }
+    if (filtros.sinImagen) condiciones.push(sinImagenSql);
     const where = condiciones.length > 0 ? and(...condiciones) : undefined;
 
     const [{ total }] = await this.db.select({ total: count() }).from(producto).where(where);
@@ -249,5 +271,49 @@ export class DrizzleProductoRepository implements ProductoRepository {
     const actualizado = await this.buscarPorId(id);
     if (!actualizado) throw new Error("Producto actualizado no encontrado");
     return actualizado;
+  }
+
+  async fichasPorIds(ids: number[]): Promise<FichaPublicacion[]> {
+    if (ids.length === 0) return [];
+    const filas = await this.db.select(columnasPublicacion).from(producto).where(inArray(producto.id, ids));
+    return filas.map(aFichaPublicacion);
+  }
+
+  async fichasPorSeleccion(
+    f: { estado: ProductoEstado; sinImagen?: boolean; categoriaIds?: number[] },
+    limite: number
+  ): Promise<FichaPublicacion[]> {
+    const cond: SQL[] = [eq(producto.estado, f.estado)];
+    if (f.sinImagen) cond.push(sinImagenSql);
+    if (f.categoriaIds) cond.push(inArray(producto.categoriaId, f.categoriaIds));
+    const filas = await this.db
+      .select(columnasPublicacion)
+      .from(producto)
+      .where(and(...cond))
+      .orderBy(producto.id)
+      .limit(limite);
+    return filas.map(aFichaPublicacion);
+  }
+
+  async cambiarEstado(
+    ids: number[],
+    desde: ProductoEstado[],
+    hacia: ProductoEstado,
+    auditoria: (id: number) => RegistroAuditoria
+  ): Promise<number[]> {
+    if (ids.length === 0) return [];
+    return this.db.transaction(async (tx) => {
+      // FOR UPDATE: lo que otra sesion cambie entre la lectura y el UPDATE no se pisa.
+      const vigentes = await tx
+        .select({ id: producto.id })
+        .from(producto)
+        .where(and(inArray(producto.id, ids), inArray(producto.estado, desde)))
+        .for("update");
+      const cambiar = vigentes.map((v) => v.id);
+      if (cambiar.length === 0) return [];
+      await tx.update(producto).set({ estado: hacia }).where(inArray(producto.id, cambiar));
+      await tx.insert(auditoriaLog).values(cambiar.map(auditoria));
+      return cambiar;
+    });
   }
 }

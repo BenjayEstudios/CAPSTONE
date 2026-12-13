@@ -2,11 +2,18 @@
 
 export type NivelPermiso = "ninguno" | "parcial" | "total";
 export type TipoOrganizacion = "cliente" | "proveedor" | "interna";
+export type EstadoOrganizacion = "activa" | "en_revision" | "suspendida";
 
 export interface OrganizacionSesion {
   id: number;
   nombre: string;
   tipo: TipoOrganizacion;
+  /**
+   * KAN-259: un proveedor "en_revision" entra con el panel restringido
+   * (documentos y perfil). Una sesion guardada antes de KAN-259 no lo trae:
+   * se trata como activa hasta que GET /auth/me la refresca.
+   */
+  estado: EstadoOrganizacion;
 }
 
 export interface UsuarioSesion {
@@ -63,8 +70,9 @@ export interface RegistroProveedorResponse {
   mensaje: string;
 }
 
-// GET /auth/me devuelve el usuario sin la organizacion.
-export type MeResponse = Omit<UsuarioSesion, "organizacion">;
+// GET /auth/me: desde KAN-259 trae la organizacion con su estado; un backend
+// anterior la omitia (entonces se conserva la guardada).
+export type MeResponse = Omit<UsuarioSesion, "organizacion"> & { organizacion?: OrganizacionSesion };
 
 export interface ApiErrorBody {
   error?: { code?: string; message?: string };

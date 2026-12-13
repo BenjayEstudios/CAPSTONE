@@ -12,7 +12,9 @@ export const proveedorDocumento = mysqlTable(
     proveedorId: bigint("proveedor_id", { mode: "number" })
       .notNull()
       .references(() => organizacion.id),
-    tipo: mysqlEnum("tipo", ["carpeta_tributaria", "resolucion_sanitaria", "vigencia"]).notNull(),
+    // 2026-12-12: "inicio_actividades" reemplaza a "carpeta_tributaria"; la
+    // migracion pasa las filas existentes de un valor al otro (SQL a mano).
+    tipo: mysqlEnum("tipo", ["inicio_actividades", "resolucion_sanitaria", "vigencia"]).notNull(),
     url: varchar("url", { length: 300 }).notNull(),
     venceEn: date("vence_en", { mode: "string" }),
     estado: mysqlEnum("estado", ["al_dia", "por_vencer", "vencido"]).notNull().default("al_dia"),

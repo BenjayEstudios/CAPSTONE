@@ -1,0 +1,15 @@
+.legal { max-width: 76ch; padding-block: clamp(28px, 6vw, 56px); }
+.legal h1 { font-size: clamp(28px, 4vw, 38px); }
+.legal h2 { font-size: 19px; margin-top: 30px; }
+.legal p, .legal li { font-size: 15px; line-height: 1.6; }
+.legal ul { padding-left: 1.2em; }
+.legal li + li { margin-top: 4px; }
+.borrador { margin: 8px 0 22px; padding: 10px 14px; font-size: 14px; background: var(--color-crema); color: var(--tinta, var(--color-text)); border-radius: var(--radius-md); }
+.suave { color: var(--color-text-soft); font-size: 14px; }
+
+.no-encontrada { text-align: center; padding-block: clamp(48px, 10vw, 110px); }
+.no-encontrada .codigo { margin: 0; font-family: var(--font-heading); font-weight: 800; font-size: clamp(64px, 12vw, 120px); line-height: 1; color: var(--color-primary); }
+.no-encontrada h1 { font-size: clamp(26px, 4vw, 36px); margin-top: 10px; }
+.no-encontrada p { color: var(--color-text-soft); max-width: 52ch; margin: 0 auto 22px; }
+.no-encontrada code { font-size: 14px; word-break: break-all; }
+.acciones { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }

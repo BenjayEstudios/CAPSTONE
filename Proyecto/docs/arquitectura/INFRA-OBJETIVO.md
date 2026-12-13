@@ -129,6 +129,23 @@ actualizaciones del clúster: es operación que hoy no aporta. Si un módulo
 llega a necesitar escalar aparte, la imagen es la misma y se puede mover
 después.
 
+## Infraestructura como código
+
+Hoy la infraestructura está **versionada como código, pero no es IaC
+completa**. Lo que corre dentro del servidor está en el repo:
+`cloud-init.yml`, `docker-compose.prod.yml`, `nginx/`, los workflows,
+`desplegar.sh` y los scripts de operación. En cambio, el droplet, el DNS de
+DuckDNS y los secretos de GitHub se crearon a mano en sus paneles.
+
+El objetivo es Terraform con el proveedor `digitalocean`: App Platform (o
+el droplet), el firewall, el dominio, MySQL y Valkey administrados y
+Spaces. El CI correría `terraform plan` en cada PR y `apply` con aprobación
+manual.
+
+La tabla de lo que hay y lo que falta, cómo se levanta hoy un ambiente
+nuevo y el almacenamiento de archivos están en
+[INFRA-COMO-CODIGO.md](INFRA-COMO-CODIGO.md).
+
 ## CI/CD hoy
 
 | Evento | Qué corre |

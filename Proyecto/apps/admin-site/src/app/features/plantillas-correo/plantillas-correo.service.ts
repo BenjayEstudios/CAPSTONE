@@ -24,7 +24,8 @@ export class PlantillasCorreoService {
     return this.api.post<VistaPreviaCorreo>(`/plantillas-correo/${clave}/vista-previa`, b);
   }
 
-  enviarPrueba(clave: string, para: string, b: Omit<BorradorPlantilla, "activa">) {
+  /** `para`: uno o varios destinatarios (hasta 5); el backend tambien acepta un string separado por coma. */
+  enviarPrueba(clave: string, para: string[], b: Omit<BorradorPlantilla, "activa">) {
     return this.api.post<ResultadoPruebaCorreo>(`/plantillas-correo/${clave}/prueba`, { ...b, para });
   }
 }

@@ -44,7 +44,7 @@
         </li>
       } @empty {
         <li class="aviso" role="presentation">
-          @if (cargando()) { Buscando… } @else if (errorBusqueda()) { No se pudo buscar. Intenta de nuevo. } @else { Sin coincidencias. }
+          @if (cargando()) { <app-cargando tamano="mini" /> Buscando… } @else if (errorBusqueda()) { No se pudo buscar. Intenta de nuevo. } @else { Sin coincidencias. }
         </li>
       }
       @if (opciones().length >= 20) {

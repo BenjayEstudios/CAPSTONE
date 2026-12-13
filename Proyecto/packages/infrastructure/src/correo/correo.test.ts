@@ -24,6 +24,27 @@ describe("CorreoConsola", () => {
   });
 });
 
+describe("CorreoConsola con adjuntos (2026-12-12)", () => {
+  it("escribe cada adjunto al lado del correo y solo nombra los adjuntos en el log", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "mail-"));
+    const logs: string[] = [];
+    try {
+      await new CorreoConsola({ directorioSalida: dir, log: (m) => logs.push(m) }).enviar({
+        para: "pagos@banco.test",
+        asunto: "Nómina",
+        texto: "t",
+        adjuntos: [{ nombre: "nomina pago/1.xlsx", tipo: "application/octet-stream", contenido: new Uint8Array([1, 2, 3]) }]
+      });
+      const adjunto = readdirSync(dir).find((f) => f.endsWith("1.xlsx"))!;
+      expect(adjunto).toMatch(/-nomina_pago_1\.xlsx$/);
+      expect([...readFileSync(path.join(dir, adjunto))]).toEqual([1, 2, 3]);
+      expect(logs[0]).toContain("adjuntos=nomina pago/1.xlsx");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("CorreoEnMemoria", () => {
   it("acumula y puede fallar", async () => {
     const c = new CorreoEnMemoria();

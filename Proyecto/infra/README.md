@@ -276,7 +276,7 @@ Un push nuevo cancela la corrida anterior de la misma rama/PR.
 
 | Job | Qué corre |
 |---|---|
-| **Node** | pnpm (versión de `packageManager`), Node 22, caché de pnpm y de Turborepo. `pnpm install --frozen-lockfile` → `turbo run check-types lint test build` (vitest en backend/packages; angular-eslint y karma en ChromeHeadless en ecommerce y admin-site). |
+| **Node** | pnpm (versión de `packageManager`), Node 22, caché de pnpm y de Turborepo. `pnpm install --frozen-lockfile` → `turbo run check-types lint test:coverage build` (vitest en backend/packages; angular-eslint y karma en ChromeHeadless en ecommerce y admin-site). `test:coverage` son las mismas pruebas que `test`, midiendo la cobertura (KAN-240): ver abajo. |
 | **E2E** | Prueba end-to-end del flujo de compra (KAN-164). Levanta un servicio MySQL 8.4 limpio, hace el build del backend, corre `db:migrate` y `db:seed`, y levanta el backend con `PASARELA=simulada`. Luego corre `pnpm e2e` (Newman con `docs/desarrollo/postman/flujo-compra.postman_collection.json`). Si falla, muestra el log del backend. |
 | **Flutter** | Solo si el PR/push toca `Proyecto/apps/mobile/**` (o el propio `ci.yml`). Flutter 3.47.5 stable: `flutter pub get`, `flutter analyze`, `flutter test`. Si no corre aparece como *skipped*, que GitHub cuenta como éxito. |
 
@@ -288,8 +288,42 @@ Reproducir en local lo mismo que el job Node (desde `Proyecto/`):
 
 ```bash
 CI=true pnpm install --frozen-lockfile
-pnpm exec turbo run check-types lint test build --continue
+pnpm exec turbo run check-types lint test:coverage build --continue
 ```
+
+#### Cobertura de pruebas (KAN-240)
+
+Cada app y paquete con pruebas tiene `pnpm test:coverage`: las mismas pruebas
+que `pnpm test`, más el reporte en su carpeta `coverage/` (ignorada por git).
+
+- **vitest** (domain, application, infrastructure, backend): proveedor `v8`
+  (`@vitest/coverage-v8`), sobre `src/**`, con las opciones en el propio
+  script, sin archivo de config.
+- **Karma** (ecommerce, admin-site): `ng test --code-coverage` con
+  `karma.coverage.conf.js`. En admin-site parte de su `karma.conf.js`. En
+  ecommerce, que no tiene `karma.conf.js`, repite lo de la config por
+  defecto de Angular. `pnpm test` sigue igual que antes en las dos.
+
+Cada reporte trae un resumen en consola, `coverage-summary.json` y html.
+En el job Node:
+
+- `infra/resumen-cobertura.mjs` arma con los `coverage-summary.json` una tabla
+  por app y paquete (líneas, sentencias, funciones y ramas) en el resumen del
+  job.
+- El html se sube como artifact `cobertura` (14 días).
+- **No hay umbral**: una cobertura baja no hace fallar el CI; una prueba que
+  falla, sí, igual que antes.
+
+En local (desde `Proyecto/`):
+
+```bash
+pnpm test:coverage        # turbo run test:coverage en todo el monorepo
+pnpm cobertura:resumen    # la misma tabla del CI
+```
+
+En el CI `infrastructure` mide menos que en local: sus pruebas de integración
+necesitan MySQL y ahí se saltan. Línea base del 2026-12-11 en
+[../docs/cambios/2026-12-11-cobertura-de-pruebas-en-ci.md](../docs/cambios/2026-12-11-cobertura-de-pruebas-en-ci.md).
 
 Validar la sintaxis de los workflows (desde la raíz del repo):
 

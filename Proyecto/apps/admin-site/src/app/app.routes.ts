@@ -13,6 +13,18 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     loadComponent: () => import("./features/login/login.component").then((m) => m.LoginComponent)
   },
+  // Recuperacion de contrasena: publicas y sin guard (con o sin sesion). El
+  // enlace del correo lo arma el backend con ADMIN_SITE_URL + /restablecer-clave?token=.
+  {
+    path: "recuperar-clave",
+    title: `Recuperar contraseña · ${BRAND.nombre}`,
+    loadComponent: () => import("./features/recuperar-clave/recuperar-clave.component").then((m) => m.RecuperarClaveComponent)
+  },
+  {
+    path: "restablecer-clave",
+    title: `Crear contraseña nueva · ${BRAND.nombre}`,
+    loadComponent: () => import("./features/recuperar-clave/restablecer-clave.component").then((m) => m.RestablecerClaveComponent)
+  },
   {
     path: "",
     canActivate: [sesionInternaGuard],

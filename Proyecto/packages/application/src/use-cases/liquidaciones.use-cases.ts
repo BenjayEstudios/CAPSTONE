@@ -1,15 +1,24 @@
 import {
   generarLiquidacionesSchema,
+  listarCorridasQuerySchema,
   listarLiquidacionesQuerySchema,
   pagarLiquidacionSchema,
   type CalculoLiquidacion,
+  type CorridaLiquidacion,
+  type GeneradorNominaPago,
   type LiquidacionRepository,
+  type LiquidacionTipo,
+  type OrigenCorrida,
+  type ServicioCorreo,
   type OrdenEnvio,
   type RangoLiquidacion,
   type UsuarioRepository
 } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
 import { validar } from "../validacion.js";
+import { clp } from "./correo-bloques.js";
+import { plantillaNominaLiquidaciones } from "./correos.js";
+import { armarNominaPago, nombreArchivoNomina } from "./nomina-pago.js";
 import { cumpleRequisito } from "./verificar-permisos.use-case.js";
 
 /** Zona horaria de negocio: las semanas de liquidacion van de lunes 00:00 a domingo 23:59 hora de Chile. */
@@ -145,7 +154,7 @@ export function pagarLiquidacion(deps: Deps) {
 }
 
 /** Organizacion proveedora del usuario (permiso ver_ordenes_propias); si no, 401/403. */
-async function proveedorDelUsuario(deps: { usuarioRepository: UsuarioRepository }, usuarioId: number): Promise<number> {
+export async function proveedorDelUsuario(deps: { usuarioRepository: UsuarioRepository }, usuarioId: number): Promise<number> {
   const ctx = await deps.usuarioRepository.buscarPorId(usuarioId);
   if (!ctx || ctx.usuario.estado !== "activo") throw new ErrorAplicacion(401, "UNAUTHORIZED", "Sesion invalida");
   if (ctx.organizacion.tipo !== "proveedor" || !cumpleRequisito(ctx.rol.permisos, { codigo: "ver_ordenes_propias" })) {
@@ -172,3 +181,160 @@ export function obtenerMiLiquidacion(deps: Deps & { usuarioRepository: UsuarioRe
     return { ...r.liquidacion, envios: r.envios };
   };
 }
+
+// ---------------------------------------------------------------------------
+// Corridas y nomina de pago (2026-12-12)
+
+export interface DepsCorridas {
+  liquidacionRepository: LiquidacionRepository;
+  /** Sin el no se arma el Excel (ni se envia el correo). */
+  generadorNomina?: GeneradorNominaPago;
+  servicioCorreo?: ServicioCorreo;
+  /** LIQUIDACIONES_CORREO_BANCO: vacio = no se envia. */
+  correoBanco?: readonly string[];
+  /** ADMIN_SITE_URL: el boton "Ver liquidaciones" del correo. */
+  urlAdmin?: string;
+  ahora?: () => Date;
+  log?: (mensaje: string, error?: unknown) => void;
+}
+
+export interface ResultadoCorreoCorrida {
+  enviado: boolean;
+  para: string | null;
+  error: string | null;
+}
+
+const fechaCorta = (ymd: string) => `${ymd.slice(8, 10)}-${ymd.slice(5, 7)}-${ymd.slice(0, 4)}`;
+export const textoPeriodo = (desde: string, hasta: string) => `${fechaCorta(desde)} al ${fechaCorta(hasta)}`;
+
+/** El Excel de una corrida y su nombre de archivo. 404 CORRIDA_NO_ENCONTRADA. */
+export function generarArchivoNomina(deps: Pick<DepsCorridas, "liquidacionRepository" | "generadorNomina" | "ahora">) {
+  return async (corridaId: number) => {
+    const corrida = Number.isInteger(corridaId) && corridaId > 0 ? await deps.liquidacionRepository.buscarCorrida(corridaId) : null;
+    if (!corrida) throw new ErrorAplicacion(404, "CORRIDA_NO_ENCONTRADA", "Corrida de liquidaciones no encontrada");
+    if (!deps.generadorNomina) throw new ErrorAplicacion(503, "NOMINA_NO_DISPONIBLE", "La nómina de pago no está disponible");
+    const filas = await deps.liquidacionRepository.filasNomina(corrida.id);
+    const nomina = armarNominaPago(corrida, filas, (deps.ahora ?? (() => new Date()))());
+    const contenido = await deps.generadorNomina.generar(nomina);
+    return {
+      corrida,
+      filas,
+      nomina,
+      contenido,
+      mime: deps.generadorNomina.mime,
+      nombreArchivo: nombreArchivoNomina(corrida, deps.generadorNomina.extension)
+    };
+  };
+}
+
+/**
+ * Envia el Excel de la corrida a LIQUIDACIONES_CORREO_BANCO y deja el
+ * resultado en la corrida. Nunca lanza: las liquidaciones ya quedaron.
+ */
+async function enviarNomina(deps: DepsCorridas, corrida: CorridaLiquidacion): Promise<ResultadoCorreoCorrida> {
+  const casillas = (deps.correoBanco ?? []).filter(Boolean);
+  if (!casillas.length || !deps.servicioCorreo || !deps.generadorNomina) return { enviado: false, para: null, error: null };
+  const para = casillas.join(", ");
+  let resultado: ResultadoCorreoCorrida;
+  try {
+    const a = await generarArchivoNomina(deps)(corrida.id);
+    const avisos: string[] = [];
+    if (corrida.tipo === "anticipada") {
+      const proveedor = a.filas[0]?.razonSocial ?? "un proveedor";
+      const anticipo = a.filas.reduce((suma, x) => suma + x.comisionAnticipo, 0);
+      const ids = a.filas.map((x) => `#${x.liquidacionId}`).join(", ");
+      avisos.push(`Depósito anticipado pedido por ${proveedor}, fuera del martes acordado: liquidación ${ids}, con comisión de anticipo de ${clp(anticipo)} ya descontada.`);
+    }
+    if (a.nomina.sinDatos.length) {
+      const n = a.nomina.sinDatos.length;
+      avisos.push(`Faltan datos bancarios de ${n} ${n === 1 ? "proveedor" : "proveedores"}: revisa la hoja «Sin datos bancarios».`);
+    }
+    await deps.servicioCorreo.enviar(
+      plantillaNominaLiquidaciones({
+        para,
+        corrida: corrida.id,
+        tipo: corrida.tipo,
+        periodo: textoPeriodo(corrida.periodoDesde, corrida.periodoHasta),
+        cantidad: corrida.cantidad,
+        total: corrida.montoNeto,
+        aviso: avisos.join(" "),
+        adjunto: { nombre: a.nombreArchivo, tipo: a.mime, contenido: a.contenido },
+        urlLiquidaciones: deps.urlAdmin ? `${deps.urlAdmin.replace(/\/+$/, "")}/liquidaciones` : undefined
+      })
+    );
+    resultado = { enviado: true, para, error: null };
+  } catch (err) {
+    deps.log?.(`No se pudo enviar la nomina de la corrida ${corrida.id}`, err);
+    resultado = { enviado: false, para: null, error: err instanceof Error ? err.message : String(err) };
+  }
+  try {
+    await deps.liquidacionRepository.registrarCorreoCorrida(corrida.id, {
+      enviadoA: resultado.enviado ? para : null,
+      enviadoEn: resultado.enviado ? (deps.ahora ?? (() => new Date()))() : null,
+      error: resultado.error
+    });
+  } catch (err) {
+    deps.log?.(`No se pudo registrar el correo de la corrida ${corrida.id}`, err);
+  }
+  return resultado;
+}
+
+/** Crea la corrida de esas liquidaciones y envia su nomina. */
+export function registrarCorrida(deps: DepsCorridas) {
+  return async (d: {
+    tipo: LiquidacionTipo;
+    origen: OrigenCorrida;
+    periodoDesde: string;
+    periodoHasta: string;
+    creadaPor: number | null;
+    liquidacionIds: number[];
+  }) => {
+    const corrida = await deps.liquidacionRepository.crearCorrida(d);
+    const correo = await enviarNomina(deps, corrida);
+    const final = (await deps.liquidacionRepository.buscarCorrida(corrida.id).catch(() => null)) ?? corrida;
+    return { corrida: final, correo };
+  };
+}
+
+/**
+ * La liquidacion semanal completa: genera las liquidaciones (misma logica de
+ * siempre, generarLiquidaciones) y, si hubo alguna, su corrida con el Excel
+ * de nomina y el correo. Si la corrida falla, las liquidaciones ya quedaron:
+ * se informa en `errorCorrida`. La usan la tarea programada (origen "tarea")
+ * y POST /liquidaciones/generar (origen "manual").
+ */
+export function generarLiquidacionesConNomina(deps: DepsCorridas) {
+  return async (input: unknown, actorId: number | null, origen: Exclude<OrigenCorrida, "proveedor">) => {
+    const r = await generarLiquidaciones(deps)(input, actorId);
+    let corrida: CorridaLiquidacion | null = null;
+    let correo: ResultadoCorreoCorrida | null = null;
+    let errorCorrida: string | null = null;
+    if (r.liquidaciones.length) {
+      try {
+        ({ corrida, correo } = await registrarCorrida(deps)({
+          tipo: "semanal",
+          origen,
+          periodoDesde: r.periodoDesde,
+          periodoHasta: r.periodoHasta,
+          creadaPor: actorId,
+          liquidacionIds: r.liquidaciones.map((l) => l.id)
+        }));
+      } catch (err) {
+        deps.log?.("No se pudo registrar la corrida de liquidaciones", err);
+        errorCorrida = err instanceof Error ? err.message : String(err);
+      }
+    }
+    return { ...r, corrida, correo, errorCorrida };
+  };
+}
+
+export function listarCorridas(deps: Pick<DepsCorridas, "liquidacionRepository">) {
+  return async (input: unknown) => {
+    const f = validar(listarCorridasQuerySchema, input ?? {});
+    const { items, total } = await deps.liquidacionRepository.listarCorridas(f);
+    return { items, pagina: f.pagina, tamano: f.tamano, total, totalPaginas: Math.max(1, Math.ceil(total / f.tamano)) };
+  };
+}
+
+// La liquidacion anticipada (solicitud del proveedor y aprobacion del admin)
+// vive en anticipos.use-cases.ts (2026-12-12).

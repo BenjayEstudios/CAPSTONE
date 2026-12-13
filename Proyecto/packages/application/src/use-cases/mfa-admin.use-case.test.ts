@@ -35,6 +35,9 @@ function montar(o: { mfaEstado?: UsuarioMfaEstado; mfaSecreto?: string | null; t
   const cuentas: CuentaRepository = {
     crear: async () => ({ ok: false, conflicto: "email" }),
     actualizarClave: async () => {},
+    registrarAuditoria: async () => {},
+    perfil: async () => null,
+    actualizarPerfil: async () => ({ ok: true }),
     guardarSecretoMfaPendiente: async (_id, cifrado) => {
       c.usuario.mfaSecreto = cifrado;
       c.usuario.mfaEstado = "pendiente";

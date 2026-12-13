@@ -1,13 +1,14 @@
 import { HttpErrorResponse } from "@angular/common/http";
 import {
-  EstadoProveedor, ProveedorFicha, ProveedorListadoItem, ResultadoEstado, TipoDocumento
+  DocumentoProveedor, ETIQUETA_TIPO_CUENTA, EstadoProveedor, NOMBRE_DOCUMENTO, ProveedorFicha, ProveedorListadoItem,
+  ResultadoEstado, TIPOS_DOCUMENTO_PROVEEDOR, TipoCuentaBancaria, TipoDocumento
 } from "../../core/models/proveedores.models";
 
-export const ETIQUETA_DOC: Record<TipoDocumento, string> = {
-  carpeta_tributaria: "Carpeta tributaria",
-  resolucion_sanitaria: "Resolución sanitaria",
-  vigencia: "Vigencia"
-};
+/** Nombre de cada documento exigido ("vigencia" es el Certificado de vigencia). */
+export const ETIQUETA_DOC: Record<TipoDocumento, string> = { ...NOMBRE_DOCUMENTO };
+
+export const etiquetaTipoCuenta = (t: TipoCuentaBancaria | null | undefined): string =>
+  t ? (ETIQUETA_TIPO_CUENTA[t] ?? t) : "—";
 
 export const ETIQUETA_ESTADO: Record<EstadoProveedor, string> = {
   en_revision: "En revisión",
@@ -31,8 +32,19 @@ export function formatearComision(v: number | null | undefined): string {
 export const normalizarItem = (i: ProveedorListadoItem): ProveedorListadoItem => ({
   ...i, comisionPct: normalizarComision(i.comisionPct)
 });
+/**
+ * 2026-12-12: el backend migra "carpeta_tributaria" a "inicio_actividades";
+ * por si llega una fila vieja (backend anterior), se lee como el tipo nuevo.
+ */
+const tipoDocumento = (t: string): TipoDocumento => (t === "carpeta_tributaria" ? "inicio_actividades" : (t as TipoDocumento));
+
 export const normalizarFicha = (f: ProveedorFicha): ProveedorFicha => ({
-  ...f, comisionPct: normalizarComision(f.comisionPct)
+  ...f,
+  comisionPct: normalizarComision(f.comisionPct),
+  documentos: (f.documentos ?? []).map((d) => ({ ...d, tipo: tipoDocumento(d.tipo) })),
+  requisitos: f.requisitos
+    ? { ...f.requisitos, documentosFaltantes: (f.requisitos.documentosFaltantes ?? []).map(tipoDocumento) }
+    : f.requisitos
 });
 export const normalizarResultado = (r: ResultadoEstado): ResultadoEstado => ({
   ...r, comisionPct: normalizarComision(r.comisionPct)
@@ -88,4 +100,103 @@ export function mensajeErrorProveedor(err: unknown): string {
   if (code && MENSAJES[code]) return code === "VALIDACION" && msg ? `${MENSAJES[code]} ${msg}` : MENSAJES[code];
   if (status === 0) return "No hay conexión con el servidor.";
   return msg ?? "Ocurrió un error inesperado. Inténtalo nuevamente.";
+}
+
+// ---- KAN-259 / 2026-12-12: checklist de documentos y que falta para aprobar
+
+export type EstadoRevisionDoc = "aprobado" | "rechazado" | "pendiente" | "sin_subir";
+
+export const ETIQUETA_REVISION_DOC: Record<EstadoRevisionDoc, string> = {
+  aprobado: "Aprobado",
+  rechazado: "Rechazado",
+  pendiente: "Pendiente de revisión",
+  sin_subir: "Sin subir"
+};
+
+/** Una tarjeta del checklist: el documento vigente de un tipo y sus versiones anteriores. */
+export interface TarjetaDocumento {
+  tipo: TipoDocumento;
+  nombre: string;
+  estado: EstadoRevisionDoc;
+  actual: DocumentoProveedor | null;
+  /** De la mas nueva a la mas vieja. */
+  anteriores: DocumentoProveedor[];
+}
+
+export interface FaltanteAprobacion {
+  tipo: TipoDocumento;
+  etiqueta: string;
+  /** "sin subir", "pendiente de revisión", "rechazado" o "vencido". */
+  motivo: string;
+}
+
+/** El documento vigente de cada tipo: el de id mayor (los anteriores son versiones previas). */
+export function documentosVigentes(docs: DocumentoProveedor[]): Map<TipoDocumento, DocumentoProveedor> {
+  const vigentes = new Map<TipoDocumento, DocumentoProveedor>();
+  for (const d of docs) {
+    const actual = vigentes.get(d.tipo);
+    if (!actual || Number(d.id) > Number(actual.id)) vigentes.set(d.tipo, d);
+  }
+  return vigentes;
+}
+
+/** Los tres documentos exigidos, siempre en el mismo orden, aunque falte alguno. */
+export function tarjetasDocumentos(docs: DocumentoProveedor[]): TarjetaDocumento[] {
+  const vigentes = documentosVigentes(docs);
+  return TIPOS_DOCUMENTO_PROVEEDOR.map((tipo) => {
+    const actual = vigentes.get(tipo) ?? null;
+    const anteriores = docs.filter((d) => d.tipo === tipo && d !== actual).sort((a, b) => Number(b.id) - Number(a.id));
+    return { tipo, nombre: etiquetaDoc(tipo), estado: actual ? actual.revisionEstado : "sin_subir", actual, anteriores };
+  });
+}
+
+/**
+ * Por que no se puede aprobar todavia: los tipos que el backend marca en
+ * requisitos.documentosFaltantes (o, si no viene, los exigidos sin aprobar),
+ * con el motivo segun el documento vigente de ese tipo. Vacio = se puede aprobar.
+ */
+export function faltantesParaAprobar(f: Pick<ProveedorFicha, "documentos" | "requisitos">): FaltanteAprobacion[] {
+  const vigentes = documentosVigentes(f.documentos);
+  const tipos = f.requisitos?.documentosFaltantes ?? TIPOS_DOCUMENTO_PROVEEDOR.filter((t) => vigentes.get(t)?.revisionEstado !== "aprobado");
+  return tipos.map((tipo) => {
+    const d = vigentes.get(tipo);
+    const motivo = !d
+      ? "sin subir"
+      : d.revisionEstado === "rechazado"
+        ? "rechazado"
+        : d.revisionEstado === "pendiente"
+          ? "pendiente de revisión"
+          : d.vigencia === "vencido"
+            ? "vencido"
+            : "por revisar";
+    return { tipo, etiqueta: etiquetaDoc(tipo), motivo };
+  });
+}
+
+/** "Inicio de actividades (rechazado), Certificado de vigencia (pendiente de revisión)". */
+export function textoFaltantes(faltantes: FaltanteAprobacion[]): string {
+  return faltantes.map((x) => `${x.etiqueta} (${x.motivo})`).join(", ");
+}
+
+/**
+ * Codigo de error del backend de una respuesta pedida como blob: el cuerpo
+ * del error tambien llega como Blob y hay que leerlo.
+ */
+export async function codigoDeErrorBlob(err: unknown): Promise<string | undefined> {
+  if (!(err instanceof HttpErrorResponse)) return undefined;
+  try {
+    const cuerpo: unknown = err.error instanceof Blob ? JSON.parse(await err.error.text()) : err.error;
+    return (cuerpo as { error?: { code?: string } } | null)?.error?.code;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Por que no se pudo abrir el archivo (GET /proveedores/:id/documentos/:documentoId/archivo). */
+export function mensajeErrorArchivo(status: number | undefined, code: string | undefined): string {
+  if (code === "ARCHIVO_NO_DISPONIBLE") return "Este documento no tiene archivo (dato de ejemplo).";
+  if (code === "DOCUMENTO_NO_ENCONTRADO") return MENSAJES["DOCUMENTO_NO_ENCONTRADO"];
+  if (status === 403) return "No tienes permiso para ver los documentos de proveedores.";
+  if (status === 0) return "No hay conexión con el servidor.";
+  return "No se pudo abrir el documento. Inténtalo nuevamente.";
 }

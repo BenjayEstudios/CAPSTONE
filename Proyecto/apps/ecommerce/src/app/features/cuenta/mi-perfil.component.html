@@ -1,0 +1,194 @@
+<div class="contenedor mi-perfil">
+  <header class="cabecera">
+    <p class="etiqueta">Tu cuenta</p>
+    <h1>Mi perfil</h1>
+    <p class="intro">Tus datos, los de facturación y la dirección donde recibes tus pedidos.</p>
+  </header>
+
+  @if (errorCarga()) {
+    <p class="mensaje error" role="alert">{{ errorCarga() }} <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p>
+  } @else if (!perfil()) {
+    <app-cargando texto="Cargando tu perfil…" />
+  } @else {
+    @let p = perfil()!;
+    <div class="secciones">
+      <!-- Datos personales -->
+      <section class="tarjeta" aria-labelledby="titulo-datos">
+        <h2 id="titulo-datos">Tus datos</h2>
+        <form class="form" [formGroup]="datos" (ngSubmit)="guardarDatos()" novalidate>
+          <div class="field">
+            <label for="nombre">Nombre y apellido</label>
+            <input id="nombre" class="input" formControlName="nombre" autocomplete="name" />
+            @if (invalido(datos, "nombre")) { <span class="ayuda error">Escribe tu nombre.</span> }
+          </div>
+          <div class="fila-campos">
+            <div class="field">
+              <span class="rotulo" id="rotulo-email">Correo electrónico</span>
+              <span class="valor" aria-labelledby="rotulo-email">{{ p.usuario.email }}</span>
+              <span class="ayuda">Es tu usuario para ingresar.</span>
+            </div>
+            <div class="field">
+              <span class="rotulo" id="rotulo-rut">Tu RUT</span>
+              <span class="valor" aria-labelledby="rotulo-rut">{{ rutFormateado(p.usuario.rut) }}</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="telefono">Teléfono <span class="ayuda">(opcional)</span></label>
+            <input id="telefono" class="input" type="tel" formControlName="telefono" autocomplete="tel" [placeholder]="telefonoEjemplo" (blur)="formatearTel('datos')" />
+            @if (invalido(datos, "telefono")) { <span class="ayuda error">Revisa el teléfono: usa el formato +56 9 1234 5678.</span> }
+          </div>
+          @if (estado().datos.error) { <p class="mensaje error" role="alert">{{ estado().datos.error }}</p> }
+          @if (estado().datos.ok) { <p class="mensaje ok" role="status">{{ estado().datos.ok }}</p> }
+          <button type="submit" class="btn btn-primary" [disabled]="estado().datos.guardando">
+            @if (estado().datos.guardando) { <app-cargando tamano="mini" sobreOscuro /> Guardando... } @else { Guardar mis datos }
+          </button>
+        </form>
+      </section>
+
+      <!-- Facturacion -->
+      <section class="tarjeta" aria-labelledby="titulo-empresa">
+        <h2 id="titulo-empresa">Datos de facturación</h2>
+        @if (!p.organizacion.editable) {
+          <p class="mensaje aviso">Los datos de tu empresa se editan en el <a routerLink="/proveedor/perfil">Perfil de empresa</a> del panel.</p>
+        } @else {
+          <p class="sub">Con estos datos emitimos tu boleta o factura.</p>
+        }
+        <form class="form" [formGroup]="empresa" (ngSubmit)="guardarEmpresa()" novalidate>
+          <div class="field">
+            <label for="razonSocial">Razón social o nombre</label>
+            <input id="razonSocial" class="input" formControlName="razonSocial" autocomplete="organization" />
+            @if (invalido(empresa, "razonSocial")) { <span class="ayuda error">Escribe la razón social.</span> }
+          </div>
+          <div class="fila-campos">
+            <div class="field">
+              <label for="rutEmpresa">RUT de facturación</label>
+              <input id="rutEmpresa" class="input" formControlName="rut" placeholder="76.086.428-5" (input)="escribirRut()" (blur)="formatearRutEmpresa()" />
+              @if (invalido(empresa, "rut")) {
+                <span class="ayuda error">{{ empresa.controls.rut.value ? "Revisa el RUT: el dígito verificador no calza." : "Escribe el RUT." }}</span>
+              }
+            </div>
+            <div class="field">
+              <label for="nombreFantasia">Nombre de fantasía <span class="ayuda">(opcional)</span></label>
+              <input id="nombreFantasia" class="input" formControlName="nombreFantasia" />
+            </div>
+          </div>
+          <div class="fila-campos">
+            <div class="field">
+              <label for="giro">Giro <span class="ayuda">(opcional)</span></label>
+              <input id="giro" class="input" formControlName="giro" placeholder="Restaurante" />
+            </div>
+            <div class="field">
+              <label for="telefonoEmpresa">Teléfono de la empresa <span class="ayuda">(opcional)</span></label>
+              <input id="telefonoEmpresa" class="input" type="tel" formControlName="telefono" placeholder="+56 2 2345 6789" (blur)="formatearTel('empresa')" />
+              @if (invalido(empresa, "telefono")) { <span class="ayuda error">Revisa el teléfono: usa el formato +56 9 1234 5678.</span> }
+            </div>
+          </div>
+          @if (p.organizacion.editable) {
+            @if (estado().empresa.error) { <p class="mensaje error" role="alert">{{ estado().empresa.error }}</p> }
+            @if (estado().empresa.ok) { <p class="mensaje ok" role="status">{{ estado().empresa.ok }}</p> }
+            <button type="submit" class="btn btn-primary" [disabled]="estado().empresa.guardando">
+              @if (estado().empresa.guardando) { <app-cargando tamano="mini" sobreOscuro /> Guardando... } @else { Guardar facturación }
+            </button>
+          }
+        </form>
+      </section>
+
+      <!-- Direccion de despacho -->
+      @if (p.organizacion.editable) {
+        <section class="tarjeta" aria-labelledby="titulo-direccion">
+          <h2 id="titulo-direccion">Dirección de despacho</h2>
+          <p class="sub">La principal: el checkout la propone primero. Tus pedidos anteriores conservan su dirección.</p>
+          <form class="form" [formGroup]="direccion" (ngSubmit)="guardarDireccion()" novalidate>
+            <div class="field">
+              <label for="comuna">Comuna</label>
+              <select id="comuna" class="input" formControlName="comunaId">
+                <option [ngValue]="null" disabled>Elige una comuna</option>
+                @for (c of comunas(); track c.id) {
+                  <option [ngValue]="c.id">{{ c.nombre }} · {{ c.regionNombre }}</option>
+                }
+              </select>
+              @if (invalido(direccion, "comunaId")) { <span class="ayuda error">Elige la comuna.</span> }
+            </div>
+            <div class="fila-campos">
+              <div class="field">
+                <label for="calle">Calle</label>
+                <input id="calle" class="input" formControlName="calle" autocomplete="address-line1" />
+                @if (invalido(direccion, "calle")) { <span class="ayuda error">Escribe la calle.</span> }
+              </div>
+              <div class="field">
+                <label for="numero">Número <span class="ayuda">(opcional)</span></label>
+                <input id="numero" class="input" formControlName="numero" />
+              </div>
+            </div>
+            <div class="fila-campos">
+              <div class="field">
+                <label for="complemento">Depto., local u oficina <span class="ayuda">(opcional)</span></label>
+                <input id="complemento" class="input" formControlName="complemento" autocomplete="address-line2" />
+              </div>
+              <div class="field">
+                <label for="referencia">Referencia <span class="ayuda">(opcional)</span></label>
+                <input id="referencia" class="input" formControlName="referencia" placeholder="Timbre, horario de recepción…" />
+              </div>
+            </div>
+            @if (estado().direccion.error) { <p class="mensaje error" role="alert">{{ estado().direccion.error }}</p> }
+            @if (estado().direccion.ok) { <p class="mensaje ok" role="status">{{ estado().direccion.ok }}</p> }
+            <button type="submit" class="btn btn-primary" [disabled]="estado().direccion.guardando">
+              @if (estado().direccion.guardando) { <app-cargando tamano="mini" sobreOscuro /> Guardando... } @else { Guardar dirección }
+            </button>
+          </form>
+          @if (p.direcciones.length > 1) {
+            <div class="usadas">
+              <h3>Direcciones usadas en tus pedidos</h3>
+              <ul>
+                @for (d of p.direcciones; track d.id) {
+                  <li>{{ textoDireccion(d) }} @if (d.principal) { <span class="insignia">Principal</span> }</li>
+                }
+              </ul>
+            </div>
+          }
+        </section>
+      }
+
+      <!-- Contrasena -->
+      <section class="tarjeta" aria-labelledby="titulo-clave">
+        <h2 id="titulo-clave">Cambiar contraseña</h2>
+        <form class="form" [formGroup]="clave" (ngSubmit)="cambiarClave()" novalidate>
+          <input type="text" class="oculto-visual" [value]="p.usuario.email" autocomplete="username" aria-hidden="true" tabindex="-1" readonly />
+          <div class="field">
+            <label for="claveActual">Contraseña actual</label>
+            <app-campo-clave para="claveActual">
+              <input id="claveActual" class="input" type="password" formControlName="actual" autocomplete="current-password" />
+            </app-campo-clave>
+            @if (invalido(clave, "actual")) { <span class="ayuda error">Escribe tu contraseña actual.</span> }
+          </div>
+          <div class="fila-campos">
+            <div class="field">
+              <label for="claveNueva">Contraseña nueva</label>
+              <app-campo-clave para="claveNueva">
+                <input id="claveNueva" class="input" type="password" formControlName="clave" autocomplete="new-password" aria-describedby="requisitos-clave-perfil" />
+              </app-campo-clave>
+              @if (invalido(clave, "clave") && clave.controls.clave.errors?.["clave"]) {
+                <span class="ayuda error">{{ clave.controls.clave.errors?.["clave"] }}</span>
+              }
+            </div>
+            <div class="field">
+              <label for="claveConfirmar">Repite la contraseña nueva</label>
+              <app-campo-clave para="claveConfirmar">
+                <input id="claveConfirmar" class="input" type="password" formControlName="confirmar" autocomplete="new-password" />
+              </app-campo-clave>
+              @if (clave.controls.confirmar.touched && clave.errors?.["clavesDistintas"]) {
+                <span class="ayuda error">Las contraseñas no coinciden.</span>
+              }
+            </div>
+          </div>
+          <app-requisitos-clave [clave]="clave.controls.clave.value" idLista="requisitos-clave-perfil" />
+          @if (estado().clave.error) { <p class="mensaje error" role="alert">{{ estado().clave.error }}</p> }
+          @if (estado().clave.ok) { <p class="mensaje ok" role="status">{{ estado().clave.ok }}</p> }
+          <button type="submit" class="btn btn-primary" [disabled]="estado().clave.guardando">
+            @if (estado().clave.guardando) { <app-cargando tamano="mini" sobreOscuro /> Guardando... } @else { Cambiar contraseña }
+          </button>
+        </form>
+      </section>
+    </div>
+  }
+</div>

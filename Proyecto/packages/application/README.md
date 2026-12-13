@@ -61,10 +61,45 @@ inventario, KAN-230),
 `use-cases/plantillas-correo.use-cases.ts`: render de `{{variable}}`
 (escapa HTML en el cuerpo, asunto en una línea, texto alternativo derivado
 del HTML si no hay uno), el decorador `conPlantillasCorreo` que envuelve el
-`ServicioCorreo` (plantilla activa o, si no, el texto de `correos.ts`) y los
-casos de uso del admin (listar, guardar, restaurar, vista previa y correo de
-prueba). `correos.ts` sigue siendo el respaldo: su texto y el contenido por
-defecto del catálogo de domain deben coincidir (lo comprueba el test).
+`ServicioCorreo` (plantilla activa o, si no, el contenido por defecto del
+catálogo) y los casos de uso del admin (listar, guardar, restaurar, vista
+previa y correo de prueba). `correos.ts` es el último respaldo: su texto y
+el contenido por defecto del catálogo de domain deben coincidir (lo
+comprueba el test).
+
+**Diseño de los correos (2026-12-11):**
+
+- `componerCorreo` envuelve el cuerpo editable (HTML parcial) en el marco de
+  `correo-diseno.ts`: preheader, encabezado con el logo, tarjeta de 600 px,
+  botón a prueba de Outlook, pie y estilos en línea.
+- `correo-bloques.ts` arma los bloques de cada correo (detalle de la compra,
+  detalle de la orden del proveedor, datos de acceso y botones) y los datos
+  de ejemplo de la vista previa.
+- La URL de la tienda y del logo llegan en `MarcaCorreo`, desde el backend.
+
+Detalle en `docs/desarrollo/CORREO-DISENO.md`.
+
+## Órdenes de venta del proveedor (2026-12-12)
+
+`use-cases/ventas-proveedor.use-cases.ts`:
+
+- `resumenVentasProveedor` (badge y aviso de nueva orden) y
+  `detalleVentaProveedor` (detalle de un envío con contacto, documentos,
+  historial traducido de `auditoria_log` por `eventoHistorial` y
+  calificación).
+- `anularLineasVenta`: anula líneas en una transacción del repositorio,
+  después reembolsa con `crearReembolso` (nota de crédito ligada al envío por
+  `OpcionesReembolso.ordenEnvioId`) y avisa al comprador. Cada paso
+  posterior es independiente y nunca deshace el anterior
+  (`docs/decisiones/REEMBOLSOS-Y-ANULACIONES.md`).
+- `notificarEstadoEnvio` (nunca lanza; audita `correo_estado_envio`) y
+  `cambiarEstadoEnvioConAviso`, que compone `cambiarEstadoEnvioConCourier` +
+  el correo para el `PATCH` de estado.
+
+`listarVentas` (en `ordenes.use-cases.ts`) suma los filtros de fecha (día de
+Chile con `inicioDiaChile`), cliente, comuna, folio y búsqueda, y las
+`facetas`. `cambiarEstadoEnvio` rechaza `cancelado` de un proveedor con 409
+`USAR_ANULACION`.
 
 ## Primitivas inyectadas
 
@@ -83,7 +118,32 @@ temporizadores llegan por `deps` (`ahora`, `temporizadores`), así que los
 tests usan un reloj falso. Los jobs llegan ya armados (`EjecutoresTareas`)
 desde `apps/backend`.
 
+## Pruebas
+
+`pnpm test` (vitest, con repositorios falsos y reloj falso) y
+`pnpm test:coverage`, las mismas pruebas con cobertura en `coverage/`
+(KAN-240).
+
 ## Dependencias
 
 Depende solo de `@cotizapp/domain` (entidades, DTOs, interfaces de
 repositorio). Nunca depende de `@cotizapp/infrastructure`.
+
+## Liquidaciones: nómina de pago y depósito anticipado (2026-12-12)
+
+`use-cases/liquidaciones.use-cases.ts` sigue siendo el único lugar donde se
+liquida (`generarLiquidaciones` → `liquidarProveedor` del repositorio). Encima:
+
+- `generarLiquidacionesConNomina`: la tarea semanal y "Generar" del admin.
+  Liquida, registra la corrida y envía el Excel a `correoBanco`. Un fallo del
+  correo o de la corrida no deshace las liquidaciones.
+- `vistaPreviaAnticipo` / `solicitarAnticipo`: el depósito anticipado del
+  proveedor. Recibe el candado por parámetro (`CandadoLiquidaciones`); el
+  backend le pasa `candadoDeTarea(..., "liquidaciones", usuarioId)` de
+  `tareas-programadas.use-cases.ts`, el mismo candado de la tarea.
+- `nomina-pago.ts`: funciones puras que arman las filas para el banco (RUT,
+  código de banco, glosa, quién queda sin datos). El archivo lo escribe el
+  puerto `GeneradorNominaPago`.
+- La comisión por tramos **no** está acá: es `comisionAnticipo` de domain.
+
+Regla completa en `docs/decisiones/LIQUIDACION-ANTICIPADA.md`.

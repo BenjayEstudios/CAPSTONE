@@ -137,9 +137,13 @@ class CatalogoFakeDatasource implements CatalogoDatasource {
 
   // Con backend, las ofertas vivas: lo que el distribuidor pausa o cambia de
   // precio en la app (KAN-229) se ve acá.
+  // Sin stock (cupo 0) no se muestra (revisión del 2026-12-12): ni en la
+  // ficha ni en el listado, y un producto sin ninguna oferta con stock sale
+  // del catálogo. Sin cifra (null) sí se muestra.
   List<SeedOferta> _ofertasVisibles(int productoId) => (backend?.ofertas.values ?? seedOfertas)
       .where((o) => o.productoId == productoId && o.estado == 'publicada')
       .where((o) => seedOrganizacion(o.proveedorId).estado == 'activa')
+      .where((o) => (backend != null ? backend!.stock[o.id] : o.cajasDisponibles) != 0)
       .toList();
 
   static int _porUnidad(SeedOferta o) => precioPorUnidadDeCaja(o.precioUnitario, o.unidadesPorCaja);

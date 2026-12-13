@@ -80,7 +80,7 @@ export class DrizzleCarroRepository implements CarroRepository {
       .from(orden)
       .where(eq(orden.organizacionId, organizacionId));
     const ids = [...new Set([...propias, ...usadas].map((d) => d.id).filter((id): id is number => id !== null))];
-    const direcciones = ids.length
+    const filasDirecciones = ids.length
       ? await this.db
           .select({
             id: direccion.id,
@@ -98,6 +98,10 @@ export class DrizzleCarroRepository implements CarroRepository {
           .where(inArray(direccion.id, ids))
           .orderBy(asc(direccion.id))
       : [];
+    // La principal de la organizacion (la que se edita en "Mi perfil") primero:
+    // el checkout preselecciona la primera.
+    const principalId = propias[0]?.id ?? null;
+    const direcciones = [...filasDirecciones.filter((d) => d.id === principalId), ...filasDirecciones.filter((d) => d.id !== principalId)];
     const puntos = proveedorIds.length
       ? await this.db
           .select({

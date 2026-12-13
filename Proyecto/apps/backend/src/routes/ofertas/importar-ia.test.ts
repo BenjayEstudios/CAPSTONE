@@ -13,7 +13,8 @@ const SECRET = "secreto-solo-para-test";
 const PERMISOS: Record<number, Record<string, string>> = {
   4: { publicar_precio_stock: "total" },
   8: { ver_ordenes_propias: "total" },
-  10: { publicar_precio_stock: "total" }
+  10: { publicar_precio_stock: "total" },
+  11: { publicar_precio_stock: "total" }
 };
 
 const catalogo = [
@@ -23,7 +24,10 @@ const catalogo = [
 const bd = {
   ofertas: new Map<number, Record<string, unknown>>(),
   creadas: [] as Array<Record<string, unknown>>,
-  actualizadas: [] as Array<{ id: number; cambios: Record<string, unknown>; historial: unknown }>
+  actualizadas: [] as Array<{ id: number; cambios: Record<string, unknown>; historial: unknown }>,
+  // Uso registrado para el BI del admin (2026-12-12); fallarUso simula que el registro falla.
+  usos: [] as Array<Record<string, unknown>>,
+  fallarUso: false
 };
 
 vi.mock("@cotizapp/infrastructure", async (orig) => ({
@@ -59,7 +63,13 @@ vi.mock("@cotizapp/infrastructure", async (orig) => ({
       return { ...bd.ofertas.get(id), ...cambios };
     }
   },
-  DrizzleModeracionRepository: class {}
+  DrizzleModeracionRepository: class {},
+  DrizzleUsoListaIARepository: class {
+    async registrar(u: Record<string, unknown>) {
+      if (bd.fallarUso) throw new Error("auditoria_log no disponible");
+      bd.usos.push(u);
+    }
+  }
 }));
 
 async function montarApp(extractor: ExtractorListaPrecios | null) {
@@ -174,6 +184,20 @@ describe("POST /ofertas/importar-ia (KAN-236)", () => {
     // Cuerpo invalido: 400.
     const malo = await app.inject({ method: "POST", url: "/ofertas/importar-ia", payload: { filas: [{ fila: 1 }] }, headers: auth(10) });
     expect(malo.statusCode).toBe(400);
+  });
+
+  it("registra el uso para el BI (lectura y aplicacion); si el registro falla, la carga responde igual", async () => {
+    bd.usos.length = 0;
+    expect((await enviar(app, formulario([{ nombre: "texto", valor: LISTA }]), "", 11)).statusCode).toBe(200);
+    expect(bd.usos.at(-1)).toMatchObject({ proveedorId: 2, leyoIA: true, simulacion: true, filas: 3, reconocidas: 2, noEncontradas: 1, modelo: "falso", tipoArchivo: "text/plain" });
+    bd.fallarUso = true;
+    try {
+      const res = await enviar(app, formulario([{ nombre: "texto", valor: LISTA }]), "", 11);
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ simulacion: true, totalFilas: 3 });
+    } finally {
+      bd.fallarUso = false;
+    }
   });
 
   it("limite por usuario: con IA_RATE_LIMIT_MAX=5 la sexta lectura con IA es 429", async () => {

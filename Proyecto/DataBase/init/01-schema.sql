@@ -31,7 +31,7 @@ CREATE TABLE `__drizzle_migrations` (
   `created_at` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `id` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -239,10 +239,66 @@ CREATE TABLE `liquidacion` (
   `monto_neto` int unsigned NOT NULL,
   `estado` enum('pendiente','pagada') NOT NULL DEFAULT 'pendiente',
   `pagada_en` datetime DEFAULT NULL,
+  `tipo` enum('semanal','anticipada') NOT NULL DEFAULT 'semanal',
+  `comision_anticipo` int unsigned NOT NULL DEFAULT '0',
+  `corrida_id` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `liquidacion_proveedor_id_organizacion_id_fk` (`proveedor_id`),
   KEY `liquidacion_estado_idx` (`estado`),
+  KEY `liquidacion_corrida_id_liquidacion_corrida_id_fk` (`corrida_id`),
+  KEY `liquidacion_proveedor_tipo_estado_idx` (`proveedor_id`,`tipo`,`estado`),
+  CONSTRAINT `liquidacion_corrida_id_liquidacion_corrida_id_fk` FOREIGN KEY (`corrida_id`) REFERENCES `liquidacion_corrida` (`id`),
   CONSTRAINT `liquidacion_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `liquidacion_corrida` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `tipo` enum('semanal','anticipada') NOT NULL,
+  `origen` enum('tarea','manual','proveedor') NOT NULL,
+  `periodo_desde` date NOT NULL,
+  `periodo_hasta` date NOT NULL,
+  `cantidad` int unsigned NOT NULL DEFAULT '0',
+  `monto_neto` int unsigned NOT NULL DEFAULT '0',
+  `creada_por` bigint DEFAULT NULL,
+  `creada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `correo_enviado_a` varchar(400) DEFAULT NULL,
+  `correo_enviado_en` datetime DEFAULT NULL,
+  `correo_error` varchar(300) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `liquidacion_corrida_creada_por_usuario_id_fk` (`creada_por`),
+  KEY `liquidacion_corrida_creada_en_idx` (`creada_en`),
+  CONSTRAINT `liquidacion_corrida_creada_por_usuario_id_fk` FOREIGN KEY (`creada_por`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `liquidacion_solicitud` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `proveedor_id` bigint NOT NULL,
+  `estado` enum('pendiente','aprobada','rechazada','cancelada') NOT NULL DEFAULT 'pendiente',
+  `cantidad_envios` int unsigned NOT NULL,
+  `monto_bruto` int unsigned NOT NULL,
+  `comision` int unsigned NOT NULL,
+  `comision_anticipo` int unsigned NOT NULL,
+  `monto_neto` int unsigned NOT NULL,
+  `envios` json NOT NULL,
+  `solicitada_por` bigint DEFAULT NULL,
+  `solicitada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `resuelta_por` bigint DEFAULT NULL,
+  `resuelta_en` datetime DEFAULT NULL,
+  `motivo_rechazo` varchar(300) DEFAULT NULL,
+  `liquidacion_id` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `liquidacion_solicitud_solicitada_por_usuario_id_fk` (`solicitada_por`),
+  KEY `liquidacion_solicitud_resuelta_por_usuario_id_fk` (`resuelta_por`),
+  KEY `liquidacion_solicitud_liquidacion_id_liquidacion_id_fk` (`liquidacion_id`),
+  KEY `liquidacion_solicitud_proveedor_estado_idx` (`proveedor_id`,`estado`),
+  KEY `liquidacion_solicitud_estado_fecha_idx` (`estado`,`solicitada_en`),
+  CONSTRAINT `liquidacion_solicitud_liquidacion_id_liquidacion_id_fk` FOREIGN KEY (`liquidacion_id`) REFERENCES `liquidacion` (`id`),
+  CONSTRAINT `liquidacion_solicitud_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`),
+  CONSTRAINT `liquidacion_solicitud_resuelta_por_usuario_id_fk` FOREIGN KEY (`resuelta_por`) REFERENCES `usuario` (`id`),
+  CONSTRAINT `liquidacion_solicitud_solicitada_por_usuario_id_fk` FOREIGN KEY (`solicitada_por`) REFERENCES `usuario` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -360,17 +416,20 @@ CREATE TABLE `orden_envio` (
   `comision_liquidada` int unsigned DEFAULT NULL,
   `monto_neto_liquidado` int unsigned DEFAULT NULL,
   `actualizado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `solicitud_anticipo_id` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `orden_envio_orden_id_orden_id_fk` (`orden_id`),
   KEY `orden_envio_punto_retiro_id_punto_retiro_id_fk` (`punto_retiro_id`),
   KEY `orden_envio_direccion_entrega_id_direccion_id_fk` (`direccion_entrega_id`),
   KEY `orden_envio_liquidacion_id_liquidacion_id_fk` (`liquidacion_id`),
   KEY `orden_envio_proveedor_estado_idx` (`proveedor_id`,`estado`),
+  KEY `orden_envio_solicitud_anticipo_idx` (`solicitud_anticipo_id`),
   CONSTRAINT `orden_envio_direccion_entrega_id_direccion_id_fk` FOREIGN KEY (`direccion_entrega_id`) REFERENCES `direccion` (`id`),
   CONSTRAINT `orden_envio_liquidacion_id_liquidacion_id_fk` FOREIGN KEY (`liquidacion_id`) REFERENCES `liquidacion` (`id`),
   CONSTRAINT `orden_envio_orden_id_orden_id_fk` FOREIGN KEY (`orden_id`) REFERENCES `orden` (`id`),
   CONSTRAINT `orden_envio_proveedor_id_organizacion_id_fk` FOREIGN KEY (`proveedor_id`) REFERENCES `organizacion` (`id`),
   CONSTRAINT `orden_envio_punto_retiro_id_punto_retiro_id_fk` FOREIGN KEY (`punto_retiro_id`) REFERENCES `punto_retiro` (`id`),
+  CONSTRAINT `orden_envio_solicitud_anticipo_id_liquidacion_solicitud_id_fk` FOREIGN KEY (`solicitud_anticipo_id`) REFERENCES `liquidacion_solicitud` (`id`),
   CONSTRAINT `ck_orden_envio_destino` CHECK ((((`modalidad` = _utf8mb4'retiro') and (`punto_retiro_id` is not null) and (`direccion_entrega_id` is null)) or ((`modalidad` = _utf8mb4'despacho') and (`direccion_entrega_id` is not null) and (`punto_retiro_id` is null))))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -386,6 +445,9 @@ CREATE TABLE `orden_linea` (
   `precio_unitario` int unsigned NOT NULL,
   `cantidad` int unsigned NOT NULL,
   `total_linea` int unsigned NOT NULL,
+  `anulada_en` datetime DEFAULT NULL,
+  `motivo_anulacion` enum('sin_stock','producto_danado','error_precio','otro') DEFAULT NULL,
+  `detalle_anulacion` varchar(200) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `orden_linea_orden_envio_id_orden_envio_id_fk` (`orden_envio_id`),
   KEY `orden_linea_oferta_id_oferta_id_fk` (`oferta_id`),
@@ -419,6 +481,7 @@ CREATE TABLE `organizacion` (
   `banco` varchar(60) DEFAULT NULL,
   `cuenta_bancaria` varchar(40) DEFAULT NULL,
   `creada_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `tipo_cuenta_bancaria` enum('corriente','vista','ahorro','rut') DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `organizacion_rut_unique` (`rut`),
   KEY `organizacion_direccion_id_direccion_id_fk` (`direccion_id`),
@@ -522,7 +585,7 @@ CREATE TABLE `proveedor_cobertura` (
 CREATE TABLE `proveedor_documento` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `proveedor_id` bigint NOT NULL,
-  `tipo` enum('carpeta_tributaria','resolucion_sanitaria','vigencia') NOT NULL,
+  `tipo` enum('inicio_actividades','resolucion_sanitaria','vigencia') NOT NULL,
   `url` varchar(300) NOT NULL,
   `vence_en` date DEFAULT NULL,
   `estado` enum('al_dia','por_vencer','vencido') NOT NULL DEFAULT 'al_dia',
@@ -693,4 +756,4 @@ CREATE TABLE `usuario` (
 
 
 -- Historial de migraciones (hash = sha256 del .sql, created_at = "when" del journal).
-INSERT INTO `__drizzle_migrations` VALUES (1,'741c85e785cb1de8f8a2ab1d13d42614b781399c1b6d004a9902c908ae51a81b',1792849833888),(2,'44fb077543cf17c6b413d5ec7d3d1a05a1eba86b828288bd458c8cc6284a61f8',1795050941215),(3,'2ecd379d1022812668f469fc9dc0e09833ab8e442c86ec2eb28725affc556bf0',1795207945231),(4,'609047699f032810a670909201e768d06fc28a3461bdd9d2eb6d8a749bd94b81',1795234906889),(5,'3abd806b3b3dc260eee02eb52e6159c83bbb2f6cadbb247af9a2e201a970428d',1796781995180),(6,'4b51db45f859d9b40fc201dd406e1cc80eb5f4cc264597ef195917ab2d7773cd',1796904237416),(7,'1ed14fe0afa3f67d003c82bd7447467bcede681f37af517a9630924a2078c324',1796905793647),(8,'24160d935ba1c53c78f61e9a7f55d217934cf31a4daab8fb8b2b1ea1818c7498',1796955722444),(9,'933effc4ba71587702d52d93c7fb9582be0e728091d3f6c4e2483de6e7ea1863',1796957664862);
+INSERT INTO `__drizzle_migrations` VALUES (1,'741c85e785cb1de8f8a2ab1d13d42614b781399c1b6d004a9902c908ae51a81b',1792849833888),(2,'44fb077543cf17c6b413d5ec7d3d1a05a1eba86b828288bd458c8cc6284a61f8',1795050941215),(3,'2ecd379d1022812668f469fc9dc0e09833ab8e442c86ec2eb28725affc556bf0',1795207945231),(4,'609047699f032810a670909201e768d06fc28a3461bdd9d2eb6d8a749bd94b81',1795234906889),(5,'3abd806b3b3dc260eee02eb52e6159c83bbb2f6cadbb247af9a2e201a970428d',1796781995180),(6,'4b51db45f859d9b40fc201dd406e1cc80eb5f4cc264597ef195917ab2d7773cd',1796904237416),(7,'1ed14fe0afa3f67d003c82bd7447467bcede681f37af517a9630924a2078c324',1796905793647),(8,'24160d935ba1c53c78f61e9a7f55d217934cf31a4daab8fb8b2b1ea1818c7498',1796955722444),(9,'933effc4ba71587702d52d93c7fb9582be0e728091d3f6c4e2483de6e7ea1863',1796957664862),(10,'bed2bfdfa3d9041bfd08e016fe08bc81064ec1fb47b258d2dba0e3e0bf30910e',1797050608577),(11,'5dd0f9454ef5c3603949b3d53883be1190379d179a9274c99513747cd474a727',1797053621449),(12,'5c991255e02e0da5fc40597cd631ed4ee7c375078008573d3cd4468a76077a69',1797055992699);

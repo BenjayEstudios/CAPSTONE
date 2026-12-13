@@ -17,13 +17,18 @@ sealed class Failure implements Exception {
 }
 
 // Sin respuesta del servidor: sin red, timeout, backend apagado.
+// tiempoAgotado: el servidor no terminó de responder a tiempo (la lectura con
+// IA lo explica distinto que una falta de red).
 class NetworkFailure extends Failure {
-  const NetworkFailure(super.message);
+  const NetworkFailure(super.message, {this.tiempoAgotado = false});
+  final bool tiempoAgotado;
 }
 
-// 5xx o respuesta que no se pudo interpretar.
+// 5xx, 413, 429 u otro status sin clase propia, o respuesta que no se pudo
+// interpretar. status: el HTTP de la respuesta (null si no hubo respuesta).
 class ServerFailure extends Failure {
-  const ServerFailure(super.message, {super.code});
+  const ServerFailure(super.message, {super.code, this.status});
+  final int? status;
 }
 
 // 401: falta el token o expiró. Gatilla volver al login.

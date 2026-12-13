@@ -13,7 +13,7 @@ import type {
 } from "@cotizapp/domain";
 import { ErrorAplicacion } from "../errors.js";
 import { desglosarIva, emitirDocumentosOrden } from "./documentos-tributarios.use-cases.js";
-import { generarPdfDocumento } from "./documento-pdf.js";
+import { AVISO_SII, generarPdfDocumento, partirEnLineas } from "./documento-pdf.js";
 import { devolverConPasarelaDelPago } from "./pagos.use-cases.js";
 import { buscarReembolsosPorCodigo, crearReembolso, listarReembolsosOrden } from "./reembolsos.use-cases.js";
 
@@ -437,5 +437,18 @@ describe("generarPdfDocumento", () => {
     expect(s).toContain("DOCUMENTO SIMULADO - SIN VALIDEZ TRIBUTARIA");
     expect(s.trimEnd().endsWith("%%EOF")).toBe(true);
     expect((s.match(/\/Type \/Page /g) ?? []).length).toBeGreaterThan(1);
+    // Aviso de alcance (12-12), con tildes en Latin-1 y repartido en lineas.
+    expect(s).toContain("(Documento de demostración, sin validez tributaria.");
+    // Cada linea del aviso es un string literal del PDF (parentesis escapados).
+    for (const l of partirEnLineas(AVISO_SII, 116)) expect(s).toContain(`(${l.replace(/[()]/g, (m) => "\\" + m)})`);
+    expect(s).toContain("vía API");
+    expect(s).not.toContain("fines de demostracion");
+  });
+
+  it("partirEnLineas no corta palabras ni pasa el maximo", () => {
+    const lineas = partirEnLineas(AVISO_SII, 116);
+    expect(lineas.length).toBeGreaterThan(1);
+    expect(lineas.every((l) => l.length <= 116)).toBe(true);
+    expect(lineas.join(" ")).toBe(AVISO_SII);
   });
 });

@@ -9,11 +9,12 @@ import {
   aplicarCambio, Cambios, celdaBloqueada, estaModificada, ETIQUETA_NIVEL, mensajeErrorRoles, NIVELES, nivelActual,
   permisosAEnviar, rolesModificados, totalCambios
 } from "./roles.util";
+import { CargandoComponent } from "../../shared/ui/cargando.component";
 
 @Component({
   selector: "app-roles",
   standalone: true,
-  imports: [DatePipe],
+  imports: [CargandoComponent, DatePipe],
   templateUrl: "./roles.component.html",
   styleUrl: "./roles.component.css"
 })

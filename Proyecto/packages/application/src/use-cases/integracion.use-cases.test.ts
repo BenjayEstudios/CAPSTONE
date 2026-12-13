@@ -40,6 +40,7 @@ const cripto: CriptoIntegracion = {
 
 const ORG = 2;
 const OTRA_ORG = 3;
+const EN_REVISION = 6;
 const USUARIO = 4;
 const usuarios: Record<number, { org: number; tipo: "proveedor" | "cliente" }> = { 4: { org: ORG, tipo: "proveedor" }, 8: { org: 5, tipo: "cliente" } };
 const usuarioRepository = {
@@ -65,7 +66,8 @@ function repoTokens() {
   const usos: number[] = [];
   const orgs: Record<number, TokenApiAutenticable["organizacion"]> = {
     [ORG]: { tipo: "proveedor", estado: "activa" },
-    [OTRA_ORG]: { tipo: "proveedor", estado: "suspendida" }
+    [OTRA_ORG]: { tipo: "proveedor", estado: "suspendida" },
+    [EN_REVISION]: { tipo: "proveedor", estado: "en_revision" }
   };
   const repo: TokenApiRepository = {
     crear: async (t, a) => {
@@ -153,6 +155,10 @@ describe("autenticacion por token (KAN-228)", () => {
     filas[0]!.organizacionId = OTRA_ORG; // proveedor suspendido
     const e = await rechazo(autenticar(token));
     expect([e.statusCode, e.code]).toEqual([403, "PROVEEDOR_SUSPENDIDO"]);
+
+    filas[0]!.organizacionId = EN_REVISION; // KAN-259: en revision tampoco usa la API
+    const r = await rechazo(autenticar(token));
+    expect([r.statusCode, r.code]).toEqual([403, "PROVEEDOR_EN_REVISION"]);
   });
 });
 

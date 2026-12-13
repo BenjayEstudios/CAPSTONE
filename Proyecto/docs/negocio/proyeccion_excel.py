@@ -22,7 +22,7 @@ from proyeccion_modelo import ESC, SUP, proyectar  # noqa: E402
 
 SALIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "PROYECCION-DE-GANANCIAS.xlsx")
 NOMBRES = ["Pesimista", "Base", "Optimista"]
-PREM_GRACIA, COHORTE = True, True  # los mismos de PROYECCION-DE-GANANCIAS.md
+PREM_GRACIA, COHORTE = False, True  # los mismos de PROYECCION-DE-GANANCIAS.md (planes cobrados desde el mes 1, decidido el 11-12)
 
 # ---------------------------------------------------------------- Supuestos
 # (clave en SUP o None para un título de grupo, etiqueta, estilo, motivo)
@@ -42,6 +42,8 @@ FILAS_SUP = [
     ("gracia", "Meses sin comisión", "n", "Decidido el 07-12."),
     ("premPct", "Proveedores con plan premium (%)", "d", "Supuesto, sin referencia pública de conversión."),
     ("premPrecio", "Precio del plan premium, neto ($ al mes)", "n", "Decidido el 07-12: $29.990 + IVA."),
+    ("empPct", "Proveedores con plan Empresa (%)", "d", "Supuesto prudente: menos que el premium; sin referencia pública."),
+    ("empPrecio", "Precio del plan Empresa, neto ($ al mes)", "n", "Decidido el 11-12: $59.990 + IVA."),
     (None, "Costos", None, None),
     ("credito", "Pagos con tarjeta de crédito (%)", "d", "El resto con débito. Supuesto."),
     ("tc", "Tarifa Webpay crédito (%)", "d", "Comercios nuevos desde el 1-sep-2026 (dos fuentes secundarias; ver COMO-GANA-DINERO.md). La absorbe Cotizapp."),
@@ -160,9 +162,9 @@ for clave, etiqueta, tipo, motivo in FILAS_SUP:
     r += 1
 s1[FILA_PREM - 1] = [c_txt(f"A{FILA_PREM - 1}", "Interruptores (1 = sí, 0 = no), valen para los tres escenarios", GRUPO)] \
     + [c_txt(f"{x}{FILA_PREM - 1}", "", GRUPO) for x in "BCDE"]
-s1[FILA_PREM] = [c_txt(f"A{FILA_PREM}", "El plan premium también es gratis los primeros meses sin comisión"),
+s1[FILA_PREM] = [c_txt(f"A{FILA_PREM}", "Los planes pagados también son gratis los primeros meses sin comisión"),
                  c_num(f"B{FILA_PREM}", int(PREM_GRACIA), IN_SW),
-                 c_txt(f"E{FILA_PREM}", "Lo que se entendió en la reunión del 07-12; por confirmar.", MOTIVO)]
+                 c_txt(f"E{FILA_PREM}", "Decidido el 11-12: no (0). Los planes se cobran desde el día 1; la gracia es solo de la comisión.", MOTIVO)]
 s1[FILA_COH] = [c_txt(f"A{FILA_COH}", "Los meses sin comisión corren para cada proveedor nuevo"),
                 c_num(f"B{FILA_COH}", int(COHORTE), IN_SW),
                 c_txt(f"E{FILA_COH}", "0 = solo los primeros meses desde el lanzamiento.", MOTIVO)]
@@ -172,7 +174,7 @@ hoja1 = hoja(s1, [46, 13, 13, 13, 70])
 # --------------------------------------------------------- hoja Mes a mes
 R = [proyectar(e, prem_gracia=PREM_GRACIA, cohorte=COHORTE) for e in range(3)]
 CAB2 = ["Escenario", "N.º", "Mes", "Proveedores", "Compradores", "Órdenes", "Ventas (GMV)",
-        "Fracción que ya paga comisión", "Ingreso comisión", "Ingreso premium", "Ingreso total",
+        "Fracción que ya paga comisión", "Ingreso comisión", "Ingreso planes", "Ingreso total",
         "Costo Webpay", "Costos fijos", "Resultado del mes", "Resultado acumulado"]
 s2 = {1: [c_txt("A1", "Cotizapp · Proyección mes a mes (KAN-205)", TITULO)],
       2: [c_txt("A2", "Todo se calcula desde la hoja Supuestos. Montos en pesos, netos de IVA, antes de impuesto a la renta.", SUBT)],
@@ -210,7 +212,7 @@ for e in range(3):
             c_fx(f"H{r}", f"IF({SW_COH}=1,IF($C{r}>{V('gracia', r)},MIN(1,{prov_antes}/D{r}),0),"
                           f"IF($C{r}>{V('gracia', r)},1,0))", fuera, DEC),
             c_fx(f"I{r}", f"G{r}*{V('com', r)}/100*H{r}", p["ingCom"], PESOS),
-            c_fx(f"J{r}", f"D{r}*{V('premPct', r)}/100*{V('premPrecio', r)}*IF({SW_PREM}=1,H{r},1)", p["ingPrem"], PESOS),
+            c_fx(f"J{r}", f"D{r}*({V('premPct', r)}*{V('premPrecio', r)}+{V('empPct', r)}*{V('empPrecio', r)})/100*IF({SW_PREM}=1,H{r},1)", p["ingPrem"], PESOS),
             c_fx(f"K{r}", f"I{r}+J{r}", p["ing"], PESOS),
             c_fx(f"L{r}", f"F{r}*({V('ticket', r)}+{V('despacho', r)})*({V('credito', r)}/100*{V('tc', r)}"
                           f"+(1-{V('credito', r)}/100)*{V('td', r)})/100", p["cWeb"], PESOS),

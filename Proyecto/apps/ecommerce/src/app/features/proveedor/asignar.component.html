@@ -22,7 +22,7 @@
         <span>Buscar en el catálogo</span>
         <input id="buscar-catalogo" class="input" type="search" placeholder="Nombre, marca o SKU" autocomplete="off" [ngModel]="q()" (ngModelChange)="alEscribir($event)" />
       </label>
-      <p class="conteo" aria-live="polite">{{ buscando() ? "Buscando…" : totalResultados() + (totalResultados() === 1 ? " producto que aún no ofreces" : " productos que aún no ofreces") }}</p>
+      <p class="conteo" aria-live="polite">@if (buscando()) { <app-cargando tamano="mini" /> Buscando… } @else { {{ totalResultados() + (totalResultados() === 1 ? " producto que aún no ofreces" : " productos que aún no ofreces") }} }</p>
       <ul class="resultados">
         @for (p of resultados(); track p.id) {
           <li>
@@ -128,7 +128,7 @@
 
           <div class="acciones-form">
             <button type="submit" class="btn btn-primary" [disabled]="enviando() || (estado() === 'publicada' && sobreTope())">
-              {{ enviando() ? "Guardando…" : estado() === "publicada" ? "Publicar oferta" : "Guardar borrador" }}
+              @if (enviando()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { {{ estado() === "publicada" ? "Publicar oferta" : "Guardar borrador" }} }
             </button>
             <a routerLink="/proveedor" class="btn btn-secondary">Cancelar</a>
           </div>

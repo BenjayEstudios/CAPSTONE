@@ -40,8 +40,9 @@ Enum producto_estado {
   archivado
 }
 
+// 2026-12-12: inicio_actividades (Inicio de actividades del SII) reemplaza a carpeta_tributaria.
 Enum proveedor_documento_tipo {
-  carpeta_tributaria
+  inicio_actividades
   resolucion_sanitaria
   vigencia
 }
@@ -98,6 +99,13 @@ Enum pago_estado {
   reembolsado
 }
 
+Enum orden_linea_motivo_anulacion {
+  sin_stock
+  producto_danado
+  error_precio
+  otro
+}
+
 Enum orden_envio_modalidad {
   despacho
   retiro
@@ -122,6 +130,31 @@ Enum dte_estado_sii {
 Enum liquidacion_estado {
   pendiente
   pagada
+}
+
+Enum liquidacion_tipo {
+  semanal
+  anticipada
+}
+
+Enum liquidacion_solicitud_estado {
+  pendiente
+  aprobada
+  rechazada
+  cancelada
+}
+
+Enum liquidacion_corrida_origen {
+  tarea
+  manual
+  proveedor
+}
+
+Enum tipo_cuenta_bancaria {
+  corriente
+  vista
+  ahorro
+  rut
 }
 
 Enum evento_tipo {
@@ -197,6 +230,7 @@ Table organizacion {
   entregas_a_tiempo_pct    decimal(5,2) [note: 'solo proveedor']
   banco                    varchar(60) [note: 'solo proveedor']
   cuenta_bancaria          varchar(40) [note: 'solo proveedor']
+  tipo_cuenta_bancaria     tipo_cuenta_bancaria [note: 'solo proveedor; para la nomina de pago (2026-12-12)']
   creada_en                datetime [not null, default: `CURRENT_TIMESTAMP`]
 
   indexes {
@@ -399,7 +433,8 @@ Table proveedor_documento {
   }
 
   Note: '''
-    Carpeta tributaria, resolución sanitaria, vigencia.
+    Inicio de actividades (desde el 2026-12-12; antes carpeta tributaria),
+    resolución sanitaria, vigencia.
     Los documentos se aprueban o rechazan manualmente desde admin
     (revision_estado, con motivo al rechazar); "estado" es solo vigencia.
     Para aprobar un proveedor, el documento más reciente (id mayor) de cada
@@ -532,10 +567,12 @@ Table orden_envio {
   monto_bruto_liquidado   "int unsigned"
   comision_liquidada      "int unsigned"
   monto_neto_liquidado    "int unsigned"
+  solicitud_anticipo_id   bigint [ref: > liquidacion_solicitud.id, note: 'reservado por una solicitud de deposito anticipado pendiente (2026-12-12); se limpia al rechazarla o cancelarla']
   actualizado_en          datetime [not null, default: `CURRENT_TIMESTAMP`]
 
   indexes {
     (proveedor_id, estado)
+    solicitud_anticipo_id
   }
 
   Note: '''
@@ -559,8 +596,15 @@ Table orden_linea {
   precio_unitario "int unsigned" [not null]
   cantidad        "int unsigned" [not null]
   total_linea     "int unsigned" [not null]
+  anulada_en        datetime
+  motivo_anulacion  orden_linea_motivo_anulacion
+  detalle_anulacion varchar(200)
 
   Note: '''
+    anulada_en/motivo_anulacion/detalle_anulacion (2026-12-12): el proveedor
+    anula la línea antes de despachar; se conserva con su cantidad y total,
+    y orden_envio.subtotal deja de contarla (ver
+    docs/decisiones/REEMBOLSOS-Y-ANULACIONES.md).
     Cuelga del ENVÍO, no de la orden. Congela nombre_producto, formato y
     precio_unitario al momento de la compra, para que editar la oferta
     después no altere órdenes ya emitidas. Se mantiene como tabla propia
@@ -648,9 +692,13 @@ Table liquidacion {
   monto_neto    "int unsigned" [not null]
   estado        liquidacion_estado [not null, default: 'pendiente']
   pagada_en     datetime
+  tipo          liquidacion_tipo [not null, default: 'semanal', note: 'anticipada = deposito pedido por el proveedor (2026-12-12)']
+  comision_anticipo "int unsigned" [not null, default: 0, note: 'comision por deposito anticipado, ya descontada de monto_neto']
+  corrida_id    bigint [ref: > liquidacion_corrida.id, note: 'nomina de pago en que salio; NULL en las anteriores al 2026-12-12']
 
   indexes {
     estado
+    (proveedor_id, tipo, estado) [name: 'liquidacion_proveedor_tipo_estado_idx']
   }
 
   Note: '''
@@ -658,6 +706,62 @@ Table liquidacion {
     anterior; se liquida los martes). El detalle por envío ya no vive
     en una tabla aparte: se obtiene con
     orden_envio WHERE liquidacion_id = liquidacion.id.
+    monto_neto = monto_bruto - comision - comision_anticipo (lo que se deposita).
+  '''
+}
+
+Table liquidacion_solicitud {
+  id                 bigint [pk, increment]
+  proveedor_id       bigint [not null, ref: > organizacion.id]
+  estado             liquidacion_solicitud_estado [not null, default: 'pendiente']
+  cantidad_envios    "int unsigned" [not null]
+  monto_bruto        "int unsigned" [not null]
+  comision           "int unsigned" [not null]
+  comision_anticipo  "int unsigned" [not null]
+  monto_neto         "int unsigned" [not null, note: 'neto a recibir = monto_bruto - comision - comision_anticipo']
+  envios             json [not null, note: 'foto de las entregas elegidas: envioId, ordenId, ordenCodigo, cliente, entregadoEn y montos']
+  solicitada_por     bigint [ref: > usuario.id]
+  solicitada_en      datetime [not null, default: `CURRENT_TIMESTAMP`]
+  resuelta_por       bigint [ref: > usuario.id, note: 'admin que aprobo o rechazo, o usuario del proveedor que cancelo']
+  resuelta_en        datetime
+  motivo_rechazo     varchar(300)
+  liquidacion_id     bigint [ref: > liquidacion.id, note: 'la liquidacion anticipada creada al aprobar']
+
+  indexes {
+    (proveedor_id, estado)
+    (estado, solicitada_en)
+  }
+
+  Note: '''
+    Solicitud de deposito anticipado (2026-12-12). La crea el proveedor con
+    las entregas elegidas (quedan reservadas en orden_envio.solicitud_anticipo_id)
+    y la aprueba (se liquida) o rechaza el admin; el proveedor puede cancelarla
+    mientras este pendiente. Una pendiente a la vez por proveedor.
+  '''
+}
+
+Table liquidacion_corrida {
+  id                bigint [pk, increment]
+  tipo              liquidacion_tipo [not null]
+  origen            liquidacion_corrida_origen [not null, note: 'tarea programada, Generar del admin o deposito anticipado del proveedor']
+  periodo_desde     date [not null]
+  periodo_hasta     date [not null]
+  cantidad          "int unsigned" [not null, default: 0]
+  monto_neto        "int unsigned" [not null, default: 0]
+  creada_por        bigint [ref: > usuario.id, note: 'NULL = la tarea programada']
+  creada_en         datetime [not null, default: `CURRENT_TIMESTAMP`]
+  correo_enviado_a  varchar(400) [note: 'casillas de LIQUIDACIONES_CORREO_BANCO; NULL = no se envio']
+  correo_enviado_en datetime
+  correo_error      varchar(300)
+
+  indexes {
+    creada_en
+  }
+
+  Note: '''
+    Una ejecucion que genero liquidaciones (2026-12-12). Su Excel de nomina
+    de pago se arma al descargarlo con las liquidaciones de la corrida
+    (formato en docs/desarrollo/NOMINA-DE-PAGO.md).
   '''
 }
 
@@ -887,10 +991,10 @@ Table plantilla_correo {
   nombre          varchar(120) [not null]
   descripcion     varchar(255)
   asunto          varchar(200) [not null, note: 'con variables {{variable}}']
-  cuerpo_html     text [not null, note: 'con variables {{variable}}; los valores se escapan al armar el correo']
+  cuerpo_html     text [not null, note: 'HTML parcial con variables {{variable}}; los valores se escapan y el diseño común se agrega al enviar']
   cuerpo_texto    text [note: 'texto alternativo; NULL = se deriva del HTML']
-  activa          tinyint(1) [not null, default: 1, note: '0 = se envía el texto original del código']
-  variables       json [not null, note: '[{ nombre, descripcion, ejemplo }] que entrega el evento (copia del catálogo de domain)']
+  activa          tinyint(1) [not null, default: 1, note: '0 = se envía el contenido por defecto del catálogo (con el mismo diseño)']
+  variables       json [not null, note: '[{ nombre, descripcion, ejemplo, bloque? }] que entrega el evento (copia del catálogo de domain); bloque = tabla o botón que arma el sistema']
   actualizado_por bigint [ref: > usuario.id, note: 'NULL = contenido del seed']
   actualizado_en  datetime [not null, default: `CURRENT_TIMESTAMP`]
 
@@ -1006,6 +1110,8 @@ TableGroup "5.6 Carro y órdenes" {
 TableGroup "5.7 SII y liquidaciones" {
   documento_tributario
   liquidacion
+  liquidacion_corrida
+  liquidacion_solicitud
 }
 
 TableGroup "5.8 Analítica" {

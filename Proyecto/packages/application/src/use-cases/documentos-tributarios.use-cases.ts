@@ -160,7 +160,10 @@ export function listarDocumentos(deps: DepsConsulta) {
   };
 }
 
-/** PDF del documento. Admin: todos; cliente: los de sus ordenes; proveedor: solo guias de sus envios (el resto = 404). */
+/**
+ * PDF del documento. Admin: todos; cliente: los de sus ordenes; proveedor: las guias de sus envios y las notas de
+ * credito ligadas a su envio (anulacion de lineas, 2026-12-12); el resto = 404.
+ */
 export function descargarPdfDocumento(deps: DepsConsulta) {
   return async (usuarioId: number, id: number) => {
     const ctx = await deps.usuarioRepository.buscarPorId(usuarioId);
@@ -171,7 +174,7 @@ export function descargarPdfDocumento(deps: DepsConsulta) {
       !!d &&
       (alcance.tipo === "todas" ||
         (alcance.tipo === "cliente" && d.ordenUsuarioId === alcance.usuarioId) ||
-        (alcance.tipo === "proveedor" && d.documento.tipoDte === 52 && d.proveedorId === alcance.proveedorId));
+        (alcance.tipo === "proveedor" && (d.documento.tipoDte === 52 || d.documento.tipoDte === 61) && d.proveedorId === alcance.proveedorId));
     if (!d || !permitido) throw new ErrorAplicacion(404, "DOCUMENTO_NO_ENCONTRADO", "Documento no encontrado");
     return {
       nombre: `${NOMBRE_DTE[d.documento.tipoDte].toLowerCase().replace(/ /g, "-")}-${d.documento.folio}.pdf`,

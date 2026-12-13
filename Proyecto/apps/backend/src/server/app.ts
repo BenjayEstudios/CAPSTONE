@@ -9,7 +9,7 @@ import { crearPlanificador } from "@cotizapp/application";
 import { createDbClient, DrizzleTareaProgramadaRepository, EvaluadorCronCroner } from "@cotizapp/infrastructure";
 import type { Env } from "../config/env.js";
 import { crearAlmacenArchivos } from "../lib/storage.js";
-import { crearServicioCorreo } from "../lib/mail.js";
+import { crearServicioCorreo, marcaCorreo } from "../lib/mail.js";
 import { crearPasarelasPago } from "../lib/pasarela.js";
 import { crearServicioCourier } from "../lib/courier.js";
 import { crearEmisorWebhook } from "../lib/integracion.js";
@@ -24,7 +24,8 @@ export async function buildApp(env: Env) {
   // Logger: JSON por request en producción, apagado en dev/tests (lib/logger.ts, KAN-163).
   const app = Fastify({ logger: opcionesLoggerFastify(env), trustProxy: env.FASTIFY_TRUST_PROXY });
 
-  await app.register(cors, { origin: env.CORS_ORIGIN });
+  // Content-Disposition expuesto: el admin lee el nombre del Excel de nomina (y de otros archivos) desde otro origen.
+  await app.register(cors, { origin: env.CORS_ORIGIN, exposedHeaders: ["Content-Disposition"] });
   // Cabeceras de seguridad (KAN-224): antes de las rutas y del static de /uploads.
   await registrarCabecerasSeguridad(app, env);
 
@@ -45,6 +46,7 @@ export async function buildApp(env: Env) {
   app.decorate("almacenArchivos", crearAlmacenArchivos(env));
   // Correo con plantillas de la base (KAN-234) y MAIL_REDIRIGIR_A (lib/mail.ts).
   app.decorate("servicioCorreo", crearServicioCorreo(env, db));
+  app.decorate("marcaCorreo", marcaCorreo(env));
   app.decorate("adminSiteUrl", env.ADMIN_SITE_URL);
   app.decorate("ecommerceUrl", env.ECOMMERCE_URL);
   // KAN-233: un adaptador por pasarela habilitada (PASARELAS o PASARELA); la primera es la por defecto.
@@ -65,7 +67,16 @@ export async function buildApp(env: Env) {
   // segun la configuracion de tarea_programada. Se detiene en preClose, antes
   // de que onClose cierre el pool.
   const logTareas = (m: string, e?: unknown) => logger.warn(m, e instanceof Error ? { error: e.message } : e === undefined ? undefined : { error: String(e) });
-  const ejecutoresTareas = crearEjecutoresTareas({ db, pool, emisorWebhook: app.emisorWebhook, log: logTareas });
+  const ejecutoresTareas = crearEjecutoresTareas({
+    db,
+    pool,
+    emisorWebhook: app.emisorWebhook,
+    log: logTareas,
+    servicioCorreo: app.servicioCorreo,
+    correoBanco: env.LIQUIDACIONES_CORREO_BANCO ?? [],
+    urlAdmin: env.ADMIN_SITE_URL
+  });
+  app.decorate("correoBancoLiquidaciones", env.LIQUIDACIONES_CORREO_BANCO ?? []);
   app.decorate("ejecutoresTareas", ejecutoresTareas);
   const planificador = env.SCHEDULER_ENABLED
     ? crearPlanificador({
@@ -96,7 +107,18 @@ export async function buildApp(env: Env) {
   // esto no aplica: las URL apuntan al CDN.)
   const uploadsDir = path.resolve(env.UPLOADS_DIR);
   mkdirSync(uploadsDir, { recursive: true });
-  await app.register(fastifyStatic, { root: uploadsDir, prefix: "/uploads/", index: false, list: false, dotfiles: "deny" });
+  // KAN-259: los documentos del proveedor (proveedores/<id>/documentos/...)
+  // NO se sirven aca: solo por GET /proveedor/documentos/:id/archivo (el
+  // dueno) y GET /proveedores/:id/documentos/:documentoId/archivo (admin).
+  // Igual que nginx en QA, que solo publica /uploads/productos/*.jpg|png.
+  await app.register(fastifyStatic, {
+    root: uploadsDir,
+    prefix: "/uploads/",
+    index: false,
+    list: false,
+    dotfiles: "deny",
+    allowedPath: (ruta) => !/^\/*proveedores(\/|$)/i.test(ruta)
+  });
 
   app.setErrorHandler(errorHandler);
 

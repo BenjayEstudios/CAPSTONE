@@ -75,6 +75,27 @@ documentos, liquidaciones).
 - Proveedor: "Liquidaciones" (`/proveedor/liquidaciones`), por cobrar, cortes
   semanales y los envíos de cada uno (KAN-111)
   ([entrada](../cambios/2026-11-20-liquidaciones-del-proveedor.md)).
+- Proveedor: "Ver detalle" en cada fila de Órdenes: qué preparar, dirección o
+  punto de retiro, cliente, courier y lo que recibe tras la comisión (KAN-245)
+  ([entrada](../cambios/2026-12-11-detalle-de-orden-en-ventas-del-proveedor.md)).
+- Proveedor: "Calificaciones" (`/proveedor/calificaciones`), promedio,
+  distribución de 1 a 5, % de entregas a tiempo y los comentarios (KAN-246)
+  ([entrada](../cambios/2026-12-11-calificaciones-recibidas-del-proveedor.md)).
+- Política de privacidad y Términos (borrador para la demo), enlazados en el
+  pie, el registro y Vender, y página 404 en vez de volver a la portada (KAN-247)
+  ([entrada](../cambios/2026-12-11-privacidad-terminos-y-404.md)).
+- "Volver a comprar" en el detalle de un pedido: suma sus líneas al carro y
+  omite con aviso las ofertas que ya no están (KAN-248)
+  ([entrada](../cambios/2026-12-11-volver-a-comprar.md)).
+- Navegación: sube al cambiar de página, no se mueve con filtros, Atrás vuelve
+  a la posición; "Saltar al contenido" y foco visible en select y textarea (KAN-249)
+  ([entrada](../cambios/2026-12-11-scroll-saltar-al-contenido-y-foco.md)).
+- Mis productos carga todas las páginas de ofertas (de a 100) y los contadores
+  cubren todas; si no alcanza a cargarlas avisa "N de M" (KAN-250)
+  ([entrada](../cambios/2026-12-11-mis-productos-todas-las-ofertas.md)).
+- Inventario: "Buscar por nombre" junto al lector, para registrar productos
+  sin EAN; el lector sigue igual (KAN-251)
+  ([entrada](../cambios/2026-12-11-inventario-buscar-por-nombre.md)).
 - La vista de status quedó en `/estado`. Lint y tests (karma).
 - En producción se sirve desde la imagen de Nginx (KAN-158).
 
@@ -123,17 +144,36 @@ desplegado.
 
 | Ticket | Historia | Prioridad | Riesgo para la demo |
 |---|---|---|---|
-| KAN-245 | Detalle de cada orden en Órdenes del proveedor: qué preparar, dirección o retiro, desglose de lo que recibe (`GET /ordenes/:id` con alcance de proveedor) | Alta | Bajo |
-| KAN-246 | Calificaciones recibidas en el panel del proveedor (`GET /calificaciones/recibidas`) | Alta | Bajo |
-| KAN-247 | Páginas de Privacidad, Términos y 404 (pregunta 20 del banco) | Alta | Bajo |
-| KAN-248 | Volver a comprar desde el detalle de un pedido | Media | Bajo a medio |
-| KAN-249 | Scroll al inicio al cambiar de página, "Saltar al contenido" y foco visible | Media | Bajo a medio |
-| KAN-250 | Mis productos muestra todas las ofertas cuando pasan de 100 | Media | Bajo |
-| KAN-251 | Inventario: elegir un producto por nombre si no tiene EAN | Baja | Medio |
+| KAN-245 | Detalle de cada orden en Órdenes del proveedor: qué preparar, dirección o retiro, desglose de lo que recibe (`GET /ordenes/:id` con alcance de proveedor). ✅ Finalizado ([entrada](../cambios/2026-12-11-detalle-de-orden-en-ventas-del-proveedor.md)) | Alta | Bajo |
+| KAN-246 | Calificaciones recibidas en el panel del proveedor (`GET /calificaciones/recibidas`). ✅ Finalizado ([entrada](../cambios/2026-12-11-calificaciones-recibidas-del-proveedor.md)) | Alta | Bajo |
+| KAN-247 | Páginas de Privacidad, Términos y 404 (pregunta 20 del banco). ✅ Finalizado ([entrada](../cambios/2026-12-11-privacidad-terminos-y-404.md)) | Alta | Bajo |
+| KAN-248 | Volver a comprar desde el detalle de un pedido. ✅ Finalizado ([entrada](../cambios/2026-12-11-volver-a-comprar.md)) | Media | Bajo a medio |
+| KAN-249 | Scroll al inicio al cambiar de página, "Saltar al contenido" y foco visible. ✅ Finalizado ([entrada](../cambios/2026-12-11-scroll-saltar-al-contenido-y-foco.md)) | Media | Bajo a medio |
+| KAN-250 | Mis productos muestra todas las ofertas cuando pasan de 100. ✅ Finalizado ([entrada](../cambios/2026-12-11-mis-productos-todas-las-ofertas.md)) | Media | Bajo |
+| KAN-251 | Inventario: elegir un producto por nombre si no tiene EAN. ✅ Finalizado ([entrada](../cambios/2026-12-11-inventario-buscar-por-nombre.md)) | Baja | Medio |
 
 Además tiene KAN-238 (regresión en QA), KAN-239 (protección de ramas), KAN-240
-(cobertura) y KAN-241 (búsquedas sin resultado para el proveedor), en
+(cobertura, ✅ finalizado el 11-12, [entrada](../cambios/2026-12-11-cobertura-de-pruebas-en-ci.md)) y KAN-241 (búsquedas sin resultado para el proveedor, ✅ finalizado
+el 11-12, [entrada](../cambios/2026-12-11-busquedas-sin-resultado-para-el-proveedor.md)), en
 [EPICA-KAN-88](EPICA-KAN-88-plataforma.md#asignados-al-equipo-el-11-12).
+
+### Revisión del 12-12: órdenes del proveedor (sin ticket propio)
+
+Revisión de Samuel sobre "Órdenes de venta". Implementado el 12-12 y
+pendiente de integrar en `dev-smy`
+([entrada](../cambios/2026-12-12-ordenes-del-proveedor.md)):
+
+- detalle completo de cada orden en su propia página (reemplaza el
+  desplegable de KAN-245);
+- badge y aviso de nueva orden;
+- correo al comprador por cada cambio de estado;
+- filtros en la URL en Órdenes, Clientes, Mis productos, Inventario, Demanda
+  y Calificaciones;
+- anulación de productos por motivo, con reembolso parcial
+  ([decisión](../decisiones/REEMBOLSOS-Y-ANULACIONES.md));
+- la calificación del comprador en el detalle de la orden.
+
+Si se crea un ticket en Jira, va aquí.
 
 ## Dependencias
 

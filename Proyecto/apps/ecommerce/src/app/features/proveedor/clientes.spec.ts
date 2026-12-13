@@ -33,7 +33,7 @@ describe("Tus clientes (KAN-106)", () => {
   it("columnas: cliente, tipo, comuna, ordenes, comprado, ultima compra y recompra", async () => {
     const f = await montar();
     const el = f.nativeElement as HTMLElement;
-    expect(Array.from(el.querySelectorAll("thead th")).map(texto)).toEqual(["Cliente", "Tipo", "Comuna", "Órdenes", "Comprado", "Última compra", "Recompra"]);
+    expect(Array.from(el.querySelectorAll("thead th")).map(texto)).toEqual(["Cliente", "Tipo", "Comuna", "Órdenes", "Comprado", "Última compra", "Recompra", "Órdenes del cliente"]);
     const [fogon, maria] = Array.from(el.querySelectorAll("tbody tr")).map(texto);
     expect(fogon).toContain("El Fogón");
     expect(fogon).toContain("compras@elfogon.test · 76.111.222-8 · +56 2 2274 5566");

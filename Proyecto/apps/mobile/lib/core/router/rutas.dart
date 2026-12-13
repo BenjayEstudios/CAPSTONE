@@ -8,6 +8,8 @@ abstract final class Rutas {
   static const splash = '/';
   static const login = '/login';
   static const conexion = '/conexion';
+  // "¿Olvidaste tu contraseña?" (pública, como el login).
+  static const recuperarClave = '/recuperar-clave';
 
   static const comprador = '/comprador';
   static const compradorCatalogo = '/comprador/catalogo';
@@ -15,14 +17,28 @@ abstract final class Rutas {
   static const checkout = '/comprador/carro/checkout';
   static const compradorPedidos = '/comprador/pedidos';
   static const compradorCuenta = '/comprador/cuenta';
+  static const compradorPerfil = '/comprador/cuenta/perfil';
+  static const compradorClave = '/comprador/cuenta/clave';
 
   static const proveedor = '/proveedor';
   static const proveedorOrdenes = '/proveedor/ordenes';
   static const proveedorOfertas = '/proveedor/ofertas';
+  // Cargar la lista de precios con IA (KAN-236; en la app desde el
+  // 2026-12-12). La foto, el PDF o el modo texto viajan como extra.
+  static const proveedorListaIA = '/proveedor/ofertas/lista-ia';
   // Reseñas cuelga del Resumen (KAN-229 le dio su pestaña a Ofertas).
   static const proveedorCalificaciones = '/proveedor/calificaciones';
   static const proveedorAlertas = '/proveedor/alertas';
   static const proveedorCuenta = '/proveedor/cuenta';
+  static const proveedorPerfil = '/proveedor/cuenta/perfil';
+  static const proveedorClave = '/proveedor/cuenta/clave';
+  // Documentos de la empresa y liquidaciones cuelgan de Alertas, donde se
+  // avisa de un documento rechazado o por vencer y de lo que hay por cobrar.
+  static const proveedorDocumentos = '/proveedor/alertas/documentos';
+  static const proveedorLiquidaciones = '/proveedor/alertas/liquidaciones';
+  // Distribuidor con la organización en revisión (KAN-259): fuera del shell
+  // y del prefijo /proveedor, es lo único que ve hasta que lo aprueben.
+  static const enRevision = '/en-revision';
 
   // Listado / búsqueda del catálogo (KAN-127/128). buscar=true abre con el
   // teclado en el campo de búsqueda.
@@ -64,6 +80,9 @@ abstract final class Rutas {
   // AndroidManifest.xml). Flutter entrega a go_router solo el path, así que
   // el host "app" es de relleno.
   static String enlace(String ruta) => 'cotizapp://app$ruta';
+
+  static String perfilDe(Perfil perfil) => perfil == Perfil.comprador ? compradorPerfil : proveedorPerfil;
+  static String claveDe(Perfil perfil) => perfil == Perfil.comprador ? compradorClave : proveedorClave;
 
   static String inicioDe(Perfil perfil) => switch (perfil) {
         Perfil.comprador => comprador,

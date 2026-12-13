@@ -17,7 +17,7 @@
     @if (error()) {
       <p class="mensaje error" role="alert">No pudimos cargar tus pedidos. <button type="button" class="btn-link" (click)="cargar()">Reintentar</button></p>
     } @else if (!resultado()) {
-      <p class="cargando">Cargando tus pedidos…</p>
+      <app-cargando texto="Cargando tus pedidos…" />
     }
     @if (!error() && resultado(); as r) {
       @if (!r.items.length) {

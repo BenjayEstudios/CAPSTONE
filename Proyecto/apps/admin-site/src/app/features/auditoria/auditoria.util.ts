@@ -16,6 +16,24 @@ export const ETIQUETA_ACCION: Record<string, string> = {
   reembolsar: "Reembolsar"
 };
 
+/** Nombre legible de la entidad auditada (la columna guarda el nombre tecnico). */
+export const ETIQUETA_ENTIDAD: Record<string, string> = {
+  producto: "Producto",
+  oferta: "Oferta",
+  orden: "Orden",
+  organizacion: "Organización",
+  usuario: "Usuario",
+  rol: "Rol",
+  categoria: "Categoría",
+  moderacion_caso: "Caso de moderación",
+  liquidacion: "Liquidación",
+  plantilla_correo: "Plantilla de correo",
+  tarea_programada: "Tarea programada",
+  lista_precios_ia: "Lista de precios con IA",
+  proveedor_documento: "Documento de proveedor"
+};
+export const etiquetaEntidad = (e: string) => ETIQUETA_ENTIDAD[e] ?? e;
+
 const esObjeto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Aplana JSON anidado en rutas "a.b" (arreglos: "a.0"). Objetos/arreglos vacios se conservan como hoja. */

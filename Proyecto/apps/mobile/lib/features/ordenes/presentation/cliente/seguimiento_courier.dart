@@ -28,9 +28,22 @@ class SeguimientoCourier extends ConsumerWidget {
     if (!aplica(envio)) return const SizedBox.shrink();
     final textTheme = Theme.of(context).textTheme;
     return ref.watch(seguimientoEnvioProvider(envio.id)).when(
-          loading: () => const Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: LinearProgressIndicator(minHeight: 2),
+          // Texto quieto, sin isotipo: un pedido con varios envíos
+          // despachados mostraba un isotipo girando por cada uno a la vez
+          // (revisión de diseño del 2026-12-12). La carga de la pantalla ya
+          // tuvo el suyo.
+          loading: () => Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(
+              children: [
+                const Icon(Icons.local_shipping_outlined, size: 18, color: AppColors.textoSuave),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Consultando el seguimiento…',
+                      style: textTheme.bodySmall?.copyWith(color: AppColors.textoSuave)),
+                ),
+              ],
+            ),
           ),
           error: (_, __) => const SizedBox.shrink(),
           data: (s) => s == null

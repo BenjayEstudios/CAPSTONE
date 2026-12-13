@@ -33,7 +33,9 @@ void main() {
     expect(andes.items.first.id, 34);
 
     final valle = await repoDe(valleCentral).listar(estado: EstadoOferta.pausada);
-    expect(valle.items.map((o) => o.nombreProducto), ['Bebida cola']);
+    // La bebida cola, y desde el 12-12 la palta y el tomate (Frutas y verduras
+    // despublicada: sus ofertas quedan pausadas, como en seed.ts).
+    expect(valle.items.map((o) => o.nombreProducto), ['Bebida cola', 'Tomate larga vida', 'Palta Hass calibre 18']);
 
     // Sin distinguir tildes ni mayúsculas, por nombre o SKU.
     expect((await repoDe(losAndes).listar(texto: 'ACEITE')).total, 2);
@@ -86,6 +88,9 @@ void main() {
 
     r = await repoDe(losAndes).actualizar(aceite, const CambiosOferta(cambiaCupo: true, cajasDisponibles: 0));
     expect(r.oferta.cajasDisponibles, 0);
+    // Sin stock no se muestra al comprador (revisión del 2026-12-12).
+    final ficha = await catalogo.producto(1, origen: 'directo');
+    expect((ficha['ofertas'] as List).cast<Map>().map((o) => o['id']), isNot(contains(aceite)));
   });
 
   test('sin cifra no limita ni descuenta al confirmar un carro', () async {

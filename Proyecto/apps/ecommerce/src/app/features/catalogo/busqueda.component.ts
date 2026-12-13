@@ -5,6 +5,7 @@ import { AnaliticaService } from "../../core/analitica/analitica.service";
 import { CatalogoService } from "../../core/catalogo/catalogo.service";
 import { FiltrosCatalogo, PaginaCatalogo } from "../../core/models/catalogo.models";
 import { formatearClp, plazo, precioPorMedida } from "../../shared/formato";
+import { CargandoComponent } from "../../shared/cargando/cargando.component";
 
 export const POR_PAGINA_BUSQUEDA = 20;
 const entero = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : undefined);
@@ -17,7 +18,7 @@ const entero = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : undefin
 @Component({
   selector: "app-busqueda",
   standalone: true,
-  imports: [RouterLink],
+  imports: [CargandoComponent, RouterLink],
   templateUrl: "./busqueda.component.html",
   styleUrl: "./busqueda.component.css"
 })

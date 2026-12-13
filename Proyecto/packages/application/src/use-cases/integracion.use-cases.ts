@@ -134,8 +134,10 @@ export function revocarTokenApi(deps: Omit<DepsTokens, "cripto">) {
 
 /**
  * preHandler de la API de integracion: valida el formato, busca por el hash,
- * rechaza revocados y organizaciones que no son proveedores activos o en
- * revision (suspendida = 403), y marca el ultimo uso.
+ * rechaza revocados y organizaciones que no son proveedores activos
+ * (suspendida = 403 PROVEEDOR_SUSPENDIDO; en revision = 403
+ * PROVEEDOR_EN_REVISION desde KAN-259, igual que el panel), y marca el
+ * ultimo uso.
  */
 export function autenticarTokenApi(deps: { tokenApiRepository: TokenApiRepository; cripto: CriptoIntegracion }) {
   return async (token: string | null | undefined): Promise<CredencialIntegracion> => {
@@ -147,6 +149,9 @@ export function autenticarTokenApi(deps: { tokenApiRepository: TokenApiRepositor
     if (t.revocadoEn) throw new ErrorAplicacion(401, "TOKEN_REVOCADO", "El token fue revocado: crea uno nuevo en tu panel");
     if (t.organizacion.tipo !== "proveedor") throw new ErrorAplicacion(403, "SOLO_PROVEEDORES", "El token no es de un proveedor");
     if (t.organizacion.estado === "suspendida") throw new ErrorAplicacion(403, "PROVEEDOR_SUSPENDIDO", "La cuenta del proveedor esta suspendida");
+    if (t.organizacion.estado === "en_revision") {
+      throw new ErrorAplicacion(403, "PROVEEDOR_EN_REVISION", "La empresa esta en revision: la API se habilita cuando se aprueba");
+    }
     await deps.tokenApiRepository.marcarUso(t.id);
     return {
       tokenId: t.id,

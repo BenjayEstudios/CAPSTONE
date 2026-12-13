@@ -1,0 +1,60 @@
+<app-pantalla-acceso>
+  <span class="paso"><span class="paso-punto" aria-hidden="true"></span>Recuperar acceso</span>
+  <h2 class="titulo">Crea tu contraseña nueva</h2>
+
+  @if (sinToken()) {
+    <p class="mensaje error" role="alert">
+      El enlace está incompleto. Ábrelo directamente desde el correo o copia la dirección completa en el navegador.
+    </p>
+    <div class="enlaces">
+      <a class="enlace-acceso" routerLink="/recuperar-clave">Pedir un enlace nuevo</a>
+      <a class="enlace-acceso" routerLink="/login">Volver a ingresar</a>
+    </div>
+  } @else if (enlaceInvalido()) {
+    <p class="mensaje error" role="alert">{{ error() }}</p>
+    <div class="enlaces">
+      <a class="enlace-acceso enlace-nuevo" routerLink="/recuperar-clave">Pedir un enlace nuevo</a>
+      <a class="enlace-acceso" routerLink="/login">Volver a ingresar</a>
+    </div>
+  } @else {
+    <p class="sub">Elige una contraseña que no uses en otros sitios. El enlace sirve una sola vez.</p>
+    <form class="form" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+      @if (error()) {
+        <p class="mensaje error" role="alert">{{ error() }}</p>
+      }
+      <div class="field">
+        <label for="clave">Contraseña nueva</label>
+        <app-campo-clave para="clave">
+          <input id="clave" class="input" type="password" formControlName="clave" autocomplete="new-password" maxlength="72"
+            aria-describedby="requisitos-clave"
+            [attr.aria-invalid]="form.controls.clave.touched && form.controls.clave.invalid" />
+        </app-campo-clave>
+        @if (form.controls.clave.touched && form.controls.clave.hasError("required")) {
+          <span class="ayuda">Ingresa la contraseña nueva.</span>
+        } @else if (form.controls.clave.touched && form.controls.clave.hasError("clave")) {
+          <span class="ayuda">Aún no cumple todos los requisitos.</span>
+        }
+      </div>
+      <app-requisitos-clave [clave]="clave()" idLista="requisitos-clave" />
+      <div class="field">
+        <label for="confirmar">Repite la contraseña</label>
+        <app-campo-clave para="confirmar">
+          <input id="confirmar" class="input" type="password" formControlName="confirmar" autocomplete="new-password" maxlength="72"
+            [attr.aria-invalid]="form.controls.confirmar.touched && (form.controls.confirmar.invalid || form.hasError('clavesDistintas'))"
+            [attr.aria-describedby]="form.controls.confirmar.touched ? 'confirmar-ayuda' : null" />
+        </app-campo-clave>
+        @if (form.controls.confirmar.touched && form.controls.confirmar.hasError("required")) {
+          <span id="confirmar-ayuda" class="ayuda">Repite la contraseña nueva.</span>
+        } @else if (form.controls.confirmar.touched && form.hasError("clavesDistintas")) {
+          <span id="confirmar-ayuda" class="ayuda">Las contraseñas no coinciden.</span>
+        }
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" [disabled]="enviando()">
+        @if (enviando()) { <app-cargando tamano="mini" sobreOscuro /> Guardando… } @else { Guardar contraseña }
+      </button>
+      <div class="enlaces">
+        <a class="enlace-acceso" routerLink="/login">Volver a ingresar</a>
+      </div>
+    </form>
+  }
+</app-pantalla-acceso>

@@ -1,3 +1,5 @@
+import type { TipoCuentaBancaria } from "./banco.entity.js";
+
 export type OrganizacionTipo = "cliente" | "proveedor" | "interna";
 export type OrganizacionEstado = "activa" | "en_revision" | "suspendida";
 
@@ -26,5 +28,7 @@ export interface Organizacion {
   entregasATiempoPct: number | null;
   banco: string | null;
   cuentaBancaria: string | null;
+  /** 2026-12-12: para la nomina de pago de liquidaciones. */
+  tipoCuentaBancaria: TipoCuentaBancaria | null;
   creadaEn: Date;
 }
